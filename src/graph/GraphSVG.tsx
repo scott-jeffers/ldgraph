@@ -1,3 +1,4 @@
+import { dateTicks } from '../model/dates';
 import { forwardRef, useMemo } from 'react';
 import { withoutExcluded } from '../model/edit';
 import { scaleBand, scaleLinear, scaleLog } from 'd3-scale';
@@ -767,13 +768,18 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   y2?.range([bottom, titleH]);
   const yFor = (i: number) => (y2 && onRight(i) ? y2 : y);
   // A log axis needs every X above zero; otherwise fall back to linear rather than drop points.
-  const logX = !!o.xLog && xlo > 0;
+  // Date X values: a calendar axis that starts near the first date, never at 1970.
+  const dateX = table.kind === 'xy' && table.xDate ? table.xDate : null;
+  const logX = !dateX && !!o.xLog && xlo > 0;
   const x = logX
     ? scaleLog()
         .domain([10 ** Math.floor(Math.log10(xlo)), 10 ** Math.ceil(Math.log10(xhi === xlo ? xlo * 10 : xhi))])
         .range([left, right])
-    : xLinear(o, xlo, xhi).range([left, right]);
-  const xticks = logX ? decades(x.domain(), right - left) : stepTicks(x.domain(), o.xStep) ?? x.ticks(6);
+    : dateX
+      ? dateScale(o, xlo, xhi).range([left, right])
+      : xLinear(o, xlo, xhi).range([left, right]);
+  const xDateTicks = dateX ? dateTicks(x.domain()[0], x.domain()[1], Math.max(2, Math.floor((right - left) / (dateX === 'datetime' ? 72 : 52)))) : null;
+  const xticks = xDateTicks ? xDateTicks.map((t) => t.v) : logX ? decades(x.domain(), right - left) : stepTicks(x.domain(), o.xStep) ?? x.ticks(6);
   const xClip = o.xMin != null || o.xMax != null || o.yMin != null || o.yMax != null;
   const xminor = logX ? minorLogTicks(x.domain()) : [];
   const xstep = xticks.length > 1 ? xticks[1] - xticks[0] : 1;
@@ -833,7 +839,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
         <g key={t} transform={`translate(${x(t)},${bottom})`}>
           <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
           <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
-            {logX ? <PowerOfTen v={t} /> : fmtTick(t, xstep)}
+            {logX ? <PowerOfTen v={t} /> : xDateTicks ? xDateTicks.find((d) => d.v === t)?.label : fmtTick(t, xstep)}
           </text>
         </g>
       ))}
@@ -912,6 +918,12 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
 }
 
 /** XY linear X scale: the person's range where set, else a nice automatic one. */
+/** A date axis: the data's span with a little room at each end, or the typed range. */
+function dateScale(o: Graph['options'], xlo: number, xhi: number) {
+  const pad = xhi > xlo ? (xhi - xlo) * 0.03 : 1;
+  return scaleLinear().domain([o.xMin ?? xlo - pad, o.xMax ?? xhi + pad]);
+}
+
 function xLinear(o: Graph['options'], xlo: number, xhi: number) {
   const a = o.xMin ?? Math.min(0, xlo);
   const b = o.xMax ?? (xhi === xlo ? xlo + 1 : xhi);

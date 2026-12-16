@@ -1,3 +1,4 @@
+import { formatDate, parseDate } from "../model/dates";
 import { useCanvasZoom } from "../ui/CanvasZoom";
 import { forwardRef, useMemo, useRef, type ReactNode } from "react";
 import { isSummary, Y_FORMATS } from "../model/summary";
@@ -400,7 +401,7 @@ export const GraphView = forwardRef<
         checked: o.yFromZero,
         run: () => set({ yFromZero: !o.yFromZero }),
       },
-      isXY && {
+      isXY && !table.xDate && {
         label: "Logarithmic X axis",
         role: "checkbox",
         checked: !!o.xLog,
@@ -651,7 +652,7 @@ export const GraphView = forwardRef<
             Start the Y axis at zero
           </label>
         )}
-        {isXY && (
+        {isXY && !table.xDate && (
           <label className="check">
             <input
               type="checkbox"
@@ -764,7 +765,21 @@ export const GraphView = forwardRef<
               </label>
             </div>
           )}
-          {isXY && (
+          {isXY && table.xDate && (
+            <div className="size-row">
+              {(["xMin", "xMax"] as const).map((key) => (
+                <label className="field" key={key}>
+                  <span>{key === "xMin" ? "First date" : "Last date"}</span>
+                  <input
+                    type="date"
+                    value={o[key] == null ? "" : formatDate(o[key]!, "date")}
+                    onChange={(e) => set({ [key]: e.target.value ? parseDate(e.target.value)?.days ?? null : null }, `${key}-${graph.id}`)}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+          {isXY && !table.xDate && (
             <div className="size-row three">
               <label className="field">
                 <span>X minimum</span>

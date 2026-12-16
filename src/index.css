@@ -2736,3 +2736,23 @@ input.sheet-name:focus {
   stroke-width: 1.4;
   stroke-linecap: round;
 }
+.grid-hint .x-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 14px;
+  color: var(--text);
+  font-weight: 500;
+}
+.grid-hint .x-kind select {
+  font: inherit;
+  font-weight: 400;
+  padding: 1px 4px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--text);
+}
+.grid col.col-x.date {
+  width: 132px;
+}
