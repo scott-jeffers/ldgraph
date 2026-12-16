@@ -55,3 +55,13 @@ test('layout screen', async ({ page }) => {
   await page.getByRole('button', { name: 'New layout' }).click();
   await audit(page, 'layout');
 });
+
+test('documentation site', async ({ page }) => {
+  await page.goto('/docs/index.html');
+  await expect(page.getByRole('heading', { level: 1, name: 'LDGraph documentation' })).toBeVisible();
+  await audit(page, 'docs home');
+  await page.goto('/docs/analysis-ttest.html');
+  await audit(page, 'docs topic');
+  await page.goto('/docs/shortcuts.html');
+  await audit(page, 'docs shortcuts');
+});

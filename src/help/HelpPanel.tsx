@@ -215,6 +215,11 @@ function TopicPage({ topic, analysisId, onBack, onGo }: { topic: HelpTopic; anal
           </ul>
         </>
       )}
+      <p className="help-web">
+        <a href={`${import.meta.env.BASE_URL}docs/${topic.id}.html`} target="_blank" rel="noopener">
+          Open this page on the documentation site
+        </a>
+      </p>
     </article>
   );
 }
