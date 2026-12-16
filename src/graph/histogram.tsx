@@ -9,7 +9,7 @@ import type { DataTable, Graph } from '../model/types';
 import { flatValues } from '../model/factory';
 import { clean } from '../stats/descriptive';
 import { autoBins, binCounts } from '../stats/moreTests';
-import { wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth } from './GraphSVG';
+import { wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth, titleBand } from './GraphSVG';
 import { rich } from './richText';
 
 export function histogramGraph(table: DataTable, graph: Graph, W: number, H: number) {
@@ -24,7 +24,7 @@ export function histogramGraph(table: DataTable, graph: Graph, W: number, H: num
 
   const showLegend = sets.length > 1 && o.legend !== false;
   const legendW = showLegend && !LEGEND_TOP ? Math.max(...sets.map((s) => textWidth(s.title, TICK_PT))) + 24 : 0;
-  const titleH0 = o.title ? LABEL_PT * PT * 1.25 + 6 : 4;
+  const titleH0 = o.title ? titleBand() : 4;
   const topLegend = showLegend && LEGEND_TOP ? legendRows(sets.map((s) => s.title), W - 16, 9) : null;
   const titleH = titleH0 + (topLegend?.height ?? 0);
   const xLabelH = TICK_PT * PT * 1.15 + 9;
