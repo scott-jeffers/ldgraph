@@ -7,6 +7,7 @@ import { isSummary, Y_FORMATS } from '../model/summary';
 import { menuHandler } from '../menu/menu';
 import { SEP, type MenuSource } from '../menu/model';
 import { analyzeItem } from '../menu/sheets';
+import { formatDate, looksLikeDates, parseDate, type DateKind } from '../model/dates';
 import { deleteDataSets, deleteRows, insertDataSet, insertRows, isExcluded, moveDataSet, replicatesLoseData, series, setExcluded, setReplicates, sortRows } from '../model/edit';
 
 const HINTS: Partial<Record<DataTable['kind'], string>> = {
@@ -54,7 +55,8 @@ const VIRTUAL_FROM = 400;
 /** Rows drawn above and below the view, so fast scrolling rarely shows blank space. */
 const OVERSCAN = 30;
 export function DataGrid({ table }: { table: DataTable }) {
-  const { setCell, setCells, renameDataSet, setXTitle, addDataSet, setRowTitles, editTable } = useStore();
+  const { setCell, setCells, renameDataSet, setXTitle, setXDate, addDataSet, setRowTitles, editTable } = useStore();
+  const xDate: DateKind | undefined = table.kind === 'xy' ? table.xDate : undefined;
   const info = KINDS[table.kind];
   const cols: GCol[] = useMemo(() => {
     const out: GCol[] = [];
@@ -122,6 +124,14 @@ export function DataGrid({ table }: { table: DataTable }) {
 
   const get = (r: number, g: GCol): Cell | string | undefined =>
     g.col === -2 ? table.rowTitles?.[r] || undefined : g.col < 0 ? table.x[r] : table.datasets[g.col]?.values[r]?.[g.rep];
+  /** A cell as text: dates written out on a date X column. */
+  const cellText = (r: number, g: GCol): string => {
+    const v = get(r, g);
+    if (g.col === -1 && xDate && typeof v === 'number') return formatDate(v, xDate);
+    return typeof v === 'string' ? v : display(v);
+  };
+  /** Cell text for editing or copying: plain minus signs. */
+  const rawText = (r: number, g: GCol) => cellText(r, g).replace('−', '-');
 
   const sel: Range = {
     r0: Math.min(anchor.r, focus.r),
@@ -157,6 +167,14 @@ export function DataGrid({ table }: { table: DataTable }) {
 
   function commit(value: string, then?: () => void) {
     if (committed.current) return true;
+    const finish = () => {
+      committed.current = true;
+      setEditing(null);
+      setFlash(null);
+      gridRef.current?.focus();
+      then?.();
+      return true;
+    };
     const g0 = cols[focus.c];
     if (g0.col === -2) {
       committed.current = true;
@@ -166,6 +184,26 @@ export function DataGrid({ table }: { table: DataTable }) {
       gridRef.current?.focus();
       then?.();
       return true;
+    }
+    if (g0.col === -1 && table.kind === 'xy') {
+      const d = value.trim() ? parseDate(value) : null;
+      if (xDate) {
+        if (value.trim() && !d) {
+          setFlash(`“${value}” isn't a date. Type it like 2024-03-15, or 2024-03-15 14:30 with a time.`);
+          return false;
+        }
+        if (d?.time && xDate === 'date' && d.days % 1) setXDate(table.id, 'datetime', [{ row: focus.r, value: d.days }]);
+        else if (get(focus.r, g0) !== (d?.days ?? null)) setCell(table.id, -1, focus.r, 0, d?.days ?? null);
+        return finish();
+      }
+      if (d && parseCell(value) === 'invalid') {
+        if (table.x.some((v) => v != null && !(v === get(focus.r, g0)))) {
+          setFlash(`“${value}” is a date, but this X column holds numbers. Choose Dates under X values above to switch it.`);
+          return false;
+        }
+        setXDate(table.id, d.time && d.days % 1 ? 'datetime' : 'date', [{ row: focus.r, value: d.days }]);
+        return finish();
+      }
     }
     const parsed = parseCell(value);
     if (parsed === 'invalid') {
@@ -228,8 +266,7 @@ export function DataGrid({ table }: { table: DataTable }) {
       case 'F2':
         e.preventDefault();
         {
-          const cur = get(focus.r, cols[focus.c]);
-          return setEditing({ value: typeof cur === 'string' ? cur : display(cur).replace('−', '-') });
+          return setEditing({ value: rawText(focus.r, cols[focus.c]) });
         }
       case 'd':
       case 'D':
@@ -270,6 +307,12 @@ export function DataGrid({ table }: { table: DataTable }) {
     const edits: { col: number; rep: number; row: number; value: Cell }[] = [];
     const titles: { row: number; title: string }[] = [];
     let bad = 0;
+    // Dates pasted into an empty X column switch it to dates.
+    let pasteDate: DateKind | undefined = xDate;
+    const xAt = cols.findIndex((g) => g.col === -1);
+    if (!pasteDate && table.kind === 'xy' && xAt >= range.c0 && table.x.every((v) => v == null))
+      pasteDate = looksLikeDates(lines.map((l) => l.split('\t')[xAt - range.c0] ?? '')) ?? undefined;
+    const xEdits: { row: number; value: Cell }[] = [];
     lines.forEach((line, i) => {
       line.split('\t').forEach((cellText, j) => {
         const c = range.c0 + j;
@@ -285,6 +328,15 @@ export function DataGrid({ table }: { table: DataTable }) {
           titles.push({ row: r, title: cellText.trim() });
           return;
         }
+        if (g.col === -1 && pasteDate) {
+          const d = cellText.trim() ? parseDate(cellText) : null;
+          if (cellText.trim() && !d) bad++;
+          else {
+            xEdits.push({ row: r, value: d?.days ?? null });
+            if (d?.time && d.days % 1) pasteDate = 'datetime';
+          }
+          return;
+        }
         const v = parseCell(cellText);
         if (v === 'invalid') {
           bad++;
@@ -293,6 +345,7 @@ export function DataGrid({ table }: { table: DataTable }) {
         edits.push({ col: g.col, rep: g.rep, row: r, value: v });
       });
     });
+    if (xEdits.length || pasteDate !== xDate) setXDate(table.id, pasteDate, xEdits);
     if (edits.length) setCells(table.id, edits);
     if (titles.length) setRowTitles(table.id, titles);
     setFlash(bad ? `Pasted ${edits.length} values. Skipped ${bad} ${bad === 1 ? "cell that wasn't a number" : "cells that weren't numbers"}.` : null);
@@ -304,7 +357,7 @@ export function DataGrid({ table }: { table: DataTable }) {
       const vals: string[] = [];
       for (let c = range.c0; c <= range.c1; c++) {
         const v = get(r, cols[c]);
-        vals.push(v === null || v === undefined ? '' : String(v));
+        vals.push(v === null || v === undefined ? '' : cols[c].col === -1 && xDate ? cellText(r, cols[c]) : String(v));
       }
       rows.push(vals.join('\t'));
     }
@@ -570,7 +623,29 @@ export function DataGrid({ table }: { table: DataTable }) {
 
   return (
     <div className="grid-wrap">
-      {hint && <p className="grid-hint">{hint}</p>}
+      {(hint || table.kind === 'xy') && (
+        <p className="grid-hint">
+          {hint}
+          {table.kind === 'xy' && (
+            <label className="x-kind">
+              X values
+              <select
+                value={xDate ?? 'number'}
+                onChange={(e) => {
+                  const k = e.target.value === 'number' ? undefined : (e.target.value as DateKind);
+                  setXDate(table.id, k);
+                  if (k && table.x.some((v) => v != null && v < 3650))
+                    setFlash('These X values are now read as dates, counting days from 1 January 1970. Type or paste dates over them.');
+                }}
+              >
+                <option value="number">Numbers</option>
+                <option value="date">Dates</option>
+                <option value="datetime">Dates and times</option>
+              </select>
+            </label>
+          )}
+        </p>
+      )}
       {flash && (
         <div className="grid-flash" role="status">
           {flash}
@@ -597,7 +672,7 @@ export function DataGrid({ table }: { table: DataTable }) {
           <colgroup>
             <col className="col-rownum" />
             {cols.map((g, i) => (
-              <col key={i} className={g.col === -2 ? 'col-title' : g.col < 0 ? 'col-x' : 'col-y'} />
+              <col key={i} className={g.col === -2 ? 'col-title' : g.col < 0 ? (xDate ? 'col-x date' : 'col-x') : 'col-y'} />
             ))}
             <col className="col-add" />
           </colgroup>
@@ -693,7 +768,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                       onMouseEnter={() => dragging.current && setFocus({ r, c })}
                       onContextMenu={onCellMenu(r, c)}
                       data-menu-focus={isFocus ? '' : undefined}
-                      onDoubleClick={() => setEditing({ value: typeof v === 'string' ? v : display(v).replace('−', '-') })}
+                      onDoubleClick={() => setEditing({ value: rawText(r, g) })}
                     >
                       {isFocus && editing ? (
                         <input
@@ -721,7 +796,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                           onBlur={() => editing && commit(editing.value)}
                         />
                       ) : (
-                        typeof v === 'string' ? v : display(v)
+                        cellText(r, g)
                       )}
                     </td>
                   );

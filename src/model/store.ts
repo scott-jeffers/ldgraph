@@ -39,6 +39,8 @@ export interface State {
   renameTable: (tableId: string, name: string) => void;
   renameDataSet: (tableId: string, col: number, title: string) => void;
   setXTitle: (tableId: string, title: string) => void;
+  /** Dates or plain numbers as X values, with any X cells to write in the same undo step. */
+  setXDate: (tableId: string, kind: 'date' | 'datetime' | undefined, edits?: { row: number; value: Cell }[]) => void;
   setRowTitles: (tableId: string, edits: { row: number; title: string }[]) => void;
   /** Any structural edit (see model/edit.ts), as one undo step. Analyses drop data sets that no longer exist. */
   editTable: (tableId: string, fn: (t: DataTable) => DataTable) => void;
@@ -195,6 +197,11 @@ export const useStore = create<State>((set, get) => ({
     get().update(
       (p) => mapTable(p, tableId, (t) => ({ ...t, datasets: t.datasets.map((d, i) => (i === col ? { ...d, title } : d)) })),
       `ds-title-${tableId}-${col}`,
+    );
+  },
+  setXDate(tableId, kind, edits = []) {
+    get().update((p) =>
+      mapTable(p, tableId, (t) => edits.reduce<DataTable>((acc, e) => writeCell(acc, -1, e.row, 0, e.value), { ...t, xDate: kind })),
     );
   },
   setXTitle(tableId, title) {

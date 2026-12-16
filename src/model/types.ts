@@ -27,6 +27,8 @@ export interface DataTable {
   xTitle: string;
   /** X values (XY and Survival tables). */
   x: Cell[];
+  /** XY tables: X values are dates (or dates and times), stored as days since 1 Jan 1970 UTC. */
+  xDate?: 'date' | 'datetime';
   /** Row titles (Grouped, Contingency and Parts of whole tables). */
   rowTitles?: string[];
   datasets: DataSet[];

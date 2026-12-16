@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.25.0',
+    date: '2026-12-16',
+    notes: [
+      'Dates as X values: type or paste dates (2024-03-15, 3/15/2024 or 15 Mar 2024, with a time if you like) into an XY table, or pick Dates under X values above the table. Graphs get a calendar axis with ticks on whole days, weeks, months or years.',
+      'CSV and Excel files with a first column of dates open as XY tables with dates, spreadsheet date numbers included.',
+      'Analyses read dates as days, so a fitted slope is per day.',
+    ],
+  },
+  {
     version: '0.24.0',
     date: '2026-12-16',
     notes: [
