@@ -1,0 +1,253 @@
+/* Help: a panel over the right edge of the sheet, so nothing behind it moves. */
+.help {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(380px, 100vw);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--text);
+  border-left: 1px solid var(--rule);
+  box-shadow: -18px 0 48px var(--shadow);
+  font-family: var(--font);
+}
+.help-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--rule);
+  min-height: 62px;
+}
+.help-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  padding: 0 10px;
+}
+.help-search:focus-within {
+  box-shadow: var(--focus);
+  border-color: var(--select);
+}
+.help-search svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.help-search input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 0;
+  color: inherit;
+}
+.help-close {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+.help-close:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.help-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 18px 28px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.help-group h2 {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 14px 0 6px;
+}
+.help-group:first-child h2 {
+  margin-top: 0;
+}
+.help-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.help-list button {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  border-radius: var(--radius-m);
+  padding: 8px 10px;
+  font: inherit;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.help-list button:hover,
+.help-list button:focus-visible {
+  background: var(--cm-hover);
+  outline: none;
+}
+.help-list b {
+  font-weight: 600;
+  font-size: 14px;
+}
+.help-list span {
+  color: var(--muted);
+  font-size: 12.5px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.help-empty {
+  color: var(--muted);
+}
+.help-back {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--select);
+  margin-bottom: 8px;
+}
+.help-topic h1 {
+  font-size: 21px;
+  line-height: 1.2;
+  margin: 0 0 8px;
+}
+.help-topic h2 {
+  font-size: 14px;
+  margin: 20px 0 6px;
+}
+.help-topic p {
+  margin: 0 0 10px;
+}
+.help-summary {
+  font-size: 15px;
+}
+.help-checks {
+  margin: 14px 0 18px;
+  background: var(--surface-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  padding: 4px 14px 8px;
+}
+.help-checks h2 {
+  margin: 10px 0 4px;
+}
+.help-checks ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.help-checks li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+}
+.help-checks li:first-child {
+  border-top: 0;
+}
+.help-checks b {
+  display: block;
+  font-weight: 600;
+}
+.help-detail {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.help .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--info-line);
+  background: var(--info-wash);
+  color: var(--info);
+  margin-top: 1px;
+}
+.help .chip::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.help .chip.ok {
+  color: var(--ok);
+  border-color: var(--ok-line);
+  background: var(--ok-wash);
+}
+.help .chip.warn {
+  color: var(--warn);
+  border-color: var(--warn-line);
+  background: var(--warn-wash);
+}
+.help-bullets,
+.help-cite,
+.help-related {
+  margin: 0;
+  padding-left: 18px;
+}
+.help-bullets li,
+.help-related li {
+  margin: 3px 0;
+}
+.help-cite li {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 4px 0;
+}
+.help .linkish {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--select);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.help-close:focus-visible,
+.help-back:focus-visible,
+.help .linkish:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+@media print {
+  .help {
+    display: none;
+  }
+}

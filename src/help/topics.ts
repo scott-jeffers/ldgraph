@@ -1,0 +1,490 @@
+/**
+ * The built-in help: short pages in our own words about every analysis, the table types,
+ * graphs and the statistical ideas behind them. Ships with the app, so it works offline.
+ * Methods are cited to the published papers and books they come from.
+ */
+import type { AnalysisType } from '../model/types';
+
+export type HelpGroup = 'Start here' | 'Data tables' | 'Analyses' | 'Graphs and layouts' | 'Ideas';
+
+export interface HelpTopic {
+  id: string;
+  title: string;
+  group: HelpGroup;
+  /** One or two sentences: what it is for. */
+  summary: string;
+  /** Longer explanation, one paragraph per entry. */
+  body?: string[];
+  /** What to check before trusting the result. Shown as a checklist on results. */
+  checks?: string[];
+  /** The defaults LDGraph uses, stated plainly. */
+  defaults?: string;
+  /** Published sources for the method. */
+  cite?: string[];
+  /** Other topic ids worth reading next. */
+  related?: string[];
+  /** Words people may search for that aren't in the title. */
+  keywords?: string;
+  /** For analyses: the analysis type this page describes. */
+  analysis?: AnalysisType;
+}
+
+const A = (analysis: AnalysisType, t: Omit<HelpTopic, 'id' | 'group' | 'analysis'>): HelpTopic => ({ id: `analysis-${analysis}`, group: 'Analyses', analysis, ...t });
+
+export const TOPICS: HelpTopic[] = [
+  // ------------------------------------------------------------------ Start here
+  {
+    id: 'start',
+    title: 'How LDGraph is organized',
+    group: 'Start here',
+    summary: 'A project holds data tables. Each table can have analyses and graphs, which update by themselves when you change the data.',
+    body: [
+      'Start by choosing the kind of table that matches how your data is arranged. The table type decides which analyses and graphs are offered, so this first choice matters most.',
+      'Press Analyze to ask a question of the data. The results appear on a sheet of their own, linked to the table. Edit a value and every result and graph that uses it updates.',
+      'The navigator on the left lists every table with its results and graphs underneath. The tabs above each sheet switch between a table, its results and its graphs.',
+      'Layouts put several graphs on one page to make a figure. Projects are saved in this browser as you work; use File to save a copy to your computer or to back up every project.',
+    ],
+    related: ['tables-choose', 'idea-p', 'graphs-basics'],
+    keywords: 'getting started overview navigator tour',
+  },
+  {
+    id: 'keyboard',
+    title: 'Keyboard shortcuts',
+    group: 'Start here',
+    summary: 'Press Ctrl+/ (Cmd+/ on a Mac) for the full list. Ctrl+K jumps to any sheet or command, and F1 opens this help.',
+    keywords: 'shortcuts keys hotkeys',
+  },
+  {
+    id: 'privacy',
+    title: 'Where your data is kept',
+    group: 'Start here',
+    summary: 'Everything stays on your computer. Projects are kept in this browser and nothing is uploaded.',
+    body: [
+      'LDGraph runs entirely in your browser. Your tables, results and graphs are saved in the browser\'s own storage on this computer, and LDGraph has no server to send them to.',
+      'Browser storage belongs to one browser on one computer. Use File, Back up all projects now and then, and save important projects to files you keep elsewhere.',
+    ],
+    keywords: 'privacy offline storage backup upload',
+  },
+
+  // ------------------------------------------------------------------ Data tables
+  {
+    id: 'tables-choose',
+    title: 'Choosing a table type',
+    group: 'Data tables',
+    summary: 'Pick the table by how the data is arranged, not by the test you want. The right analyses follow.',
+    body: [
+      'XY: each row has an X value (dose, time, concentration) and one or more Y values. For curves, regression and standard curves.',
+      'Column: one column per group, values listed down each column. For comparing groups: t tests, one-way ANOVA, nonparametric tests.',
+      'Grouped: rows are one grouping factor and columns another, with replicates side by side. For two-way and three-way ANOVA.',
+      'Contingency: counts of subjects in each combination of two categories. For chi-square and Fisher\'s exact test.',
+      'Survival: time to an event for each subject, with a 1 for the event and 0 for censored. For Kaplan-Meier curves and the log-rank test.',
+      'Parts of whole: values that add up to a total. For fractions and pie charts.',
+      'Multiple variables: one row per subject and one column per variable. For correlation matrices, multiple regression and PCA.',
+      'Nested: subcolumns (such as technical replicates) inside each group. For nested t tests and ANOVA.',
+    ],
+    keywords: 'xy column grouped contingency survival parts nested multiple variables table type',
+  },
+  {
+    id: 'tables-replicates',
+    title: 'Replicates and what counts as n',
+    group: 'Data tables',
+    summary: 'n is the number of independent experimental units, such as animals or separate cultures, not the number of measurements.',
+    body: [
+      'Measuring the same well three times gives three technical replicates of one sample. Treating them as three independent values makes P values far too small.',
+      'Average technical replicates first, or keep them as subcolumns in a Nested table, which accounts for them properly.',
+    ],
+    related: ['analysis-nested'],
+    keywords: 'technical biological replicate pseudoreplication sample size',
+  },
+  {
+    id: 'tables-exclude',
+    title: 'Excluding values',
+    group: 'Data tables',
+    summary: 'Right-click a value and choose Exclude to leave it out of analyses and graphs while keeping it in the table, shown in blue italics.',
+    keywords: 'exclude outlier remove value',
+  },
+  {
+    id: 'tables-summary',
+    title: 'Entering means, SDs and n',
+    group: 'Data tables',
+    summary: 'Column and Grouped tables can hold summary data (mean with SD, SEM or CV, and n) when you only have the numbers from a paper or instrument.',
+    body: ['Tests that compare means work from summary data. Tests that need every value, such as normality tests and nonparametric tests, are not offered for these tables.'],
+    keywords: 'summary data mean sd sem n entered',
+  },
+
+  // ------------------------------------------------------------------ Ideas
+  {
+    id: 'idea-p',
+    title: 'What a P value tells you',
+    group: 'Ideas',
+    summary: 'If there were truly no difference, the P value is how often random sampling alone would give a result at least as extreme as yours.',
+    body: [
+      'A small P value says your data would be surprising if there were no effect. It does not give the chance that the effect is real, and it says nothing about how big or important the effect is.',
+      'LDGraph reports two-tailed P values and calls a result significant when P is below 0.05, unless you change alpha. Look at the confidence interval too: it shows the size of the effect and how precisely it is known.',
+    ],
+    cite: ['Wasserstein RL, Lazar NA (2016). The ASA statement on p-values: context, process, and purpose. Am Stat 70:129-133.'],
+    related: ['idea-ci', 'idea-multiple'],
+    keywords: 'p value significance alpha two-tailed',
+  },
+  {
+    id: 'idea-ci',
+    title: 'Confidence intervals',
+    group: 'Ideas',
+    summary: 'A 95% confidence interval is a range that, across many repeats of the experiment, would contain the true value 95% of the time.',
+    body: ['A narrow interval means the effect is known precisely. An interval for a difference that excludes zero matches a P value below 0.05.'],
+    keywords: 'confidence interval ci 95%',
+  },
+  {
+    id: 'idea-sd-sem',
+    title: 'SD, SEM and error bars',
+    group: 'Ideas',
+    summary: 'The SD describes how spread out the values are. The SEM describes how precisely the mean is known, and shrinks as n grows.',
+    body: [
+      'Show the SD when you want readers to see the scatter of the data. Show the 95% CI when you want them to judge the mean. The SEM is small and easy to misread; if you use it, say so in the legend.',
+      'Better still, show every point: dot plots, box plots and violin plots let readers see the data itself.',
+    ],
+    cite: ['Cumming G, Fidler F, Vaux DL (2007). Error bars in experimental biology. J Cell Biol 177:7-11.'],
+    keywords: 'sd sem standard deviation standard error error bars',
+  },
+  {
+    id: 'idea-multiple',
+    title: 'Multiple comparisons',
+    group: 'Ideas',
+    summary: 'The more tests you run, the more likely one comes out "significant" by chance. Multiple comparison methods correct for that.',
+    body: [
+      'After ANOVA, Tukey compares every pair of groups, Dunnett compares each group with a control, and Šídák or Bonferroni compare a set of pairs you choose. Holm-Šídák is more powerful than Šídák for the same pairs.',
+      'For many separate tests, such as one per gene, controlling the false discovery rate (Benjamini-Hochberg or the two-stage method) keeps more true findings than Bonferroni.',
+    ],
+    cite: [
+      'Kramer CY (1956). Extension of multiple range tests to group means with unequal numbers of replications. Biometrics 12:307-310.',
+      'Dunnett CW (1955). A multiple comparison procedure for comparing several treatments with a control. J Am Stat Assoc 50:1096-1121.',
+      'Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate. J R Stat Soc B 57:289-300.',
+    ],
+    keywords: 'tukey dunnett bonferroni sidak holm fdr post hoc',
+  },
+  {
+    id: 'idea-normal',
+    title: 'Gaussian data and normality tests',
+    group: 'Ideas',
+    summary: 't tests and ANOVA assume the values (or residuals) come from a roughly Gaussian (normal) distribution. With small n, that is hard to check.',
+    body: [
+      'Normality tests have little power with fewer than about eight values per group, so a P value above 0.05 there proves little. With large n, they flag tiny departures that don\'t matter.',
+      'If values are skewed and always positive (concentrations, titers), try a log transform: lognormal data become Gaussian on a log scale. Otherwise a nonparametric test makes fewer assumptions.',
+    ],
+    cite: [
+      'Royston P (1995). Remark AS R94: a remark on algorithm AS 181, the W-test for normality. Appl Stat 44:547-551.',
+      "D'Agostino RB, Belanger A, D'Agostino RB Jr (1990). A suggestion for using powerful and informative tests of normality. Am Stat 44:316-321.",
+    ],
+    related: ['analysis-normality', 'analysis-transform', 'analysis-nonparam'],
+    keywords: 'normal gaussian normality shapiro lognormal skew',
+  },
+  {
+    id: 'idea-paired',
+    title: 'Paired and repeated measures',
+    group: 'Ideas',
+    summary: 'When the same subject is measured more than once, or subjects are matched, a paired or repeated-measures test uses that link and is usually much more powerful.',
+    body: ['Put each subject on its own row. The paired t test, Wilcoxon signed-rank test, repeated-measures ANOVA and Friedman test all read rows as matched.'],
+    keywords: 'paired repeated measures matched before after',
+  },
+
+  // ------------------------------------------------------------------ Graphs and layouts
+  {
+    id: 'graphs-basics',
+    title: 'Making and formatting graphs',
+    group: 'Graphs and layouts',
+    summary: 'Each graph draws one data table and updates when the data changes. Click a part of the graph to select it, or right-click for its options.',
+    body: [
+      'Use Graph above a table to make a new graph, choosing a style from the previews. Format graph changes axes, colors, error bars and labels.',
+      'Comparisons from an analysis can be drawn as brackets with stars or P values. Every data set keeps its own marker shape so the graph reads in black and white too.',
+    ],
+    related: ['graphs-export', 'layouts'],
+    keywords: 'graph chart format axis error bars brackets',
+  },
+  {
+    id: 'graphs-export',
+    title: 'Exporting graphs for journals',
+    group: 'Graphs and layouts',
+    summary: 'Picture saves a graph or layout as vector PDF or SVG (text stays editable) or as 600 dpi PNG or TIFF.',
+    body: ['Set the graph\'s width in millimetres to the journal\'s column width (often about 85 mm for one column and 175 mm for two) so text prints at the size you chose.'],
+    keywords: 'export pdf svg png tiff dpi journal figure',
+  },
+  {
+    id: 'layouts',
+    title: 'Figure layouts',
+    group: 'Graphs and layouts',
+    summary: 'A layout arranges several graphs on one page with panel letters, as a grid or freely, with text and pictures.',
+    keywords: 'layout figure panel letters arrange',
+  },
+
+  // ------------------------------------------------------------------ Analyses
+  A('descriptive', {
+    title: 'Descriptive statistics',
+    summary: 'Summarizes each data set: n, mean, SD, SEM, median, quartiles, range and the 95% confidence interval of the mean.',
+    checks: ['Look at the graph of the values before relying on the mean: skewed data are better described by the median.'],
+    defaults: '95% confidence interval; quartiles by the (n+1)p rule (Hyndman and Fan type 6), the usual convention in biostatistics.',
+    cite: ['Hyndman RJ, Fan Y (1996). Sample quantiles in statistical packages. Am Stat 50:361-365.'],
+    related: ['idea-sd-sem'],
+    keywords: 'mean median sd sem quartiles summary',
+  }),
+  A('ttest', {
+    title: 't test',
+    summary: 'Compares the means of two groups. Unpaired for independent groups, Welch when their SDs may differ, paired when values are matched by row.',
+    body: [
+      'The result gives the difference between means with its 95% confidence interval and a two-tailed P value.',
+      'If the SDs look different, Welch\'s t test is the safer choice, and costs very little power when they are equal.',
+    ],
+    checks: [
+      'Values in each group (or the paired differences) are roughly Gaussian.',
+      'For the ordinary unpaired test, both groups have similar SDs.',
+      'Each value is independent of the others, except for the pairing you told LDGraph about.',
+    ],
+    defaults: 'Two-tailed, alpha 0.05, 95% CI. The ordinary unpaired test pools the two SDs.',
+    cite: ['Student (1908). The probable error of a mean. Biometrika 6:1-25.', 'Welch BL (1947). The generalization of Student\'s problem when several different population variances are involved. Biometrika 34:28-35.'],
+    related: ['analysis-nonparam', 'idea-normal', 'idea-paired'],
+    keywords: 'student unpaired paired welch two groups compare means',
+  }),
+  A('anova1', {
+    title: 'One-way ANOVA',
+    summary: 'Asks whether three or more groups could share one mean. A small P value says at least one differs; multiple comparisons say which.',
+    body: [
+      'Ordinary ANOVA assumes equal SDs. If they differ, choose Welch or Brown-Forsythe ANOVA with Games-Howell or Dunnett T3 comparisons.',
+      'If each row is one subject measured in every group, choose repeated measures. LDGraph applies the Geisser-Greenhouse correction unless you assume sphericity.',
+    ],
+    checks: [
+      'Residuals (each value minus its group mean) are roughly Gaussian.',
+      'The groups have similar SDs (unless you chose Welch or Brown-Forsythe ANOVA).',
+      'Values are independent, or you chose repeated measures for matched rows.',
+    ],
+    defaults: 'Two-tailed, alpha 0.05, Tukey-Kramer comparisons of every pair, 95% CIs. The Brown-Forsythe test for equal SDs is reported.',
+    cite: [
+      'Brown MB, Forsythe AB (1974). Robust tests for the equality of variances. J Am Stat Assoc 69:364-367.',
+      'Welch BL (1951). On the comparison of several mean values: an alternative approach. Biometrika 38:330-336.',
+      'Greenhouse SW, Geisser S (1959). On methods in the analysis of profile data. Psychometrika 24:95-112.',
+    ],
+    related: ['idea-multiple', 'analysis-nonparam'],
+    keywords: 'anova f test tukey dunnett welch brown-forsythe repeated measures three groups',
+  }),
+  A('onesample', {
+    title: 'One sample t and Wilcoxon test',
+    summary: 'Compares the mean (t test) or median (Wilcoxon signed-rank) of one data set with a value you expect, such as 100% or a ratio of 1.',
+    checks: ['For the t test, values are roughly Gaussian. For ratios, consider testing the log of the values against 0.'],
+    defaults: 'Two-tailed, alpha 0.05, 95% CI.',
+    cite: ['Wilcoxon F (1945). Individual comparisons by ranking methods. Biometrics Bulletin 1:80-83.'],
+    keywords: 'hypothetical value one sample signed rank',
+  }),
+  A('nonparam', {
+    title: 'Mann-Whitney, Wilcoxon, Kruskal-Wallis and Friedman',
+    summary: 'Compare groups by ranks instead of values, so they don\'t assume a Gaussian distribution. Two groups: Mann-Whitney (unpaired) or Wilcoxon (paired). More: Kruskal-Wallis or Friedman, then Dunn\'s comparisons.',
+    body: ['Rank tests answer a slightly different question from t tests: whether values in one group tend to be larger. They have less power with small samples, and with n of 3 or less per group they can never reach P < 0.05.'],
+    checks: ['Values are independent (or matched by row for Wilcoxon and Friedman).', 'To read the result as a difference in medians, the groups should have similar shapes.'],
+    defaults: 'Two-tailed, alpha 0.05; exact P values for small samples without ties, otherwise the normal approximation.',
+    cite: [
+      'Mann HB, Whitney DR (1947). On a test of whether one of two random variables is stochastically larger than the other. Ann Math Stat 18:50-60.',
+      'Kruskal WH, Wallis WA (1952). Use of ranks in one-criterion variance analysis. J Am Stat Assoc 47:583-621.',
+      'Dunn OJ (1964). Multiple comparisons using rank sums. Technometrics 6:241-252.',
+    ],
+    keywords: 'nonparametric rank mann whitney kruskal wallis friedman dunn wilcoxon',
+  }),
+  A('frequency', {
+    title: 'Frequency distribution',
+    summary: 'Counts how many values fall in each bin, as counts, percents or fractions, optionally cumulative. Graph it as a histogram.',
+    keywords: 'histogram bins counts cumulative',
+  }),
+  A('outliers', {
+    title: 'Identify outliers (Grubbs)',
+    summary: 'Tests whether the most extreme value is further from the rest than chance would explain, assuming Gaussian data, and can repeat after removing it.',
+    checks: ['Only remove an outlier for a reason you can state, such as a known technical failure. Report what you removed.', 'Assumes the other values are Gaussian.'],
+    defaults: 'Alpha 0.05, two-sided.',
+    cite: ['Grubbs FE (1969). Procedures for detecting outlying observations in samples. Technometrics 11:1-21.'],
+    keywords: 'grubbs outlier extreme value',
+  }),
+  A('roc', {
+    title: 'ROC curve',
+    summary: 'Shows how well a measurement separates two groups (such as patients and controls) at every cutoff, with the area under the curve and its CI.',
+    cite: ['DeLong ER, DeLong DM, Clarke-Pearson DL (1988). Comparing the areas under two or more correlated receiver operating characteristic curves. Biometrics 44:837-845.'],
+    keywords: 'roc auc sensitivity specificity cutoff diagnostic',
+  }),
+  A('blandaltman', {
+    title: 'Bland-Altman method comparison',
+    summary: 'Compares two methods that measure the same thing: the average difference (bias) and the 95% limits of agreement.',
+    checks: ['The differences should not grow with the size of the measurement; if they do, compare ratios or logs instead.'],
+    cite: ['Bland JM, Altman DG (1986). Statistical methods for assessing agreement between two methods of clinical measurement. Lancet 327:307-310.'],
+    keywords: 'bland altman agreement bias limits method comparison',
+  }),
+  A('gof', {
+    title: 'Chi-square goodness of fit',
+    summary: 'Compares observed counts in categories with the counts you expected, such as a 3:1 Mendelian ratio.',
+    checks: ['Values are counts, not percents.', 'Expected counts should mostly be 5 or more.'],
+    keywords: 'goodness of fit chi square expected ratio',
+  }),
+  A('normality', {
+    title: 'Normality and lognormality tests',
+    summary: 'Tests whether each data set looks Gaussian (or lognormal): Shapiro-Wilk, D\'Agostino-Pearson, Anderson-Darling and Kolmogorov-Smirnov.',
+    checks: ['With fewer than about eight values these tests have little power: a large P value is not evidence of normality.'],
+    defaults: 'Alpha 0.05.',
+    cite: ['Royston P (1995). Remark AS R94. Appl Stat 44:547-551.', 'Stephens MA (1974). EDF statistics for goodness of fit and some comparisons. J Am Stat Assoc 69:730-737.'],
+    related: ['idea-normal'],
+    keywords: 'shapiro wilk dagostino anderson darling kolmogorov normal lognormal',
+  }),
+  A('correlation', {
+    title: 'Correlation',
+    summary: 'How closely two variables move together: Pearson r for straight-line relationships, Spearman for any steadily rising or falling one.',
+    checks: ['Pearson assumes both variables are roughly Gaussian and the relationship is a straight line.', 'Correlation says nothing about cause.'],
+    defaults: 'Two-tailed P, 95% CI of r.',
+    keywords: 'pearson spearman r correlation coefficient',
+  }),
+  A('linreg', {
+    title: 'Simple linear regression',
+    summary: 'Fits the best straight line through XY data: slope, intercept, R², their CIs, and whether the slope differs from zero.',
+    checks: ['The points scatter evenly around the line (look at the residuals and the runs test).', 'Scatter is Gaussian and about the same at every X.', 'X is measured without much error; if not, use Deming regression.'],
+    defaults: 'Least squares, 95% CIs, two-tailed P.',
+    related: ['analysis-deming', 'analysis-nonlin'],
+    keywords: 'linear regression slope intercept r squared line',
+  }),
+  A('deming', {
+    title: 'Deming regression',
+    summary: 'Fits a straight line when both X and Y are measured with error, such as when comparing two assays.',
+    cite: ['Deming WE (1943). Statistical adjustment of data. Wiley.', 'Linnet K (1993). Evaluation of regression procedures for methods comparison studies. Clin Chem 39:424-432.'],
+    keywords: 'deming errors in variables method comparison',
+  }),
+  A('nonlin', {
+    title: 'Nonlinear regression (curve fit)',
+    summary: 'Fits an equation such as a dose-response curve, exponential decay or Michaelis-Menten to XY data, with each parameter\'s value and 95% CI.',
+    body: [
+      'Choose the equation from the science, not from which fits best. Look at the curve on the graph: a fit can converge to numbers that make no sense.',
+      'Compare models (for example a variable slope against a slope of 1) with the extra sum-of-squares F test, or test whether one curve fits all data sets with shared parameters.',
+    ],
+    checks: ['The curve goes through the data, with points scattered evenly around it (runs test).', 'The data cover the whole curve: both plateaus for a sigmoid, enough time for a decay.', 'Parameter CIs are not absurdly wide.'],
+    defaults: 'Least squares (Levenberg-Marquardt), asymptotic 95% CIs.',
+    cite: ['Motulsky H, Christopoulos A (2004). Fitting models to biological data using linear and nonlinear regression. Oxford University Press.', 'Marquardt DW (1963). An algorithm for least-squares estimation of nonlinear parameters. J Soc Ind Appl Math 11:431-441.'],
+    keywords: 'curve fit nonlinear dose response ec50 ic50 exponential michaelis menten sigmoid',
+  }),
+  A('interpolate', {
+    title: 'Interpolate a standard curve',
+    summary: 'Reads unknown concentrations off a fitted standard curve, such as an ELISA or protein assay.',
+    checks: ['Unknowns should fall inside the range of the standards; values outside it are extrapolations.'],
+    keywords: 'standard curve elisa unknowns interpolate',
+  }),
+  A('auc', {
+    title: 'Area under the curve',
+    summary: 'The area under an XY curve by the trapezoid rule, above a baseline you set, with the peaks found along the way.',
+    keywords: 'auc area trapezoid peak',
+  }),
+  A('rowstats', {
+    title: 'Row statistics',
+    summary: 'Mean, SD, SEM and n of each row, per data set or across them.',
+    keywords: 'row mean replicates',
+  }),
+  A('anova2', {
+    title: 'Two-way ANOVA',
+    summary: 'For data grouped by two factors (such as genotype and treatment): tests each factor and whether they interact.',
+    body: ['A significant interaction means the effect of one factor depends on the other; then the main effects are hard to read on their own.'],
+    checks: ['Residuals are roughly Gaussian.', 'Groups have similar SDs.', 'Values are independent, or you chose repeated measures for matched subjects.'],
+    defaults: 'Two-tailed, alpha 0.05; comparisons within each row, by Šídák when each row has two groups and Tukey when it has more, unless you choose otherwise.',
+    cite: ['Maxwell SE, Delaney HD (2004). Designing experiments and analyzing data. 2nd ed. Erlbaum.'],
+    related: ['idea-multiple'],
+    keywords: 'two way anova interaction factorial',
+  }),
+  A('anova3', {
+    title: 'Three-way ANOVA',
+    summary: 'Tests three factors, each pair\'s interaction and the three-way interaction.',
+    checks: ['Residuals are roughly Gaussian with similar SDs.', 'Every combination of factors has values.'],
+    keywords: 'three way anova factorial',
+  }),
+  A('multit', {
+    title: 'Multiple t or Mann-Whitney tests',
+    summary: 'One t test (or Mann-Whitney test) per row of a Grouped table, with the false discovery rate or Holm-Šídák correction for the number of rows.',
+    cite: ['Benjamini Y, Krieger AM, Yekutieli D (2006). Adaptive linear step-up procedures that control the false discovery rate. Biometrika 93:491-507.'],
+    related: ['idea-multiple'],
+    keywords: 'multiple t tests fdr per row genes',
+  }),
+  A('survival', {
+    title: 'Kaplan-Meier survival and log-rank test',
+    summary: 'Estimates the fraction surviving over time, allowing for subjects followed for different lengths of time, and compares groups with the log-rank test.',
+    checks: ['Censoring (subjects lost or still alive at the end) is unrelated to their chance of the event.', 'For the hazard ratio, the hazards are roughly proportional: the curves don\'t cross.'],
+    defaults: 'Log-rank (Mantel-Cox) test; hazard ratio by the Mantel-Haenszel method; log-rank test for trend with three or more groups.',
+    cite: ['Kaplan EL, Meier P (1958). Nonparametric estimation from incomplete observations. J Am Stat Assoc 53:457-481.', 'Mantel N (1966). Evaluation of survival data and two new rank order statistics. Cancer Chemother Rep 50:163-170.'],
+    related: ['analysis-cox'],
+    keywords: 'survival kaplan meier log rank hazard ratio censored',
+  }),
+  A('contingency', {
+    title: 'Chi-square and Fisher\'s exact test',
+    summary: 'Asks whether the proportions in categories differ between groups, from a table of counts. Reports relative risk and odds ratio for 2×2 tables.',
+    checks: ['Values are counts of independent subjects, not percents.', 'For chi-square, expected counts should mostly be 5 or more; otherwise use Fisher\'s exact test.'],
+    defaults: 'Two-sided; Fisher\'s exact test for 2×2 tables.',
+    cite: ['Fisher RA (1922). On the interpretation of χ² from contingency tables. J R Stat Soc 85:87-94.'],
+    keywords: 'chi square fisher exact contingency odds ratio relative risk mcnemar',
+  }),
+  A('fraction', {
+    title: 'Fraction of total',
+    summary: 'Each value as a fraction or percent of its column total, with confidence intervals when the values are counts.',
+    keywords: 'percent fraction total parts',
+  }),
+  A('nested', {
+    title: 'Nested t test and one-way ANOVA',
+    summary: 'Compares groups when each subject contributes several technical replicates, treating subjects (not replicates) as the experimental unit.',
+    checks: ['Subjects are independent of one another.', 'Replicates within a subject are roughly Gaussian with similar scatter.'],
+    related: ['tables-replicates'],
+    keywords: 'nested hierarchical technical replicates mixed model',
+  }),
+  A('multireg', {
+    title: 'Multiple linear regression',
+    summary: 'Predicts one variable from several others at once, with each coefficient\'s CI and P value.',
+    checks: ['Residuals are roughly Gaussian with even scatter.', 'Predictors are not too strongly correlated with each other.'],
+    keywords: 'multiple regression predictors coefficients',
+  }),
+  A('logistic', {
+    title: 'Simple and multiple logistic regression',
+    summary: 'Predicts a yes/no outcome (coded 1 and 0) from one or more variables, giving odds ratios.',
+    checks: ['The outcome column holds only 0 and 1.', 'Roughly ten events or more per predictor.'],
+    keywords: 'logistic regression odds ratio binary outcome',
+  }),
+  A('pca', {
+    title: 'Principal component analysis',
+    summary: 'Finds the few directions that capture most of the variation across many variables, for spotting patterns and groups.',
+    keywords: 'pca principal components dimensionality loadings scores',
+  }),
+  A('cox', {
+    title: 'Cox proportional hazards regression',
+    summary: 'Relates survival to one or more variables at once, giving a hazard ratio for each.',
+    checks: ['Hazards are proportional over time.', 'Roughly ten events or more per variable.'],
+    cite: ['Cox DR (1972). Regression models and life-tables. J R Stat Soc B 34:187-220.'],
+    keywords: 'cox proportional hazards survival regression',
+  }),
+  A('transform', {
+    title: 'Transform',
+    summary: 'Makes a new table with each value transformed, such as log, reciprocal or square root, or with your own factor and offset.',
+    keywords: 'log transform reciprocal square root',
+  }),
+  A('normalize', {
+    title: 'Normalize',
+    summary: 'Makes a new table that rescales each data set, for example so the smallest value is 0% and the largest 100%.',
+    keywords: 'normalize percent scale',
+  }),
+];
+
+export function topicById(id: string): HelpTopic | undefined {
+  return TOPICS.find((t) => t.id === id);
+}
+
+export function topicForAnalysis(type: AnalysisType): HelpTopic | undefined {
+  return TOPICS.find((t) => t.analysis === type);
+}
+
+/** Topics matching a search, best first: title words, then keywords and summary. */
+export function searchTopics(q: string): HelpTopic[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return TOPICS;
+  const scored = TOPICS.map((t) => {
+    const title = t.title.toLowerCase();
+    const rest = `${t.keywords ?? ''} ${t.summary}`.toLowerCase();
+    let score = 0;
+    for (const w of words) {
+      if (title.includes(w)) score += title.startsWith(w) ? 4 : 3;
+      else if (rest.includes(w)) score += 1;
+      else return { t, score: -1 };
+    }
+    return { t, score };
+  });
+  return scored.filter((x) => x.score > 0).sort((a, b) => b.score - a.score).map((x) => x.t);
+}
