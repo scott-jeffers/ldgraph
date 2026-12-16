@@ -3,14 +3,15 @@ import { useLibrary, backUpAllProjects } from '../io/library';
 import { useUI } from '../model/ui';
 import { openAndReport } from '../io/projectFile';
 import './StorageNote.css';
+import { t, tn, useT } from '../i18n';
 
 const DAY = 86_400_000;
 /** After this long without a backup, the note turns amber. Never a popup. */
 const REMIND_AFTER_DAYS = 14;
 
-function ago(t: number, now: number): string {
-  const d = Math.floor((now - t) / DAY);
-  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+function ago(time: number, now: number): string {
+  const d = Math.floor((now - time) / DAY);
+  return d <= 0 ? t('Last backup today.') : d === 1 ? t('Last backup yesterday.') : t('Last backup {n} days ago.', { n: d });
 }
 
 function mb(bytes: number): string {
@@ -24,6 +25,7 @@ function mb(bytes: number): string {
 export function StorageNote() {
   const { entries, lastBackup } = useLibrary();
   const toast = useUI((u) => u.toast);
+  useT();
   const [est, setEst] = useState<{ used: number; quota: number; persisted: boolean } | null>(null);
   // Read once per visit to the start screen; the note doesn't need to tick.
   const [now] = useState(() => Date.now());
@@ -55,11 +57,11 @@ export function StorageNote() {
 
   return (
     <div className="storage-note">
-      <p>Projects stay in this browser and are saved as you work. Nothing is uploaded.</p>
+      <p>{t('Projects stay in this browser and are saved as you work. Nothing is uploaded.')}</p>
       {est && (
-        <div className="sn-meter" title={est.persisted ? 'The browser keeps these projects even when it clears space' : 'The browser may clear this storage if the computer runs short of space'}>
+        <div className="sn-meter" title={est.persisted ? t('The browser keeps these projects even when it clears space') : t('The browser may clear this storage if the computer runs short of space')}>
           <span>
-            {mb(est.used)} used of about {mb(est.quota)}
+            {t('{used} used of about {quota}', { used: mb(est.used), quota: mb(est.quota) })}
           </span>
           <i aria-hidden>
             <b style={{ width: `${Math.max(2, Math.min(100, (est.used / est.quota) * 100))}%` }} />
@@ -68,15 +70,15 @@ export function StorageNote() {
       )}
       {entries.length > 0 && (
         <p className={stale ? 'sn-backup stale' : 'sn-backup'}>
-          {lastBackup ? `Last backup ${ago(lastBackup, now)}.` : 'Not backed up yet.'}{' '}
-          <button className="linkish" onClick={() => void backUpAllProjects().then((n) => toast(`Downloaded ${n} project${n === 1 ? '' : 's'} in one zip file.`))}>
-            Back up all projects
+          {lastBackup ? ago(lastBackup, now) : t('Not backed up yet.')}{' '}
+          <button className="linkish" onClick={() => void backUpAllProjects().then((n) => toast(tn(n, 'Downloaded {n} project in one zip file.', 'Downloaded {n} projects in one zip file.')))}>
+            {t('Back up all projects')}
           </button>
         </p>
       )}
       <p>
-        <button className="linkish" onClick={restore} title="Choose a backup .zip to add its projects to this browser. Nothing here is replaced.">
-          Restore from a backup
+        <button className="linkish" onClick={restore} title={t('Choose a backup .zip to add its projects to this browser. Nothing here is replaced.')}>
+          {t('Restore from a backup')}
         </button>
       </p>
     </div>

@@ -4,6 +4,7 @@ import { findCells, replaceCells, type FindHit } from '../model/find';
 import { useStore } from '../model/store';
 import { useUI } from '../model/ui';
 import './FindBar.css';
+import { t, tn, useT } from '../i18n';
 
 /**
  * Find and replace over the data grid. It floats at the grid's top right, so opening it
@@ -19,6 +20,7 @@ export function FindBar({ table, replace, onGo, onClose }: { table: DataTable; r
   const findRef = useRef<HTMLInputElement>(null);
   const editTable = useStore((s) => s.editTable);
   const toast = useUI((u) => u.toast);
+  useT();
 
   const hits = useMemo(() => findCells(table, q, { part }), [table, q, part]);
   const idx = hits.length ? Math.min(at, hits.length - 1) : -1;
@@ -37,8 +39,8 @@ export function FindBar({ table, replace, onGo, onClose }: { table: DataTable; r
     const chosen = all ? hits : [hits[idx]];
     const r = replaceCells(table, chosen, q, rep, { part });
     editTable(table.id, () => r.table);
-    if (all) toast(`Replaced ${r.replaced} value${r.replaced === 1 ? '' : 's'}${r.skipped ? `. ${r.skipped} left alone, because the result wouldn't be a number` : ''}.`);
-    else if (r.skipped) toast("Left that value alone: the result wouldn't be a number.");
+    if (all) toast(r.skipped ? `${tn(r.replaced, 'Replaced {n} value.', 'Replaced {n} values.')} ${t("{n} left alone, because the result wouldn't be a number.", { n: r.skipped })}` : tn(r.replaced, 'Replaced {n} value.', 'Replaced {n} values.'));
+    else if (r.skipped) toast(t("Left that value alone: the result wouldn't be a number."));
   };
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -55,40 +57,40 @@ export function FindBar({ table, replace, onGo, onClose }: { table: DataTable; r
   };
 
   return (
-    <div className="findbar" role="search" aria-label="Find in this table" onKeyDown={onKey}>
+    <div className="findbar" role="search" aria-label={t('Find in this table')} onKeyDown={onKey}>
       <div className="fb-row">
-        <input ref={findRef} data-role="find" value={q} placeholder="Find" aria-label="Find" onChange={(e) => (setQ(e.target.value), setAt(0))} />
+        <input ref={findRef} data-role="find" value={q} placeholder={t('Find')} aria-label={t('Find')} onChange={(e) => (setQ(e.target.value), setAt(0))} />
         <span className="fb-count" role="status">
-          {q.trim() ? (hits.length ? `${idx + 1} of ${hits.length}` : 'No matches') : ''}
+          {q.trim() ? (hits.length ? t('{i} of {n}', { i: idx + 1, n: hits.length }) : t('No matches')) : ''}
         </span>
-        <button className="fb-icon" onClick={() => step(-1)} disabled={!hits.length} aria-label="Previous match" title="Previous (Shift+Enter)">
+        <button className="fb-icon" onClick={() => step(-1)} disabled={!hits.length} aria-label={t('Previous match')} title={t('Previous (Shift+Enter)')}>
           ‹
         </button>
-        <button className="fb-icon" onClick={() => step(1)} disabled={!hits.length} aria-label="Next match" title="Next (Enter)">
+        <button className="fb-icon" onClick={() => step(1)} disabled={!hits.length} aria-label={t('Next match')} title={t('Next (Enter)')}>
           ›
         </button>
-        <button className="fb-icon" onClick={onClose} aria-label="Close find" title="Close (Esc)">
+        <button className="fb-icon" onClick={onClose} aria-label={t('Close find')} title={t('Close (Esc)')}>
           ×
         </button>
       </div>
       {showReplace && (
         <div className="fb-row">
-          <input data-role="replace" value={rep} placeholder="Replace with (blank clears)" aria-label="Replace with" onChange={(e) => setRep(e.target.value)} />
+          <input data-role="replace" value={rep} placeholder={t('Replace with (blank clears)')} aria-label={t('Replace with')} onChange={(e) => setRep(e.target.value)} />
           <button className="fb-btn" onClick={() => doReplace(false)} disabled={!hits.length}>
-            Replace
+            {t('Replace')}
           </button>
           <button className="fb-btn" onClick={() => doReplace(true)} disabled={!hits.length}>
-            All
+            {t('All')}
           </button>
         </div>
       )}
       <div className="fb-opts">
         <label>
-          <input type="checkbox" checked={part} onChange={(e) => setPart(e.target.checked)} /> Match part of a cell
+          <input type="checkbox" checked={part} onChange={(e) => setPart(e.target.checked)} /> {t('Match part of a cell')}
         </label>
         {!showReplace && (
           <button className="fb-link" onClick={() => setShowReplace(true)}>
-            Replace…
+            {t('Replace…')}
           </button>
         )}
       </div>

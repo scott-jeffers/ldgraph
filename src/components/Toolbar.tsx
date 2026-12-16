@@ -15,6 +15,7 @@ import { useUI } from '../model/ui';
 import { useMenu } from '../menu/menu';
 import { canDeleteSheet, deleteSheet } from '../menu/sheets';
 import { install, isInstalled, updateNow } from '../pwa';
+import { t, tn, useT } from '../i18n';
 import { IconHome, IconInstall, IconMore, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
 
 interface Props {
@@ -49,6 +50,7 @@ function goHome() {
 
 export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canExport, onInstallHelp, onExamples }: Props) {
   const s = useStore();
+  useT();
   const { toast, canInstall, updateReady } = useUI();
   const installed = isInstalled();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -99,32 +101,32 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
   const savePzfx = () => {
     download(`${safeName(s.project.info.title)}.pzfx`, new Blob([exportPzfx(s.project)], { type: 'application/xml' }));
     const left = pzfxUnsupported(s.project);
-    if (left.length) toast(`Left out of the .pzfx file: ${left.map((t) => t.name).join(', ')}. Multiple-variable and nested tables have no .pzfx form; save an ${APP_NAME} project to keep them.`);
+    if (left.length) toast(t('Left out of the .pzfx file: {names}. Multiple-variable and nested tables have no .pzfx form; save an {app} project to keep them.', { names: left.map((x) => x.name).join(', '), app: APP_NAME }));
   };
   const pictureItems = (): MenuSource => [
     ...PICTURE_FORMATS.map((f, k) => ({
       label: f.label,
       primary: k === 0,
-      disabled: canExport ? (false as const) : 'Open a graph or layout first',
+      disabled: canExport ? (false as const) : t('Open a graph or layout first'),
       run: () => onExportGraph(f.v),
     })),
     SEP,
     s.project.graphs.length > 1 && {
       kind: 'sub' as const,
-      label: `Every graph (${s.project.graphs.length}) in one zip`,
+      label: t('Every graph ({n}) in one zip', { n: s.project.graphs.length }),
       items: PICTURE_FORMATS.map((f) => ({
         label: f.label,
         run: () => {
-          toast(`Exporting ${s.project.graphs.length} graphs…`);
+          toast(t('Exporting {n} graphs…', { n: s.project.graphs.length }));
           void import('../io/batchExport')
             .then((m) => m.exportAllGraphs(s.project, f.v))
-            .then((n) => toast(`Downloaded ${n} graphs in one zip file.`))
+            .then((n) => toast(t('Downloaded {n} graphs in one zip file.', { n })))
             .catch((err) => toast(err instanceof Error ? err.message : String(err)));
         },
       })),
     },
     (s.project.layouts?.length ?? 0) > 0 && {
-      label: (s.project.layouts?.length ?? 0) > 1 ? `Every layout (${s.project.layouts!.length}) as one PDF, a page each` : 'The layout as a PDF page',
+      label: (s.project.layouts?.length ?? 0) > 1 ? t('Every layout ({n}) as one PDF, a page each', { n: s.project.layouts!.length }) : t('The layout as a PDF page'),
       run: () => exportLayouts(),
     },
   ];
@@ -133,9 +135,9 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
     const p = s.project;
     const report = () => import('../io/projectReport');
     return [
-      { label: 'Print report or save as PDF…', primary: true, run: () => void report().then((m) => m.printProjectReport(p)) },
-      { label: 'Report as a web page (.html)', run: () => void report().then((m) => m.downloadProjectReport(p)) },
-      { label: 'All results in one Excel workbook', disabled: !p.analyses.length && 'This project has no analyses yet', run: () => void report().then((m) => m.downloadAllResults(p)) },
+      { label: t('Print report or save as PDF…'), primary: true, run: () => void report().then((m) => m.printProjectReport(p)) },
+      { label: t('Report as a web page (.html)'), run: () => void report().then((m) => m.downloadProjectReport(p)) },
+      { label: t('All results in one Excel workbook'), disabled: !p.analyses.length && t('This project has no analyses yet'), run: () => void report().then((m) => m.downloadAllResults(p)) },
     ];
   };
 
@@ -143,15 +145,15 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
     <header className="toolbar" ref={barRef}>
       <Brand onLogo={goHome} status={<SaveStatus />} />
 
-      <div className="tb-group" aria-label="File">
+      <div className="tb-group" aria-label={t('File')}>
         <div className="tb-buttons">
-          <button className="tb home-btn" onClick={goHome} title="Start screen: recent projects, new projects and examples. Your project stays open.">
-            <IconHome /> Home
+          <button className="tb home-btn" onClick={goHome} title={t('Start screen: recent projects, new projects and examples. Your project stays open.')}>
+            <IconHome /> {t('Home')}
           </button>
           <button
             className="tb"
             aria-haspopup="menu"
-            title="New, open, import, save and back up projects"
+            title={t('New, open, import, save and back up projects')}
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               useMenu.getState().show(
@@ -159,35 +161,35 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
                 r.bottom + 4,
                 tidy([
                   // The start screen lists every table type and the examples; the open project stays open behind it.
-                  { label: 'New project…', run: goHome },
-                  { label: 'Open…', shortcut: 'Mod+O', run: () => void openWithPicker(() => fileRef.current?.click()) },
-                  { label: 'Import data into this project…', run: importWithPicker },
-                  { label: 'Examples…', run: onExamples },
+                  { label: t('New project…'), run: goHome },
+                  { label: t('Open…'), shortcut: 'Mod+O', run: () => void openWithPicker(() => fileRef.current?.click()) },
+                  { label: t('Import data into this project…'), run: importWithPicker },
+                  { label: t('Examples…'), run: onExamples },
                   SEP,
-                  { label: s.file?.handle && canSaveInPlace ? `Save to ${s.file.name}` : 'Save', shortcut: 'Mod+S', primary: true, run: () => void saveProject() },
-                  canSaveInPlace && { label: 'Save as…', shortcut: 'Mod+Shift+S', run: () => void saveProjectAs() },
-                  canSaveInPlace && { label: 'Download a copy', run: downloadProjectCopy },
+                  { label: s.file?.handle && canSaveInPlace ? t('Save to {file}', { file: s.file.name }) : t('Save'), shortcut: 'Mod+S', primary: true, run: () => void saveProject() },
+                  canSaveInPlace && { label: t('Save as…'), shortcut: 'Mod+Shift+S', run: () => void saveProjectAs() },
+                  canSaveInPlace && { label: t('Download a copy'), run: downloadProjectCopy },
                   SEP,
-                  { label: 'Back up all projects (.zip)', run: () => void backUpAllProjects().then((n) => toast(`Downloaded ${n} project${n === 1 ? '' : 's'} in one zip file.`)) },
-                  { label: 'Restore projects from a backup…', run: () => pickFile('.zip', (f) => void openAndReport(f)) },
+                  { label: t('Back up all projects (.zip)'), run: () => void backUpAllProjects().then((n) => toast(tn(n, 'Downloaded {n} project in one zip file.', 'Downloaded {n} projects in one zip file.'))) },
+                  { label: t('Restore projects from a backup…'), run: () => pickFile('.zip', (f) => void openAndReport(f)) },
                   SEP,
                   {
-                    label: 'Export data tables as an Excel workbook',
-                    disabled: !s.project.tables.length && 'This project has no data tables yet',
+                    label: t('Export data tables as an Excel workbook'),
+                    disabled: !s.project.tables.length && t('This project has no data tables yet'),
                     run: () =>
                       download(`${safeName(s.project.info.title)} data.xlsx`, new Blob([tablesToXlsx(s.project.tables) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })),
                   },
-                  { label: 'Close project', run: () => void closeProject() },
+                  { label: t('Close project'), run: () => void closeProject() },
                 ]),
-                'File',
+                t('File'),
                 e.currentTarget,
               );
             }}
           >
-            <IconNew /> File
+            <IconNew /> {t('File')}
           </button>
-          <button className="tb" onClick={() => void openWithPicker(() => fileRef.current?.click())} title={`Open an ${APP_NAME} project, CSV or Excel file as its own project (Ctrl+O)`}>
-            <IconOpen /> Open
+          <button className="tb" onClick={() => void openWithPicker(() => fileRef.current?.click())} title={t('Open an {app} project, CSV or Excel file as its own project (Ctrl+O)', { app: APP_NAME })}>
+            <IconOpen /> {t('Open')}
           </button>
           <button
             className="tb"
@@ -195,12 +197,12 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
             title={
               canSaveInPlace
                 ? s.file?.handle
-                  ? `Save to ${s.file.name} (Ctrl+S). Save as a new file: Ctrl+Shift+S`
-                  : 'Save the project to a file on your computer (Ctrl+S)'
-                : 'Download a copy of the project to your computer (Ctrl+S)'
+                  ? t('Save to {file} (Ctrl+S). Save as a new file: Ctrl+Shift+S', { file: s.file.name })
+                  : t('Save the project to a file on your computer (Ctrl+S)')
+                : t('Download a copy of the project to your computer (Ctrl+S)')
             }
           >
-            <IconSave /> {canSaveInPlace ? 'Save' : 'Download'}
+            <IconSave /> {canSaveInPlace ? t('Save') : t('Download')}
           </button>
           <input
             ref={fileRef}
@@ -214,122 +216,122 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
             }}
           />
         </div>
-        <span className="tb-label">File</span>
+        <span className="tb-label">{t('File')}</span>
       </div>
 
-      <div className="tb-group" aria-label="Edit">
+      <div className="tb-group" aria-label={t('Edit')}>
         <div className="tb-buttons">
-          <button className="tb icon-only" onClick={s.undo} disabled={!s.past.length} title="Undo (Ctrl+Z)" aria-label="Undo">
+          <button className="tb icon-only" onClick={s.undo} disabled={!s.past.length} title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')}>
             <IconUndo />
           </button>
-          <button className="tb icon-only" onClick={s.redo} disabled={!s.future.length} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+          <button className="tb icon-only" onClick={s.redo} disabled={!s.future.length} title={t('Redo (Ctrl+Shift+Z)')} aria-label={t('Redo')}>
             <IconRedo />
           </button>
           <button
             className="tb icon-only"
             disabled={!canDelete}
-            title="Delete this sheet"
-            aria-label="Delete this sheet"
+            title={t('Delete this sheet')}
+            aria-label={t('Delete this sheet')}
             onClick={() => deleteSheet(cur)}
           >
             <IconTrash />
           </button>
         </div>
-        <span className="tb-label">Edit</span>
+        <span className="tb-label">{t('Edit')}</span>
       </div>
 
-      <div className="tb-group" aria-label="Sheet">
+      <div className="tb-group" aria-label={t('Sheet')}>
         <div className="tb-buttons">
           <button className="tb" onClick={onNewTable}>
-            <IconTable /> New table
+            <IconTable /> {t('New table')}
           </button>
           <button className="tb" disabled={!s.project.tables.length} onClick={onNewGraph}>
-            <IconGraph /> New graph
+            <IconGraph /> {t('New graph')}
           </button>
         </div>
-        <span className="tb-label">Sheet</span>
+        <span className="tb-label">{t('Sheet')}</span>
       </div>
 
-      <div className="tb-group" aria-label="Analysis">
+      <div className="tb-group" aria-label={t('Analysis')}>
         <div className="tb-buttons">
-          <button className="tb analyze" disabled={!tableId} onClick={onAnalyze} title="Analyze the data in this table">
-            <IconAnalyze /> Analyze
+          <button className="tb analyze" disabled={!tableId} onClick={onAnalyze} title={t('Analyze the data in this table')}>
+            <IconAnalyze /> {t('Analyze')}
           </button>
         </div>
-        <span className="tb-label">Analysis</span>
+        <span className="tb-label">{t('Analysis')}</span>
       </div>
 
-      <div className="tb-group" aria-label="Export" ref={exportRef} hidden={folded >= 2}>
+      <div className="tb-group" aria-label={t('Export')} ref={exportRef} hidden={folded >= 2}>
         <div className="tb-buttons">
           <button
             className="tb"
             disabled={!canExport && !s.project.graphs.length}
             aria-haspopup="menu"
-            title="Save this graph or layout, or every graph at once, as PDF, SVG, PNG or TIFF"
-            onClick={(e) => openMenu(e.currentTarget, pictureItems(), 'Export picture')}
+            title={t('Save this graph or layout, or every graph at once, as PDF, SVG, PNG or TIFF')}
+            onClick={(e) => openMenu(e.currentTarget, pictureItems(), t('Export picture'))}
           >
-            <IconExport /> Picture
+            <IconExport /> {t('Picture')}
           </button>
-          <button className="tb" disabled={!s.project.tables.length} onClick={savePzfx} title="Save the data tables as a .pzfx file">
+          <button className="tb" disabled={!s.project.tables.length} onClick={savePzfx} title={t('Save the data tables as a .pzfx file')}>
             <IconExport /> .pzfx
           </button>
           <button
             className="tb"
             disabled={!s.project.tables.length}
             aria-haspopup="menu"
-            title="Every table, graph and result in one document"
-            onClick={(e) => openMenu(e.currentTarget, reportItems(), 'Project report')}
+            title={t('Every table, graph and result in one document')}
+            onClick={(e) => openMenu(e.currentTarget, reportItems(), t('Project report'))}
           >
-            <IconExport /> Report
+            <IconExport /> {t('Report')}
           </button>
         </div>
-        <span className="tb-label">Export</span>
+        <span className="tb-label">{t('Export')}</span>
       </div>
 
       {hasApp && (
-        <div className="tb-group tb-app" aria-label="App" ref={appRef} hidden={folded >= 1}>
+        <div className="tb-group tb-app" aria-label={t('App')} ref={appRef} hidden={folded >= 1}>
           <div className="tb-buttons">
             {updateReady && (
-              <button className="tb update" onClick={() => void updateNow()} title="A new version is ready. Your project and undo history are kept.">
-                <IconRefresh /> Update
+              <button className="tb update" onClick={() => void updateNow()} title={t('A new version is ready. Your project and undo history are kept.')}>
+                <IconRefresh /> {t('Update')}
               </button>
             )}
             {!installed && (
-              <button className="tb" onClick={() => void installApp()} title={`Install ${APP_NAME} as an app on this computer`}>
-                <IconInstall /> Install app
+              <button className="tb" onClick={() => void installApp()} title={t('Install {app} as an app on this computer', { app: APP_NAME })}>
+                <IconInstall /> {t('Install app')}
               </button>
             )}
           </div>
-          <span className="tb-label">App</span>
+          <span className="tb-label">{t('App')}</span>
         </div>
       )}
 
       {folded > 0 && (
-        <div className="tb-group" aria-label="More">
+        <div className="tb-group" aria-label={t('More')}>
           <div className="tb-buttons">
             <button
               className={`tb${updateReady ? ' update' : ''}`}
               aria-haspopup="menu"
-              title="Export and app commands that don't fit in this window"
+              title={t("Export and app commands that don't fit in this window")}
               onClick={(e) =>
                 openMenu(
                   e.currentTarget,
                   [
-                    folded >= 2 && { kind: 'sub', label: 'Picture', items: pictureItems() },
-                    folded >= 2 && { label: 'Save tables as .pzfx', disabled: !s.project.tables.length && 'This project has no tables yet', run: savePzfx },
-                    folded >= 2 && { kind: 'sub', label: 'Report', items: reportItems() },
+                    folded >= 2 && { kind: 'sub', label: t('Picture'), items: pictureItems() },
+                    folded >= 2 && { label: t('Save tables as .pzfx'), disabled: !s.project.tables.length && t('This project has no tables yet'), run: savePzfx },
+                    folded >= 2 && { kind: 'sub', label: t('Report'), items: reportItems() },
                     SEP,
-                    updateReady && { label: 'Update to the new version', primary: true, run: () => void updateNow() },
-                    !installed && { label: 'Install app', run: () => void installApp() },
+                    updateReady && { label: t('Update to the new version'), primary: true, run: () => void updateNow() },
+                    !installed && { label: t('Install app'), run: () => void installApp() },
                   ],
-                  'More',
+                  t('More'),
                 )
               }
             >
-              <IconMore /> More
+              <IconMore /> {t('More')}
             </button>
           </div>
-          <span className="tb-label">{updateReady ? 'Update ready' : folded >= 2 ? 'Export, app' : 'App'}</span>
+          <span className="tb-label">{updateReady ? t('Update ready') : folded >= 2 ? t('Export, app') : t('App')}</span>
         </div>
       )}
     </header>

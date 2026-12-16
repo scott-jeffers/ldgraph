@@ -1,8 +1,9 @@
+import { msg } from './i18n';
 export const THEMES = [
-  { key: 'stain', name: 'Stain', note: 'Dark ink navigator, pink Analyze' },
-  { key: 'notebook', name: 'Notebook', note: 'Graph paper, red margin rule' },
-  { key: 'fluorescence', name: 'Fluorescence (dark)', note: 'Dark mode' },
-  { key: 'classic', name: 'Bench classic', note: 'Light and familiar' },
+  { key: 'stain', name: msg('Stain'), note: 'Dark ink navigator, pink Analyze' },
+  { key: 'notebook', name: msg('Notebook'), note: 'Graph paper, red margin rule' },
+  { key: 'fluorescence', name: msg('Fluorescence (dark)'), note: 'Dark mode' },
+  { key: 'classic', name: msg('Bench classic'), note: 'Light and familiar' },
 ] as const;
 export type ThemeKey = (typeof THEMES)[number]['key'];
 
