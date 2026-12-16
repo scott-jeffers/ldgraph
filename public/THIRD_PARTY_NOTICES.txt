@@ -1167,7 +1167,7 @@ Exemptions
 Please either apply this, the MIT license, or the license in './FEEL-FREE.md'
 
 ========================================================================
-scheduler 0.30.0  (MIT)
+scheduler 0.31.0  (MIT)
 ========================================================================
 MIT License
 

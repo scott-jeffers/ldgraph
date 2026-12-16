@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.32.0',
+    date: '2026-12-16',
+    notes: [
+      'Cox proportional hazards regression (Multiple variables tables): hazard ratios with CIs for several predictors at once, and the likelihood ratio test.',
+      'Three-way ANOVA (Grouped tables): rows, columns and blocks of columns as the three factors, with Type III sums of squares for unequal cell sizes.',
+    ],
+  },
+  {
     version: '0.31.0',
     date: '2026-12-16',
     notes: [

@@ -77,7 +77,9 @@ export type AnalysisType =
   | 'multireg'
   | 'logistic'
   | 'pca'
-  | 'deming';
+  | 'deming'
+  | 'cox'
+  | 'anova3';
 
 export interface AnalysisOptions {
   tKind?: 'unpaired' | 'welch' | 'paired';
@@ -89,6 +91,11 @@ export interface AnalysisOptions {
   yVar?: string;
   /** Deming regression: ratio of the Y to the X error variance. */
   demingRatio?: number;
+  /** Cox regression: data set ids of the time and the event (1/0) variables. */
+  timeVar?: string;
+  /** Three-way ANOVA: levels of the third factor (blocks of data sets). */
+  levels3?: number;
+  eventVar?: string;
   /** Rank tests: matched rows (Wilcoxon, Friedman) instead of independent groups (Mann-Whitney, Kruskal-Wallis). */
   paired?: boolean;
   /** Normality tests on log-transformed values (lognormality). */

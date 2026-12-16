@@ -212,6 +212,15 @@ export const ANALYSES: AnalysisDef[] = [
     minSets: 2,
   },
   {
+    type: 'anova3',
+    name: 'Three-way ANOVA',
+    group: 'Grouped analyses',
+    blurb: 'Three factors: rows, columns, and two or more blocks of columns (for example the first half and second half). Type III sums of squares.',
+    tables: ['grouped'],
+    minSets: 4,
+    rawOnly: true,
+  },
+  {
     type: 'multit',
     name: 'Multiple t or Mann-Whitney tests',
     group: 'Grouped analyses',
@@ -260,6 +269,15 @@ export const ANALYSES: AnalysisDef[] = [
     blurb: 'Predict one variable from several others: coefficients with CIs and P values, R squared, VIF for collinearity.',
     tables: ['multi'],
     minSets: 2,
+    rawOnly: true,
+  },
+  {
+    type: 'cox',
+    name: 'Cox proportional hazards regression',
+    group: 'Multiple variable analyses',
+    blurb: 'Survival with several predictors: one column of times, one of events (1) or censored (0), then the predictors. Hazard ratios with CIs.',
+    tables: ['multi'],
+    minSets: 3,
     rawOnly: true,
   },
   {
