@@ -53,4 +53,18 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        // React and the d3 helpers change far less often than LDGraph itself, so they get
+        // their own files: after an update the browser only fetches the app's own code again.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: (id: string) => /node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id) && !/server/.test(id), priority: 20 },
+            { name: 'd3', test: /node_modules[\\/]d3-[a-z]+[\\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
+  },
 })

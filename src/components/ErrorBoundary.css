@@ -1,0 +1,58 @@
+.crash {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: var(--desk);
+  color: var(--text);
+  font-family: var(--font);
+  padding: 24px;
+}
+.crash-panel {
+  max-width: 520px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  box-shadow: 0 18px 50px var(--shadow);
+  padding: 28px 30px;
+}
+.crash h1 {
+  margin: 0 0 10px;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.crash p {
+  margin: 0 0 18px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.crash-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.crash-actions button {
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+  color: var(--text);
+  border-radius: var(--radius-m);
+  padding: 9px 16px;
+  cursor: pointer;
+}
+.crash-actions button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.crash-actions .crash-primary {
+  background: var(--select);
+  border-color: var(--select);
+  color: var(--on-select);
+}
+.crash-note {
+  font-size: 13px;
+}
+.crash-note a {
+  color: var(--select);
+}

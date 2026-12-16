@@ -31,6 +31,7 @@ import { installContextMenus } from './menu/menu';
 import { installZoom } from './ui/zoom';
 
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 applyTheme(initialTheme());
 installContextMenus();
@@ -40,7 +41,9 @@ void loadLibrary().then(async () => {
   await startApp();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </StrictMode>,
   );
 });

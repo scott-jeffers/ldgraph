@@ -669,7 +669,7 @@ export function DataGrid({ table }: { table: DataTable }) {
         className={`grid ${table.kind}`}
         ref={gridRef}
         tabIndex={0}
-        role="grid"
+        role="region"
         aria-label={`${table.name} data`}
         onKeyDown={onGridKey}
         onPaste={onPaste}
@@ -679,7 +679,7 @@ export function DataGrid({ table }: { table: DataTable }) {
         onMouseUp={() => (dragging.current = false)}
         onMouseLeave={() => (dragging.current = false)}
       >
-        <table>
+        <table role="grid" aria-label={`${table.name} data`}>
           <colgroup>
             <col className="col-rownum" />
             {cols.map((g, i) => (
