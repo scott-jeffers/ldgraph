@@ -5,7 +5,7 @@ import { flatValues } from '../model/factory';
 import { describe, type Descriptives } from '../stats/descriptive';
 import { pStars } from '../stats/format';
 import { qt } from '../stats/distributions';
-import type { AnalysisOutput } from '../analysis/run';
+import type { AnalysisOutput, Curve } from '../analysis/run';
 import { colorFor, shapePath, SHAPES } from './palette';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
@@ -396,19 +396,21 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   const xminor = logX ? minorLogTicks(x.domain()) : [];
   const xstep = xticks.length > 1 ? xticks[1] - xticks[0] : 1;
   const r = 3;
-  // Straight lines on a log axis are curves: sample the fit across the axis.
-  const fitPath = (f: { slope: number; intercept: number }) => {
+  // Fitted curves are sampled across the axis (a straight line is a curve on a log axis, and vice versa).
+  const curvePath = (c: Curve) => {
     const [d0, d1] = x.domain();
-    const n = logX ? 60 : 1;
+    const n = 160;
     const pts: string[] = [];
     for (let k = 0; k <= n; k++) {
       const xv = logX ? 10 ** (Math.log10(d0) + ((Math.log10(d1) - Math.log10(d0)) * k) / n) : d0 + ((d1 - d0) * k) / n;
-      pts.push(`${x(xv).toFixed(2)},${y(f.intercept + f.slope * xv).toFixed(2)}`);
+      if (c.logX && xv <= 0) continue;
+      const yv = c.f(c.logX ? Math.log10(xv) : xv);
+      if (!Number.isFinite(yv)) continue;
+      pts.push(`${x(xv).toFixed(2)},${y(yv).toFixed(2)}`);
     }
     return pts.join(' ');
   };
-
-  const fits = fitOut?.fits ?? [];
+  const curves = fitOut?.curves ?? [];
 
   return (
     <g>
@@ -443,11 +445,11 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       {series.map((s) => {
         const color = colorFor(o.palette, s.i);
         const shape = SHAPES[s.i % SHAPES.length];
-        const fit = fits.find((f) => f.datasetIndex === s.i)?.fit;
+        const fit = curves.find((f) => f.datasetIndex === s.i);
         const showReps = o.showPoints && o.errorBar === 'none';
         return (
           <g key={s.i}>
-            {fit && <polyline clipPath={`url(#clip-${graph.id})`} points={fitPath(fit)} fill="none" stroke={color} strokeWidth={1.5} />}
+            {fit && <polyline clipPath={`url(#clip-${graph.id})`} points={curvePath(fit)} fill="none" stroke={color} strokeWidth={1.5} />}
             {o.style === 'points-line' && !fit && (
               <polyline points={s.pts.map((p) => `${x(p.x)},${y(p.mean)}`).join(' ')} fill="none" stroke={color} strokeWidth={1.5} />
             )}

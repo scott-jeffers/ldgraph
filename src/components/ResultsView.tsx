@@ -36,7 +36,7 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
                 {t.columns && t.columns.some((c) => c) && (
                   <thead>
                     <tr>
-                      <th>{analysisDef(analysis.type).name.replace(/ \(.*\)$/, '')}</th>
+                      <th>{analysisDef(analysis.type, table?.kind).name.replace(/ \(.*\)$/, '')}</th>
                       {t.columns.map((c, i) => (
                         <th key={i}>{c}</th>
                       ))}

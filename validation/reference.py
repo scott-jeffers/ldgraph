@@ -94,6 +94,104 @@ out["tests"]["describe"] = {"values": desc, "mean": float(np.mean(desc)), "sd": 
                              "sem": float(stats.sem(desc)), "median": float(np.median(desc)),
                              "q1": float(np.percentile(desc, 25, method="weibull")),
                              "q3": float(np.percentile(desc, 75, method="weibull"))}
+
+# ---------- Rank tests, normality, correlation, AUC, nonlinear regression (v0.4) ----------
+import pandas as pd
+import scikit_posthocs as sp
+from scipy.optimize import curve_fit
+from statsmodels.stats.diagnostic import normal_ad, lilliefors
+
+NOTIES_A = [1.1, 2.3, 3.5, 4.2, 5.9]
+NOTIES_B = [2.8, 6.1, 7.4, 8.0, 9.3, 10.2]
+PAIR_A = [10.2, 11.5, 9.8, 12.1, 10.9, 11.7, 9.4, 12.8]
+PAIR_B = [11.0, 12.9, 9.5, 14.3, 12.6, 11.1, 10.9, 15.2]
+more = {}
+
+def mw(a, b, exact):
+    r = stats.mannwhitneyu(a, b, alternative="two-sided", method="exact" if exact else "asymptotic", use_continuity=False)
+    u = min(r.statistic, len(a) * len(b) - r.statistic)
+    hl = float(np.median([y - x for x in a for y in b]))
+    return {"a": a, "b": b, "U": float(u), "p": float(r.pvalue), "hl": hl}
+
+more["mw_exact"] = mw(NOTIES_A, NOTIES_B, True)
+more["mw_ties"] = mw(PLANT["ctrl"], PLANT["trt1"], False)
+
+def wil(a, b, exact):
+    d = np.array(b) - np.array(a)
+    r = stats.wilcoxon(d, zero_method="wilcox", correction=False, method="exact" if exact else "approx")
+    nz = d[d != 0]
+    rk = stats.rankdata(np.abs(nz))
+    return {"a": a, "b": b, "p": float(r.pvalue), "sumPos": float(rk[nz > 0].sum()), "sumNeg": float(-rk[nz < 0].sum())}
+
+more["wilcoxon_exact"] = wil(PAIR_A, PAIR_B, True)
+more["wilcoxon_ties"] = wil(SLEEP["g1"], SLEEP["g2"], False)
+
+def kw(groups):
+    r = stats.kruskal(*groups)
+    df = pd.DataFrame({"v": np.concatenate(groups), "g": np.concatenate([[i] * len(g) for i, g in enumerate(groups)])})
+    d = sp.posthoc_dunn(df, val_col="v", group_col="g", p_adjust="bonferroni")
+    pairs = [{"a": i, "b": j, "p": float(d.iloc[i, j])} for i in range(len(groups)) for j in range(i + 1, len(groups))]
+    return {"H": float(r.statistic), "p": float(r.pvalue), "dunn": pairs}
+
+more["kw_plant"] = kw([PLANT["ctrl"], PLANT["trt1"], PLANT["trt2"]])
+more["kw_unequal"] = kw(UNEQUAL)
+FR = [[7.0, 9.9, 8.5, 5.1, 10.3], [5.3, 5.7, 4.7, 3.5, 7.7], [4.9, 7.6, 5.5, 2.8, 8.4], [8.8, 8.9, 8.1, 3.3, 9.1]]
+fr = stats.friedmanchisquare(*FR)
+more["friedman"] = {"cols": FR, "Q": float(fr.statistic), "p": float(fr.pvalue)}
+
+def norm_all(x):
+    sw = stats.shapiro(x)
+    k2 = stats.normaltest(x)
+    ad, adp = normal_ad(np.array(x))
+    ks, ksp = lilliefors(np.array(x), dist="norm", pvalmethod="approx")
+    return {"x": x, "sw": [float(sw.statistic), float(sw.pvalue)], "k2": [float(k2.statistic), float(k2.pvalue)],
+            "ad": [float(ad), float(adp)], "ks": [float(ks), float(ksp)],
+            "skew": float(stats.skew(x, bias=False)), "kurt": float(stats.kurtosis(x, bias=False))}
+
+rng = np.random.default_rng(7)
+more["normal_plant"] = norm_all(PLANT["ctrl"] + PLANT["trt2"])
+more["normal_skewed"] = norm_all([round(float(v), 3) for v in rng.lognormal(0, 0.9, 40)])
+more["normal_small"] = norm_all([2.1, 3.4, 1.9, 5.6, 2.2])
+more["normal_n3"] = {"x": [1.0, 2.0, 4.0], "sw": [float(stats.shapiro([1.0, 2.0, 4.0]).statistic), float(stats.shapiro([1.0, 2.0, 4.0]).pvalue)]}
+
+pr = stats.pearsonr(xs, ys)
+ci = pr.confidence_interval(0.95)
+sr = stats.spearmanr(xs[:8] + [3.5, 2.0], ys[:8] + [9.0, 4.0])
+more["corr"] = {"x": xs, "y": ys, "r": float(pr.statistic), "p": float(pr.pvalue), "ci": [float(ci.low), float(ci.high)],
+                "sx": xs[:8] + [3.5, 2.0], "sy": ys[:8] + [9.0, 4.0], "rs": float(sr.statistic), "ps": float(sr.pvalue)}
+
+AX = [0, 1, 2, 4, 6, 8, 12]
+AY = [[0.1, 0.3, 0.2], [2.1, 2.6, 1.8], [4.9, 5.4, 4.4], [3.2, 3.9, 3.0], [1.6, 2.0, 1.1], [0.6, 0.9, 0.4], [0.2, 0.1, 0.3]]
+m = np.array([np.mean(r) for r in AY]); sdv = np.array([np.std(r, ddof=1) for r in AY])
+w = np.zeros(len(AX))
+for i in range(len(AX) - 1):
+    dx = AX[i + 1] - AX[i]; w[i] += dx / 2; w[i + 1] += dx / 2
+se = float(np.sqrt(np.sum(w ** 2 * sdv ** 2 / 3)))
+dfa = len(AX) * 2
+tc = stats.t.ppf(0.975, dfa)
+area = float(np.trapezoid(m, AX))
+more["auc"] = {"x": AX, "y": AY, "area": area, "se": se, "ci": [area - tc * se, area + tc * se]}
+
+DX = np.log10([1e-10, 1e-9, 3e-9, 1e-8, 3e-8, 1e-7, 3e-7, 1e-6, 3e-6, 1e-5])
+DY = [[2.1, 3.5, 5.8, 15.2, 35.7, 62.4, 81.3, 92.6, 96.1, 98.3], [1.8, 2.9, 6.2, 17.1, 33.4, 65.1, 79.8, 91.2, 97.5, 99.1],
+      [2.5, 3.1, 4.9, 14.8, 37.2, 60.8, 83.1, 93.4, 95.8, 97.9]]
+fx = np.concatenate([DX] * 3); fy = np.concatenate(DY)
+def f4(x, b, t, l, h): return b + (t - b) / (1 + 10 ** ((l - x) * h))
+p4, c4 = curve_fit(f4, fx, fy, p0=[0, 100, -7, 1], ftol=1e-15, xtol=1e-15, gtol=1e-15)
+res = fy - f4(fx, *p4); ss4 = float(np.sum(res ** 2))
+more["fit4"] = {"x": fx.tolist(), "y": fy.tolist(), "p": p4.tolist(), "se": np.sqrt(np.diag(c4)).tolist(), "ss": ss4,
+                "r2": 1 - ss4 / float(np.sum((fy - fy.mean()) ** 2))}
+EX = np.array([0, 1, 2, 3, 4, 6, 8, 10, 15, 20], float)
+EY = np.array([98.1, 74.2, 58.0, 44.5, 37.9, 26.1, 21.0, 18.2, 15.1, 14.7])
+def fd(x, y0, pl, k): return (y0 - pl) * np.exp(-k * x) + pl
+pd_, cd_ = curve_fit(fd, EX, EY, p0=[100, 10, 0.2], ftol=1e-15, xtol=1e-15, gtol=1e-15)
+more["decay"] = {"x": EX.tolist(), "y": EY.tolist(), "p": pd_.tolist(), "se": np.sqrt(np.diag(cd_)).tolist()}
+MX = np.array([0.5, 1, 2, 4, 8, 16, 32], float)
+MY = np.array([0.9, 1.5, 2.6, 3.6, 4.4, 5.1, 5.3])
+pm, cm = curve_fit(lambda x, v, k: v * x / (k + x), MX, MY, p0=[5, 3], ftol=1e-15, xtol=1e-15, gtol=1e-15)
+more["mm"] = {"x": MX.tolist(), "y": MY.tolist(), "p": pm.tolist(), "se": np.sqrt(np.diag(cm)).tolist()}
+out["more"] = more
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):
@@ -102,7 +200,9 @@ def fix(o):
     if isinstance(o, (list, tuple)):
         return [fix(v) for v in o]
     if isinstance(o, (np.floating, np.integer)):
-        return float(o)
+        o = float(o)
+    if isinstance(o, float) and o != o:
+        return None
     return o
 
 print(json.dumps(fix(out), indent=1))

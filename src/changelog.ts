@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-16',
+    notes: [
+      'Nonlinear regression: dose-response (EC50 and IC50), exponential decay and growth, Michaelis-Menten, Gaussian and more, drawn on the graph.',
+      'Interpolate unknowns from a standard curve.',
+      'Rank tests: Mann-Whitney, Wilcoxon, Kruskal-Wallis and Friedman, with Dunn multiple comparisons.',
+      'Normality and lognormality tests, correlation (Pearson and Spearman), and area under the curve.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-16',
     notes: [

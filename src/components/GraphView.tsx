@@ -3,6 +3,7 @@ import { useStore } from '../model/store';
 import type { ColumnGraphStyle, DataTable, ErrorBarKind, Graph, PaletteName, XYGraphStyle } from '../model/types';
 import { GraphSVG } from '../graph/GraphSVG';
 import { runAnalysis } from '../analysis/run';
+import { draws } from '../analysis/registry';
 import { PALETTES } from '../graph/palette';
 
 function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { v: T; label: string; pict?: ReactNode }[]; onChange: (v: T) => void; label: string }) {
@@ -181,7 +182,7 @@ export const GraphView = forwardRef<SVGSVGElement, { graph: Graph; table: DataTa
               <select value={o.comparisonsFrom ?? ''} onChange={(e) => set({ comparisonsFrom: e.target.value || null })}>
                 <option value="">None</option>
                 {related
-                  .filter((a) => a.type === 'ttest' || a.type === 'anova1')
+                  .filter((a) => draws(a.type) === 'comparisons')
                   .map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
@@ -193,17 +194,17 @@ export const GraphView = forwardRef<SVGSVGElement, { graph: Graph; table: DataTa
               <input type="checkbox" checked={o.showNs} onChange={(e) => set({ showNs: e.target.checked })} />
               Also mark non-significant pairs (ns)
             </label>
-            {!related.some((a) => a.type === 'ttest' || a.type === 'anova1') && <p className="hint">Run a t test or ANOVA on this table to add significance brackets.</p>}
+            {!related.some((a) => draws(a.type) === 'comparisons') && <p className="hint">Run a t test or ANOVA on this table to add significance brackets.</p>}
           </fieldset>
         ) : (
           <fieldset>
-            <legend>Fit line</legend>
+            <legend>Fitted curve</legend>
             <label className="field">
-              <span>Draw the line from</span>
+              <span>Draw the curve from</span>
               <select value={o.fitFrom ?? ''} onChange={(e) => set({ fitFrom: e.target.value || null })}>
                 <option value="">None</option>
                 {related
-                  .filter((a) => a.type === 'linreg')
+                  .filter((a) => draws(a.type) === 'curve')
                   .map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}

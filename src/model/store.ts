@@ -1,3 +1,4 @@
+import { draws } from '../analysis/registry';
 import { create } from 'zustand';
 import type { Analysis, Cell, DataTable, GraphOptions, Project, ProjectInfo, SheetRef, TableKind } from './types';
 import { emptyDataSet, emptyProject, newGraph, newTable } from './factory';
@@ -273,9 +274,8 @@ export const useStore = create<State>((set, get) => ({
       // Link the new analysis to the table's first graph, the way users expect results to show up on it.
       const graphs = p.graphs.map((g) => {
         if (g.tableId !== a.tableId) return g;
-        if ((a.type === 'ttest' || a.type === 'anova1') && !g.options.comparisonsFrom)
-          return { ...g, options: { ...g.options, comparisonsFrom: id } };
-        if (a.type === 'linreg' && !g.options.fitFrom) return { ...g, options: { ...g.options, fitFrom: id } };
+        if (draws(a.type) === 'comparisons' && !g.options.comparisonsFrom) return { ...g, options: { ...g.options, comparisonsFrom: id } };
+        if (draws(a.type) === 'curve' && !g.options.fitFrom) return { ...g, options: { ...g.options, fitFrom: id } };
         return g;
       });
       return { ...p, analyses: [...p.analyses, { ...a, id }], graphs };

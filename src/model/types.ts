@@ -32,10 +32,31 @@ export interface TableCredit {
   sourceUrl: string;
 }
 
-export type AnalysisType = 'descriptive' | 'ttest' | 'anova1' | 'linreg';
+export type AnalysisType =
+  | 'descriptive'
+  | 'ttest'
+  | 'anova1'
+  | 'linreg'
+  | 'normality'
+  | 'nonparam'
+  | 'correlation'
+  | 'auc'
+  | 'nonlin'
+  | 'interpolate';
 
 export interface AnalysisOptions {
   tKind?: 'unpaired' | 'welch' | 'paired';
+  /** Rank tests: matched rows (Wilcoxon, Friedman) instead of independent groups (Mann-Whitney, Kruskal-Wallis). */
+  paired?: boolean;
+  /** Normality tests on log-transformed values (lognormality). */
+  logValues?: boolean;
+  corrKind?: 'pearson' | 'spearman';
+  /** Area under curve baseline. */
+  baseline?: number;
+  /** Nonlinear regression and interpolation model. */
+  model?: import('../stats/nonlinear').ModelId;
+  /** Take log10 of X before fitting (X entered as concentrations). */
+  logX?: boolean;
 }
 
 export interface Analysis {

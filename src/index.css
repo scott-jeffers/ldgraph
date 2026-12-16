@@ -1317,3 +1317,12 @@ input.sheet-name:focus {
     border-bottom: 1px solid var(--rule);
   }
 }
+
+.equation {
+  margin: 2px 0 10px;
+  padding: 6px 10px;
+  background: var(--surface-2);
+  border-left: 2px solid var(--select);
+  font-size: 12.5px;
+  color: var(--text);
+}

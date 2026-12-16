@@ -1,50 +1,13 @@
 import type { Analysis, DataTable } from '../model/types';
-import { flatValues, letter } from '../model/factory';
+import { flatValues } from '../model/factory';
+import { auc, correlation, interpolate, nonlin, nonparam, normality } from './more';
+import { label, sig, type AnalysisOutput, type KVRow } from './output';
+export type { AnalysisOutput, KVRow, ResultTab, Comparison, Curve } from './output';
 import { describe } from '../stats/descriptive';
 import { tTest } from '../stats/ttest';
 import { oneWayAnova } from '../stats/anova';
 import { linearRegression, type LinearRegressionResult } from '../stats/regression';
 import { fmt, fmtDf, formatP, pStars } from '../stats/format';
-
-export interface KVRow {
-  label: string;
-  value?: string;
-  /** Section heading row. */
-  section?: boolean;
-  /** Values for multi-column result tables. */
-  values?: string[];
-}
-
-export interface ResultTab {
-  name: string;
-  /** Column headings when the tab is a multi-column table (first column is the row label). */
-  columns?: string[];
-  rows: KVRow[];
-}
-
-export interface Comparison {
-  /** Data set indexes in the table. */
-  a: number;
-  b: number;
-  p: number;
-}
-
-export interface AnalysisOutput {
-  tabs: ResultTab[];
-  error?: string;
-  comparisons?: Comparison[];
-  fits?: { datasetIndex: number; fit: LinearRegressionResult }[];
-  /** Plain-language one-line summary of the main result. */
-  summary?: string;
-}
-
-function sig(p: number) {
-  return p < 0.05 ? 'Yes' : 'No';
-}
-
-function label(t: DataTable, i: number) {
-  return t.datasets[i]?.title || `Data set ${letter(i)}`;
-}
 
 export function runAnalysis(a: Analysis, t: DataTable | undefined): AnalysisOutput {
   if (!t) return { tabs: [], error: 'The data table for this analysis was deleted.' };
@@ -59,6 +22,18 @@ export function runAnalysis(a: Analysis, t: DataTable | undefined): AnalysisOutp
         return anova(t, idx);
       case 'linreg':
         return linreg(t, idx);
+      case 'normality':
+        return normality(a, t, idx);
+      case 'nonparam':
+        return nonparam(a, t, idx);
+      case 'correlation':
+        return correlation(a, t, idx);
+      case 'auc':
+        return auc(a, t, idx);
+      case 'nonlin':
+        return nonlin(a, t, idx);
+      case 'interpolate':
+        return interpolate(a, t, idx);
     }
   } catch (e) {
     return { tabs: [], error: e instanceof Error ? e.message : String(e) };
@@ -268,5 +243,6 @@ function linreg(t: DataTable, idx: number[]): AnalysisOutput {
       },
     ],
     fits,
+    curves: fits.map((f) => ({ datasetIndex: f.datasetIndex, f: (x: number) => f.fit.intercept + f.fit.slope * x })),
   };
 }

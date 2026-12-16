@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Modal } from './Modal';
 import { useStore } from '../model/store';
 import { ANALYSES, PLANNED, analysisDef } from '../analysis/registry';
-import type { Analysis, AnalysisType, DataTable } from '../model/types';
+import { MODELS, model as getModel, type ModelId } from '../stats/nonlinear';
+import type { Analysis, AnalysisOptions, AnalysisType, DataTable } from '../model/types';
 import { letter } from '../model/factory';
 
 interface Props {
@@ -21,7 +22,16 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const { addAnalysis, updateAnalysis } = useStore();
   const available = ANALYSES.filter((a) => a.tables.includes(table.kind));
   const [type, setType] = useState<AnalysisType>(existing?.type ?? (table.kind === 'xy' ? 'linreg' : table.datasets.length === 2 ? 'ttest' : 'anova1'));
-  const def = analysisDef(type);
+  const def = analysisDef(type, table.kind);
+  const o0 = existing?.options ?? {};
+  const xsPos = table.x.filter((v): v is number => v !== null);
+  const spans = xsPos.length > 2 && xsPos.every((v) => v > 0) && Math.max(...xsPos) / Math.min(...xsPos) >= 1000;
+  const [paired, setPaired] = useState(!!o0.paired);
+  const [logValues, setLogValues] = useState(!!o0.logValues);
+  const [corrKind, setCorrKind] = useState<'pearson' | 'spearman'>(o0.corrKind ?? 'pearson');
+  const [baseline, setBaseline] = useState(String(o0.baseline ?? 0));
+  const [modelId, setModelId] = useState<ModelId>(o0.model ?? (spans ? 'agonist4' : 'decay1'));
+  const [logX, setLogX] = useState(o0.logX ?? spans);
   const [chosen, setChosen] = useState<string[]>(existing?.datasetIds ?? table.datasets.map((d) => d.id));
   const [tKind, setTKind] = useState<'unpaired' | 'welch' | 'paired'>(existing?.options.tKind ?? 'unpaired');
 
@@ -31,12 +41,44 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
 
   function run() {
     if (tooFew || tooMany) return;
-    const options = type === 'ttest' ? { tKind } : {};
+    const options: AnalysisOptions =
+      type === 'ttest'
+        ? { tKind }
+        : type === 'nonparam'
+          ? { paired }
+          : type === 'normality'
+            ? { logValues }
+            : type === 'correlation'
+              ? { corrKind }
+              : type === 'auc'
+                ? { baseline: Number(baseline) || 0 }
+                : type === 'nonlin' || type === 'interpolate'
+                  ? { model: modelId, logX: logX && !!getModel(modelId).logX }
+                  : {};
     if (existing) {
       updateAnalysis(existing.id, { type, datasetIds: picked, options });
     } else {
       const base = def.name.replace(/ \(.*\)$/, '');
-      const nm = type === 'ttest' ? T_KINDS.find((k) => k.v === tKind)!.name : base;
+      const nm =
+        type === 'ttest'
+          ? T_KINDS.find((k) => k.v === tKind)!.name
+          : type === 'nonparam'
+            ? picked.length === 2
+              ? paired
+                ? 'Wilcoxon test'
+                : 'Mann-Whitney test'
+              : paired
+                ? 'Friedman test'
+                : 'Kruskal-Wallis test'
+            : type === 'normality'
+              ? logValues
+                ? 'Lognormality tests'
+                : 'Normality tests'
+              : type === 'nonlin'
+                ? 'Nonlinear fit'
+                : type === 'interpolate'
+                  ? 'Interpolation'
+                  : base;
       addAnalysis({ type, tableId: table.id, datasetIds: picked, options, name: `${nm} of ${table.name}` });
     }
     onClose();
@@ -73,7 +115,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               <div key={g} className="an-group">
                 <h4>{g}</h4>
                 {ready.map((a) => (
-                  <button key={a.type} className={`an-item${type === a.type ? ' on' : ''}`} onClick={() => setType(a.type)} aria-pressed={type === a.type}>
+                  <button key={a.type + a.group} className={`an-item${type === a.type ? ' on' : ''}`} onClick={() => setType(a.type)} aria-pressed={type === a.type}>
                     {a.name}
                   </button>
                 ))}
@@ -120,6 +162,96 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   </span>
                 </label>
               ))}
+            </fieldset>
+          )}
+          {type === 'nonparam' && (
+            <fieldset>
+              <legend>Experimental design</legend>
+              <label className="radio">
+                <input type="radio" name="np" checked={!paired} onChange={() => setPaired(false)} />
+                <span>
+                  Independent groups
+                  <small>Mann-Whitney for two columns, Kruskal-Wallis with Dunn for more.</small>
+                </span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="np" checked={paired} onChange={() => setPaired(true)} />
+                <span>
+                  Matched rows: each row is one subject
+                  <small>Wilcoxon matched-pairs signed rank for two columns, Friedman with Dunn for more.</small>
+                </span>
+              </label>
+            </fieldset>
+          )}
+          {type === 'normality' && (
+            <fieldset>
+              <legend>Which distribution?</legend>
+              <label className="radio">
+                <input type="radio" name="nd" checked={!logValues} onChange={() => setLogValues(false)} />
+                <span>Normal (Gaussian)</span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="nd" checked={logValues} onChange={() => setLogValues(true)} />
+                <span>
+                  Lognormal
+                  <small>Tests the logarithms of the values. Every value must be above zero.</small>
+                </span>
+              </label>
+            </fieldset>
+          )}
+          {type === 'correlation' && (
+            <fieldset>
+              <legend>Correlation coefficient</legend>
+              <label className="radio">
+                <input type="radio" name="ck" checked={corrKind === 'pearson'} onChange={() => setCorrKind('pearson')} />
+                <span>
+                  Pearson
+                  <small>Assumes both variables are sampled from Gaussian distributions.</small>
+                </span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="ck" checked={corrKind === 'spearman'} onChange={() => setCorrKind('spearman')} />
+                <span>
+                  Spearman (nonparametric)
+                  <small>Correlates ranks, so it makes no assumption about the distributions.</small>
+                </span>
+              </label>
+            </fieldset>
+          )}
+          {type === 'auc' && (
+            <fieldset>
+              <legend>Baseline</legend>
+              <label className="field inline">
+                <span>Y = </span>
+                <input type="number" value={baseline} onChange={(e) => setBaseline(e.target.value)} />
+              </label>
+              <p className="hint">Peaks lower than 10% of the distance from the baseline to the highest point are ignored.</p>
+            </fieldset>
+          )}
+          {(type === 'nonlin' || type === 'interpolate') && (
+            <fieldset>
+              <legend>Equation</legend>
+              <label className="field">
+                <select value={modelId} onChange={(e) => setModelId(e.target.value as ModelId)}>
+                  {[...new Set(MODELS.map((m) => m.group))].map((g) => (
+                    <optgroup key={g} label={g}>
+                      {MODELS.filter((m) => m.group === g).map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+              <p className="equation">{getModel(modelId).equation}</p>
+              {getModel(modelId).logX && (
+                <label className="check">
+                  <input type="checkbox" checked={logX} onChange={(e) => setLogX(e.target.checked)} />
+                  My X values are concentrations: fit log10(X)
+                </label>
+              )}
+              {type === 'interpolate' && <p className="hint">Enter standards with their X values, then unknowns as Y values on rows with an empty X.</p>}
             </fieldset>
           )}
           {type === 'anova1' && (
