@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.36.0',
+    date: '2026-12-16',
+    notes: [
+      'Touch screens: a tap near a small part (a point, a thin line) picks it, resize handles are fingertip-sized, and dragging a title, legend or layout item no longer scrolls the page.',
+      'On a free-form layout a finger on the empty page scrolls it; drag-box choosing is for a mouse or pen.',
+      'Tab and Shift+Tab step through the items of a free-form layout, one stop per group.',
+      'Screen readers hear what is chosen on a free-form layout, with its place and size, once a drag settles.',
+    ],
+  },
+  {
     version: '0.35.0',
     date: '2026-12-16',
     notes: [

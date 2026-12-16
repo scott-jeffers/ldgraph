@@ -5,6 +5,7 @@
  */
 import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { uiScale } from "../ui/zoom";
+import { useCoarse } from "../ui/coarse";
 import { useStore } from "../model/store";
 import type { Layout, LayoutItem, Project } from "../model/types";
 import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
@@ -26,6 +27,7 @@ import {
   snapMove,
   snapSize,
   boundsOf,
+  describeChoice,
   expandGroups,
   groupItems,
   itemsInBox,
@@ -62,6 +64,8 @@ interface Edit {
   marquee: { x: number; y: number; w: number; h: number } | null;
   /** Size or position shown beside the item while dragging, in mm. */
   readout: { x: number; y: number; text: string } | null;
+  /** Touch screen: bigger handles. */
+  coarse?: boolean;
   /** A text item being typed in place: drawn by the text box over it, so hidden here. */
   editingId: string | null;
 }
@@ -185,11 +189,11 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
                 <rect
                   key="handle"
                   className="free-handle"
-                  x={mm(it.x + it.w) - 5}
-                  y={mm(it.y + it.h) - 5}
-                  width={10}
-                  height={10}
-                  rx={2}
+                  x={mm(it.x + it.w) - (edit.coarse ? 11 : 5)}
+                  y={mm(it.y + it.h) - (edit.coarse ? 11 : 5)}
+                  width={edit.coarse ? 22 : 10}
+                  height={edit.coarse ? 22 : 10}
+                  rx={edit.coarse ? 5 : 2}
                   fill="#fff"
                   stroke="#3b4ba8"
                   strokeWidth={1.5}
@@ -280,6 +284,9 @@ export function FreeLayoutEditor({
   const [guides, setGuides] = useState<Guide[]>([]);
   const [marquee, setMarquee] = useState<Edit["marquee"]>(null);
   const [readout, setReadout] = useState<Edit["readout"]>(null);
+  const coarse = useCoarse();
+  // Read out the choice when it settles, not on every frame of a drag.
+  const spoken = useRef("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -450,6 +457,16 @@ export function FreeLayoutEditor({
       setSelected(items.map((it) => it.id));
       return;
     }
+    if (e.key === "Tab" && items.length && !mod && !e.altKey) {
+      // Tab steps through the items in stacking order, as one stop per group.
+      const stops = items.filter((it, i) => !it.group || items.findIndex((o) => o.group === it.group) === i);
+      const at = stops.findIndex((it) => sel.includes(it.id));
+      const next = at < 0 ? (e.shiftKey ? stops.length - 1 : 0) : at + (e.shiftKey ? -1 : 1);
+      if (next < 0 || next >= stops.length) return;
+      e.preventDefault();
+      setSelected(expandGroups(items, [stops[next].id]));
+      return;
+    }
     if (!sel.length) return;
     if (mod && (e.key === "g" || e.key === "G")) {
       e.preventDefault();
@@ -551,6 +568,8 @@ export function FreeLayoutEditor({
   /** Drag on the empty page to choose every item the box touches. Shift adds to the choice. */
   function onPageDown(e: React.PointerEvent) {
     if (e.button !== 0 || !(e.target as Element).closest(".free-page") || (e.target as Element).closest(".free-item, .free-handle, .free-inline")) return;
+    // A finger on the empty page scrolls it; boxes are drawn with a mouse or pen.
+    if (e.pointerType === "touch") return;
     const start = toMm(e.clientX, e.clientY);
     if (!start) return;
     if (editingId) setEditingId(null);
@@ -575,7 +594,7 @@ export function FreeLayoutEditor({
     window.addEventListener("pointerup", up);
   }
 
-  const edit: Edit = { selected: sel, guides, onItemDown, onHandleDown, onItemMenu, onItemDouble, marquee, readout, editingId };
+  const edit: Edit = { selected: sel, guides, onItemDown, onHandleDown, onItemMenu, onItemDouble, marquee, readout, editingId, coarse };
   const editing = editingId ? items.find((it) => it.id === editingId && it.kind === "text") : undefined;
   const num = (label: string, v: number, onSet: (n: number) => void, key: string) => (
     <label className="field">
@@ -610,6 +629,9 @@ export function FreeLayoutEditor({
               }}
             >
               <FreeLayoutSVG ref={svgRef} layout={l} project={project} edit={edit} />
+              <div className="sr-only" aria-live="polite">
+                {readout ? spoken.current : (spoken.current = describeChoice(items, sel, (id) => project.graphs.find((g) => g.id === id)?.name))}
+              </div>
               {editing && (
                 <FreeInlineText
                   key={editing.id}

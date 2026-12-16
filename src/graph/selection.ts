@@ -52,6 +52,28 @@ export function hitTarget(target: EventTarget | null): GraphSel | null {
   return out;
 }
 
+/** Ring of probe points used to find a small part near a fingertip, nearest first. */
+export function probeRing(radius: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (const r of [radius / 2, radius]) for (let k = 0; k < 8; k++) out.push([Math.round(r * Math.cos((k * Math.PI) / 4)), Math.round(r * Math.sin((k * Math.PI) / 4))]);
+  return out;
+}
+
+/**
+ * A finger covers several millimetres, so a tap that lands on empty space picks the
+ * nearest part within `radius` pixels. Mouse clicks stay exact.
+ */
+export function hitNear(x: number, y: number, radius: number, root: Element): GraphSel | null {
+  if (typeof document === 'undefined' || !document.elementFromPoint) return null;
+  for (const [dx, dy] of probeRing(radius)) {
+    const el = document.elementFromPoint(x + dx, y + dy);
+    if (!el || !root.contains(el)) continue;
+    const hit = hitTarget(el);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 export function sameSel(a: GraphSel | null, b: GraphSel | null): boolean {
   if (!a || !b) return a === b;
   return a.el === b.el && a.i === b.i && a.a === b.a && a.b === b.b && a.v === b.v && a.x === b.x && a.id === b.id && !!a.label === !!b.label;
