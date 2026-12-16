@@ -1,4 +1,5 @@
 import { forwardRef, useMemo } from 'react';
+import { withoutExcluded } from '../model/edit';
 import { scaleBand, scaleLinear, scaleLog } from 'd3-scale';
 import { kaplanMeier } from '../stats/survival';
 import type { DataTable, Graph } from '../model/types';
@@ -79,7 +80,9 @@ function beeswarm(values: number[], y: (v: number) => number, r: number, maxHalf
   return placed;
 }
 
-export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ table, graph, comparisons, fit }, ref) {
+export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ table: entered, graph, comparisons, fit }, ref) {
+  // Excluded values are not drawn.
+  const table = useMemo(() => withoutExcluded(entered), [entered]);
   const o = graph.options;
   const W = o.widthMm * PX_PER_MM;
   const H = o.heightMm * PX_PER_MM;

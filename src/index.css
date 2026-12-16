@@ -1637,3 +1637,12 @@ input.sheet-name:focus {
   font-size: 12px;
   line-height: 1.35;
 }
+
+/* Excluded values: still in the table, left out of analyses and graphs. */
+.grid td.excluded {
+  color: var(--muted);
+  font-style: italic;
+  text-decoration: line-through;
+  text-decoration-color: var(--muted);
+  text-decoration-thickness: 1px;
+}
