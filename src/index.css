@@ -2693,3 +2693,46 @@ input.sheet-name:focus {
   margin-left: auto;
   flex: none;
 }
+.grid tr.spacer td {
+  height: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+/* Free-form layouts */
+.free-page {
+  outline: none;
+}
+.free-page:focus-visible {
+  box-shadow: var(--focus);
+}
+.free-item {
+  cursor: move;
+}
+.free-item:hover {
+  stroke: var(--select);
+  stroke-opacity: 0.45;
+}
+.free-handle {
+  cursor: nwse-resize;
+}
+.free-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.align-row {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.align-row .icon-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}

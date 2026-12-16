@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from '../model/store';
 import type { Cell, DataTable, YFormat } from '../model/types';
 import { letter, usedRows } from '../model/factory';
@@ -48,6 +48,11 @@ function display(v: Cell | undefined) {
   return String(v).replace('-', '−');
 }
 
+
+/** Tables longer than this draw only the rows in view. */
+const VIRTUAL_FROM = 400;
+/** Rows drawn above and below the view, so fast scrolling rarely shows blank space. */
+const OVERSCAN = 30;
 export function DataGrid({ table }: { table: DataTable }) {
   const { setCell, setCells, renameDataSet, setXTitle, addDataSet, setRowTitles, editTable } = useStore();
   const info = KINDS[table.kind];
@@ -79,10 +84,41 @@ export function DataGrid({ table }: { table: DataTable }) {
     }
   }, [editingOpen]);
 
+  // Long tables draw only the rows in view (plus a margin), with spacer rows standing in
+  // for the rest, so a 60,000-row table opens and edits as quickly as a short one.
+  const [view, setView] = useState({ top: 0, height: 900 });
+  const [rowH, setRowH] = useState(25);
+  const virtual = nRows > VIRTUAL_FROM;
+  useLayoutEffect(() => {
+    const g = gridRef.current;
+    if (!g) return;
+    const sync = () => setView({ top: g.scrollTop, height: g.clientHeight });
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(g);
+    return () => ro.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const tr = gridRef.current?.querySelector<HTMLElement>('tbody tr[data-row]');
+    if (tr && Math.abs(tr.offsetHeight - rowH) > 0.5) setRowH(tr.offsetHeight);
+  }, [table.id, table.kind, rowH]);
+  const first = virtual ? Math.max(0, Math.floor(view.top / rowH) - OVERSCAN) : 0;
+  const last = virtual ? Math.min(nRows, Math.ceil((view.top + view.height) / rowH) + OVERSCAN) : nRows;
+
   useEffect(() => {
-    const el = gridRef.current?.querySelector<HTMLElement>(`[data-r="${focus.r}"][data-c="${focus.c}"]`);
-    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [focus]);
+    const g = gridRef.current;
+    const el = g?.querySelector<HTMLElement>(`[data-r="${focus.r}"][data-c="${focus.c}"]`);
+    if (el) {
+      const head = g!.querySelector('thead')?.offsetHeight ?? 0;
+      const top = el.offsetTop - head;
+      if (top < g!.scrollTop) g!.scrollTop = top;
+      else if (el.offsetTop + el.offsetHeight > g!.scrollTop + g!.clientHeight) g!.scrollTop = el.offsetTop + el.offsetHeight - g!.clientHeight;
+      if (el.offsetLeft < g!.scrollLeft || el.offsetLeft + el.offsetWidth > g!.scrollLeft + g!.clientWidth) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else if (g) {
+      // Not drawn yet: scroll its row into the middle, and the next render draws it.
+      g.scrollTop = Math.max(0, focus.r * rowH - g.clientHeight / 2);
+    }
+  }, [focus, rowH]);
 
   const get = (r: number, g: GCol): Cell | string | undefined =>
     g.col === -2 ? table.rowTitles?.[r] || undefined : g.col < 0 ? table.x[r] : table.datasets[g.col]?.values[r]?.[g.rep];
@@ -93,6 +129,25 @@ export function DataGrid({ table }: { table: DataTable }) {
     c0: Math.min(anchor.c, focus.c),
     c1: Math.max(anchor.c, focus.c),
   };
+
+  function jumpTo(next: Pos, extend = false) {
+    setFocus(next);
+    if (!extend) setAnchor(next);
+  }
+
+  /** Ctrl+Up/Down, as in spreadsheets: to the end of this run of values, or the start of the next. */
+  function edgeRow(dir: 1 | -1): number {
+    const g = cols[focus.c];
+    const has = (r: number) => r >= 0 && r < nRows && get(r, g) != null && get(r, g) !== '';
+    let r = focus.r;
+    if (has(r) && has(r + dir)) {
+      while (has(r + dir)) r += dir;
+      return r;
+    }
+    r += dir;
+    while (r > 0 && r < nRows - 1 && !has(r)) r += dir;
+    return Math.max(0, Math.min(nRows - 1, r));
+  }
 
   function move(dr: number, dc: number, extend = false) {
     const next = { r: Math.max(0, Math.min(nRows - 1, focus.r + dr)), c: Math.max(0, Math.min(cols.length - 1, focus.c + dc)) };
@@ -146,17 +201,26 @@ export function DataGrid({ table }: { table: DataTable }) {
     const ext = e.shiftKey;
     switch (e.key) {
       case 'ArrowDown':
-        e.preventDefault();
-        return move(1, 0, ext);
       case 'ArrowUp':
         e.preventDefault();
-        return move(-1, 0, ext);
+        if (e.ctrlKey || e.metaKey) return jumpTo({ r: edgeRow(e.key === 'ArrowDown' ? 1 : -1), c: focus.c }, ext);
+        return move(e.key === 'ArrowDown' ? 1 : -1, 0, ext);
       case 'ArrowLeft':
-        e.preventDefault();
-        return move(0, -1, ext);
       case 'ArrowRight':
         e.preventDefault();
-        return move(0, 1, ext);
+        if (e.ctrlKey || e.metaKey) return jumpTo({ r: focus.r, c: e.key === 'ArrowRight' ? cols.length - 1 : 0 }, ext);
+        return move(0, e.key === 'ArrowRight' ? 1 : -1, ext);
+      case 'PageDown':
+      case 'PageUp': {
+        e.preventDefault();
+        const page = Math.max(1, Math.floor((gridRef.current?.clientHeight ?? 600) / rowH) - 3);
+        return move(e.key === 'PageDown' ? page : -page, 0, ext);
+      }
+      case 'Home':
+      case 'End':
+        e.preventDefault();
+        if (e.ctrlKey || e.metaKey) return jumpTo({ r: e.key === 'End' ? Math.max(0, usedRows(table) - 1) : 0, c: e.key === 'End' ? cols.length - 1 : 0 }, ext);
+        return jumpTo({ r: focus.r, c: e.key === 'End' ? cols.length - 1 : 0 }, ext);
       case 'Tab':
         e.preventDefault();
         return move(0, e.shiftKey ? -1 : 1);
@@ -525,6 +589,7 @@ export function DataGrid({ table }: { table: DataTable }) {
         onPaste={onPaste}
         onCopy={onCopy}
         onCut={onCut}
+        onScroll={virtual ? (e) => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight }) : undefined}
         onMouseUp={() => (dragging.current = false)}
         onMouseLeave={() => (dragging.current = false)}
       >
@@ -588,8 +653,13 @@ export function DataGrid({ table }: { table: DataTable }) {
             )}
           </thead>
           <tbody>
-            {Array.from({ length: nRows }, (_, r) => (
-              <tr key={r}>
+            {first > 0 && (
+              <tr className="spacer" aria-hidden style={{ height: first * rowH }}>
+                <td colSpan={cols.length + 2} />
+              </tr>
+            )}
+            {Array.from({ length: last - first }, (_, i) => first + i).map((r) => (
+              <tr key={r} data-row={r}>
                 <th className="rownum" scope="row" onContextMenu={onCellMenu(r, 0, { r0: r, r1: r, c0: 0, c1: cols.length - 1 })}>
                   {r + 1}
                 </th>
@@ -659,6 +729,11 @@ export function DataGrid({ table }: { table: DataTable }) {
                 <td className="add-cell" />
               </tr>
             ))}
+            {last < nRows && (
+              <tr className="spacer" aria-hidden style={{ height: (nRows - last) * rowH }}>
+                <td colSpan={cols.length + 2} />
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

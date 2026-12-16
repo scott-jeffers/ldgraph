@@ -8,6 +8,8 @@ import { letter } from "../model/factory";
 import { menuHandler } from "../menu/menu";
 import { SEP } from "../menu/model";
 import { sheetMenu } from "../menu/sheets";
+import { FreeLayoutEditor, FreeLayoutSVG } from "./FreeLayout";
+import { toFree } from "../model/layoutItems";
 
 const PAGE_PRESETS: { label: string; w: number }[] = [
   { label: "One column, 85 mm", w: 85 },
@@ -63,7 +65,21 @@ export const LayoutSVG = forwardRef<
     onPick?: (i: number) => void;
     onPanelMenu?: (i: number) => (e: React.MouseEvent) => void;
   }
->(function LayoutSVG({ layout: l, project, selected, onPick, onPanelMenu }, ref) {
+>(function LayoutSVG(props, ref) {
+  if (props.layout.mode === "free") return <FreeLayoutSVG ref={ref} layout={props.layout} project={props.project} />;
+  return <GridLayoutSVG ref={ref} {...props} />;
+});
+
+const GridLayoutSVG = forwardRef<
+  SVGSVGElement,
+  {
+    layout: Layout;
+    project: Project;
+    selected?: number;
+    onPick?: (i: number) => void;
+    onPanelMenu?: (i: number) => (e: React.MouseEvent) => void;
+  }
+>(function GridLayoutSVG({ layout: l, project, selected, onPick, onPanelMenu }, ref) {
   const W = l.widthMm * PX_PER_MM;
   const H = l.heightMm * PX_PER_MM;
   const cells = useMemo(
@@ -265,6 +281,158 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
       );
     });
 
+    const arrangementField = (
+          <fieldset>
+            <legend>Arrangement</legend>
+            <div className="seg" role="radiogroup" aria-label="Arrangement">
+              {(
+                [
+                  ["grid", "Grid"],
+                  ["free", "Free-form"],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  role="radio"
+                  aria-checked={(l.mode ?? "grid") === v}
+                  className={(l.mode ?? "grid") === v ? "on" : ""}
+                  onClick={() => (v === "free" ? set(toFree(l)) : set({ mode: "grid" }))}
+                >
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+            <p className="hint">
+              {l.mode === "free"
+                ? "Place graphs, text and pictures anywhere. Back on Grid, the grid is as you left it."
+                : "Free-form starts from this grid and lets you move and resize each graph, and add text and pictures."}
+            </p>
+          </fieldset>
+    );
+    const lettersField = (
+          <fieldset>
+            <legend>Panel letters</legend>
+            <div className="seg" role="radiogroup" aria-label="Panel letters">
+              {(
+                [
+                  ["upper", "A, B, C"],
+                  ["lower", "a, b, c"],
+                  ["none", "None"],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  role="radio"
+                  aria-checked={l.letters === v}
+                  className={l.letters === v ? "on" : ""}
+                  onClick={() => set({ letters: v })}
+                >
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+    );
+    const pageField = (
+          <fieldset>
+            <legend>Page (mm)</legend>
+            <label className="field">
+              <span>Journal width</span>
+              <select
+                value={
+                  PAGE_PRESETS.some((p) => p.w === l.widthMm) ? l.widthMm : ""
+                }
+                onChange={(e) =>
+                  e.target.value && set({ widthMm: +e.target.value })
+                }
+              >
+                {!PAGE_PRESETS.some((p) => p.w === l.widthMm) && (
+                  <option value="">Custom</option>
+                )}
+                {PAGE_PRESETS.map((p) => (
+                  <option key={p.w} value={p.w}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="size-row">
+              <label className="field">
+                <span>Width</span>
+                <input
+                  type="number"
+                  min={40}
+                  max={300}
+                  value={l.widthMm}
+                  onChange={(e) =>
+                    set(
+                      {
+                        widthMm: Math.max(
+                          40,
+                          Math.min(300, +e.target.value || 40),
+                        ),
+                      },
+                      `lw-${l.id}`,
+                    )
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Height</span>
+                <input
+                  type="number"
+                  min={30}
+                  max={300}
+                  value={l.heightMm}
+                  onChange={(e) =>
+                    set(
+                      {
+                        heightMm: Math.max(
+                          30,
+                          Math.min(300, +e.target.value || 30),
+                        ),
+                      },
+                      `lh-${l.id}`,
+                    )
+                  }
+                />
+              </label>
+            </div>
+            {l.mode !== "free" && (<label className="field">
+              <span>Space between panels</span>
+              <input
+                type="number"
+                min={0}
+                max={20}
+                value={l.gapMm}
+                onChange={(e) =>
+                  set(
+                    { gapMm: Math.max(0, Math.min(20, +e.target.value || 0)) },
+                    `lg-${l.id}`,
+                  )
+                }
+              />
+            </label>)}
+          </fieldset>
+    );
+
+    if (l.mode === "free")
+      return (
+        <FreeLayoutEditor
+          layout={l}
+          svgRef={ref}
+          canvas={canvas}
+          common={
+            <>
+              {arrangementField}
+              {lettersField}
+              {pageField}
+            </>
+          }
+        />
+      );
+
     return (
       <div className="graph-view">
         <div className="canvas-wrap">
@@ -290,6 +458,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
 
         <aside className="format" aria-label="Format layout">
           <h3>Arrange the figure</h3>
+          {arrangementField}
 
           <fieldset>
             <legend>Panels</legend>
@@ -359,109 +528,8 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
             )}
           </fieldset>
 
-          <fieldset>
-            <legend>Panel letters</legend>
-            <div className="seg" role="radiogroup" aria-label="Panel letters">
-              {(
-                [
-                  ["upper", "A, B, C"],
-                  ["lower", "a, b, c"],
-                  ["none", "None"],
-                ] as const
-              ).map(([v, label]) => (
-                <button
-                  key={v}
-                  role="radio"
-                  aria-checked={l.letters === v}
-                  className={l.letters === v ? "on" : ""}
-                  onClick={() => set({ letters: v })}
-                >
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>Page (mm)</legend>
-            <label className="field">
-              <span>Journal width</span>
-              <select
-                value={
-                  PAGE_PRESETS.some((p) => p.w === l.widthMm) ? l.widthMm : ""
-                }
-                onChange={(e) =>
-                  e.target.value && set({ widthMm: +e.target.value })
-                }
-              >
-                {!PAGE_PRESETS.some((p) => p.w === l.widthMm) && (
-                  <option value="">Custom</option>
-                )}
-                {PAGE_PRESETS.map((p) => (
-                  <option key={p.w} value={p.w}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="size-row">
-              <label className="field">
-                <span>Width</span>
-                <input
-                  type="number"
-                  min={40}
-                  max={300}
-                  value={l.widthMm}
-                  onChange={(e) =>
-                    set(
-                      {
-                        widthMm: Math.max(
-                          40,
-                          Math.min(300, +e.target.value || 40),
-                        ),
-                      },
-                      `lw-${l.id}`,
-                    )
-                  }
-                />
-              </label>
-              <label className="field">
-                <span>Height</span>
-                <input
-                  type="number"
-                  min={30}
-                  max={300}
-                  value={l.heightMm}
-                  onChange={(e) =>
-                    set(
-                      {
-                        heightMm: Math.max(
-                          30,
-                          Math.min(300, +e.target.value || 30),
-                        ),
-                      },
-                      `lh-${l.id}`,
-                    )
-                  }
-                />
-              </label>
-            </div>
-            <label className="field">
-              <span>Space between panels</span>
-              <input
-                type="number"
-                min={0}
-                max={20}
-                value={l.gapMm}
-                onChange={(e) =>
-                  set(
-                    { gapMm: Math.max(0, Math.min(20, +e.target.value || 0)) },
-                    `lg-${l.id}`,
-                  )
-                }
-              />
-            </label>
-          </fieldset>
+          {lettersField}
+          {pageField}
           <p className="hint">
             Export the whole figure with SVG or PNG in the toolbar. Graphs stay
             linked: edit the data and the figure updates.

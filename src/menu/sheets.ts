@@ -9,6 +9,7 @@ import { SEP, type MenuAction, type MenuEntry, type MenuSource } from './model';
 import { draws } from '../analysis/registry';
 import { duplicateFamily, duplicateSheet, moveSheet } from '../model/sheetOps';
 import { runOnTables, similarTables } from '../model/reuse';
+import { layoutGraphIds } from '../model/layoutItems';
 import { useUI } from '../model/ui';
 import { tableCSV } from '../io/tableCSV';
 import { download, safeName } from '../graph/exportGraph';
@@ -70,9 +71,7 @@ export function linkedSheets(p: Project, ref: SheetRef): { ref: SheetRef; label:
   if (!tableId) {
     if (ref.kind === 'layout') {
       const l = (p.layouts ?? []).find((x) => x.id === ref.id);
-      return (l?.panels ?? [])
-        .filter((id): id is string => !!id)
-        .filter((id, i, a) => a.indexOf(id) === i)
+      return (l ? layoutGraphIds(l) : [])
         .map((id) => ({ ref: { kind: 'graph', id } as SheetRef, label: `Graph: ${sheetName(p, { kind: 'graph', id })}` }));
     }
     return [];

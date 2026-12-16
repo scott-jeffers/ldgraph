@@ -61,6 +61,9 @@ export const SHORTCUTS: ShortcutGroup[] = [
     items: [
       { keys: 'Up', alt: 'Down', label: 'Move between cells (arrow keys)' },
       { keys: 'Shift+Up', alt: 'Shift+Down', label: 'Extend the selection' },
+      { keys: 'Mod+Down', alt: 'Mod+Up', label: 'Jump to the end or start of the values in a column' },
+      { keys: 'PageDown', alt: 'PageUp', label: 'Move a screenful down or up' },
+      { keys: 'Mod+End', alt: 'Mod+Home', label: 'Last value or first cell of the table' },
       { keys: 'Tab', alt: 'Shift+Tab', label: 'Next or previous cell' },
       { keys: 'Enter', alt: 'F2', label: 'Edit the cell' },
       { keys: 'Esc', label: 'Cancel the edit' },
@@ -80,6 +83,10 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: 'Space+Drag', alt: 'Middle-drag', label: 'Move around a zoomed graph' },
       { keys: 'Up', alt: 'Down', label: "Step through the graph's parts" },
       { keys: 'Mod+Shift+C', label: 'Copy the graph as a picture' },
+      { keys: 'Shift+Click', label: 'Free-form layout: choose several items' },
+      { keys: 'Up', alt: 'Shift+Up', label: 'Free-form layout: nudge the chosen items 1 mm, or 5 mm' },
+      { keys: 'Shift+Drag', label: 'Free-form layout: resize and keep the shape' },
+      { keys: 'Mod+D', alt: 'Del', label: 'Free-form layout: duplicate or remove the chosen items' },
     ],
   },
   {
