@@ -735,7 +735,9 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
 
 function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: AnalysisOutput | null) {
   const o = graph.options;
-  type Pt = { x: number; mean: number; err: number; errLow: number; reps: number[] };
+  type Pt = { x: number; xe: number; mean: number; err: number; errLow: number; reps: number[] };
+  // Horizontal error bars from the table's X error column, unless the graph hides them.
+  const xErrOf = (r: number) => (table.kind === 'xy' && table.xErr && o.xErrorBars !== false ? Math.abs(table.xErr[r] ?? 0) || 0 : 0);
   const series = table.datasets.map((ds, i) => {
     const pts: Pt[] = [];
     ds.values.forEach((_row, r) => {
@@ -746,7 +748,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       const ok = d.n > 1 || d.up !== undefined;
       const e = ok ? errorHalf(d, o.errorBar) : 0;
       const el = ok ? errorLow(d, o.errorBar) : 0;
-      pts.push({ x: xv, mean: d.mean, err: Number.isFinite(e) ? e : 0, errLow: Number.isFinite(el) ? el : 0, reps: d.points });
+      pts.push({ x: xv, xe: xErrOf(r), mean: d.mean, err: Number.isFinite(e) ? e : 0, errLow: Number.isFinite(el) ? el : 0, reps: d.points });
     });
     pts.sort((a, b) => a.x - b.x);
     return { i, title: ds.title, pts };
@@ -760,8 +762,9 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   const ext = [0, 1].map(() => ({ lo: Infinity, hi: -Infinity, dataLo: Infinity }));
   for (const s of series)
     for (const p of s.pts) {
-      xlo = Math.min(xlo, p.x);
-      xhi = Math.max(xhi, p.x);
+      // A log axis can't reach zero, so an error bar that would cross it doesn't widen the axis.
+      xlo = Math.min(xlo, p.x, o.xLog && p.x - p.xe <= 0 ? p.x : p.x - p.xe);
+      xhi = Math.max(xhi, p.x + p.xe);
       const e = ext[hasRight && onRight(s.i) ? 1 : 0];
       const showReps = o.showPoints && o.errorBar === 'none';
       e.lo = Math.min(e.lo, p.mean - p.errLow, ...(showReps ? p.reps : []));
@@ -912,6 +915,19 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
             {(o.style === 'points-line' || o.style === 'area') && !fit && (
               <polyline points={s.pts.map((p) => `${x(p.x)},${y(p.mean)}`).join(' ')} fill="none" stroke={color} strokeWidth={1.5} />
             )}
+            {s.pts.map((p, j) => {
+              if (!(p.xe > 0)) return null;
+              const a = x(logX ? Math.max(x.domain()[0], p.x - p.xe) : p.x - p.xe);
+              const b = x(p.x + p.xe);
+              const yy = y(p.mean);
+              return (
+                <g key={`xe${j}`} stroke={color} strokeWidth={AXIS} data-el="x-error">
+                  <line x1={a} x2={b} y1={yy} y2={yy} />
+                  <line x1={a} x2={a} y1={yy - 3} y2={yy + 3} />
+                  <line x1={b} x2={b} y1={yy - 3} y2={yy + 3} />
+                </g>
+              );
+            })}
             {o.errorBar !== 'none' &&
               s.pts.map((p, j) =>
                 p.err > 0 || p.errLow > 0 ? (

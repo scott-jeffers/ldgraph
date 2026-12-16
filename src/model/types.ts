@@ -27,6 +27,8 @@ export interface DataTable {
   xTitle: string;
   /** X values (XY and Survival tables). */
   x: Cell[];
+  /** XY tables: the ± error of each X value, drawn as horizontal error bars. Absent means no X error column. */
+  xErr?: Cell[];
   /** XY tables: X values are dates (or dates and times), stored as days since 1 Jan 1970 UTC. */
   xDate?: 'date' | 'datetime';
   /** Row titles (Grouped, Contingency and Parts of whole tables). */
@@ -228,6 +230,8 @@ export interface GraphOptions {
   bubble?: { x: number; y: number; size: number };
   /** Volcano plots (Multiple variables tables): the effect and P value variables by data set index, and the cut-offs that mark a change as notable. */
   volcano?: { fc: number; p: number; fcCut: number; pCut: number };
+  /** XY graphs of tables with an X error column: draw the horizontal error bars. Default true. */
+  xErrorBars?: boolean;
   /** Heatmaps: write each cell's value inside it. */
   cellValues?: boolean;
   /** Forest plots: where the vertical reference line sits (0 for differences, 1 for ratios). */

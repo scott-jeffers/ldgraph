@@ -2816,6 +2816,17 @@ input.sheet-name:focus {
   background: var(--paper);
   color: var(--text);
 }
+.grid-hint .x-kind input[type='checkbox'] {
+  margin: 0;
+  accent-color: var(--select);
+}
+.grid th.x-head .x-err-title {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  padding: 4px 6px;
+}
 .grid col.col-x.date {
   width: 132px;
 }
