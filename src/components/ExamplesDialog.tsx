@@ -32,6 +32,17 @@ function load(e: Example): Promise<Loaded> {
   return p;
 }
 
+/**
+ * The preview graph: the table's default graph, titled with the example's name when the table
+ * has only a generic one ("Data 1"), and with a dot plot's Y axis fitted to the data.
+ */
+function previewGraph(t: DataTable, title: string) {
+  const g = newGraph(t);
+  if (!t.name.trim() || /^(data|table)\s*\d*$/i.test(t.name.trim())) g.options.title = title;
+  if (g.options.style === 'scatter') g.options.yFromZero = false;
+  return g;
+}
+
 const GROUPS: { kind: Example['kind']; label: string }[] = [
   { kind: 'column', label: 'Column tables' },
   { kind: 'xy', label: 'XY tables' },
@@ -110,7 +121,7 @@ export function ExamplesDialog({ onClose }: { onClose: () => void }) {
         <div className="ex-detail">
           <figure className="ex-slide" aria-live="polite">
             {preview ? (
-              <GraphSVG table={preview} graph={newGraph(preview)} />
+              <GraphSVG table={preview} graph={previewGraph(preview, ex.title)} />
             ) : (
               <span className="ex-wait">{got && 'error' in got ? got.error : 'Loading the data…'}</span>
             )}

@@ -10,6 +10,8 @@ export const RELEASES: { version: string; date: string; notes: string[] }[] = [
       'Put your own text on a graph, with an arrow if you like. Drag text or an arrow\'s tip to move it, or right-click the graph and choose Add text here.',
       'Bars can be hatched, cross-hatched or dotted, so they still tell apart in black and white.',
       'Reuse a look: Match the look of another graph at the top of Format graph, or Copy format and Paste format from the right-click menu.',
+      'The Examples window keeps one size as you move between examples, and its previews are titled with the example\'s name.',
+      'File, New project now goes to the start screen, where you pick a table type or start from an example.',
     ],
   },
   {

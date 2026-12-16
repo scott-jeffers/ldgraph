@@ -5,7 +5,7 @@ import { APP_NAME } from '../brand';
 import { download, safeName } from '../graph/exportGraph';
 import { exportPzfx, pzfxUnsupported } from '../io/pzfx';
 import { canSaveInPlace, downloadProjectCopy, importWithPicker, openAndReport, openWithPicker, saveProject, saveProjectAs } from '../io/projectFile';
-import { backUpAllProjects, closeProject, newProject } from '../io/library';
+import { backUpAllProjects, closeProject } from '../io/library';
 import { OPEN_ACCEPT } from '../io/openFile';
 import { SEP, tidy } from '../menu/model';
 import { SaveStatus } from './SaveStatus';
@@ -23,6 +23,16 @@ interface Props {
   canExport: boolean;
   onInstallHelp: () => void;
   onExamples: () => void;
+}
+
+/** On the start screen, put the keyboard on the first table type of the new-project panel. */
+function focusNewProject() {
+  const tryFocus = (n: number) => {
+    const b = document.querySelector<HTMLElement>('.welcome-kinds button');
+    if (b) b.focus();
+    else if (n > 0) requestAnimationFrame(() => tryFocus(n - 1));
+  };
+  tryFocus(20);
 }
 
 export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canExport, onInstallHelp, onExamples }: Props) {
@@ -69,7 +79,8 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
                 r.left,
                 r.bottom + 4,
                 tidy([
-                  { label: 'New project', run: () => void newProject().then(onNewTable) },
+                  // New project goes to the start screen: pick a table type, or start from an example.
+                  { label: 'New project…', run: () => void closeProject().then(focusNewProject) },
                   { label: 'Open…', shortcut: 'Mod+O', run: () => void openWithPicker(() => fileRef.current?.click()) },
                   { label: 'Import data into this project…', run: importWithPicker },
                   { label: 'Examples…', run: onExamples },
