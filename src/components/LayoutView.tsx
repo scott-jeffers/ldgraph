@@ -10,6 +10,7 @@ import { SEP } from "../menu/model";
 import { sheetMenu } from "../menu/sheets";
 import { FreeLayoutEditor, FreeLayoutSVG } from "./FreeLayout";
 import { toFree } from "../model/layoutItems";
+import { useFormatSheet } from "./mobile/FormatSheet";
 
 /** Journal figure widths keep the page height; whole sheets set both, less 15 mm margins all round. */
 const PAGE_PRESETS: { label: string; w: number; h?: number }[] = [
@@ -225,6 +226,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
     const { project, updateLayout, updateGraph } = useStore();
     const [sel, setSel] = useState(0);
     const canvas = useCanvasZoom(`layout:${l.id}`);
+    const fmt = useFormatSheet();
     const set = (patch: Partial<Layout>, key?: string) =>
       updateLayout(l.id, patch, key);
     const n = l.rows * l.cols;
@@ -510,7 +512,8 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
         {canvas.control}
         </div>
 
-        <aside className="format" aria-label="Format layout">
+        <aside className="format" aria-label="Format layout" {...fmt.attrs}>
+          {fmt.grab}
           <h3>Arrange the figure</h3>
           {arrangementField}
 

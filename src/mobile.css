@@ -19,8 +19,102 @@ body {
   overflow-x: clip;
 }
 .ft-short,
-.cm-back {
+.cm-back,
+.fmt-grab {
   display: none;
+}
+/* A finger on a canvas pans and pinches it (ui/CanvasZoom.tsx); the browser does neither. */
+@media (pointer: coarse) {
+  .desk {
+    touch-action: none;
+  }
+}
+
+/* ---------- Tablet: a navigator rail, and Format beside the canvas ---------- */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .app.ff-tablet {
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    position: relative;
+  }
+  .ff-tablet > .toolbar {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  .ff-tablet > .sheet {
+    grid-row: 2;
+    grid-column: 2;
+  }
+  .tablet-rail {
+    grid-row: 2;
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 0;
+    background: var(--nav-bg);
+    overflow-y: auto;
+  }
+  .tablet-rail button {
+    width: 52px;
+    min-height: 52px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--nav-muted);
+    font: inherit;
+    font-size: 10.5px;
+  }
+  .tablet-rail button.on {
+    background: var(--nav-active-bg);
+    color: var(--nav-active-fg);
+    font-weight: 600;
+  }
+  .tablet-rail button.on svg {
+    color: var(--nav-active-icon);
+  }
+  .tablet-rail button:focus-visible {
+    outline: 2px solid var(--nav-strong);
+    outline-offset: -2px;
+  }
+  .rail-scrim {
+    grid-row: 2;
+    grid-column: 2;
+    z-index: 30;
+    background: var(--scrim);
+  }
+  .rail-drawer {
+    grid-row: 2;
+    grid-column: 2;
+    z-index: 31;
+    width: min(340px, 85%);
+    min-height: 0;
+    display: flex;
+    box-shadow: 12px 0 30px var(--shadow-strong);
+    animation: rail-in 150ms ease-out;
+  }
+  .rail-drawer > .navigator {
+    flex: 1;
+    max-height: none;
+  }
+  @keyframes rail-in {
+    from {
+      transform: translateX(-16px);
+      opacity: 0.6;
+    }
+  }
+  .graph-view {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  .canvas-wrap {
+    min-height: 0;
+  }
 }
 
 /* ---------- Touch sizes on any width ---------- */
@@ -517,9 +611,17 @@ body {
     border-style: dashed;
     border-color: var(--rule-strong);
   }
+  /* The data credit keeps to one line on a phone; it scrolls sideways to its links. */
   .ff-phone .credit-line {
-    font-size: 12px;
-    padding: 6px 12px;
+    flex-wrap: nowrap;
+    font-size: 11.5px;
+    padding: 5px 12px;
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ff-phone .credit-line::-webkit-scrollbar {
+    display: none;
   }
 
   /* Toasts sit above the navigator bar, and taps pass through them to what's underneath. */
@@ -706,6 +808,78 @@ body {
     margin: 12px;
   }
 
+  /* Graphs and layouts: the canvas fills the sheet; Format is a sheet over it. */
+  .ff-phone .graph-view {
+    display: block;
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+  }
+  .ff-phone .canvas-wrap {
+    height: 100%;
+    min-height: 0;
+    padding-bottom: 44px;
+  }
+  .ff-phone .canvas-wrap > .desk {
+    padding: 14px;
+  }
+  .ff-phone .zoom-ctl {
+    bottom: 54px;
+  }
+  .format[data-sheet] {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    border-left: 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 28px var(--shadow-strong);
+    padding: 0 16px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transition: height 180ms ease-out;
+  }
+  .format[data-sheet='min'] {
+    height: 44px;
+    overflow: hidden;
+  }
+  .format[data-sheet='peek'] {
+    height: 44%;
+  }
+  .format[data-sheet='full'] {
+    height: calc(100% - 12px);
+  }
+  .format[data-sheet] > h3 {
+    margin: 0 0 8px;
+    line-height: 20px;
+    pointer-events: none;
+  }
+  .fmt-grab {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    width: calc(100% + 32px);
+    height: 24px;
+    margin: 0 -16px -4px;
+    border: 0;
+    background: var(--paper);
+    background-image: linear-gradient(var(--rule-strong), var(--rule-strong));
+    background-size: 38px 5px;
+    background-position: 50% 9px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+  .format[data-sheet='min'] .fmt-grab {
+    height: 44px;
+    margin-bottom: -44px;
+    background-color: transparent;
+  }
+  .format[data-sheet='min'] > h3 {
+    padding-top: 22px;
+  }
+
   /* Dialogs are full-height sheets with the buttons pinned to the bottom. */
   .scrim {
     padding: 0;
@@ -736,6 +910,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .rail-drawer,
+  .format[data-sheet] {
+    transition: none;
+  }
   .pn-panel,
   .cm,
   .modal {

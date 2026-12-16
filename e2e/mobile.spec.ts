@@ -117,8 +117,59 @@ test.describe('phone analyze', () => {
   });
 });
 
+test.describe('phone graphs', () => {
+  test.use(phone);
+
+  test('Format is a sheet over the canvas, and two fingers zoom the graph, not the page', async ({ page, context }) => {
+    await openExample(page, 'Body temperature by sex');
+    await page.getByRole('navigation', { name: 'Project' }).getByRole('button', { name: /Graphs/ }).tap();
+    await page.locator('.pn-item').first().tap();
+    const sheet = page.locator('.format[data-sheet]');
+    await expect(sheet).toHaveAttribute('data-sheet', 'min');
+    await page.locator('.fmt-grab').tap();
+    await expect(sheet).toHaveAttribute('data-sheet', 'peek');
+    await page.locator('.fmt-grab').tap();
+    await expect(sheet).toHaveAttribute('data-sheet', 'full');
+    await page.locator('.fmt-grab').tap();
+    await expect(sheet).toHaveAttribute('data-sheet', 'min');
+
+    // Let the sheet's slide and the first fit settle before measuring.
+    await page.waitForTimeout(500);
+    const desk = (await page.locator('.desk').boundingBox())!;
+    const before = await page.locator('.zoom-pct').textContent();
+    const cdp = await context.newCDPSession(page);
+    const cx = desk.x + desk.width / 2;
+    const cy = desk.y + desk.height / 3;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx - 30, y: cy, id: 1 }, { x: cx + 30, y: cy, id: 2 }] });
+    for (let i = 1; i <= 6; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cx - 30 - i * 12, y: cy, id: 1 }, { x: cx + 30 + i * 12, y: cy, id: 2 }] });
+      await page.waitForTimeout(30);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.locator('.zoom-pct')).not.toHaveText(before!);
+    expect(parseInt((await page.locator('.zoom-pct').textContent())!)).toBeGreaterThan(parseInt(before!));
+    expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
+  });
+});
+
 test.describe('tablet portrait', () => {
   test.use(tablet);
+
+  test('the navigator folds into a rail that opens as a drawer', async ({ page }) => {
+    await openExample(page, 'Body temperature by sex');
+    const rail = page.getByRole('navigation', { name: 'Project' });
+    await expect(rail).toBeVisible();
+    await rail.getByRole('button', { name: /Graphs/ }).tap();
+    const drawer = page.locator('.rail-drawer');
+    await expect(drawer).toBeVisible();
+    await drawer.locator('.nav-item').filter({ hasText: 'Body temperature by sex' }).last().click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.locator('.sheet-kind')).toContainText('Graph of');
+    // Format sits beside the canvas.
+    const f = (await page.locator('.format').boundingBox())!;
+    const c = (await page.locator('.canvas-wrap').boundingBox())!;
+    expect(f.x).toBeGreaterThanOrEqual(c.x + c.width - 1);
+  });
 
   test('Analyze stays in the toolbar', async ({ page }) => {
     await openExample(page, 'Body temperature by sex');

@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.60.0',
+    date: '2026-12-16',
+    notes: [
+      'On a phone, the Format panel for graphs and layouts is a sheet over the canvas. Tap its handle for a peek or the whole panel. Tapping a part of a graph raises it just enough to show that part\'s controls, and the graph never moves underneath.',
+      'Pinch a graph or layout with two fingers to zoom it around your fingers, and drag with one finger on the page around it to pan. The rest of the app never zooms.',
+      'On a tablet in portrait, the navigator folds into a narrow rail on the left and opens as a drawer, and the Format panel sits beside the graph instead of below it.',
+      'The example data credit keeps to one line on a phone.',
+    ],
+  },
+  {
     version: '0.59.0',
     date: '2026-12-16',
     notes: [

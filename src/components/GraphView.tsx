@@ -33,6 +33,7 @@ import { pairKey } from "../graph/GraphSVG";
 import { MAX_MM, MIN_MM, scaledFont, widthLabel, WIDTH_SNAPS, type ResizeResult } from "../graph/resize";
 import { usePref } from "../ui/usePref";
 import { useUI } from "../model/ui";
+import { useFormFactor } from "../ui/formFactor";
 
 function Seg<T extends string>({
   value,
@@ -114,6 +115,10 @@ export const GraphView = forwardRef<
   const curType = currentChoice(table, o);
 
   const formatPanel = useRef<HTMLElement>(null);
+  // On a phone the Format panel is a sheet over the canvas: a handle, a peek with the
+  // selected part's controls, or the whole panel.
+  const phone = useFormFactor() === "phone";
+  const [sheet, setSheet] = useState<"min" | "peek" | "full">("min");
   const zoomRef = useRef<HTMLDivElement>(null);
   const canvas = useCanvasZoom(`graph:${graph.id}`);
   /** Bring a Format panel section into view and focus one of its fields. */
@@ -126,6 +131,7 @@ export const GraphView = forwardRef<
   const openFormat = (section?: string, field?: string, focus = true) => {
     const panel = formatPanel.current;
     if (!panel) return;
+    if (phone) setSheet((v) => (focus ? "full" : v === "min" ? "peek" : v));
     const sec = section ? panel.querySelector<HTMLElement>(`[data-section="${section}"]`) : panel;
     const target =
       (field && panel.querySelector<HTMLElement>(`[data-field="${field}"]`)) ||
@@ -173,6 +179,10 @@ export const GraphView = forwardRef<
   };
   // ---------- Selection: click a part to select it, the Format panel follows ----------
   const [sel, setSel] = useState<GraphSel | null>(null);
+  // Picking a part on a phone raises the Format sheet enough to show its controls.
+  useEffect(() => {
+    if (phone && sel) setSheet((v) => (v === "min" ? "peek" : v));
+  }, [phone, sel]);
   const [hover, setHover] = useState<GraphSel | null>(null);
   const [editing, setEditing] = useState<{ sel: GraphSel; value: string } | null>(null);
   useEffect(() => {
@@ -559,7 +569,16 @@ export const GraphView = forwardRef<
       {canvas.control}
       </div>
 
-      <aside className="format" aria-label="Format graph" ref={formatPanel}>
+      <aside className="format" aria-label="Format graph" ref={formatPanel} data-sheet={phone ? sheet : undefined}>
+        {phone && (
+          <button
+            type="button"
+            className="fmt-grab"
+            aria-expanded={sheet !== "min"}
+            aria-label={sheet === "full" ? "Hide the Format panel" : "Show the Format panel"}
+            onClick={() => setSheet(sheet === "min" ? "peek" : sheet === "peek" ? "full" : "min")}
+          />
+        )}
         <h3>Format graph</h3>
         <nav className="sel-crumb" aria-label="Selection" aria-live="polite">
           <button type="button" className={sel ? "" : "on"} onClick={() => choose(null)}>

@@ -114,6 +114,69 @@ export function useCanvasZoom(key: string) {
     return () => desk.removeEventListener(CANVAS_EVENT, on);
   }, [setZoom, fit]);
 
+  // Touch: two fingers pinch to zoom around their midpoint and pan as they move; one finger
+  // on the desk or an empty part of the drawing pans. The page itself never zooms
+  // (touch-action: none on the desk, see mobile.css). Parts of the graph and layout
+  // items keep their own one-finger drag.
+  useEffect(() => {
+    const desk = deskRef.current;
+    if (!desk) return;
+    const pts = new Map<number, { x: number; y: number }>();
+    let pinch: { d0: number; z0: number; mx: number; my: number } | null = null;
+    let pan: { id: number; x: number; y: number; l: number; t: number } | null = null;
+    const dist = () => {
+      const [a, b] = [...pts.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    };
+    const ownsDrag = (t: EventTarget | null) =>
+      t instanceof Element && !!t.closest('[data-el], .rz, .free-item, .free-handle, .sel-card, button, input, textarea, select, .inline-text');
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) {
+        pan = null;
+        const { d, mx, my } = dist();
+        pinch = { d0: Math.max(1, d), z0: zoomRef.current, mx, my };
+      } else if (pts.size === 1 && !ownsDrag(e.target)) {
+        pan = { id: e.pointerId, x: e.clientX, y: e.clientY, l: desk.scrollLeft, t: desk.scrollTop };
+      }
+    };
+    const move = (e: PointerEvent) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size >= 2) {
+        e.preventDefault();
+        const { d, mx, my } = dist();
+        const s = uiScale();
+        desk.scrollLeft -= (mx - pinch.mx) / s;
+        desk.scrollTop -= (my - pinch.my) / s;
+        pinch.mx = mx;
+        pinch.my = my;
+        const z = clampCanvas(pinch.z0 * (d / pinch.d0));
+        if (Math.abs(z - zoomRef.current) > 0.005) setZoom(z, { x: mx, y: my });
+      } else if (pan && e.pointerId === pan.id) {
+        const s = uiScale();
+        desk.scrollLeft = pan.l - (e.clientX - pan.x) / s;
+        desk.scrollTop = pan.t - (e.clientY - pan.y) / s;
+      }
+    };
+    const up = (e: PointerEvent) => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = null;
+      if (pan?.id === e.pointerId) pan = null;
+    };
+    desk.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointermove', move, { capture: true, passive: false });
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    return () => {
+      desk.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+    };
+  }, [setZoom]);
+
   // Pan: hold Space and drag, or drag with the middle button.
   const [spaceDown, setSpaceDown] = useState(false);
   const [panning, setPanning] = useState(false);
