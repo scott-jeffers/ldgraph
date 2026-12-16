@@ -791,6 +791,12 @@ export const GraphView = forwardRef<
             Logarithmic X axis
           </label>
         )}
+        {isXY && table.xErr && (
+          <label className="check">
+            <input type="checkbox" checked={o.xErrorBars !== false} onChange={(e) => set({ xErrorBars: e.target.checked })} />
+            Show X error bars
+          </label>
+        )}
 
         <fieldset data-section="titles">
           <legend>Titles</legend>

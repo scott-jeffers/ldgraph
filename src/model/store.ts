@@ -91,9 +91,15 @@ function ensureSize(t: DataTable, row: number, col: number): DataTable {
   return out;
 }
 
-/** col = -1 addresses the X column. */
+/** col = -1 addresses the X column, -3 its X error column. */
 function writeCell(t: DataTable, col: number, row: number, rep: number, value: Cell): DataTable {
   t = ensureSize(t, row, Math.max(col, 0));
+  if (col === -3) {
+    const xErr = [...(t.xErr ?? [])];
+    while (xErr.length < row) xErr.push(null);
+    xErr[row] = value;
+    return { ...t, xErr };
+  }
   if (col < 0) {
     const x = [...t.x];
     x[row] = value;

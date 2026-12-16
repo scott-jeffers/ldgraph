@@ -65,11 +65,12 @@ export function DataGrid({ table }: { table: DataTable }) {
     const out: GCol[] = [];
     if (KINDS[table.kind].hasRowTitles) out.push({ col: -2, rep: 0 });
     if (KINDS[table.kind].hasX) out.push({ col: -1, rep: 0 });
+    if (table.kind === 'xy' && table.xErr) out.push({ col: -3, rep: 0 });
     table.datasets.forEach((_, i) => {
       for (let k = 0; k < table.replicates; k++) out.push({ col: i, rep: k });
     });
     return out;
-  }, [table.kind, table.datasets, table.replicates]);
+  }, [table.kind, table.datasets, table.replicates, table.xErr]);
 
   const nRows = Math.max(40, usedRows(table) + 25);
   const [anchor, setAnchor] = useState<Pos>({ r: 0, c: 0 });
@@ -136,7 +137,7 @@ export function DataGrid({ table }: { table: DataTable }) {
   }, [gotoCell, table.id, cols]);
 
   const get = (r: number, g: GCol): Cell | string | undefined =>
-    g.col === -2 ? table.rowTitles?.[r] || undefined : g.col < 0 ? table.x[r] : table.datasets[g.col]?.values[r]?.[g.rep];
+    g.col === -2 ? table.rowTitles?.[r] || undefined : g.col === -3 ? table.xErr?.[r] : g.col < 0 ? table.x[r] : table.datasets[g.col]?.values[r]?.[g.rep];
   /** A cell as text: dates written out on a date X column. */
   const cellText = (r: number, g: GCol): string => {
     const v = get(r, g);
@@ -678,6 +679,21 @@ export function DataGrid({ table }: { table: DataTable }) {
               </select>
             </label>
           )}
+          {table.kind === 'xy' && !xDate && (
+            <label className="x-kind">
+              <input
+                type="checkbox"
+                checked={!!table.xErr}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  const had = table.xErr?.some((v) => v != null);
+                  editTable(table.id, (t) => (on ? { ...t, xErr: t.x.map(() => null) } : { ...t, xErr: undefined }));
+                  if (!on && had) setFlash('Removed the X error column. Press Ctrl+Z to bring it back with its values.');
+                }}
+              />
+              X error column
+            </label>
+          )}
         </p>
       )}
       {flash && (
@@ -706,7 +722,7 @@ export function DataGrid({ table }: { table: DataTable }) {
           <colgroup>
             <col className="col-rownum" />
             {cols.map((g, i) => (
-              <col key={i} className={g.col === -2 ? 'col-title' : g.col < 0 ? (xDate ? 'col-x date' : 'col-x') : 'col-y'} />
+              <col key={i} className={g.col === -2 ? 'col-title' : g.col === -3 ? 'col-x' : g.col < 0 ? (xDate ? 'col-x date' : 'col-x') : 'col-y'} />
             ))}
             <col className="col-add" />
           </colgroup>
@@ -715,7 +731,7 @@ export function DataGrid({ table }: { table: DataTable }) {
               <th className="corner" rowSpan={reps > 1 ? 3 : 2} />
               {leftCols.map((g) => (
                 <th key={g.col} className="x-head">
-                  {g.col === -1 ? 'X' : 'Row title'}
+                  {g.col === -1 ? 'X' : g.col === -3 ? '± X' : 'Row title'}
                 </th>
               ))}
               {table.datasets.map((ds, i) => (
@@ -732,7 +748,9 @@ export function DataGrid({ table }: { table: DataTable }) {
             <tr className="hdr-titles">
               {leftCols.map((g) => (
                 <th key={g.col} className="x-head" rowSpan={reps > 1 ? 2 : 1}>
-                  {g.col === -1 || leftCols.length === 1 ? (
+                  {g.col === -3 ? (
+                    <span className="x-err-title">Error</span>
+                  ) : g.col === -1 || leftCols.length === 1 ? (
                     <input className="title-input" value={table.xTitle} onChange={(e) => setXTitle(table.id, e.target.value)} aria-label="Title of the left column" />
                   ) : null}
                 </th>

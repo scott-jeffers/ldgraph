@@ -18,6 +18,7 @@ export function tableRows(t: DataTable): string[][] {
   const head: string[] = [];
   if (info.hasRowTitles) head.push(t.xTitle || 'Row');
   if (info.hasX) head.push(t.xTitle || 'X');
+  if (t.xErr) head.push(`${t.xTitle || 'X'} error`);
   t.datasets.forEach((d, i) => {
     const name = d.title || `${info.setWord} ${letter(i)}`;
     for (let k = 0; k < t.replicates; k++) {
@@ -30,6 +31,7 @@ export function tableRows(t: DataTable): string[][] {
     const row: string[] = [];
     if (info.hasRowTitles) row.push(t.rowTitles?.[r] ?? '');
     if (info.hasX) row.push(t.x[r] == null ? '' : String(t.x[r]));
+    if (t.xErr) row.push(t.xErr[r] == null ? '' : String(t.xErr[r]));
     for (const d of t.datasets) for (let k = 0; k < t.replicates; k++) row.push(d.values[r]?.[k] == null ? '' : String(d.values[r][k]));
     lines.push(row);
   }

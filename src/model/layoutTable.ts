@@ -55,6 +55,7 @@ export function layoutTableData(p: Project, it: LayoutItem): LayoutTableData | n
   const info = KINDS[t.kind];
   const reps = Math.max(1, t.replicates);
   const columns: string[] = [info.hasX ? t.xTitle || 'X' : info.hasRowTitles ? '' : '#'];
+  if (t.xErr) columns.push('±');
   t.datasets.forEach((d, i) => {
     const name = d.title || `${info.setWord} ${letter(i)}`;
     for (let r = 0; r < reps; r++) columns.push(reps > 1 ? `${name} ${r + 1}` : name);
@@ -65,7 +66,8 @@ export function layoutTableData(p: Project, it: LayoutItem): LayoutTableData | n
     const cells = t.datasets.flatMap((d) => Array.from({ length: reps }, (_, k) => fmt(d.values[r]?.[k])));
     const xv = t.x[r];
     const head = info.hasX ? (t.xDate && xv != null ? formatDate(xv, t.xDate) : fmt(xv)) : info.hasRowTitles ? (t.rowTitles?.[r] ?? '') : String(r + 1);
-    if (cells.some((c) => c) || (info.hasX && head)) rows.push({ cells: [head, ...cells] });
+    const xe = t.xErr ? [fmt(t.xErr[r])] : [];
+    if (cells.some((c) => c) || (info.hasX && head)) rows.push({ cells: [head, ...xe, ...cells] });
   }
   return { title: t.name, columns, rows };
 }

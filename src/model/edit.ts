@@ -28,6 +28,7 @@ export function insertRows(t: DataTable, at: number, count = 1): DataTable {
   return {
     ...t,
     x: spliceRows(t.x, at, count, () => null)!,
+    xErr: t.xErr && spliceRows(t.xErr, at, count, () => null),
     rowTitles: spliceRows(t.rowTitles, at, count, () => ''),
     datasets: t.datasets.map((d) => ({
       ...d,
@@ -45,6 +46,7 @@ export function deleteRows(t: DataTable, rows: number[]): DataTable {
   return {
     ...t,
     x: keep(t.x)!,
+    xErr: keep(t.xErr),
     rowTitles: keep(t.rowTitles),
     datasets: t.datasets.map((d) => ({ ...d, values: keep(d.values)!, excluded: keep(d.excluded) })),
   };
@@ -79,7 +81,7 @@ export function moveDataSet(t: DataTable, from: number, to: number): DataTable {
   return { ...t, datasets };
 }
 
-/** col = -2 row titles, -1 X, else a data set; rep is the subcolumn. */
+/** col = -2 row titles, -1 X, -3 X error, else a data set; rep is the subcolumn. */
 export interface ColKey {
   col: number;
   rep: number;
@@ -88,6 +90,7 @@ export interface ColKey {
 function cellOf(t: DataTable, r: number, k: ColKey): Cell | string {
   if (k.col === -2) return t.rowTitles?.[r] ?? '';
   if (k.col === -1) return t.x[r] ?? null;
+  if (k.col === -3) return t.xErr?.[r] ?? null;
   return t.datasets[k.col]?.values[r]?.[k.rep] ?? null;
 }
 
@@ -110,6 +113,7 @@ export function sortRows(t: DataTable, key: ColKey, dir: 1 | -1): DataTable {
   return {
     ...t,
     x: pick(t.x, () => null)!,
+    xErr: pick(t.xErr, () => null),
     rowTitles: pick(t.rowTitles, () => ''),
     datasets: t.datasets.map((d) => ({
       ...d,
