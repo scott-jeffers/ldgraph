@@ -740,6 +740,46 @@ pooled = sum((len(g) - 1) * np.cov(np.array(g), rowvar=False) for g in MIX) / su
 gg_mix = gg_dc(pooled)
 out["gg2"] = {"bothCol": gg_col, "bothInt": gg_int, "mixed": gg_mix}
 
+
+# ---- multiple linear regression and logistic regression (statsmodels OLS / Logit)
+rng_mr = np.random.default_rng(42)
+MR_X = np.round(rng_mr.normal(size=(30, 3)) * [2.0, 1.0, 5.0] + [10, 3, 50], 2)
+MR_Y = np.round(1.5 + 0.8 * MR_X[:, 0] - 1.2 * MR_X[:, 1] + 0.05 * MR_X[:, 2] + rng_mr.normal(scale=1.0, size=30), 2)
+mr = sm.OLS(MR_Y, sm.add_constant(MR_X)).fit()
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+Xc = sm.add_constant(MR_X)
+LG_X = np.round(rng_mr.normal(size=(60, 2)) * [1.0, 10.0] + [0, 40], 2)
+eta = -3 + 1.1 * LG_X[:, 0] + 0.07 * LG_X[:, 1]
+LG_Y = (rng_mr.uniform(size=60) < 1 / (1 + np.exp(-eta))).astype(int)
+lg = sm.Logit(LG_Y, sm.add_constant(LG_X)).fit(disp=0)
+out["multireg"] = {"x": MR_X.tolist(), "y": MR_Y.tolist(), "beta": mr.params.tolist(), "se": mr.bse.tolist(), "p": mr.pvalues.tolist(),
+                   "ciLow": mr.conf_int()[:, 0].tolist(), "r2": float(mr.rsquared), "adjR2": float(mr.rsquared_adj), "F": float(mr.fvalue), "Fp": float(mr.f_pvalue),
+                   "vif": [float(variance_inflation_factor(Xc, j)) for j in range(1, 4)]}
+out["logistic"] = {"x": LG_X.tolist(), "y": LG_Y.tolist(), "beta": lg.params.tolist(), "se": lg.bse.tolist(), "p": lg.pvalues.tolist(),
+                   "llf": float(lg.llf), "llnull": float(lg.llnull), "lr": float(lg.llr), "lrp": float(lg.llr_pvalue), "r2": float(lg.prsquared), "aic": float(lg.aic)}
+
+
+# ---- PCA (numpy eigh of the correlation matrix) and Deming regression (scipy.odr for the fit; jackknife SE)
+PC = MR_X.copy()
+Rm = np.corrcoef(PC, rowvar=False); ev, evec = np.linalg.eigh(Rm); o = np.argsort(ev)[::-1]; ev = ev[o]; evec = evec[:, o]
+DX = [2.1, 3.4, 4.0, 5.6, 6.1, 7.7, 8.2, 9.9, 11.3, 12.0, 13.6, 15.2]
+DY = [2.4, 3.1, 4.5, 5.2, 6.8, 7.4, 8.9, 9.5, 11.9, 12.4, 13.1, 16.0]
+def dem(x, y):
+    # Deming with lambda = 1 is orthogonal regression: minimize perpendicular squared distances.
+    # (scipy.odr stops about 1e-5 short of the optimum here, so minimize directly.)
+    x = np.asarray(x); y = np.asarray(y)
+    def perp(b):
+        a = y.mean() - b * x.mean(); return ((y - a - b * x) ** 2 / (1 + b * b)).sum()
+    from scipy.optimize import minimize_scalar
+    b = minimize_scalar(perp, bracket=(0.5, 2.0), tol=1e-14).x
+    return [b, y.mean() - b * x.mean()]
+db = dem(DX, DY)
+jk = np.array([dem(np.delete(DX, i), np.delete(DY, i)) for i in range(len(DX))])
+nD = len(DX)
+jse = np.sqrt((nD - 1) / nD * ((jk - jk.mean(axis=0)) ** 2).sum(axis=0))
+out["pca"] = {"x": PC.tolist(), "eig": ev.tolist(), "absVec": np.abs(evec).tolist()}
+out["deming"] = {"x": DX, "y": DY, "slope": float(db[0]), "intercept": float(db[1]), "slopeSE": float(jse[0]), "interceptSE": float(jse[1])}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

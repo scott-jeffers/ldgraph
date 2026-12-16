@@ -21,7 +21,7 @@ export function outliers(a: Analysis, t: DataTable, idx: number[]): AnalysisOutp
     { label: "Repeated until no outlier is left?", values: res.map(() => (iterate ? "Yes" : "No, one test only")) },
     { label: "Number of values", values: res.map((r) => String(r.kept.length + r.outliers.length)) },
     { label: "Outliers found", values: res.map((r) => String(r.outliers.length)) },
-    { label: "Outlier values", values: res.map((r) => (r.outliers.length ? r.outliers.map(fmt).join(", ") : "None")) },
+    { label: "Outlier values", values: res.map((r) => (r.outliers.length ? r.outliers.map((v) => fmt(v)).join(", ") : "None")) },
     { label: "Values kept", values: res.map((r) => String(r.kept.length)) },
     { label: "Last step", section: true },
     { label: "Most extreme value", values: res.map((r) => (r.steps.length ? fmt(r.steps[r.steps.length - 1].value) : "")) },
@@ -54,7 +54,7 @@ export function outliers(a: Analysis, t: DataTable, idx: number[]): AnalysisOutp
       total === 0
         ? `Grubbs test (alpha = ${fmt(alpha)}) found no outliers.`
         : `Grubbs test (alpha = ${fmt(alpha)}) flagged ${total} outlier${total > 1 ? "s" : ""}: ${res
-            .map((r, k) => (r.outliers.length ? `${names[k]}: ${r.outliers.map(fmt).join(", ")}` : ""))
+            .map((r, k) => (r.outliers.length ? `${names[k]}: ${r.outliers.map((v) => fmt(v)).join(", ")}` : ""))
             .filter(Boolean)
             .join("; ")}. Check each one before excluding it.`,
   };

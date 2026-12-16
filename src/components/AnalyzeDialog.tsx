@@ -138,6 +138,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   );
   const [welch, setWelch] = useState(o0.tKind === "welch");
   const [multiMW, setMultiMW] = useState(!!o0.multiNonparam);
+  const [demRatio, setDemRatio] = useState(String(o0.demingRatio ?? 1));
+  const [yVar, setYVar] = useState<string>(o0.yVar ?? "");
   const [rowScope, setRowScope] = useState<"each" | "all">(o0.rowScope ?? "each");
   const [diag, setDiag] = useState(!!o0.diagnostic);
   const [contTest, setContTest] = useState<"fisher" | "chisq" | "mcnemar">(
@@ -296,6 +298,10 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                           }
                         : type === "rowstats"
                           ? { rowScope }
+                        : type === "deming"
+                          ? { demingRatio: Number(demRatio) > 0 ? Number(demRatio) : 1 }
+                        : type === "multireg" || type === "logistic"
+                          ? { yVar: picked.includes(yVar) ? yVar : picked[0] }
                         : type === "outliers"
                           ? { outlierAlpha: Number(outAlpha), outlierIterate: outIterate }
                         : type === "onesample"
@@ -913,6 +919,35 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 {table.name}.
               </p>
             </>
+          )}
+          {type === "deming" && (
+            <fieldset>
+              <legend>Measurement error</legend>
+              <label className="field inline">
+                <span>Ratio of error variances, Y to X</span>
+                <input type="number" min="0" step="any" value={demRatio} onChange={(e) => setDemRatio(e.target.value)} />
+              </label>
+              <p className="hint">Use 1 when both methods are equally precise (orthogonal regression).</p>
+            </fieldset>
+          )}
+          {(type === "multireg" || type === "logistic") && picked.length > 0 && (
+            <fieldset>
+              <legend>Outcome</legend>
+              <label className="field inline">
+                <span>{type === "logistic" ? "Y (coded 0 or 1)" : "Y, the variable to predict"}</span>
+                <select value={picked.includes(yVar) ? yVar : picked[0]} onChange={(e) => setYVar(e.target.value)}>
+                  {picked.map((id) => {
+                    const d = table.datasets.find((x) => x.id === id);
+                    return (
+                      <option key={id} value={id}>
+                        {d?.title || id}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+              <p className="hint">Every other chosen variable is a predictor. Rows with a blank value in any of them are left out.</p>
+            </fieldset>
           )}
           {type === "rowstats" && (
             <fieldset>
