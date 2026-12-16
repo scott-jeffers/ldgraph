@@ -1587,4 +1587,10 @@ export const zh: Record<string, string> = {
   "This analysis needs a {need} table, and {name} is now a {kind} table. It is kept, and runs again if the table changes back.": "此分析需要{need}表格，而{name}现在是{kind}表格。它会保留，表格改回后会再次运行。",
   "Change table type…": "更改表格类型…",
   "{name} (as {kind})": "{name}（{kind}）",
+  "Ratio": "比值",
+  "Odds ratio": "比值比",
+  "Relative risk": "相对风险",
+  "Each row against the last, with its 95% CI on a log axis: the same ratios as the analysis results.": "每一行与最后一行比较，在对数轴上显示 95% CI：与分析结果中的比值相同。",
+  "Odds ratio (or relative risk) of the first outcome for each row against the last row, with its 95% CI.": "每一行第一种结局相对于最后一行的比值比（或相对风险），及其 95% CI。",
+  "Hazard ratio of each group against the last group, with its 95% CI.": "每组相对于最后一组的风险比，及其 95% CI。",
 };

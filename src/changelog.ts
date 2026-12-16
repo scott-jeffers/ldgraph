@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.73.0',
+    date: '2026-12-16',
+    notes: [
+      'Forest plots for Contingency and Survival tables: odds ratios or relative risks of each row, and hazard ratios of each group, against the last one, with 95% confidence intervals on a log axis and a line at 1. The numbers are the same as on the analysis results.',
+      'Box plots, violins and horizontal bars drawn per X value of an XY table now take each data set\'s color and marker, instead of a new color for every box.',
+    ],
+  },
+  {
     version: '0.72.0',
     date: '2026-12-16',
     notes: [

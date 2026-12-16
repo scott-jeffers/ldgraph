@@ -1587,4 +1587,10 @@ export const de: Record<string, string> = {
   "This analysis needs a {need} table, and {name} is now a {kind} table. It is kept, and runs again if the table changes back.": "Diese Analyse braucht eine {need}-Tabelle, und {name} ist jetzt eine {kind}-Tabelle. Sie bleibt erhalten und läuft wieder, wenn die Tabelle zurückgeändert wird.",
   "Change table type…": "Tabellentyp ändern…",
   "{name} (as {kind})": "{name} (als {kind})",
+  "Ratio": "Verhältnis",
+  "Odds ratio": "Odds Ratio",
+  "Relative risk": "Relatives Risiko",
+  "Each row against the last, with its 95% CI on a log axis: the same ratios as the analysis results.": "Jede Zeile gegen die letzte, mit 95-%-KI auf einer logarithmischen Achse: dieselben Verhältnisse wie in den Analyseergebnissen.",
+  "Odds ratio (or relative risk) of the first outcome for each row against the last row, with its 95% CI.": "Odds Ratio (oder relatives Risiko) des ersten Ergebnisses jeder Zeile gegen die letzte Zeile, mit 95-%-KI.",
+  "Hazard ratio of each group against the last group, with its 95% CI.": "Hazard Ratio jeder Gruppe gegen die letzte Gruppe, mit 95-%-KI.",
 };

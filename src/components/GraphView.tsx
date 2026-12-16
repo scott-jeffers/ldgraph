@@ -569,7 +569,7 @@ export const GraphView = forwardRef<
           >
             <GraphSVG
               ref={ref}
-              table={table}
+              table={source}
               graph={graph}
               comparisons={cmpOut}
               fit={fitOut}
@@ -680,7 +680,20 @@ export const GraphView = forwardRef<
                 onChange={(e) => set({ refLine: e.target.value === "" ? null : +e.target.value }, `ref-${graph.id}`)}
               />
             </label>
-            <p className="hint">{t("Use 0 for differences and 1 for ratios. Each row shows its mean and error bar; choose 95% CI below.")}</p>
+            {k === "contingency" && (
+              <label className="field inline">
+                <span>{t("Ratio")}</span>
+                <select value={o.ratio ?? "or"} onChange={(e) => set({ ratio: e.target.value as "or" | "rr" })}>
+                  <option value="or">{t("Odds ratio")}</option>
+                  <option value="rr">{t("Relative risk")}</option>
+                </select>
+              </label>
+            )}
+            <p className="hint">
+              {k === "contingency" || k === "survival"
+                ? t("Each row against the last, with its 95% CI on a log axis: the same ratios as the analysis results.")
+                : t("Use 0 for differences and 1 for ratios. Each row shows its mean and error bar; choose 95% CI below.")}
+            </p>
           </fieldset>
         )}
         {o.style === "histogram" && (
