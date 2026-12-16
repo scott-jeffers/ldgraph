@@ -8,10 +8,10 @@ import { download, pictureBlob, safeName, type PictureFormat } from '../graph/ex
 import type { Project } from '../model/types';
 import { useUI } from '../model/ui';
 
-export async function exportAllGraphs(project: Project, kind: PictureFormat, onProgress?: (done: number, total: number) => void): Promise<number> {
+export async function exportAllGraphs(project: Project, kind: PictureFormat, onProgress?: (done: number, total: number) => void, only?: string[]): Promise<number> {
   const files: Record<string, Uint8Array> = {};
   const used = new Set<string>();
-  const graphs = project.graphs.filter((g) => project.tables.some((t) => t.id === g.tableId));
+  const graphs = project.graphs.filter((g) => project.tables.some((t) => t.id === g.tableId) && (!only || only.includes(g.id)));
   // Graphs render into a hidden holder so fonts and sizes resolve as on screen.
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden';

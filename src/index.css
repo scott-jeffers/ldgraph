@@ -18,6 +18,16 @@
   --nav-active-bg: #ffffff;
   --nav-active-fg: #1e1c3b;
   --nav-active-icon: #d23f74;
+  /* Sheet kinds: a quiet hue per kind on icons, so tables, results, graphs and layouts tell apart at a glance. */
+  --k-table: #3b4ba8;
+  --k-results: #b4497a;
+  --k-graph: #00796b;
+  --k-layout: #9a5b00;
+  --nav-k-table: #a3aef2;
+  --nav-k-results: #e7a2be;
+  --nav-k-graph: #6fcabd;
+  --nav-k-layout: #e4b46c;
+  --nav-pick: rgba(163, 174, 242, 0.2);
   --kin: #d23f74;
   --select: #3b4ba8;
   --select-strong: #2f3d8f;
@@ -519,7 +529,33 @@ button.save-chip:focus-visible {
   color: var(--nav-active-fg);
   font-weight: 600;
 }
-.nav-item.active svg {
+.nav-item[data-kind='table'] svg {
+  color: var(--nav-k-table);
+}
+.nav-item[data-kind='analysis'] svg {
+  color: var(--nav-k-results);
+}
+.nav-item[data-kind='graph'] svg {
+  color: var(--nav-k-graph);
+}
+.nav-item[data-kind='layout'] svg,
+.nav-item[data-kind='layouts'] svg {
+  color: var(--nav-k-layout);
+}
+/* Picked with Ctrl or Shift: a soft band; the open sheet keeps its own. */
+.nav-item.picked:not(.active) {
+  background: var(--nav-pick);
+  color: var(--nav-strong);
+}
+.nav-item.picked:not(.active):hover {
+  background: var(--nav-pick);
+  box-shadow: inset 0 0 0 1px var(--nav-rule);
+}
+.nav-item.picked.active {
+  box-shadow: inset 0 0 0 2px var(--nav-k-table);
+}
+.nav-item.active svg,
+.nav-item.active[data-kind] svg {
   color: var(--nav-active-icon);
   opacity: 1;
 }
@@ -547,6 +583,36 @@ button.save-chip:focus-visible {
   color: var(--nav-muted);
   opacity: 0.7;
   font-size: 12px;
+}
+.nav-pickbar {
+  position: sticky;
+  bottom: -16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: auto -10px -14px;
+  padding: 8px 12px 8px 18px;
+  background: var(--nav-bg);
+  border-top: 1px solid var(--nav-rule);
+  color: var(--nav-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.nav-pickbar ~ .nav-foot {
+  margin-top: 0;
+}
+.nav-pickbar button {
+  border: 1px solid var(--nav-rule);
+  background: none;
+  color: var(--nav-fg);
+  border-radius: var(--radius-s);
+  padding: 2px 9px;
+  font-size: 12px;
+}
+.nav-pickbar button:hover {
+  background: var(--nav-hover);
 }
 .nav-foot {
   margin-top: auto;
@@ -2932,6 +2998,7 @@ input.sheet-name:focus {
   row-gap: 10px;
 }
 .family-tabs {
+  position: relative;
   flex: 1 0 100%;
   display: flex;
   gap: 2px;
@@ -2979,6 +3046,69 @@ input.sheet-name:focus {
 }
 .family-tab.on svg {
   color: var(--nav-active-icon);
+}
+.family-tab[data-kind='table'] svg {
+  color: var(--k-table);
+}
+.family-tab[data-kind='analysis'] svg {
+  color: var(--k-results);
+}
+.family-tab[data-kind='graph'] svg {
+  color: var(--k-graph);
+}
+/* Picked tabs (Ctrl or Shift+click) share a blue top edge. */
+.family-tab.picked {
+  background: var(--select-wash);
+  box-shadow: inset 0 2px 0 var(--select);
+  color: var(--text);
+}
+.family-tab.on.picked {
+  background: var(--desk);
+}
+/* Dragging a tab: no browser ghost; the tab fades where it was and a caret marks where it lands. */
+.family-tab:not(.add) {
+  touch-action: pan-x;
+  user-select: none;
+}
+.family-tabs.dragging,
+.family-tabs.dragging .family-tab {
+  cursor: grabbing;
+}
+.family-tabs.copying,
+.family-tabs.copying .family-tab {
+  cursor: copy;
+}
+.family-tab.lifted {
+  opacity: 0.4;
+}
+.tab-caret {
+  position: absolute;
+  top: 3px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--select);
+  pointer-events: none;
+}
+.tab-caret::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -5px;
+  border: 6px solid transparent;
+  border-top-color: var(--select);
+}
+.tab-caret-plus {
+  position: absolute;
+  top: 6px;
+  left: 5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--select);
+  color: var(--on-select);
+  font: 700 12px/14px var(--font);
+  text-align: center;
 }
 .family-add {
   display: inline-flex;
