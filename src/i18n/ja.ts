@@ -1587,4 +1587,10 @@ export const ja: Record<string, string> = {
   "This analysis needs a {need} table, and {name} is now a {kind} table. It is kept, and runs again if the table changes back.": "この解析には {need} の表が必要ですが、{name} は今 {kind} の表です。解析は残り、表を元に戻すと再び実行されます。",
   "Change table type…": "表の種類を変更…",
   "{name} (as {kind})": "{name}（{kind} として）",
+  "Ratio": "比",
+  "Odds ratio": "オッズ比",
+  "Relative risk": "相対リスク",
+  "Each row against the last, with its 95% CI on a log axis: the same ratios as the analysis results.": "各行を最後の行と比べ、95% CI を対数軸で示します。解析結果と同じ比です。",
+  "Odds ratio (or relative risk) of the first outcome for each row against the last row, with its 95% CI.": "各行の最初の結果について、最後の行に対するオッズ比（または相対リスク）と 95% CI。",
+  "Hazard ratio of each group against the last group, with its 95% CI.": "各グループの最後のグループに対するハザード比と 95% CI。",
 };

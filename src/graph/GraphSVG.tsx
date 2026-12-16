@@ -131,6 +131,25 @@ function applyStyle(o: Graph['options'], datasets: DataSet[], graphId = '') {
   setMoved(o, o.widthMm * PX_PER_MM, o.heightMm * PX_PER_MM);
 }
 
+/**
+ * Data sets a step splits out of one of the table's data sets (ids "source~part", e.g. one
+ * column per X value) take that data set's color and shape, so a box plot per X reads by
+ * data set rather than as a rainbow. Their own settings, if any, still win.
+ */
+function withInherited(o: Graph['options'], source: DataTable, shown: DataTable): Graph['options'] {
+  if (shown === source || !o.view) return o;
+  let series: Record<string, SeriesStyle> | undefined;
+  for (const d of shown.datasets) {
+    const cut = d.id.indexOf('~');
+    if (cut < 0) continue;
+    const k = source.datasets.findIndex((x) => x.id === d.id.slice(0, cut));
+    if (k < 0) continue;
+    series ??= { ...o.series };
+    series[d.id] = { color: colorFor(o.palette, k), shape: SHAPES[k % SHAPES.length], ...o.series?.[source.datasets[k].id], hidden: false, ...o.series?.[d.id] };
+  }
+  return series ? { ...o, series } : o;
+}
+
 /** Counts can't be fractional: use whole-number Y ticks unless the person set a step. */
 function wholeYTicks(y: ReturnType<typeof scaleLinear<number, number>>) {
   if (Y_STEP || isLogScale(y)) return;
@@ -252,7 +271,7 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
   const descId = `desc-${useId().replace(/:/g, '')}`;
 
   const content = useMemo(() => {
-    applyStyle(graph.options, table.datasets, graph.id);
+    applyStyle(withInherited(graph.options, entered, table), table.datasets, graph.id);
     return (
       <>
         {PatternDefs({ palette: graph.options.palette })}
@@ -270,8 +289,10 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
         if (graph.options.style === 'heatmap') return heatmapGraph(table, graph, W, H);
         return groupedGraph(table, graph, W, H);
       case 'contingency':
+        if (graph.options.style === 'forest') return forestGraph(table, graph, W, H);
         return groupedGraph(table, graph, W, H);
       case 'survival':
+        if (graph.options.style === 'forest') return forestGraph(table, graph, W, H);
         return survivalGraph(table, graph, W, H);
       case 'parts':
         return partsGraph(table, graph, W, H);
