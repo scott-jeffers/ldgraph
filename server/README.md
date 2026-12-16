@@ -70,10 +70,16 @@ In the dashboard: Workers & Pages, Create, Import a repository, pick
 
 Every push to main then redeploys the server.
 
+## Where it runs now
+
+Since Dec 16, 2026 it is deployed by Cloudflare Workers Builds from this repository
+(project `ldgraph-api`, root `server`, the build command above) on every push to main, at
+https://ldgraph-api.scott-jeffers.workers.dev. That address is `API_URL` in `src/brand.ts`.
+
 ## Add it to Claude
 
 Settings, Connectors, Add, Add custom connector. Name: LDGraph. Address:
-`https://api.ldgraph.com/mcp` (or the workers.dev address plus `/mcp`). Choose No sign in.
+`https://ldgraph-api.scott-jeffers.workers.dev/mcp`. Choose No sign in.
 
 ## Develop
 
