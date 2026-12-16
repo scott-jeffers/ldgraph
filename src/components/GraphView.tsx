@@ -1,6 +1,6 @@
 import { formatDate, parseDate } from "../model/dates";
 import { useCanvasZoom } from "../ui/CanvasZoom";
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useMemo, forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { isSummary, Y_FORMATS } from "../model/summary";
 import { useStore } from "../model/store";
 import type {
@@ -22,8 +22,9 @@ import { NAMED_COLORS, SHAPE_NAMES, SHAPES, colorFor } from "../graph/palette";
 import type { GraphNote, SeriesStyle } from "../model/types";
 import { uid } from "../model/ids";
 import { lookFrom } from "../graph/template";
-import { choicePatch, choicesFor, currentChoice } from "../graph/graphTypes";
-import { typeIcon } from "../graph/typeIcons";
+import { GraphTypePicker } from "./GraphTypePicker";
+import { stepNote } from "../graph/graphTypes";
+import { viewTable } from "../model/convert";
 import { drill, formatSpot, hitNear, hitTarget, parentSel, plotAt, partsInOrder, sameSel, selGroup, selName, tickTarget, type GraphSel } from "../graph/selection";
 import { InlineText, SelectionFrames, useSelectionLayer } from "./GraphSelection";
 import { RichField } from "./RichField";
@@ -96,15 +97,21 @@ const NO_POINTS = new Set<string>(["histogram", "before-after", "stacked", "heat
 
 export const GraphView = forwardRef<
   SVGSVGElement,
-  { graph: Graph; table: DataTable }
->(function GraphView({ graph, table }, ref) {
+  { graph: Graph; table: DataTable; onChangeTable?: () => void }
+>(function GraphView({ graph, table: source, onChangeTable }, ref) {
   useT();
   const { project, updateGraph } = useStore();
   const o = graph.options;
+  // A graph with a step reads its table as another table type; everything below draws and
+  // formats that view. Edits that write back to cells are turned off, since the view's
+  // cells are not the table's.
+  const viewed = !!o.view && o.view.kind !== source.kind;
+  const table = useMemo(() => viewTable(source, o.view), [source, o.view]);
+  const caption = useMemo(() => stepNote(source, o), [source, o]);
   const set = (patch: Partial<Graph["options"]>, key?: string) =>
     updateGraph(graph.id, patch, key);
 
-  const related = project.analyses.filter((a) => a.tableId === table.id);
+  const related = viewed ? [] : project.analyses.filter((a) => a.tableId === table.id);
   const cmpAnalysis = related.find((a) => a.id === o.comparisonsFrom);
   const fitAnalysis = related.find((a) => a.id === o.fitFrom);
   const cmpOut = useAnalysisOutput(cmpAnalysis, table).out;
@@ -116,8 +123,6 @@ export const GraphView = forwardRef<
   const isXY = k === "xy";
   const hasErrorBars = isColumn || isXY || k === "grouped";
 
-  const typeChoices = choicesFor(table);
-  const curType = currentChoice(table, o);
 
   const formatPanel = useRef<HTMLElement>(null);
   // On a phone the Format panel is a sheet over the canvas: a handle, a peek with the
@@ -343,6 +348,7 @@ export const GraphView = forwardRef<
   /** Text that can be typed in place: its current value and how to save it. */
   const editableText = (s: GraphSel): { value: string; save: (v: string) => void; bold: boolean } | null => {
     // A category label under the X axis renames its data set, or its row in a grouped table.
+    if (viewed && (s.tick === "ds" || s.tick === "row" || s.el === "legend-item")) return null;
     if (s.tick === "ds" && s.i !== undefined) {
       const i = s.i;
       const cur = table.datasets[i]?.title ?? "";
@@ -432,7 +438,7 @@ export const GraphView = forwardRef<
     const tgt = graphTarget(e.target);
     if (tgt) {
       const items = graphElementMenu(
-        { graph, table, set: (p) => set(p), openFormat },
+        { graph, table, set: (p) => set(p), openFormat, viewed },
         tgt,
         zoomRef.current?.querySelector("svg") ?? null,
       );
@@ -452,7 +458,7 @@ export const GraphView = forwardRef<
       SEP,
       ...pictureItems(ref),
       SEP,
-      graphTypeMenu(graph, table, (p) => set(p)),
+      graphTypeMenu(graph, source, (p) => set(p)),
       !NO_ERROR_BARS.has(o.style) &&
         hasErrorBars && {
           kind: "sub",
@@ -587,11 +593,16 @@ export const GraphView = forwardRef<
               graph={graph}
               resize={{ lock: lockAspect, onCommit: (r) => resizeTo(r.w, r.h), onLive: setLiveSize, plot: plotMm }}
               onShowInTable={(cell) => {
-                useUI.getState().setGotoCell({ tableId: table.id, ...cell });
+                if (!viewed) useUI.getState().setGotoCell({ tableId: table.id, ...cell });
                 useStore.getState().select({ kind: "table", id: table.id });
               }}
             />
           </div>
+          {caption && (
+            <p className="step-caption">
+              <b>{t("Step:")}</b> {t(caption)} {t("The table is not changed.")}
+            </p>
+          )}
           <div className="paper-size">
             {(liveSize ?? { w: o.widthMm }).w} × {(liveSize ?? { h: o.heightMm }).h} mm
             {widthLabel((liveSize ?? { w: o.widthMm }).w) && <span>, {widthLabel((liveSize ?? { w: o.widthMm }).w)}</span>}
@@ -653,21 +664,7 @@ export const GraphView = forwardRef<
 
         <fieldset data-section="type">
           <legend>{t("Graph type")}</legend>
-          <div className="type-grid" role="radiogroup" aria-label={t("Graph type")}>
-            {typeChoices.map((c) => (
-              <button
-                key={c.id}
-                role="radio"
-                aria-checked={curType?.id === c.id}
-                className={curType?.id === c.id ? "on" : ""}
-                title={t(c.note)}
-                onClick={() => set(choicePatch(c))}
-              >
-                {typeIcon(c.icon)}
-                <span>{t(c.name)}</span>
-              </button>
-            ))}
-          </div>
+          <GraphTypePicker table={source} options={o} set={(p) => set(p)} onChangeTable={onChangeTable} />
           {k === "survival" && <p className="hint">{t("Kaplan-Meier staircase. Censored subjects show as tick marks.")}</p>}
         </fieldset>
 

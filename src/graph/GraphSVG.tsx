@@ -1,3 +1,4 @@
+import { viewTable } from '../model/convert';
 import { describeGraph } from './describe';
 import { mv, setMoved, withMove } from './moved';
 import { dateTicks } from '../model/dates';
@@ -243,7 +244,7 @@ function beeswarm(values: number[], y: (v: number) => number, r: number, maxHalf
 export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ table: entered, graph, comparisons, fit }, ref) {
   // Excluded values are not drawn.
   const o = graph.options;
-  const table = useMemo(() => hideSets(withoutExcluded(entered), o), [entered, o]);
+  const table = useMemo(() => hideSets(viewTable(withoutExcluded(entered), o.view), o), [entered, o]);
   const W = o.widthMm * PX_PER_MM;
   const H = o.heightMm * PX_PER_MM;
   // Read by screen readers, and kept as the description inside exported SVG files.

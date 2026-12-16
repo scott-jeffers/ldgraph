@@ -11,7 +11,7 @@ import { pairKey } from '../graph/GraphSVG';
 import { isExcluded, setExcluded } from '../model/edit';
 import { letter } from '../model/factory';
 import { SEP, type MenuSource, type MenuSub } from './model';
-import { choicePatch, choicesFor, currentChoice } from '../graph/graphTypes';
+import { currentType, typeStates, type TypeState } from '../graph/graphTypes';
 import { msg, t as tr } from '../i18n';
 
 export interface GraphMenuContext {
@@ -20,6 +20,8 @@ export interface GraphMenuContext {
   set: (patch: Partial<GraphOptions>) => void;
   /** Open the Format panel at a section ("axes", "datasets", "titles", "significance", "legend"), optionally focusing a field. */
   openFormat: (section?: string, field?: string) => void;
+  /** The graph reads its table through a step, so its points are not the table's cells. */
+  viewed?: boolean;
 }
 
 export interface GraphTarget {
@@ -199,7 +201,13 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
         : [...seriesItems(ctx, tgt.i), SEP, ...legendItems(ctx)];
     case 'point': {
       if (tgt.i === undefined || tgt.v === undefined) return null;
-      const cell = pointCell(t, tgt.i, tgt.v, tgt.x);
+      const cell = ctx.viewed ? null : pointCell(t, tgt.i, tgt.v, tgt.x);
+      if (ctx.viewed)
+        return [
+          { label: msg('Exclude this value'), disabled: msg('This graph is drawn through a step. Exclude values in the data table.'), run: () => {} },
+          SEP,
+          ...seriesItems(ctx, tgt.i),
+        ];
       return [
         {
           label: cell ? msg('Exclude this value') : msg('Exclude this value (it is a mean)'),
@@ -290,13 +298,28 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
  * list as the Format panel and the new-graph dialog. Null when the table has only one type.
  */
 export function graphTypeMenu(g: Graph, t: DataTable, set: (patch: Partial<GraphOptions>) => void): MenuSub | null {
-  const all = choicesFor(t);
-  if (all.length < 2) return null;
-  const cur = currentChoice(t, g.options);
+  const all = typeStates(t);
+  const cur = currentType(t, g.options);
+  const viewed = !!g.options.view && g.options.view.kind !== t.kind;
+  const item = (s: TypeState) => ({
+    label: s.name,
+    icon: s.icon,
+    role: 'radio' as const,
+    checked: cur === s.id && (s.state === 'step') === viewed,
+    disabled: s.state === 'no' ? s.note : (false as const),
+    run: () => {
+      if (s.patch) set(s.patch);
+    },
+  });
+  const group = (st: TypeState['state']) => all.filter((s) => s.state === st).map(item);
+  const steps = group('step');
+  const nos = group('no');
   return {
     kind: 'sub',
     label: msg('Change graph type'),
-    items: all.map((c) => ({ label: c.name, icon: c.icon, role: 'radio' as const, checked: cur?.id === c.id, run: () => set(choicePatch(c)) })),
+    // Fitting types, then the types that fit after a step, then a submenu of the rest, each
+    // disabled with the reason it doesn't fit.
+    items: [...group('fit'), SEP, ...steps, SEP, nos.length > 0 && { kind: 'sub', label: msg('Doesn’t fit this table'), items: nos }],
   };
 }
 

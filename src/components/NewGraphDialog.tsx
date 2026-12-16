@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import { typeIcon } from "../graph/typeIcons";
 import { Modal } from "./Modal";
 import { useStore } from "../model/store";
 import { defaultGraphOptions } from "../model/factory";
 import { KINDS as KIND_INFO } from "../model/kinds";
 import { GraphSVG } from "../graph/GraphSVG";
 import type { Graph } from "../model/types";
-import { choicesFor } from "../graph/graphTypes";
+import { typeStates } from "../graph/graphTypes";
 import { t } from "../i18n";
 
 export function NewGraphDialog({
@@ -23,7 +24,9 @@ export function NewGraphDialog({
       : (tables[0]?.id ?? ""),
   );
   const table = tables.find((tb) => tb.id === tableId);
-  const choices = useMemo(() => (table ? choicesFor(table) : []), [table]);
+  const states = useMemo(() => (table ? typeStates(table) : []), [table]);
+  const choices = useMemo(() => states.filter((s) => s.state !== "no"), [states]);
+  const nofit = useMemo(() => states.filter((s) => s.state === "no"), [states]);
   const [picked, setPicked] = useState<string>("");
   const choice = choices.find((c) => c.id === picked) ?? choices[0];
 
@@ -39,6 +42,8 @@ export function NewGraphDialog({
         options: {
           ...base,
           ...c.patch,
+          comparisonsFrom: null,
+          fitFrom: null,
           title: "",
           xTitle: "",
           yTitle: "",
@@ -55,6 +60,7 @@ export function NewGraphDialog({
     addGraph(table.id, choice.patch);
     onClose();
   }
+  const firstStep = choices.findIndex((c) => c.state === "step");
 
   return (
     <Modal
@@ -114,11 +120,16 @@ export function NewGraphDialog({
                 aria-label={t("Graph type")}
               >
                 {choices.map((c, i) => (
+                  <Fragment key={c.id}>
+                  {i === firstStep && (
+                    <p className="ng-group">
+                      {t("After a step")} <small>{t("the table stays as it is")}</small>
+                    </p>
+                  )}
                   <button
-                    key={c.id}
                     role="radio"
                     aria-checked={choice?.id === c.id}
-                    className={`ng-card${choice?.id === c.id ? " on" : ""}`}
+                    className={`ng-card${choice?.id === c.id ? " on" : ""}${c.state === "step" ? " step" : ""}`}
                     onClick={() => setPicked(c.id)}
                     onDoubleClick={() => {
                       addGraph(table.id, c.patch);
@@ -136,8 +147,25 @@ export function NewGraphDialog({
                     <span className="ng-name">{t(c.name)}</span>
                     <small>{t(c.note)}</small>
                   </button>
+                  </Fragment>
                 ))}
               </div>
+              {nofit.length > 0 && (
+                <details className="type-nofit ng-nofit">
+                  <summary>{t("Doesn’t fit this table ({n})", { n: String(nofit.length) })}</summary>
+                  <ul>
+                    {nofit.map((s) => (
+                      <li key={s.id}>
+                        {typeIcon(s.icon)}
+                        <span>
+                          <b>{t(s.name)}</b>
+                          {t(s.note)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </>
           )}
         </div>
