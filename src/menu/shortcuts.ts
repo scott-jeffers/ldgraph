@@ -1,0 +1,114 @@
+import { isMacLike } from './model';
+
+/**
+ * Every keyboard shortcut and pointer gesture in the app, for the shortcuts sheet
+ * (Ctrl+/). Keys use the menu notation: "Mod" is Ctrl, or ⌘ on a Mac. An entry with
+ * `alt` lists a second way to do the same thing.
+ */
+export interface Shortcut {
+  keys: string;
+  alt?: string;
+  label: string;
+}
+export interface ShortcutGroup {
+  title: string;
+  items: Shortcut[];
+}
+
+export const SHORTCUTS: ShortcutGroup[] = [
+  {
+    title: 'Everywhere',
+    items: [
+      { keys: 'Mod+S', label: 'Save the project' },
+      { keys: 'Mod+Shift+S', label: 'Save as a new file' },
+      { keys: 'Mod+O', label: 'Open a project or data file' },
+      { keys: 'Mod+Z', label: 'Undo' },
+      { keys: 'Mod+Shift+Z', alt: 'Mod+Y', label: 'Redo' },
+      { keys: 'Mod+/', alt: '?', label: 'Show these shortcuts' },
+      { keys: 'Mod+=', alt: 'Mod+-', label: 'Make the interface bigger or smaller' },
+      { keys: 'Mod+0', label: 'Interface back to 100%' },
+    ],
+  },
+  {
+    title: 'Menus',
+    items: [
+      { keys: 'Right-click', alt: 'Long-press', label: 'Open the menu for what is under the pointer' },
+      { keys: 'Shift+F10', alt: 'Menu', label: 'Open the menu for what has focus' },
+      { keys: 'Up', alt: 'Down', label: 'Move through the menu' },
+      { keys: 'Right', alt: 'Left', label: 'Open or close a submenu' },
+      { keys: 'Enter', label: 'Choose the item' },
+      { keys: 'Esc', label: 'Close the menu' },
+      { keys: 'Shift+Right-click', label: "Show the browser's own menu" },
+    ],
+  },
+  {
+    title: 'Navigator',
+    items: [
+      { keys: 'Enter', label: 'Open the sheet' },
+      { keys: 'F2', label: 'Rename the sheet or folder' },
+      { keys: 'Del', label: 'Delete the sheet, after asking' },
+    ],
+  },
+  {
+    title: 'Data table',
+    items: [
+      { keys: 'Up', alt: 'Down', label: 'Move between cells (arrow keys)' },
+      { keys: 'Shift+Up', alt: 'Shift+Down', label: 'Extend the selection' },
+      { keys: 'Tab', alt: 'Shift+Tab', label: 'Next or previous cell' },
+      { keys: 'Enter', alt: 'F2', label: 'Edit the cell' },
+      { keys: 'Esc', label: 'Cancel the edit' },
+      { keys: 'Mod+C', alt: 'Mod+X', label: 'Copy or cut' },
+      { keys: 'Mod+V', label: 'Paste, from a spreadsheet too' },
+      { keys: 'Del', label: 'Clear the selected cells' },
+      { keys: 'Mod+A', label: 'Select the whole table' },
+      { keys: 'Mod+D', label: 'Fill down from the top cell' },
+    ],
+  },
+  {
+    title: 'Graphs and layouts',
+    items: [
+      { keys: 'Mod+Scroll', alt: 'Pinch', label: 'Zoom around the pointer' },
+      { keys: 'Mod+=', alt: 'Mod+-', label: 'Zoom in or out' },
+      { keys: 'Mod+0', label: 'Fit to the window' },
+      { keys: 'Space+Drag', alt: 'Middle-drag', label: 'Move around a zoomed graph' },
+      { keys: 'Up', alt: 'Down', label: "Step through the graph's parts" },
+      { keys: 'Mod+Shift+C', label: 'Copy the graph as a picture' },
+    ],
+  },
+  {
+    title: 'Results',
+    items: [
+      { keys: 'Mod+C', label: 'Copy the selected text' },
+      { keys: 'Mod+P', label: 'Print or save as PDF' },
+    ],
+  },
+];
+
+const MAC: Record<string, string> = { Mod: '⌘', Shift: '⇧', Alt: '⌥', Ctrl: '⌃', Del: '⌫', Enter: '↩' };
+const NAMES: Record<string, string> = { Up: '↑', Down: '↓', Left: '←', Right: '→', Esc: 'Esc' };
+
+/** "Mod+Shift+C" → ["Ctrl", "Shift", "C"], or ["⌘", "⇧", "C"] on a Mac. Words such as Right-click stay whole. */
+export function keyCaps(keys: string, mac = isMacLike()): string[] {
+  if (keys === '+' || keys === '?') return [keys];
+  return keys.split('+').map((k) => {
+    if (k === 'Mod') return mac ? '⌘' : 'Ctrl';
+    if (mac && MAC[k]) return MAC[k];
+    return NAMES[k] ?? k;
+  });
+}
+
+/** Groups and items whose words or keys contain the query. */
+export function filterShortcuts(q: string, groups = SHORTCUTS, mac = isMacLike()): ShortcutGroup[] {
+  const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return groups;
+  return groups
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((s) => {
+        const caps = [s.keys, s.alt].filter((k): k is string => !!k).map((k) => keyCaps(k, mac).join('+'));
+        const hay = [g.title, s.label, s.keys, s.alt ?? '', ...caps].join(' ').toLowerCase();
+        return words.every((w) => hay.includes(w));
+      }),
+    }))
+    .filter((g) => g.items.length);
+}

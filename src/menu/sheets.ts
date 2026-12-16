@@ -17,6 +17,8 @@ export interface AppActions {
   newTable: () => void;
   /** Export or copy a graph or layout; it is opened first if it isn't the current sheet. */
   picture: (ref: SheetRef, what: 'svg' | 'png' | 'copy') => void;
+  /** Open the keyboard shortcuts sheet. */
+  shortcuts: () => void;
 }
 
 export const app: AppActions = {
@@ -24,6 +26,7 @@ export const app: AppActions = {
   changeParameters: () => {},
   newTable: () => {},
   picture: () => {},
+  shortcuts: () => {},
 };
 
 export function setAppActions(a: AppActions) {
@@ -186,9 +189,10 @@ export function exportTableCSV(tableId: string) {
 export function sectionMenu(section: 'tables' | 'results' | 'graphs' | 'layouts'): MenuSource {
   const s = useStore.getState();
   const family = familyTableId(s.project, s.current);
-  if (section === 'tables') return [{ label: 'New data table…', primary: true, run: () => app.newTable() }];
-  if (section === 'results') return [analyzeItem(family)];
+  const help = [SEP, { label: 'Keyboard shortcuts', shortcut: 'Mod+/', run: () => app.shortcuts() }];
+  if (section === 'tables') return [{ label: 'New data table…', primary: true, run: () => app.newTable() }, ...help];
+  if (section === 'results') return [analyzeItem(family), ...help];
   if (section === 'graphs')
-    return [{ label: 'New graph of the selected table', primary: true, disabled: family ? false : 'Choose a data table first', run: () => family && s.addGraph(family) }];
-  return [{ label: 'New layout', primary: true, disabled: s.project.graphs.length ? false : 'Make a graph first', run: () => s.addLayout() }];
+    return [{ label: 'New graph of the selected table', primary: true, disabled: family ? false : 'Choose a data table first', run: () => family && s.addGraph(family) }, ...help];
+  return [{ label: 'New layout', primary: true, disabled: s.project.graphs.length ? false : 'Make a graph first', run: () => s.addLayout() }, ...help];
 }

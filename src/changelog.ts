@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.18.1',
+    date: '2026-12-16',
+    notes: [
+      'Keyboard shortcuts: press Ctrl+/ (⌘/ on a Mac) or ? for every shortcut in one sheet, with a search box. It is also in About and what\'s new, and in the navigator\'s section menus.',
+      'On a phone or tablet, graphs and layouts open zoomed to fit and keep a usable height, and long right-click menus scroll instead of running off the screen.',
+    ],
+  },
+  {
     version: '0.18.0',
     date: '2026-12-16',
     notes: [

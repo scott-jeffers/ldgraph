@@ -87,6 +87,18 @@ export function useCanvasZoom(key: string) {
     setZoomState(z);
   }, [key]);
 
+  // The first time a sheet opens, shrink it to fit if it doesn't (a phone, a big figure).
+  useLayoutEffect(() => {
+    if (remembered.has(key)) return;
+    const desk = deskRef.current;
+    const svg = content()?.querySelector('svg');
+    if (!desk || !svg) return;
+    const s = uiScale();
+    const r = svg.getBoundingClientRect();
+    if (r.width / s > desk.clientWidth - 24 || r.height / s > desk.clientHeight - 24) fit();
+    else remembered.set(key, zoomRef.current);
+  }, [key, fit]);
+
   // Wheel, pinch and keys arrive from the app-wide zoom handler as one event.
   useEffect(() => {
     const desk = deskRef.current;
