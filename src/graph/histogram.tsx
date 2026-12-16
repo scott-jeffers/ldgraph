@@ -3,6 +3,7 @@
  * (Freedman-Diaconis width rounded to 1, 2, 2.5 or 5 × 10^k unless the graph sets one),
  * drawn as touching bars. Several data sets share the bins and sit side by side.
  */
+import { mv, withMove } from './moved';
 import { scaleLinear } from 'd3-scale';
 import type { DataTable, Graph } from '../model/types';
 import { flatValues } from '../model/factory';
@@ -43,7 +44,7 @@ export function histogramGraph(table: DataTable, graph: Graph, W: number, H: num
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1}>
+        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
           {o.title}
         </text>
       )}
@@ -79,7 +80,7 @@ export function histogramGraph(table: DataTable, graph: Graph, W: number, H: num
         )}
       </g>
       {showLegend && (
-        <g transform={topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
           {sets.map((s, k) => (
             <g key={s.i} transform={topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-i={s.i}>
               <rect x={0} y={-4} width={9} height={8} fill={colorOf(o.palette, s.i)} fillOpacity={0.85} />

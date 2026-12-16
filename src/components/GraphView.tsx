@@ -25,7 +25,9 @@ import { lookFrom } from "../graph/template";
 import { choicePatch, choicesFor, currentChoice } from "../graph/graphTypes";
 import { typeIcon } from "../graph/typeIcons";
 import { drill, formatSpot, hitTarget, parentSel, partsInOrder, sameSel, selGroup, selName, type GraphSel } from "../graph/selection";
-import { SelectionFrames, useSelectionLayer } from "./GraphSelection";
+import { InlineText, SelectionFrames, useSelectionLayer } from "./GraphSelection";
+import { movablePart, snapMove } from "../graph/moved";
+import type { MovablePart } from "../model/types";
 import { pairKey } from "../graph/GraphSVG";
 import { scaledFont, widthLabel, WIDTH_SNAPS, type ResizeResult } from "../graph/resize";
 import { usePref } from "../ui/usePref";
@@ -175,9 +177,11 @@ export const GraphView = forwardRef<
   // ---------- Selection: click a part to select it, the Format panel follows ----------
   const [sel, setSel] = useState<GraphSel | null>(null);
   const [hover, setHover] = useState<GraphSel | null>(null);
+  const [editing, setEditing] = useState<{ sel: GraphSel; value: string } | null>(null);
   useEffect(() => {
     setSel(null);
     setHover(null);
+    setEditing(null);
   }, [graph.id]);
   /** Select a part (or nothing) and bring its Format panel section into view without taking focus. */
   const choose = (next: GraphSel | null) => {
@@ -222,6 +226,17 @@ export const GraphView = forwardRef<
       e.stopPropagation();
       return choose(parentSel(sel));
     }
+    if (sel && e.key.startsWith("Arrow") && !e.altKey && !e.ctrlKey && !e.metaKey && nudgeSelected(sel, e.key, e.shiftKey)) {
+      e.preventDefault();
+      return;
+    }
+    if (e.key === "F2" && sel) {
+      const t = editableText(sel);
+      if (t) {
+        e.preventDefault();
+        return setEditing({ sel, value: t.value });
+      }
+    }
     if ((e.key === "Delete" || e.key === "Backspace") && sel) {
       e.preventDefault();
       if (hideSelected(sel)) choose(null);
@@ -247,15 +262,94 @@ export const GraphView = forwardRef<
       heightMm: h,
       ...(scaleText && w !== o.widthMm ? { fontPt: scaledFont(o.fontPt ?? 8, o.widthMm, w) } : {}),
     });
-  const selLayer = useSelectionLayer(zoomRef, sel, hover, [graph, table, canvas.zoom, cmpOut, fitOut]);
+  const selLayer = useSelectionLayer(zoomRef, editing?.sel ?? sel, hover, [graph, table, canvas.zoom, cmpOut, fitOut]);
+  const layerRef = useRef(selLayer);
+  layerRef.current = selLayer;
+
+  // ---------- Moving labels and typing in place ----------
+  /** Drag the title, legend, an axis title or the brackets; they snap back near their usual place. */
+  const startMove = (e: React.PointerEvent, part: MovablePart) => {
+    e.preventDefault();
+    const p0 = toGraph(e.clientX, e.clientY);
+    if (!p0) return;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const from = o.moved?.[part] ?? [0, 0];
+    const key = `move-${part}-${Date.now()}`;
+    let dragging = false;
+    const move = (ev: PointerEvent) => {
+      if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return;
+      dragging = true;
+      const p = toGraph(ev.clientX, ev.clientY);
+      if (!p) return;
+      const [dx, dy] = snapMove(part, from[0] + p.x - p0.x, from[1] + p.y - p0.y, !ev.altKey);
+      const next = { ...(o.moved ?? {}) };
+      if (dx || dy) next[part] = [dx, dy];
+      else delete next[part];
+      set({ moved: next }, key);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  /** Arrow keys move a movable selection: 0.5% of the graph, or 2.5% with Shift. */
+  const nudgeSelected = (s: GraphSel, key: string, big: boolean): boolean => {
+    const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[key];
+    if (!d) return false;
+    const step = big ? 0.025 : 0.005;
+    if (s.el === "note" && s.id) {
+      const n = notes.find((x) => x.id === s.id);
+      if (!n) return false;
+      setNote(n.id, { x: Math.min(1, Math.max(0, n.x + d[0] * step)), y: Math.min(1, Math.max(0, n.y + d[1] * step)) }, `nudge-${n.id}`);
+      return true;
+    }
+    const part = movablePart(s.el, s.label);
+    if (!part) return false;
+    const from = o.moved?.[part] ?? [0, 0];
+    const [dx, dy] = snapMove(part, from[0] + d[0] * step, from[1] + d[1] * step, false);
+    const next = { ...(o.moved ?? {}) };
+    if (dx || dy) next[part] = [dx, dy];
+    else delete next[part];
+    set({ moved: next }, `nudge-${part}`);
+    return true;
+  };
+  /** Text that can be typed in place: its current value and how to save it. */
+  const editableText = (s: GraphSel): { value: string; save: (v: string) => void; bold: boolean } | null => {
+    if (s.el === "title") return { value: o.title, save: (v) => set({ title: v }), bold: true };
+    if (s.el === "axis-x" && s.label) return { value: o.xTitle, save: (v) => set({ xTitle: v }), bold: true };
+    if (s.el === "y-title") return { value: o.yTitle, save: (v) => set({ yTitle: v }), bold: true };
+    if (s.el === "legend-item" && s.i !== undefined) {
+      const i = s.i;
+      return { value: table.datasets[i]?.title ?? "", save: (v) => useStore.getState().renameDataSet(table.id, i, v), bold: false };
+    }
+    if (s.el === "note" && s.id) {
+      const n = notes.find((x) => x.id === s.id);
+      return n && !n.text.includes("\n") ? { value: n.text, save: (v) => setNote(n.id, { text: v || "Text" }), bold: !!n.bold } : null;
+    }
+    return null;
+  };
+  const finishEdit = (keep: boolean) => {
+    if (!editing) return;
+    const t = editableText(editing.sel);
+    if (keep && t && editing.value !== t.value) t.save(editing.value.trim() === "" && editing.sel.el === "legend-item" ? t.value : editing.value);
+    setEditing(null);
+    requestAnimationFrame(() => zoomRef.current?.focus({ preventScroll: true }));
+  };
 
   /** Drag a note, or the tip of its arrow, to move it. */
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || (e.target as Element).closest('[data-pan]')?.getAttribute("data-pan")) return;
     if ((e.target as Element).closest(".sel-card")) return;
+    if (editing) return;
     const hit = hitTarget(e.target);
     // Empty space on the graph selects the graph itself, with handles to resize it.
-    choose(hit ? drill(sel, hit) : { el: "graph" });
+    const next = hit ? drill(sel, hit) : { el: "graph" };
+    choose(next);
+    const part = movablePart(next.el, next.label);
+    if (part) return startMove(e, part);
     const el = (e.target as Element).closest<SVGElement>('[data-el="note"], [data-el="note-arrow"]');
     const id = el?.dataset.id;
     const note = notes.find((n) => n.id === id);
@@ -385,8 +479,11 @@ export const GraphView = forwardRef<
             onPointerLeave={() => setHover(null)}
             onDoubleClick={(e) => {
               const hit = hitTarget(e.target);
-              if (!hit) return openFormat();
-              const spot = formatSpot(drill(sel, hit), table);
+              if (!hit) return openFormat("size");
+              const target = drill(sel, hit);
+              const t = editableText(hit.el === "legend-item" ? hit : target);
+              if (t && layerRef.current.sel) return setEditing({ sel: hit.el === "legend-item" ? hit : target, value: t.value });
+              const spot = formatSpot(target, table);
               openFormat(spot.section, spot.field);
             }}
             onFocus={(e) => {
@@ -421,6 +518,16 @@ export const GraphView = forwardRef<
               fit={fitOut}
             />
             {selLayer.style}
+            {editing && selLayer.sel && (
+              <InlineText
+                box={selLayer.sel}
+                value={editing.value}
+                bold={editableText(editing.sel)?.bold ?? false}
+                vertical={editing.sel.el === "y-title"}
+                onChange={(value) => setEditing({ ...editing, value })}
+                onDone={finishEdit}
+              />
+            )}
             <SelectionFrames
               layer={selLayer}
               sel={sel}
@@ -641,6 +748,12 @@ export const GraphView = forwardRef<
               onChange={(e) => set({ xTitle: e.target.value }, `x-${graph.id}`)}
             />
           </label>
+          {o.moved && Object.keys(o.moved).length > 0 && (
+            <button type="button" className="btn ghost small" onClick={() => set({ moved: undefined })}>
+              Put moved labels back in place
+            </button>
+          )}
+          <p className="hint">Drag the title, legend, axis titles or brackets on the graph to move them. Double-click a title or a legend entry to type in place.</p>
         </fieldset>
 
         <fieldset data-section="axes">

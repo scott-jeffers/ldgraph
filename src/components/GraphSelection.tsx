@@ -4,7 +4,7 @@
  * and for one point a small card with its value and a way to its cell in the data table.
  * Nothing here is part of the svg, so exports never include it.
  */
-import { useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { selName, selSelector, type GraphSel } from "../graph/selection";
 import { pointCell, seriesStyle } from "../menu/graphMenus";
 import { uiScale } from "../ui/zoom";
@@ -257,5 +257,60 @@ function ResizeFrame({ box, graph, lock, onCommit, onLive }: { box: Box; graph: 
         </>
       )}
     </>
+  );
+}
+
+/**
+ * Typing in place: a text box laid over the title, an axis title, a legend entry or a text
+ * label, in the same weight and about the same size. Enter keeps the text, Esc puts it back,
+ * clicking elsewhere keeps it.
+ */
+export function InlineText({
+  box,
+  value,
+  bold,
+  vertical,
+  onChange,
+  onDone,
+}: {
+  box: Box;
+  value: string;
+  bold: boolean;
+  vertical?: boolean;
+  onChange: (v: string) => void;
+  onDone: (keep: boolean) => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const done = useRef(false);
+  useEffect(() => {
+    ref.current?.focus();
+    ref.current?.select();
+  }, []);
+  const size = Math.max(11, Math.min(28, (vertical ? box.w : box.h) * 0.82));
+  const w = Math.max(140, (vertical ? box.h : box.w) + 48);
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  const finish = (keep: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(keep);
+  };
+  return (
+    <input
+      ref={ref}
+      className="inline-text"
+      aria-label="Edit text"
+      value={value}
+      style={{ left: cx - w / 2, top: cy - size * 0.8, width: w, fontSize: size, fontWeight: bold ? 700 : 400 }}
+      onChange={(e) => onChange(e.target.value)}
+      onPointerDown={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") finish(true);
+        if (e.key === "Escape") finish(false);
+      }}
+      onBlur={() => finish(true)}
+    />
   );
 }

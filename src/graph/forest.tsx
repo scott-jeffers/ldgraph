@@ -3,6 +3,7 @@
  * bar (95% CI by default) as a horizontal line, against a vertical reference line at no effect.
  * Works with raw values and with summary tables entered as mean with limits or ± errors.
  */
+import { mv } from './moved';
 import { scaleLinear } from 'd3-scale';
 import type { DataTable, Graph } from '../model/types';
 import { columnCellStats } from '../model/summary';
@@ -50,7 +51,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
   return (
     <g>
       {o.title && (
-        <text x={W / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1}>
+        <text x={W / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
           {o.title}
         </text>
       )}
@@ -86,7 +87,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
         ))}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {o.xTitle}
         </text>
       )}

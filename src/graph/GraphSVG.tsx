@@ -1,3 +1,4 @@
+import { mv, setMoved, withMove } from './moved';
 import { dateTicks } from '../model/dates';
 import { forwardRef, useMemo } from 'react';
 import { withoutExcluded } from '../model/edit';
@@ -123,6 +124,7 @@ function applyStyle(o: Graph['options'], datasets: DataSet[], graphId = '') {
   NUM_FMT = o.numFormat ?? 'auto';
   Y_BREAK = o.yBreak ?? null;
   SERIES = datasets.map((d) => o.series?.[d.id]);
+  setMoved(o, o.widthMm * PX_PER_MM, o.heightMm * PX_PER_MM);
 }
 
 /** Counts can't be fractional: use whole-number Y ticks unless the person set a step. */
@@ -379,10 +381,11 @@ function YAxis({ y, left, top, bottom, title }: { y: ReturnType<typeof scaleLine
       ))}
       {title && (
         <text
-          transform={`translate(${left - TICK - 8 - widest},${mid}) rotate(-90)`}
+          transform={withMove('yTitle', `translate(${left - TICK - 8 - widest},${mid}) rotate(-90)`)}
           textAnchor="middle"
           fontSize={LABEL_PT * PT}
           fontWeight={700}
+          data-el="y-title"
         >
           {title}
         </text>
@@ -642,7 +645,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
     const xb = x(b.kb)! + bw / 2 - 1;
     const label = o.pLabel === 'p' ? pEq(b.p) : pStars(b.p);
     return (
-      <g key={j} data-el="bracket" data-a={b.a} data-b={b.b} tabIndex={-1}>
+      <g key={j} data-el="bracket" data-a={b.a} data-b={b.b} tabIndex={-1} transform={mv('brackets')}>
         <path d={`M${xa},${yb + 4}V${yb}H${xb}V${yb + 4}`} fill="none" stroke="#000" strokeWidth={AXIS} />
         <text x={(xa + xb) / 2} y={yb - 2} textAnchor="middle" fontSize={(label === 'ns' || o.pLabel === 'p' ? TICK_PT : TICK_PT + 2) * PT}>
           {label}
@@ -655,7 +658,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1}>
+        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
           {o.title}
         </text>
       )}
@@ -692,7 +695,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
       })}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {o.xTitle}
         </text>
       )}
@@ -823,7 +826,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1}>
+        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
           {o.title}
         </text>
       )}
@@ -845,7 +848,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       ))}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {o.xTitle}
         </text>
       )}
@@ -901,7 +904,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
         </g>
       )}
       {showLegend && (
-        <g transform={topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + rightW + 12},${titleH + 6})`} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + rightW + 12},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
           {series.map((s, k) => (
             <g key={s.i} transform={topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-i={s.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, s.i)} strokeWidth={1.5} />
@@ -1036,7 +1039,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1}>
+        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
           {o.title}
         </text>
       )}
@@ -1057,7 +1060,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       })}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {o.xTitle}
         </text>
       )}
@@ -1114,7 +1117,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       )}
       {BreakBand({ y, left, right })}
       {showLegend && (
-        <g transform={topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
           {sets.map((s, k) => (
             <g key={s.i} transform={topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-i={s.i}>
               <rect x={0} y={-4} width={9} height={8} {...(isBar ? barFill(s.i, colorOf(o.palette, s.i), isStacked ? 0.55 : 0.22) : { fill: colorOf(o.palette, s.i) })} stroke={colorOf(o.palette, s.i)} />
@@ -1172,7 +1175,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1}>
+        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
           {o.title}
         </text>
       )}
@@ -1189,7 +1192,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
       ))}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={bottom + TICK_PT * PT + 16 + LABEL_PT * PT} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1}>
+        <text x={(left + right) / 2} y={bottom + TICK_PT * PT + 16 + LABEL_PT * PT} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {o.xTitle}
         </text>
       )}
@@ -1243,7 +1246,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
         );
       })}
       {showLegend && (
-        <g transform={topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 12},${titleH + 6})`} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 12},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
           {curves.map((c, k) => (
             <g key={c.i} transform={topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-i={c.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, c.i)} strokeWidth={1.5} strokeDasharray={k % 2 ? '4 2' : undefined} />
@@ -1297,12 +1300,12 @@ function partsGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={W / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1}>
+        <text x={W / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
           {o.title}
         </text>
       )}
       {arcs}
-      <g transform={`translate(${cx + R + 14},${cy - (parts.length * (TICK_PT * PT + 6)) / 2 + 6})`}>
+      <g transform={withMove('legend', `translate(${cx + R + 14},${cy - (parts.length * (TICK_PT * PT + 6)) / 2 + 6})`)} data-el="legend" tabIndex={-1}>
         {parts.map((p, k) => (
           <g key={p.r} transform={`translate(0,${k * (TICK_PT * PT + 6)})`}>
             <rect x={0} y={-4} width={9} height={8} fill={k < 6 ? colorFor(o.palette, k) : '#9a9a9a'} />
