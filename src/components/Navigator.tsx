@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { familyTableId, useStore } from '../model/store';
 import type { SheetRef } from '../model/types';
+import { THEMES, applyTheme, initialTheme, type ThemeKey } from '../theme';
 import { IconGraph, IconInfo, IconLayout, IconPlus, IconResults, IconTable } from './icons';
 
 interface Props {
@@ -145,7 +146,19 @@ export function Navigator({ onNewTable, onAnalyze }: Props) {
         </ul>
       </section>
 
-      <p className="nav-foot">Saved in this browser. Your data never leaves this computer.</p>
+      <div className="nav-foot">
+        <label className="nav-theme">
+          <span>Look</span>
+          <select defaultValue={initialTheme()} onChange={(e) => applyTheme(e.target.value as ThemeKey)}>
+            {THEMES.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p>Saved in this browser. Your data never leaves this computer.</p>
+      </div>
     </nav>
   );
 }

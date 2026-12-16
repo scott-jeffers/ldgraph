@@ -1,0 +1,151 @@
+/*
+  Alternate looks. Each block only re-points the semantic tokens in index.css.
+  Graphs stay black on white in every theme, because that is what journals print.
+*/
+
+/* Notebook: the bench lab notebook. Graph-paper desk, fountain-pen blue for
+   selection, the red margin rule for Analyze, a face designed for reading numbers. */
+[data-theme='notebook'] {
+  --nav-bg: #f3f6f4;
+  --nav-hover: #e4ebe7;
+  --nav-rule: #c9d4ce;
+  --nav-muted: #5a6b63;
+  --nav-fg: #23332c;
+  --nav-strong: #14211b;
+  --nav-active-bg: #1f3a5f;
+  --nav-active-fg: #ffffff;
+  --nav-active-icon: #ffffff;
+  --kin: #c8323c;
+  --select: #1f3a5f;
+  --select-strong: #162b47;
+  --select-wash: rgba(31, 58, 95, 0.1);
+  --on-select: #ffffff;
+  --accent: #c8323c;
+  --accent-strong: #a8252f;
+  --accent-wash: #fbeaeb;
+  --accent-line: #efc3c6;
+  --on-accent: #ffffff;
+  --desk: #e9efec;
+  --paper: #ffffff;
+  --surface-2: #f6f8f7;
+  --rule: #d5ddd9;
+  --rule-strong: #b8c4be;
+  --cell-rule: #e7ecea;
+  --text: #17231e;
+  --muted: #55645d;
+  --x-tint: #eef3f7;
+  --shadow: rgba(20, 33, 27, 0.08);
+  --shadow-strong: rgba(20, 33, 27, 0.3);
+  --scrim: rgba(20, 33, 27, 0.4);
+  --cta-radius: 3px;
+  --radius-s: 3px;
+  --radius-m: 6px;
+  --font: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  color-scheme: light;
+}
+[data-theme='notebook'] .navigator {
+  border-right: 2px solid #c8323c; /* the notebook's margin rule */
+}
+[data-theme='notebook'] .desk,
+[data-theme='notebook'] .results,
+[data-theme='notebook'] .empty-state {
+  background-color: #e9efec;
+  background-image: linear-gradient(rgba(31, 58, 95, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(31, 58, 95, 0.06) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+[data-theme='notebook'] .analyze-cta {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 0 #a8252f;
+}
+
+/* Fluorescence: a dark room at the microscope. Slate, not black, with the
+   DAPI blue channel for selection and the Cy3 orange channel for Analyze. */
+[data-theme='fluorescence'] {
+  --nav-bg: #111a23;
+  --nav-hover: #1c2834;
+  --nav-rule: #263544;
+  --nav-muted: #8fa2b5;
+  --nav-fg: #d3dde7;
+  --nav-strong: #f3f7fb;
+  --nav-active-bg: #23364a;
+  --nav-active-fg: #f3f7fb;
+  --nav-active-icon: #ffb454;
+  --kin: #ffb454;
+  --select: #7b9bff;
+  --select-strong: #9bb4ff;
+  --select-wash: rgba(123, 155, 255, 0.16);
+  --on-select: #0d1520;
+  --accent: #ffb454;
+  --accent-strong: #ffc679;
+  --accent-wash: rgba(255, 180, 84, 0.14);
+  --accent-line: rgba(255, 180, 84, 0.4);
+  --on-accent: #1b1204;
+  --desk: #0d141b;
+  --paper: #18222d;
+  --surface-2: #1d2935;
+  --rule: #2b3a49;
+  --rule-strong: #3a4c5e;
+  --cell-rule: #233140;
+  --text: #e4ebf2;
+  --muted: #9aabbd;
+  --x-tint: #1f2c3a;
+  --shadow: rgba(0, 0, 0, 0.3);
+  --shadow-strong: rgba(0, 0, 0, 0.6);
+  --scrim: rgba(3, 7, 11, 0.6);
+  --cta-radius: 6px;
+  --font: 'Figtree', system-ui, sans-serif;
+  color-scheme: dark;
+}
+/* The graph sheet is a lit lightbox: white paper on the dark desk. */
+[data-theme='fluorescence'] .paper {
+  background: #ffffff;
+  box-shadow: 0 0 0 1px #2b3a49, 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+[data-theme='fluorescence'] .paper-size {
+  color: #55606b;
+}
+
+/* Bench classic: closest to the desktop apps people already know. Light chrome,
+   a pale navigator, one clear teal Analyze button. Familiar on purpose. */
+[data-theme='classic'] {
+  --nav-bg: #f2f3f5;
+  --nav-hover: #e5e7eb;
+  --nav-rule: #d4d7dd;
+  --nav-muted: #5d6470;
+  --nav-fg: #262b33;
+  --nav-strong: #11151a;
+  --nav-active-bg: #d9e5f8;
+  --nav-active-fg: #123a7a;
+  --nav-active-icon: #1d4fa3;
+  --kin: #0f7a6c;
+  --select: #1d4fa3;
+  --select-strong: #163f84;
+  --select-wash: rgba(29, 79, 163, 0.1);
+  --on-select: #ffffff;
+  --accent: #0f7a6c;
+  --accent-strong: #0b6358;
+  --accent-wash: #e3f3f0;
+  --accent-line: #b5ddd6;
+  --on-accent: #ffffff;
+  --desk: #e8eaee;
+  --paper: #ffffff;
+  --surface-2: #f7f8fa;
+  --rule: #d9dce2;
+  --rule-strong: #bfc4cc;
+  --cell-rule: #eceef1;
+  --text: #1a1e24;
+  --muted: #5b626d;
+  --x-tint: #f1f5fb;
+  --shadow: rgba(17, 21, 26, 0.08);
+  --shadow-strong: rgba(17, 21, 26, 0.3);
+  --scrim: rgba(17, 21, 26, 0.4);
+  --cta-radius: 4px;
+  --radius-s: 4px;
+  --font: 'Public Sans', system-ui, sans-serif;
+  color-scheme: light;
+}
+[data-theme='classic'] .navigator {
+  border-right: 1px solid #d4d7dd;
+}

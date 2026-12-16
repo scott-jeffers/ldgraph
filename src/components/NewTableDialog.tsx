@@ -20,13 +20,15 @@ const KINDS: { k: Kind; name: string; ready: boolean; what: string; example: str
 
 function Diagram({ k }: { k: Kind }) {
   // Small schematic of how data is laid out in each table type.
-  const cell = (x: number, y: number, fill = '#fff', key?: string) => <rect key={key ?? `${x}-${y}`} x={x} y={y} width="26" height="12" fill={fill} stroke="#C3C1D6" />;
+  const cell = (x: number, y: number, fill = 'var(--paper)', key?: string) => (
+    <rect key={key ?? `${x}-${y}`} x={x} y={y} width="26" height="12" style={{ fill, stroke: 'var(--rule-strong)' }} />
+  );
   if (k === 'xy')
     return (
       <svg viewBox="0 0 150 80" className="diagram" aria-hidden>
-        <text x="13" y="10" fontSize="8" textAnchor="middle" fill="#5E5B7A">X</text>
-        <text x="66" y="10" fontSize="8" textAnchor="middle" fill="#5E5B7A">Y replicates</text>
-        {[0, 1, 2, 3, 4].map((r) => [cell(0, 14 + r * 12, '#F1EEF8', `x${r}`), cell(30, 14 + r * 12, '#fff', `a${r}`), cell(56, 14 + r * 12, '#fff', `b${r}`), cell(82, 14 + r * 12, '#fff', `c${r}`)])}
+        <text x="13" y="10" fontSize="8" textAnchor="middle" style={{ fill: 'var(--muted)' }}>X</text>
+        <text x="66" y="10" fontSize="8" textAnchor="middle" style={{ fill: 'var(--muted)' }}>Y replicates</text>
+        {[0, 1, 2, 3, 4].map((r) => [cell(0, 14 + r * 12, 'var(--x-tint)', `x${r}`), cell(30, 14 + r * 12, undefined, `a${r}`), cell(56, 14 + r * 12, undefined, `b${r}`), cell(82, 14 + r * 12, undefined, `c${r}`)])}
         <path d="M118 74L146 18" stroke="#D23F74" strokeWidth="1.5" />
         <g fill="#3B4BA8"><circle cx="122" cy="66" r="2" /><circle cx="130" cy="52" r="2" /><circle cx="138" cy="35" r="2" /><circle cx="144" cy="24" r="2" /></g>
       </svg>
@@ -35,18 +37,18 @@ function Diagram({ k }: { k: Kind }) {
     return (
       <svg viewBox="0 0 150 80" className="diagram" aria-hidden>
         {['A', 'B', 'C'].map((l, i) => (
-          <text key={l} x={13 + i * 30} y="10" fontSize="8" textAnchor="middle" fill="#5E5B7A">{l}</text>
+          <text key={l} x={13 + i * 30} y="10" fontSize="8" textAnchor="middle" style={{ fill: 'var(--muted)' }}>{l}</text>
         ))}
         {[0, 1, 2, 3, 4].map((r) => [0, 1, 2].map((c) => cell(c * 30, 14 + r * 12)))}
         <g fill="#3B4BA8"><circle cx="110" cy="56" r="2" /><circle cx="114" cy="60" r="2" /><circle cx="108" cy="62" r="2" /></g>
         <g fill="#D23F74"><circle cx="126" cy="38" r="2" /><circle cx="130" cy="34" r="2" /><circle cx="124" cy="30" r="2" /></g>
         <g fill="#B86E00"><circle cx="142" cy="48" r="2" /><circle cx="146" cy="44" r="2" /><circle cx="140" cy="42" r="2" /></g>
-        <path d="M106 59h10M122 34h10M138 45h10" stroke="#000" strokeWidth="1.2" />
+        <path d="M106 59h10M122 34h10M138 45h10" style={{ stroke: 'var(--text)' }} strokeWidth="1.2" />
       </svg>
     );
   return (
     <svg viewBox="0 0 150 80" className="diagram muted" aria-hidden>
-      {[0, 1, 2, 3, 4].map((r) => [0, 1, 2, 3].map((c) => cell(c * 30, 14 + r * 12, '#F5F5F9')))}
+      {[0, 1, 2, 3, 4].map((r) => [0, 1, 2, 3].map((c) => cell(c * 30, 14 + r * 12, 'var(--surface-2)')))}
     </svg>
   );
 }

@@ -89,8 +89,7 @@ export const IconTrash = (p: P) => (
 );
 export const IconAnalyze = (p: P) => (
   <svg {...base(p)}>
-    <path d="M1.5 13.5h13" />
-    <path d="M1.5 12C4.8 12 5.6 4.5 8 4.5S11.2 12 14.5 12" />
+    <path d="M12.5 4V2.5h-9L8.5 8l-5 5.5h9V12" />
   </svg>
 );
 export const IconExport = (p: P) => (

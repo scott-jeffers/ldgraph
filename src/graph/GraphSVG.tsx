@@ -188,8 +188,12 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
   const labels = sets.map((s) => s.title);
   const plotGuessW = W * 0.75;
   const band = plotGuessW / sets.length;
-  const rotate = labels.some((l) => textWidth(l, TICK_PT) > band * 0.95);
-  const xLabelH = rotate ? Math.min(70, Math.max(...labels.map((l) => textWidth(l, TICK_PT))) * 0.72 + 12) : TICK_PT * PT + 10;
+  // Long category names wrap onto two lines first; only if that still doesn't fit do they rotate.
+  const fits = (l: string) => textWidth(l, TICK_PT) <= band * 0.92;
+  const wrapped = labels.map((l) => (fits(l) ? [l] : splitLabel(l)));
+  const rotate = wrapped.some((lines) => lines.some((l) => !fits(l)));
+  const nLines = rotate ? 1 : Math.max(...wrapped.map((w) => w.length));
+  const xLabelH = rotate ? Math.min(70, Math.max(...labels.map((l) => textWidth(l, TICK_PT))) * 0.72 + 12) : nLines * TICK_PT * PT * 1.15 + 9;
   const xTitleH = o.xTitle ? LABEL_PT * PT + 6 : 0;
 
   const top = titleH + bracketBand;
@@ -320,8 +324,12 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
                 {s.title}
               </text>
             ) : (
-              <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
-                {s.title}
+              <text y={TICK + 3} textAnchor="middle" fontSize={TICK_PT * PT}>
+                {wrapped[k].map((line, li) => (
+                  <tspan key={li} x={0} dy={li === 0 ? '0.71em' : '1.15em'}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
             )}
           </g>
@@ -465,6 +473,15 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       )}
     </g>
   );
+}
+
+/** Split a label at the space closest to its middle. */
+function splitLabel(l: string): string[] {
+  const spaces = [...l.matchAll(/ /g)].map((m) => m.index!);
+  if (!spaces.length) return [l];
+  const mid = l.length / 2;
+  const at = spaces.reduce((b, i) => (Math.abs(i - mid) < Math.abs(b - mid) ? i : b), spaces[0]);
+  return [l.slice(0, at), l.slice(at + 1)];
 }
 
 function EmptyNote({ W, H, text }: { W: number; H: number; text: string }) {
