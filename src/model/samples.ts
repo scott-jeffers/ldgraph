@@ -1,5 +1,6 @@
 import type { DataTable, TableKind } from './types';
 import { newTable } from './factory';
+import { msg } from '../i18n';
 
 export interface Sample {
   key: string;
@@ -25,7 +26,7 @@ export const SAMPLES: Sample[] = [
     key: 'plant',
     kind: 'column',
     name: 'Plant growth',
-    description: 'Dried plant weight (g) under a control and two treatments. Ten plants each. Try one-way ANOVA.',
+    description: msg('Dried plant weight (g) under a control and two treatments. Ten plants each. Try one-way ANOVA.'),
     build: () =>
       columnTable('Plant growth', {
         Control: [4.17, 5.58, 5.18, 6.11, 4.5, 4.61, 5.17, 4.53, 5.33, 5.14],
@@ -37,7 +38,7 @@ export const SAMPLES: Sample[] = [
     key: 'sleep',
     kind: 'column',
     name: 'Sleep drug trial',
-    description: 'Extra hours of sleep for ten patients on two drugs. The same patients took both, so try a paired t test.',
+    description: msg('Extra hours of sleep for ten patients on two drugs. The same patients took both, so try a paired t test.'),
     build: () =>
       columnTable('Sleep drug trial', {
         'Drug 1': [0.7, -1.6, -0.2, -1.2, -0.1, 3.4, 3.7, 0.8, 0.0, 2.0],
@@ -48,7 +49,7 @@ export const SAMPLES: Sample[] = [
     key: 'growth',
     kind: 'xy',
     name: 'Bacterial growth',
-    description: 'Optical density over time for two strains, three replicate wells each. Try linear regression.',
+    description: msg('Optical density over time for two strains, three replicate wells each. Try linear regression.'),
     build: () => {
       const hours = [0, 1, 2, 3, 4, 5, 6, 7];
       const t = newTable('xy', 'Bacterial growth', { datasets: 2, replicates: 3, rows: hours.length });
@@ -73,7 +74,7 @@ export const SAMPLES: Sample[] = [
     key: 'tooth',
     kind: 'grouped',
     name: 'Tooth growth',
-    description: 'Tooth length in guinea pigs at three vitamin C doses, given as orange juice or ascorbic acid. Ten animals each (Crampton 1947). Try two-way ANOVA.',
+    description: msg('Tooth length in guinea pigs at three vitamin C doses, given as orange juice or ascorbic acid. Ten animals each (Crampton 1947). Try two-way ANOVA.'),
     build: () => {
       const t = newTable('grouped', 'Tooth growth', { datasets: 2, replicates: 10, rows: 3 });
       t.xTitle = 'Dose (mg/day)';
@@ -97,7 +98,7 @@ export const SAMPLES: Sample[] = [
     key: 'tooth-summary',
     kind: 'grouped',
     name: 'Tooth growth, as mean, SD and n',
-    description: 'The same guinea pig study entered as summary values, as you might copy them from a paper. Two-way ANOVA matches the raw values, apart from rounding.',
+    description: msg('The same guinea pig study entered as summary values, as you might copy them from a paper. Two-way ANOVA matches the raw values, apart from rounding.'),
     build: () => {
       const raw = SAMPLES.find((x) => x.key === 'tooth')!.build();
       const t = newTable('grouped', 'Tooth growth (summary)', { datasets: 2, rows: 3, yFormat: 'sdn' });
@@ -136,7 +137,7 @@ export const SAMPLES: Sample[] = [
     key: 'aml',
     kind: 'survival',
     name: 'Leukemia remission',
-    description: 'Weeks in remission for 23 patients with acute myelogenous leukemia, with or without maintenance chemotherapy (Embury 1977). Try Kaplan-Meier with log-rank.',
+    description: msg('Weeks in remission for 23 patients with acute myelogenous leukemia, with or without maintenance chemotherapy (Embury 1977). Try Kaplan-Meier with log-rank.'),
     build: () => {
       const maintained: [number, number][] = [[9, 1], [13, 1], [13, 0], [18, 1], [23, 1], [28, 0], [31, 1], [34, 1], [45, 0], [48, 1], [161, 0]];
       const non: [number, number][] = [[5, 1], [5, 1], [8, 1], [8, 1], [12, 1], [16, 0], [23, 1], [27, 1], [30, 1], [33, 1], [43, 1], [45, 1]];
@@ -160,7 +161,7 @@ export const SAMPLES: Sample[] = [
     key: 'diff',
     kind: 'parts',
     name: 'White cell differential',
-    description: 'A typical differential count of 200 white blood cells, as an illustration. Try fraction of total, and the pie chart.',
+    description: msg('A typical differential count of 200 white blood cells, as an illustration. Try fraction of total, and the pie chart.'),
     build: () => {
       const t = newTable('parts', 'White cell differential', { datasets: 1, rows: 5 });
       t.xTitle = 'Cell type';
@@ -194,7 +195,7 @@ export const SAMPLES: Sample[] = [
     key: 'nested',
     kind: 'nested',
     name: 'Cells within animals',
-    description: 'Illustrative data: a measurement from five cells in each of three animals per genotype. Try a nested t test, which treats animals, not cells, as the experimental unit.',
+    description: msg('Illustrative data: a measurement from five cells in each of three animals per genotype. Try a nested t test, which treats animals, not cells, as the experimental unit.'),
     build: () => {
       const t = newTable('nested', 'Cells within animals', { datasets: 2, replicates: 3, rows: 5 });
       t.datasets[0].title = 'Wild type';

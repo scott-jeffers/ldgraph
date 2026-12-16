@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.64.0',
+    date: '2026-12-16',
+    notes: [
+      'Right-click menus, the keyboard shortcuts sheet and the Go to box (Ctrl+K) now follow the chosen language.',
+      'The data table, the New data table, New graph and Examples dialogs are translated too, including table type descriptions, sample data and example notes.',
+      'Graph type names, color and marker names and picture formats show in Spanish, French, German, Chinese and Japanese.',
+    ],
+  },
+  {
     version: '0.63.0',
     date: '2026-12-16',
     notes: [

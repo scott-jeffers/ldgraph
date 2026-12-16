@@ -14,6 +14,8 @@ import { keyCaps } from "../menu/shortcuts";
 import { app, sameSheet } from "../menu/sheets";
 import { PICTURE_FORMATS } from "../graph/exportGraph";
 import { importWithPicker, openWithPicker, saveProject, saveProjectAs } from "../io/projectFile";
+import { msg, t as tr, useLang } from "../i18n";
+import { localTopic, useHelpTexts } from "../help/localized";
 import { IconAnalyze, IconGraph, IconInfo, IconLayout, IconResults, IconTable } from "./icons";
 
 interface Item {
@@ -36,6 +38,8 @@ export interface QuickSwitchActions {
   whatsNew: () => void;
 }
 
+const GROUP_LABEL: Record<Item["group"], string> = { Recent: msg("Recent"), Sheets: msg("Sheets"), Commands: msg("Commands") };
+
 const CMD = (
   <svg viewBox="0 0 16 16" aria-hidden>
     <path d="M4 5.5 6.5 8 4 10.5M8.5 11h3.5" />
@@ -43,17 +47,17 @@ const CMD = (
 );
 
 function sheetItems(p: Project, select: (r: SheetRef) => void): Item[] {
-  const tableName = (id: string) => p.tables.find((t) => t.id === id)?.name ?? "deleted table";
+  const tableName = (id: string) => p.tables.find((t) => t.id === id)?.name ?? tr("a deleted table");
   const out: Item[] = [];
   for (const t of p.tables)
-    out.push({ key: `table:${t.id}`, label: t.name, detail: "Data table", icon: <IconTable />, run: () => select({ kind: "table", id: t.id }), group: "Sheets" });
+    out.push({ key: `table:${t.id}`, label: t.name, detail: tr("Data table"), icon: <IconTable />, run: () => select({ kind: "table", id: t.id }), group: "Sheets" });
   for (const a of p.analyses)
-    out.push({ key: `analysis:${a.id}`, label: a.name, detail: `Results of ${tableName(a.tableId)}`, keywords: "results analysis", icon: <IconResults />, run: () => select({ kind: "analysis", id: a.id }), group: "Sheets" });
+    out.push({ key: `analysis:${a.id}`, label: a.name, detail: tr("Results of {name}", { name: tableName(a.tableId) }), keywords: "results analysis", icon: <IconResults />, run: () => select({ kind: "analysis", id: a.id }), group: "Sheets" });
   for (const g of p.graphs)
-    out.push({ key: `graph:${g.id}`, label: g.name, detail: `Graph of ${tableName(g.tableId)}`, keywords: "graph chart plot", icon: <IconGraph />, run: () => select({ kind: "graph", id: g.id }), group: "Sheets" });
+    out.push({ key: `graph:${g.id}`, label: g.name, detail: tr("Graph of {name}", { name: tableName(g.tableId) }), keywords: "graph chart plot", icon: <IconGraph />, run: () => select({ kind: "graph", id: g.id }), group: "Sheets" });
   for (const l of p.layouts ?? [])
-    out.push({ key: `layout:${l.id}`, label: l.name, detail: "Figure layout", keywords: "layout figure", icon: <IconLayout />, run: () => select({ kind: "layout", id: l.id }), group: "Sheets" });
-  out.push({ key: "info", label: "Project info", detail: "Title, experimenter and notes", icon: <IconInfo />, run: () => select({ kind: "info" }), group: "Sheets" });
+    out.push({ key: `layout:${l.id}`, label: l.name, detail: tr("Figure layout"), keywords: "layout figure", icon: <IconLayout />, run: () => select({ kind: "layout", id: l.id }), group: "Sheets" });
+  out.push({ key: "info", label: tr("Project info"), detail: tr("Title, experimenter and notes"), keywords: "project info", icon: <IconInfo />, run: () => select({ kind: "info" }), group: "Sheets" });
   return out;
 }
 
@@ -64,6 +68,8 @@ export function QuickSwitch({ onClose, actions }: { onClose: () => void; actions
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
+  const lang = useLang((l) => l.lang);
+  const helpTexts = useHelpTexts();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const items = useMemo(() => {
@@ -73,34 +79,35 @@ export function QuickSwitch({ onClose, actions }: { onClose: () => void; actions
     const famId = familyTableId(project, current);
     const fam = project.tables.find((t) => t.id === famId);
     const onPicture = current.kind === "graph" || current.kind === "layout";
-    const c = (key: string, label: string, run: () => void, more: Partial<Item> = {}): Item => ({ key: `cmd:${key}`, label, run, icon: CMD, group: "Commands", ...more });
+    // Labels show in the chosen language; the English words stay searchable through keywords.
+    const c = (key: string, label: string, run: () => void, more: Partial<Item> = {}): Item => ({ key: `cmd:${key}`, run, icon: CMD, group: "Commands", ...more, label: tr(label), keywords: `${label} ${more.keywords ?? ""}` });
     const commands: Item[] = [
-      c("new-table", "New data table…", actions.newTable, { keywords: "create add sheet column xy grouped survival" }),
-      fam && c("new-graph", `New graph of ${fam.name}…`, actions.newGraph, { keywords: "create chart plot", icon: <IconGraph /> }),
-      fam && c("analyze", `Analyze ${fam.name}…`, () => app.analyze(fam.id), { keywords: "test statistics t anova regression fit", icon: <IconAnalyze /> }),
-      c("new-layout", "New figure layout", () => st.addLayout(), { keywords: "create panel figure", icon: <IconLayout /> }),
-      c("save", "Save", () => void saveProject(), { shortcut: "Mod+S" }),
-      c("save-as", "Save as a new file…", () => void saveProjectAs(), { shortcut: "Mod+Shift+S", keywords: "copy download" }),
-      c("open", "Open a project or data file…", () => void openWithPicker(() => document.querySelector<HTMLInputElement>(".toolbar input[type=file]")?.click()), { shortcut: "Mod+O", keywords: "csv excel xlsx file" }),
-      c("import", "Import data into this project…", importWithPicker, { keywords: "csv excel xlsx add file" }),
-      c("examples", "Examples…", actions.examples, { keywords: "sample demo data gallery" }),
-      c("home", "Start screen", () => useUI.getState().setHome(true), { keywords: "home welcome recent projects new project" }),
+      c("new-table", msg("New data table…"), actions.newTable, { keywords: "create add sheet column xy grouped survival" }),
+      fam && c("new-graph", tr("New graph of {name}…", { name: fam.name }), actions.newGraph, { keywords: "create chart plot", icon: <IconGraph /> }),
+      fam && c("analyze", tr("Analyze {name}…", { name: fam.name }), () => app.analyze(fam.id), { keywords: "test statistics t anova regression fit", icon: <IconAnalyze /> }),
+      c("new-layout", msg("New figure layout"), () => st.addLayout(), { keywords: "create panel figure", icon: <IconLayout /> }),
+      c("save", msg("Save"), () => void saveProject(), { shortcut: "Mod+S" }),
+      c("save-as", msg("Save as a new file…"), () => void saveProjectAs(), { shortcut: "Mod+Shift+S", keywords: "copy download" }),
+      c("open", msg("Open a project or data file…"), () => void openWithPicker(() => document.querySelector<HTMLInputElement>(".toolbar input[type=file]")?.click()), { shortcut: "Mod+O", keywords: "csv excel xlsx file" }),
+      c("import", msg("Import data into this project…"), importWithPicker, { keywords: "csv excel xlsx add file" }),
+      c("examples", msg("Examples…"), actions.examples, { keywords: "sample demo data gallery" }),
+      c("home", msg("Start screen"), () => useUI.getState().setHome(true), { keywords: "home welcome recent projects new project" }),
       ...(onPicture
         ? [
-            c("copy-picture", current.kind === "layout" ? "Copy the figure as a picture" : "Copy the graph as a picture", () => app.picture(current, "copy"), { shortcut: "Mod+Shift+C", keywords: "image clipboard" }),
-            ...PICTURE_FORMATS.map((f) => c(`export-${f.v}`, `Export ${current.kind === "layout" ? "the figure" : "this graph"} as ${f.label}`, () => app.picture(current, f.v), { keywords: "picture image download save" })),
+            c("copy-picture", current.kind === "layout" ? msg("Copy the figure as a picture") : msg("Copy the graph as a picture"), () => app.picture(current, "copy"), { shortcut: "Mod+Shift+C", keywords: "image clipboard" }),
+            ...PICTURE_FORMATS.map((f) => c(`export-${f.v}`, current.kind === "layout" ? tr("Export the figure as {format}", { format: tr(f.label) }) : tr("Export this graph as {format}", { format: tr(f.label) }), () => app.picture(current, f.v), { keywords: "picture image download save" })),
           ]
         : []),
-      c("report", "Project report: print or save as PDF", () => void import("../io/projectReport").then((m) => m.printProjectReport(useStore.getState().project)), { keywords: "print pdf summary all results" }),
-      c("undo", "Undo", () => useStore.getState().undo(), { shortcut: "Mod+Z" }),
-      c("redo", "Redo", () => useStore.getState().redo(), { shortcut: "Mod+Shift+Z" }),
-      c("shortcuts", "Keyboard shortcuts", actions.shortcuts, { shortcut: "Mod+/", keywords: "keys help" }),
-      c("whats-new", "What's new in this version", actions.whatsNew, { keywords: "changelog about version release" }),
+      c("report", msg("Project report: print or save as PDF"), () => void import("../io/projectReport").then((m) => m.printProjectReport(useStore.getState().project)), { keywords: "print pdf summary all results" }),
+      c("undo", msg("Undo"), () => useStore.getState().undo(), { shortcut: "Mod+Z" }),
+      c("redo", msg("Redo"), () => useStore.getState().redo(), { shortcut: "Mod+Shift+Z" }),
+      c("shortcuts", msg("Keyboard shortcuts"), actions.shortcuts, { shortcut: "Mod+/", keywords: "keys help" }),
+      c("whats-new", msg("What's new in this version"), actions.whatsNew, { keywords: "changelog about version release" }),
     ].filter((x): x is Item => !!x);
 
     const help: Item[] = [
-      c("help", "Help", () => openHelp(), { shortcut: "F1", keywords: "guide manual docs how" }),
-      ...TOPICS.map((t) => c(`help-${t.id}`, `Help: ${t.title}`, () => openHelp(t.id), { keywords: `${t.keywords ?? ""} help guide` })),
+      c("help", msg("Help"), () => openHelp(), { shortcut: "F1", keywords: "guide manual docs how" }),
+      ...TOPICS.map((t) => c(`help-${t.id}`, tr("Help: {title}", { title: localTopic(t, helpTexts).title }), () => openHelp(t.id), { keywords: `${t.keywords ?? ""} help guide` })),
     ];
     if (q.trim()) return rank([...sheets, ...commands, ...help], q, (i) => `${i.label} ${i.detail ?? ""}`, (i) => i.keywords ?? "").slice(0, 40);
 
@@ -111,7 +118,7 @@ export function QuickSwitch({ onClose, actions }: { onClose: () => void; actions
     const recent = seen.map((r) => sheets.find((s) => s.key === keyOf(r))).filter((x): x is Item => !!x).map((x) => ({ ...x, group: "Recent" as const }));
     const rest = sheets.filter((s) => !recent.some((r) => r.key === s.key) && s.key !== keyOf(current));
     return [...recent, ...rest.slice(0, 12), ...commands.slice(0, 8)];
-  }, [project, current, back, q, actions]);
+  }, [project, current, back, q, actions, lang, helpTexts]);
 
   const idx = Math.min(active, Math.max(0, items.length - 1));
   useEffect(() => inputRef.current?.focus(), []);
@@ -144,7 +151,7 @@ export function QuickSwitch({ onClose, actions }: { onClose: () => void; actions
 
   return (
     <div className="scrim qs-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="qs" role="dialog" aria-modal="true" aria-label="Go to a sheet or command">
+      <div className="qs" role="dialog" aria-modal="true" aria-label={tr("Go to a sheet or command")}>
         <div className="qs-field">
           <svg viewBox="0 0 16 16" aria-hidden>
             <circle cx="7" cy="7" r="4.5" />
@@ -158,8 +165,8 @@ export function QuickSwitch({ onClose, actions }: { onClose: () => void; actions
               setActive(0);
             }}
             onKeyDown={onKey}
-            placeholder="Go to a table, result or graph, or type a command"
-            aria-label="Go to"
+            placeholder={tr("Go to a table, result or graph, or type a command")}
+            aria-label={tr("Go to")}
             role="combobox"
             aria-expanded="true"
             aria-controls="qs-list"
@@ -168,14 +175,14 @@ export function QuickSwitch({ onClose, actions }: { onClose: () => void; actions
           />
           <kbd>Esc</kbd>
         </div>
-        <ul className="qs-list" id="qs-list" role="listbox" ref={listRef} aria-label="Matches">
-          {items.length === 0 && <li className="qs-empty">Nothing matches “{q}”. Try fewer letters, or the name of a table.</li>}
+        <ul className="qs-list" id="qs-list" role="listbox" ref={listRef} aria-label={tr("Matches")}>
+          {items.length === 0 && <li className="qs-empty">{tr("Nothing matches “{q}”. Try fewer letters, or the name of a table.", { q })}</li>}
           {items.map((it, i) => {
             const head = !q.trim() && it.group !== items[i - 1]?.group ? it.group : null;
             return [
               head && (
                 <li key={`h-${head}`} className="qs-head" role="presentation">
-                  {head}
+                  {tr(GROUP_LABEL[head])}
                 </li>
               ),
               <li
@@ -207,12 +214,12 @@ export function QuickSwitch({ onClose, actions }: { onClose: () => void; actions
         <footer className="qs-foot">
           <span>
             <kbd>↑</kbd>
-            <kbd>↓</kbd> to choose
+            <kbd>↓</kbd> {tr("to choose")}
           </span>
           <span>
-            <kbd>Enter</kbd> to open
+            <kbd>Enter</kbd> {tr("to open")}
           </span>
-          <span>Letters can be skipped: “ow an” finds One-way ANOVA.</span>
+          <span>{tr("Letters can be skipped: “ow an” finds One-way ANOVA.")}</span>
         </footer>
       </div>
     </div>

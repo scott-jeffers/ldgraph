@@ -80,3 +80,25 @@ test('results follow the language, and the frame does not move', async ({ page }
   await expect(page.getByRole('tab', { name: 'Multiple comparisons' })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('menus and dialogs follow the language', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openSample(page, 'Column', 'Plant growth');
+  await page.locator('.navigator').getByLabel('Language').selectOption('de');
+  // Right-click menu on a data cell.
+  await page.locator('td[data-c="0"][data-r="0"]').first().click({ button: 'right' });
+  const menu = page.getByRole('menu').first();
+  await expect(menu.getByRole('menuitem', { name: /^Kopieren/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Go to box.
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog', { name: 'Zu einem Blatt oder Befehl springen' })).toBeVisible();
+  await expect(page.getByText('Neue Datentabelle…')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Shortcut sheet.
+  await page.keyboard.press('Control+/');
+  await expect(page.getByRole('heading', { name: 'Tastenkürzel' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('.navigator').getByLabel('Sprache').selectOption('en');
+  expect(errors).toEqual([]);
+});

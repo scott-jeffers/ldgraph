@@ -1,14 +1,15 @@
 /** Export a rendered graph as SVG, PDF, a high-resolution PNG or TIFF, or copy it as a picture. */
 import { APP_NAME } from '../brand';
+import { msg } from '../i18n';
 
 /** The picture formats a graph or layout can be exported as. */
 export type PictureFormat = 'svg' | 'pdf' | 'png' | 'tiff';
 
 export const PICTURE_FORMATS: { v: PictureFormat; label: string }[] = [
-  { v: 'pdf', label: 'PDF, vector with text' },
-  { v: 'svg', label: 'SVG, for journals and Illustrator' },
-  { v: 'png', label: 'PNG, 600 dpi' },
-  { v: 'tiff', label: 'TIFF, 600 dpi' },
+  { v: 'pdf', label: msg('PDF, vector with text') },
+  { v: 'svg', label: msg('SVG, for journals and Illustrator') },
+  { v: 'png', label: msg('PNG, 600 dpi') },
+  { v: 'tiff', label: msg('TIFF, 600 dpi') },
 ];
 
 export async function exportPicture(svg: SVGSVGElement, name: string, kind: PictureFormat) {

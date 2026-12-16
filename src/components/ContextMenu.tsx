@@ -143,7 +143,7 @@ function Panel({
         ref={ref}
         className={`cm${level ? ' cm-sub' : ''}`}
         role="menu"
-        aria-label={label}
+        aria-label={t(label)}
         style={pos ? { left: pos.left / uiScale(), top: pos.top / uiScale() } : { visibility: 'hidden', left: 0, top: 0 }}
         onKeyDown={onKey}
         onContextMenu={(e) => e.preventDefault()}
@@ -172,8 +172,8 @@ function Panel({
               aria-haspopup={isSub ? 'menu' : undefined}
               aria-expanded={isSub ? sub?.index === i : undefined}
               aria-checked={!isSub && a.checked !== undefined ? a.checked : undefined}
-              aria-description={reason}
-              title={reason}
+              aria-description={reason && t(reason)}
+              title={reason && t(reason)}
               className={`cm-item${i === active ? ' on' : ''}${!isSub && a.primary ? ' primary' : ''}${!isSub && a.accent ? ' accent' : ''}${reason ? ' off' : ''}`}
               onPointerEnter={() => {
                 mayFocus.current = true;
@@ -186,7 +186,7 @@ function Panel({
             >
               {hasChecks && <span className="cm-check" aria-hidden>{!isSub && a.checked ? (a.role === 'radio' ? '●' : '✓') : ''}</span>}
               {!isSub && a.icon && <span className="cm-icon" aria-hidden>{typeIcon(a.icon)}</span>}
-              <span className="cm-label">{e.label}</span>
+              <span className="cm-label">{t(e.label)}</span>
               {isSub ? (
                 <span className="cm-more" aria-hidden>
                   ›
