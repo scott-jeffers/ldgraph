@@ -48,7 +48,7 @@ test('share a project as a link, view it read only, then save a copy', async ({ 
 
 test('a damaged share link says so and opens the start screen', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/#share=1.notaproject');
+  await page.goto('/app/#share=1.notaproject');
   await expect(page.getByText('This share link is damaged or was cut short.', { exact: false })).toBeVisible();
   expect(new URL(page.url()).hash).toBe('');
   expect(errors).toEqual([]);

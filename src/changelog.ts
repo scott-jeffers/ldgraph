@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.71.0',
+    date: '2026-12-16',
+    notes: [
+      'LDGraph moved to ldgraph.com/app. The site root is now a page that explains LDGraph, with short clips of it at work. Your projects stay where they were, installed copies keep opening the app, and old links, including Share links, go straight to it.',
+    ],
+  },
+  {
     version: '0.70.0',
     date: '2026-12-16',
     notes: [

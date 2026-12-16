@@ -4,7 +4,7 @@ import { openSample, watchErrors } from './helpers';
 test('the start screen switches language and remembers it', async ({ page }) => {
   const errors = watchErrors(page);
   await page.addInitScript(() => localStorage.setItem('ldgraph.tour', 'seen'));
-  await page.goto('/');
+  await page.goto('/app/');
   await page.locator('.welcome-kinds').getByLabel('Language').selectOption('de');
   await expect(page.getByRole('heading', { name: 'Willkommen bei LDGraph' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
@@ -38,7 +38,7 @@ test('the toolbar and navigator follow the language without moving the frame', a
 test.describe('on a first visit from a German browser', () => {
   test.use({ locale: 'de-DE' });
   test('the interface starts in German', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/app/');
     await expect(page.getByRole('heading', { name: 'Willkommen bei LDGraph' })).toBeVisible();
   });
 });

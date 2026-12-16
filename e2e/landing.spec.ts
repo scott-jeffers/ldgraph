@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test';
+import { watchErrors } from './helpers';
+
+// The landing page lives at the site root and the app at /app/. Old addresses that meant
+// the app (share links, ?theme=, installed copies, unknown paths) must still reach it.
+
+test('landing page opens the app', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Scientific graphs and statistics');
+  await expect(page.locator('#grid .card')).toHaveCount(6);
+  await page.locator('header').getByRole('link', { name: 'Open the app' }).click();
+  await expect(page).toHaveURL(/\/app\/$/);
+  await expect(page.getByRole('heading', { name: /Welcome to LDGraph/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('section links stay on the landing page', async ({ page }) => {
+  await page.goto('/#demos');
+  await expect(page).toHaveURL(/\/#demos$/);
+  await expect(page.getByRole('heading', { name: 'See it working' })).toBeVisible();
+});
+
+test('old share links and settings in the address go on to the app', async ({ page }) => {
+  await page.goto('/#share=1.notaproject');
+  await expect(page).toHaveURL(/\/app\/(#share=1\.notaproject)?$/);
+  await page.goto('/?theme=notebook');
+  await expect(page).toHaveURL(/\/app\/\?theme=notebook/);
+});
+
+test('unknown old paths go on to the app', async ({ page }) => {
+  await page.goto('/some/old/path');
+  await expect(page).toHaveURL(/\/app\/$/);
+});
+
+test('an installed copy opening the old start address goes straight to the app', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q: string) => (q.includes('display-mode: standalone') ? ({ matches: true, media: q } as MediaQueryList) : real(q));
+  });
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/app\/$/);
+});
+
+test('people who already use the app see Continue', async ({ page }) => {
+  await page.goto('/app/');
+  await expect(page.getByRole('heading', { name: /Welcome to LDGraph/ })).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Continue in LDGraph' })).toBeVisible();
+});
+
+test('landing page fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/');
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(360);
+});

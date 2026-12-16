@@ -14,7 +14,7 @@ async function audit(page: Page, where: string) {
 }
 
 test('start screen', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app/');
   await expect(page.locator('.welcome-kinds')).toBeVisible();
   await audit(page, 'start screen');
 });
@@ -64,4 +64,10 @@ test('documentation site', async ({ page }) => {
   await audit(page, 'docs topic');
   await page.goto('/docs/shortcuts.html');
   await audit(page, 'docs shortcuts');
+});
+
+test('landing page', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Scientific graphs');
+  await audit(page, 'landing page');
 });

@@ -21,7 +21,7 @@ async function skipTour(page: Page) {
 
 export async function openExample(page: Page, title: string): Promise<void> {
   await skipTour(page);
-  await page.goto('/');
+  await page.goto('/app/');
   await page.getByRole('button', { name: /All \d+ examples/ }).click();
   await page.getByRole('option', { name: title, exact: true }).click();
   const open = page.getByRole('button', { name: 'Open example' });
@@ -33,7 +33,7 @@ export async function openExample(page: Page, title: string): Promise<void> {
 /** Starts a new project from the start screen with one of the built-in sample tables. */
 export async function openSample(page: Page, kindName: string, sampleName: string): Promise<void> {
   await skipTour(page);
-  await page.goto('/');
+  await page.goto('/app/');
   await page.locator('.welcome-kinds').getByRole('button', { name: new RegExp(`^${kindName}\\b`) }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('option', { name: kindName, exact: true }).click();

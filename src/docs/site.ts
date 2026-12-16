@@ -3,7 +3,7 @@
  * the app shows in its Help panel, plus a quick start, the graph types and the keyboard
  * shortcuts. Built with the app, so the docs and the app never disagree.
  */
-import { APP_NAME, APP_TAGLINE, SOURCE_URL } from '../brand';
+import { APP_NAME, APP_PATH, APP_TAGLINE, SOURCE_URL } from '../brand';
 import { TOPICS, type HelpGroup, type HelpTopic } from '../help/topics';
 import { SHORTCUTS } from '../menu/shortcuts';
 import { choicesFor } from '../graph/graphTypes';
@@ -168,7 +168,7 @@ function page(o: { id: string; title: string; description: string; main: string;
     <label class="sr" for="q">Search the documentation</label>
     <input id="q" name="q" type="search" placeholder="Search, e.g. EC50 or paired t test" autocomplete="off">
   </form>
-  <a class="open" href="../">Open ${APP_NAME}</a>
+  <a class="open" href="../${APP_PATH}">Open ${APP_NAME}</a>
 </header>
 <div class="frame">
   ${sidebar(o.id)}

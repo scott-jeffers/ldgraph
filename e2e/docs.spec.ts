@@ -10,7 +10,7 @@ test('the documentation site searches its pages and links back to the app', asyn
   await expect(page.locator('.side a[aria-current="page"]')).toHaveText(/Nonlinear regression/);
   await page.getByRole('link', { name: 'Quick start' }).first().click();
   await expect(page.locator('.steps li')).toHaveCount(5);
-  await expect(page.getByRole('link', { name: 'Open LDGraph' })).toHaveAttribute('href', '../');
+  await expect(page.getByRole('link', { name: 'Open LDGraph' })).toHaveAttribute('href', '../app/');
 });
 
 test('help in the app links to the same page on the site', async ({ page }) => {
