@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.29.0',
+    date: '2026-12-16',
+    notes: [
+      'Click any part of a graph to select it: a data set, an axis, the title, the legend, a bracket, a fitted curve or a text box. Format graph jumps to its settings and says what is selected at the top. Hover shows each part’s name first.',
+      'Click a selected data set again to pick one point. A small card shows its value and row, and Show in table takes you to that cell.',
+      'With a part selected, Tab and Shift+Tab move to the next part, Enter or a double-click edits it, Esc steps back, and Delete hides it on this graph without touching your data.',
+      'Change graph type from the right-click menu on a graph or on its name in the navigator, or from Graph type in Format graph, which now shows every type that fits the table with a small picture of each.',
+    ],
+  },
+  {
     version: '0.28.0',
     date: '2026-12-16',
     notes: [

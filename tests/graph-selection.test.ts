@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { drill, formatSpot, parentSel, sameSel, selGroup, selName, selSelector } from '../src/graph/selection';
+import { choicePatch, choicesFor, currentChoice } from '../src/graph/graphTypes';
+import { defaultGraphOptions, newTable } from '../src/model/factory';
+
+const col = newTable('column', 'T', { datasets: 2, rows: 3 });
+col.datasets[0].title = 'Control';
+const xy = newTable('xy', 'X', { datasets: 2, rows: 3 });
+
+describe('selecting graph parts', () => {
+  it('a point selects its data set first, then the point', () => {
+    const pt = { el: 'point', i: 1, v: 5 };
+    const first = drill(null, pt);
+    expect(first).toEqual({ el: 'series', i: 1 });
+    expect(drill(first, pt)).toEqual(pt);
+    // A point of another data set starts again at that data set.
+    expect(drill({ el: 'series', i: 0 }, pt)).toEqual({ el: 'series', i: 1 });
+    // From one point, another point of the same set is selected directly.
+    expect(drill({ el: 'point', i: 1, v: 9 }, pt)).toEqual(pt);
+  });
+
+  it('a legend entry selects the legend first, then the entry', () => {
+    const it1 = { el: 'legend-item', i: 0 };
+    expect(drill(null, it1)).toEqual({ el: 'legend' });
+    expect(drill({ el: 'legend' }, it1)).toEqual(it1);
+  });
+
+  it('Esc goes one level up', () => {
+    expect(parentSel({ el: 'point', i: 2, v: 1 })).toEqual({ el: 'series', i: 2 });
+    expect(parentSel({ el: 'legend-item', i: 0 })).toEqual({ el: 'legend' });
+    expect(parentSel({ el: 'title' })).toBeNull();
+  });
+
+  it('compares selections by every field', () => {
+    expect(sameSel({ el: 'series', i: 0 }, { el: 'series', i: 0 })).toBe(true);
+    expect(sameSel({ el: 'series', i: 0 }, { el: 'series', i: 1 })).toBe(false);
+    expect(sameSel({ el: 'axis-x' }, { el: 'axis-x', label: true })).toBe(false);
+    expect(sameSel(null, null)).toBe(true);
+  });
+
+  it('finds the drawn elements again', () => {
+    expect(selSelector({ el: 'series', i: 1 })).toBe('[data-el="series"][data-i="1"]');
+    expect(selSelector({ el: 'point', i: 0, v: 2.5, x: 10 })).toBe('[data-el="point"][data-i="0"][data-v="2.5"][data-x="10"]');
+    expect(selSelector({ el: 'axis-x', label: true })).toBe('text[data-el="axis-x"]');
+    expect(selSelector({ el: 'note', id: 'n"1' })).toContain('[data-id="n\\"1"]');
+  });
+
+  it('names the selection and its group for the Format panel', () => {
+    expect(selName({ el: 'series', i: 0 }, col)).toBe('Control');
+    expect(selName({ el: 'point', i: 0 }, col)).toBe('Control point');
+    expect(selName({ el: 'series', i: 1 }, col)).toBe(col.datasets[1].title || 'Data set B');
+    expect(selName({ el: 'axis-x', label: true }, col)).toBe('X axis title');
+    expect(selGroup({ el: 'point', i: 0 })).toBe('Data sets');
+    expect(selGroup({ el: 'title' })).toBeNull();
+  });
+
+  it('opens the Format panel section that edits the part', () => {
+    expect(formatSpot({ el: 'series', i: 1 }, col)).toEqual({ section: 'datasets', field: 'ds-1' });
+    expect(formatSpot({ el: 'title' }, col)).toEqual({ section: 'titles', field: 'graph-title' });
+    expect(formatSpot({ el: 'axis-x' }, col)).toEqual({ section: 'titles', field: 'x-title' });
+    expect(formatSpot({ el: 'axis-x' }, xy)).toEqual({ section: 'axes', field: 'x-min' });
+    expect(formatSpot({ el: 'axis-x', label: true }, xy)).toEqual({ section: 'titles', field: 'x-title' });
+    expect(formatSpot({ el: 'bracket', a: 0, b: 1 }, col)).toEqual({ section: 'significance' });
+  });
+});
+
+describe('graph types', () => {
+  it('offers one list per table kind', () => {
+    expect(choicesFor(col).map((c) => c.id)).toEqual(['dots', 'bars', 'forest', 'bars-points', 'box', 'violin', 'before-after', 'histogram']);
+    expect(choicesFor(xy).map((c) => c.id)).toEqual(['connected', 'points']);
+    for (const c of [...choicesFor(col), ...choicesFor(xy)]) expect(c.icon).toBeTruthy();
+  });
+
+  it('recognises the type a graph shows', () => {
+    const o = defaultGraphOptions(col);
+    expect(currentChoice(col, { ...o, style: 'bar', showPoints: true })?.id).toBe('bars-points');
+    expect(currentChoice(col, { ...o, style: 'bar', showPoints: false })?.id).toBe('bars');
+    expect(currentChoice(col, { ...o, style: 'box', showPoints: true })?.id).toBe('box');
+    expect(currentChoice(col, { ...o, style: 'forest', errorBar: 'sd', showPoints: false })?.id).toBe('forest');
+  });
+
+  it('switching keeps the chosen error bars, except where the type needs its own', () => {
+    const [bars] = choicesFor(col).filter((c) => c.id === 'bars');
+    const forest = choicesFor(col).find((c) => c.id === 'forest')!;
+    const hist = choicesFor(col).find((c) => c.id === 'histogram')!;
+    expect(choicePatch(bars)).toEqual({ style: 'bar', showPoints: false });
+    expect(choicePatch(forest).errorBar).toBe('ci95');
+    expect(choicePatch(hist).yFromZero).toBe(true);
+  });
+
+  it('survival graphs switch the number at risk on and off', () => {
+    const s = newTable('survival', 'S', { datasets: 1, rows: 3 });
+    const o = defaultGraphOptions(s);
+    expect(currentChoice(s, { ...o, atRisk: true })?.id).toBe('km-risk');
+    expect(currentChoice(s, { ...o, atRisk: false })?.id).toBe('km');
+  });
+});
