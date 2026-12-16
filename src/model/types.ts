@@ -66,7 +66,10 @@ export type AnalysisType =
   | 'frequency'
   /** Data processing: these make a new data table instead of a results sheet. */
   | 'transform'
-  | 'normalize';
+  | 'normalize'
+  | 'outliers'
+  | 'roc'
+  | 'blandaltman';
 
 export interface AnalysisOptions {
   tKind?: 'unpaired' | 'welch' | 'paired';
@@ -108,6 +111,9 @@ export interface AnalysisOptions {
   cumulative?: boolean;
   /** Nonlinear regression: compare data sets. 'oneCurve' asks whether one curve fits all; a parameter name asks whether it differs. */
   compareFit?: string;
+  /** Grubbs outlier test: significance level and whether to repeat after removing one. */
+  outlierAlpha?: number;
+  outlierIterate?: boolean;
 }
 
 export interface Analysis {
@@ -119,7 +125,7 @@ export interface Analysis {
   options: AnalysisOptions;
 }
 
-export type ColumnGraphStyle = 'scatter' | 'bar' | 'box';
+export type ColumnGraphStyle = 'scatter' | 'bar' | 'box' | 'histogram';
 export type XYGraphStyle = 'points' | 'points-line';
 export type PartsGraphStyle = 'pie' | 'donut';
 export type ErrorBarKind = 'sd' | 'sem' | 'ci95' | 'none';
@@ -154,6 +160,8 @@ export interface GraphOptions {
   legend?: boolean;
   /** Where the legend sits: right of the plot (default) or in a row above it. */
   legendPos?: 'right' | 'top';
+  /** Histogram bin width; automatic when unset. */
+  binWidth?: number;
   /** Per-data-set overrides, keyed by data set id. */
   series?: Record<string, SeriesStyle>;
   /** Logarithmic (base 10) Y axis. Falls back to linear if any value is zero or below. */

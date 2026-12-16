@@ -77,6 +77,12 @@ const pict = {
       <path d="M7.5 10V7M19.5 6V3" stroke="currentColor" strokeWidth="1.4" />
     </svg>
   ),
+  histogram: (
+    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
+      <path d="M3 19V13h5V7h5V3h5v8h5v8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M8 19v-6M13 19V7M18 19v-8" stroke="currentColor" strokeWidth="1" />
+    </svg>
+  ),
   box: (
     <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
       <g fill="none" stroke="currentColor" strokeWidth="1.4">
@@ -159,6 +165,7 @@ export const GraphView = forwardRef<
                 { v: "scatter", label: "Dot plot" },
                 { v: "bar", label: "Bars" },
                 { v: "box", label: "Box and whiskers" },
+                ...(isSummary(table) ? [] : [{ v: "histogram", label: "Histogram" }]),
               ]
             : [
                 { v: "points", label: "Points" },
@@ -222,11 +229,12 @@ export const GraphView = forwardRef<
           run: () =>
             set({
               style: c.v as Graph["options"]["style"],
-              ...(c.v === "box" ? { showPoints: false } : {}),
+              ...(c.v === "box" || c.v === "histogram" ? { showPoints: false } : {}),
             }),
         })),
       },
       o.style !== "box" &&
+        o.style !== "histogram" &&
         hasErrorBars && {
           kind: "sub",
           label: "Error bars",
@@ -345,13 +353,14 @@ export const GraphView = forwardRef<
               onChange={(v) =>
                 set({
                   style: v,
-                  showPoints: v === "box" ? false : o.showPoints,
+                  showPoints: v === "box" || v === "histogram" ? false : o.showPoints,
                 })
               }
               options={[
                 { v: "scatter", label: "Dot plot", pict: pict.scatter },
                 { v: "bar", label: "Bars", pict: pict.bar },
                 { v: "box", label: "Box", pict: pict.box },
+                ...(isSummary(table) ? [] : [{ v: "histogram" as const, label: "Histogram", pict: pict.histogram }]),
               ]}
             />
           ) : (
@@ -371,7 +380,28 @@ export const GraphView = forwardRef<
           )}
         </fieldset>
 
-        {o.style !== "box" && hasErrorBars && (
+        {o.style === "histogram" && (
+          <fieldset>
+            <legend>Bins</legend>
+            <label className="field inline">
+              <span>Bin width</span>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                placeholder="Auto"
+                value={o.binWidth ?? ""}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  set({ binWidth: e.target.value.trim() && v > 0 ? v : undefined });
+                }}
+              />
+            </label>
+            <p className="hint">Leave empty for an automatic width (Freedman-Diaconis).</p>
+          </fieldset>
+        )}
+
+        {o.style !== "box" && o.style !== "histogram" && hasErrorBars && (
           <fieldset>
             <legend>Error bars</legend>
             <Seg<ErrorBarKind>
@@ -402,7 +432,7 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
 
-        {(isColumn || isXY || k === "grouped") && !isSummary(table) && (
+        {(isColumn || isXY || k === "grouped") && !isSummary(table) && o.style !== "histogram" && (
           <label className="check">
             <input
               type="checkbox"

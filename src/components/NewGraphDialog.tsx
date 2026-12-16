@@ -48,6 +48,12 @@ function choicesFor(t: DataTable): Choice[] {
           note: "Median, quartiles and range.",
           patch: { style: "box", showPoints: false },
         },
+        {
+          id: "histogram",
+          name: "Histogram",
+          note: "How many values fall in each bin.",
+          patch: { style: "histogram", showPoints: false, yFromZero: true },
+        },
       );
     return out;
   }
