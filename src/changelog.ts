@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.18.0',
+    date: '2026-12-16',
+    notes: [
+      'Histogram graph: pick Histogram in New graph or in the graph style, with an automatic or chosen bin width.',
+      'Identify outliers: the Grubbs test, repeated until no outlier is left, with the steps and a cleaned copy of the data.',
+      'ROC curve: area under the curve with its CI and P value, and sensitivity, specificity (exact CIs) and likelihood ratio at every cutoff.',
+      'Bland-Altman method comparison: bias, its CI and the 95% limits of agreement, with the difference and average of every pair.',
+    ],
+  },
+  {
     version: '0.17.0',
     date: '2026-12-16',
     notes: [

@@ -616,6 +616,39 @@ lr = (O[0] / E[0]) / (O[1] / E[1])
 out["hazard"] = {"a": SA, "b": SB, "mh": float(np.exp(L)), "mhLow": float(np.exp(L - z / np.sqrt(V))), "mhHigh": float(np.exp(L + z / np.sqrt(V))),
                  "logrank": lr, "lrLow": float(np.exp(np.log(lr) - z * np.sqrt(1 / E[0] + 1 / E[1]))), "lrHigh": float(np.exp(np.log(lr) + z * np.sqrt(1 / E[0] + 1 / E[1])))}
 
+
+# ---- v0.17: Grubbs (NIST e-Handbook 1.3.5.17), ROC (Hanley & McNeil 1982), Bland-Altman (1986)
+GR = [2.1, 2.6, 2.4, 2.5, 2.3, 2.1, 2.3, 2.6, 8.2, 3.4]
+def grubbs_steps(x, alpha=0.05):
+    x = list(x); steps = []
+    while len(x) >= 3:
+        n = len(x); m = np.mean(x); s = np.std(x, ddof=1)
+        k = int(np.argmax(np.abs(np.array(x) - m))); G = abs(x[k] - m) / s
+        tc = stats.t.ppf(1 - alpha / (2 * n), n - 2)
+        crit = (n - 1) / np.sqrt(n) * np.sqrt(tc**2 / (n - 2 + tc**2))
+        tG = np.sqrt(n * (n - 2) * G**2 / ((n - 1)**2 - n * G**2))
+        p = min(1.0, 2 * n * stats.t.sf(tG, n - 2))
+        steps.append({"value": x[k], "G": float(G), "critical": float(crit), "p": float(p)})
+        if G <= crit: break
+        x.pop(k)
+    return steps
+RC = [0.8, 1.1, 1.3, 1.4, 1.9, 2.0, 2.2, 2.4, 2.9, 3.1]
+RP = [1.9, 2.5, 2.8, 3.3, 3.5, 3.6, 4.0, 4.4, 5.1, 2.2, 1.2]
+U = stats.mannwhitneyu(RP, RC).statistic; A = U / (len(RC) * len(RP))
+Q1 = A / (2 - A); Q2 = 2 * A * A / (1 + A); n0, n1 = len(RC), len(RP)
+SE = np.sqrt((A * (1 - A) + (n1 - 1) * (Q1 - A * A) + (n0 - 1) * (Q2 - A * A)) / (n0 * n1))
+cp = stats.binomtest(7, 11).proportion_ci(confidence_level=0.95, method="exact")
+BA_A = [102, 98, 110, 95, 120, 87, 105, 99, 113, 91]
+BA_B = [100, 101, 104, 96, 115, 90, 103, 95, 110, 94]
+d = np.array(BA_A) - np.array(BA_B); bias = d.mean(); sdd = d.std(ddof=1)
+h = stats.t.ppf(0.975, len(d) - 1) * sdd / np.sqrt(len(d))
+out["extras"] = {"grubbs": {"x": GR, "steps": grubbs_steps(GR)},
+                 "roc": {"controls": RC, "patients": RP, "auc": float(A), "se": float(SE), "p": float(2 * stats.norm.sf(abs((A - 0.5) / SE)))},
+                 "cp": {"k": 7, "n": 11, "low": float(cp.low), "high": float(cp.high)},
+                 "ba": {"a": BA_A, "b": BA_B, "bias": float(bias), "sd": float(sdd),
+                        "loa": [float(bias - stats.norm.ppf(0.975) * sdd), float(bias + stats.norm.ppf(0.975) * sdd)],
+                        "biasCI": [float(bias - h), float(bias + h)]}}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

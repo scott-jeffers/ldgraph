@@ -10,6 +10,7 @@ import { qt } from '../stats/distributions';
 import type { AnalysisOutput, Curve } from '../analysis/run';
 import { colorFor, shapePath, SHAPES, type Shape } from './palette';
 import { pEq } from '../analysis/output';
+import { histogramGraph } from './histogram';
 import type { DataSet } from '../model/types';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
@@ -37,6 +38,13 @@ function applyStyle(o: Graph['options'], datasets: DataSet[]) {
   Y_STEP = o.yStep && o.yStep > 0 ? o.yStep : 0;
   LEGEND_TOP = o.legendPos === 'top';
   SERIES = datasets.map((d) => o.series?.[d.id]);
+}
+
+/** Counts can't be fractional: use whole-number Y ticks unless the person set a step. */
+function wholeYTicks(y: ReturnType<typeof scaleLinear<number, number>>) {
+  if (Y_STEP || isLogScale(y)) return;
+  const t = y.ticks(6);
+  if (t.length > 1 && t[1] - t[0] < 1) Y_STEP = 1;
 }
 
 /** A data set's color: its own if set, else the palette's. */
@@ -153,7 +161,7 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
       case 'parts':
         return partsGraph(table, graph, W, H);
       default:
-        return columnGraph(table, graph, W, H, comparisons ?? null);
+        return graph.options.style === 'histogram' ? histogramGraph(table, graph, W, H) : columnGraph(table, graph, W, H, comparisons ?? null);
     }
   }, [table, graph, W, H, comparisons, fit]);
 
@@ -1011,3 +1019,6 @@ function EmptyNote({ W, H, text }: { W: number; H: number; text: string }) {
     </text>
   );
 }
+
+/** Shared with graph renderers in their own files (histogram.tsx). */
+export { wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth };

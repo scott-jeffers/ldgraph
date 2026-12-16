@@ -175,6 +175,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     o0.family2 ?? "withinRows",
   );
   const [vsControl, setVsControl] = useState(!!o0.vsControl);
+  const [outAlpha, setOutAlpha] = useState(String(o0.outlierAlpha ?? 0.05));
+  const [outIterate, setOutIterate] = useState(o0.outlierIterate ?? true);
   const [postHoc2, setPostHoc2] = useState<PostHocMethod | "">(
     o0.postHoc ?? "",
   );
@@ -284,6 +286,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                             unequalVar: uneq,
                             ...(uneq ? { postHoc: uneqTest } : {}),
                           }
+                        : type === "outliers"
+                          ? { outlierAlpha: Number(outAlpha), outlierIterate: outIterate }
                         : type === "onesample"
                           ? { mu: Number(mu) || 0, oneTest }
                           : type === "frequency"
@@ -865,6 +869,33 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 {table.name}.
               </p>
             </>
+          )}
+          {type === "outliers" && (
+            <fieldset>
+              <legend>Grubbs test</legend>
+              <label className="field inline">
+                <span>Alpha</span>
+                <select value={outAlpha} onChange={(e) => setOutAlpha(e.target.value)}>
+                  <option value="0.01">0.01 (fewer false outliers)</option>
+                  <option value="0.05">0.05</option>
+                  <option value="0.1">0.10</option>
+                </select>
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={outIterate} onChange={(e) => setOutIterate(e.target.checked)} />
+                <span>
+                  Repeat after removing an outlier
+                  <small>Clear to test only the single most extreme value.</small>
+                </span>
+              </label>
+            </fieldset>
+          )}
+          {(type === "roc" || type === "blandaltman") && (
+            <p className="hint">
+              {type === "roc"
+                ? "Pick controls first, then patients. Patients are expected to have higher values."
+                : "Rows are paired: each row is one subject measured by both methods. Differences are first minus second."}
+            </p>
           )}
           {type === "onesample" && (
             <fieldset>
