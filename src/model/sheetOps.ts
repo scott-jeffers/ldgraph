@@ -176,3 +176,46 @@ export function moveSheet(p: Project, ref: SheetRef, dir: -1 | 1): Project {
   }
   return p;
 }
+
+/**
+ * Drop results or graphs at a new place among those of the same table (the sheet
+ * tabs' drag): `ids` land just before `beforeId`, or after the last of their kind
+ * when it is null. With `copy`, copies land there and the originals stay put.
+ * Returns the project and the sheets now at the drop place.
+ */
+export function placeSheets(
+  p: Project,
+  kind: 'analysis' | 'graph',
+  ids: string[],
+  beforeId: string | null,
+  copy = false,
+): { project: Project; placed: SheetRef[] } {
+  const place = <T extends { id: string; name: string; tableId: string }>(arr: T[], prefix: string): { arr: T[]; placed: string[] } => {
+    const moving = arr.filter((x) => ids.includes(x.id));
+    if (!moving.length) return { arr, placed: [] };
+    const tableId = moving[0].tableId;
+    const taken = arr.map((x) => x.name);
+    const items = copy
+      ? moving.map((x) => {
+          const c = { ...structuredClone(x), id: uid(prefix), name: copyName(x.name, taken) };
+          taken.push(c.name);
+          return c;
+        })
+      : moving;
+    const rest = copy ? arr : arr.filter((x) => !ids.includes(x.id));
+    let at = beforeId ? rest.findIndex((x) => x.id === beforeId) : -1;
+    if (at < 0) {
+      const lastPeer = rest.reduce((k, x, i) => (x.tableId === tableId ? i : k), -1);
+      at = lastPeer < 0 ? rest.length : lastPeer + 1;
+    }
+    const out = [...rest.slice(0, at), ...items, ...rest.slice(at)];
+    const same = !copy && out.every((x, i) => x === arr[i]);
+    return { arr: same ? arr : out, placed: items.map((x) => x.id) };
+  };
+  if (kind === 'analysis') {
+    const r = place(p.analyses, 'an');
+    return { project: r.arr === p.analyses ? p : { ...p, analyses: r.arr }, placed: r.placed.map((id) => ({ kind, id })) };
+  }
+  const r = place(p.graphs, 'gr');
+  return { project: r.arr === p.graphs ? p : { ...p, graphs: r.arr }, placed: r.placed.map((id) => ({ kind, id })) };
+}

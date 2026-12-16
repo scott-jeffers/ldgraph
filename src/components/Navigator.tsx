@@ -1,6 +1,6 @@
 import { openHelp } from "../help/state";
 import { uiScale } from "../ui/zoom";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type React from "react";
 import { familyTableId, useStore } from "../model/store";
 import type { DataTable, Folder, SheetRef } from "../model/types";
@@ -12,6 +12,8 @@ import { menuHandler } from "../menu/menu";
 import { msg, t as tr, useT } from "../i18n";
 import { LanguagePicker } from "./LanguagePicker";
 import { app, deleteSheet, sectionMenu, sheetMenu } from "../menu/sheets";
+import { bulkMenu, deleteAll } from "../menu/bulk";
+import { keyRef, nextPick, pickable, screenOrder, sheetKey, useMultiSel } from "../model/multiSel";
 import {
   IconChevron,
   IconFolder,
@@ -56,6 +58,12 @@ interface ItemProps {
   badge?: string;
   /** Render without its own list item (when a row wraps it). */
   bare?: boolean;
+  /** Sheets picked with Ctrl or Shift+click (two or more), by sheetKey. */
+  picked: Set<string>;
+  /** Handles Ctrl and Shift+click; returns false for a plain click. */
+  pick: (e: React.MouseEvent, sheet: SheetRef) => boolean;
+  /** The menu for the picked sheets, when this one is among them. */
+  bulk: (sheet: SheetRef) => MenuEntry[] | null;
 }
 
 function Item({
@@ -72,8 +80,12 @@ function Item({
   extraMenu,
   badge,
   bare,
+  picked,
+  pick,
+  bulk,
 }: ItemProps) {
   const key = `${sheet.kind}:${"id" in sheet ? sheet.id : ""}`;
+  const isPicked = picked.has(key);
   const active = same(sheet, current);
   const kin = !active && tableId !== null && tableId === family;
   const renamable = sheet.kind !== "info" && sheet.kind !== "layouts";
@@ -97,8 +109,17 @@ function Item({
         />
       ) : (
         <button
-          className={`nav-item${active ? " active" : ""}${kin ? " kin" : ""}`}
-          onClick={() => select(sheet)}
+          className={`nav-item${active ? " active" : ""}${kin ? " kin" : ""}${isPicked ? " picked" : ""}`}
+          data-kind={sheet.kind}
+          data-sheet={pickable(sheet) ? key : undefined}
+          aria-selected={pickable(sheet) && picked.size ? isPicked : undefined}
+          onMouseDown={(e) => {
+            // Shift+click would otherwise select the text between the two rows.
+            if (e.shiftKey) e.preventDefault();
+          }}
+          onClick={(e) => {
+            if (!pick(e, sheet)) select(sheet);
+          }}
           onDoubleClick={() => renamable && setEditing(key)}
           onKeyDown={(e) => {
             if (e.key === "F2" && renamable) {
@@ -110,10 +131,12 @@ function Item({
               !e.metaKey
             ) {
               e.preventDefault();
-              deleteSheet(sheet);
+              if (isPicked) deleteAll([...picked].map(keyRef));
+              else deleteSheet(sheet);
             }
           }}
           onContextMenu={menuHandler(name, () =>
+            bulk(sheet) ??
             sheetMenu(sheet, {
               rename: renamable ? () => setEditing(key) : undefined,
               extra: extraMenu,
@@ -176,7 +199,39 @@ export function Navigator({
   const [editing, setEditing] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<NavPrefs>(loadPrefs);
   const [dropOn, setDropOn] = useState<string | null>(null);
-  const common = { current, family, editing, setEditing, select, renameSheet };
+  const navRef = useRef<HTMLElement>(null);
+  const ms = useMultiSel();
+  const picked = new Set(ms.scope === "nav" && ms.keys.length > 1 ? ms.keys : []);
+  const currentKey = sheetKey(current);
+  // Opening a sheet some other way (Go to, a tab, a link) ends the pick unless it is part of it.
+  useEffect(() => {
+    const st = useMultiSel.getState();
+    if (st.scope === "nav" && st.keys.length && !st.keys.includes(currentKey)) st.clear();
+  }, [currentKey]);
+  const pick = (e: React.MouseEvent, sheet: SheetRef) => {
+    if (!pickable(sheet)) return false;
+    const ctrl = e.ctrlKey || e.metaKey;
+    const key = sheetKey(sheet);
+    const st = useMultiSel.getState();
+    const prev = st.scope === "nav" ? st : { keys: [], anchor: null };
+    const next = nextPick(prev, screenOrder(navRef.current), key, currentKey, { ctrl, shift: e.shiftKey });
+    if (!next) {
+      st.set("nav", [], key);
+      return false;
+    }
+    e.preventDefault();
+    st.set("nav", next.keys, next.anchor);
+    return true;
+  };
+  const bulk = (sheet: SheetRef): MenuEntry[] | null => {
+    if (!picked.has(sheetKey(sheet))) return null;
+    return bulkMenu([...picked].map(keyRef), {
+      clicked: sheet,
+      newFolder: (ids) => setEditing(`folder:${addFolder(undefined, ids)}`),
+      done: () => useMultiSel.getState().clear(),
+    }) as MenuEntry[];
+  };
+  const common = { current, family, editing, setEditing, select, renameSheet, picked, pick, bulk };
   const tree = prefs.view === "tree";
 
   const savePrefs = (patch: Partial<NavPrefs>) =>
@@ -442,7 +497,23 @@ export function Navigator({
   };
 
   return (
-    <nav className="navigator" aria-label={tr("Project")}>
+    <nav
+      className="navigator"
+      aria-label={tr("Project")}
+      ref={navRef}
+      onKeyDown={(e) => {
+        const onItem = (e.target as HTMLElement).classList?.contains("nav-item");
+        if (e.key === "Escape" && picked.size) {
+          e.preventDefault();
+          ms.clear();
+        } else if (onItem && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+          // Ctrl+A picks every sheet listed, as in a file list.
+          e.preventDefault();
+          const all = screenOrder(navRef.current);
+          if (all.length > 1) ms.set("nav", all, all[0]);
+        }
+      }}
+    >
       <div className="nav-project">
         <span title={project.info.title}>{project.info.title}</span>
         <button className="nav-goto" onClick={() => app.goTo()} title={`${tr("Go to a sheet or command")} (${formatShortcut("Mod+K")})`} aria-label={tr("Go to a sheet or command")}>
@@ -656,6 +727,15 @@ export function Navigator({
           </ul>
         )}
       </section>
+
+      {picked.size > 1 && (
+        <div className="nav-pickbar" role="status">
+          <span>{tr("{n} selected", { n: picked.size })}</span>
+          <button onClick={() => ms.clear()} title={tr("Clear the selection (Esc)")}>
+            {tr("Clear")}
+          </button>
+        </div>
+      )}
 
       <div
         className="nav-resize"

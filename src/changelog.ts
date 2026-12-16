@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.77.0',
+    date: '2026-12-16',
+    notes: [
+      'Pick several sheets in the navigator: Ctrl+click (⌘ on a Mac) adds or removes one, Shift+click takes everything in between, Ctrl+A takes them all and Escape clears. A bar at the foot counts them.',
+      'Right-click any picked sheet for one menu for all of them: put the graphs in a new layout, export them in one zip, give them one graph\'s look, put the tables in a new folder or export them as CSV, duplicate them, or delete them all after one question. One Ctrl+Z brings everything back.',
+      'Sheet tabs work like spreadsheet tabs: Ctrl and Shift+click pick several, dragging a result or graph tab moves it (a caret shows where it lands, and the navigator follows the new order), and Ctrl+drag makes a copy.',
+      'Tables, results, graphs and layouts each have a quiet icon color in the navigator and the tabs, so they tell apart at a glance.',
+    ],
+  },
+  {
     version: '0.76.0',
     date: '2026-12-16',
     notes: [

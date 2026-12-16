@@ -50,6 +50,8 @@ export interface State {
   editTable: (tableId: string, fn: (t: DataTable) => DataTable) => void;
   addDataSet: (tableId: string) => void;
   removeSheet: (ref: SheetRef) => void;
+  /** Delete several sheets as one undo step. */
+  removeSheets: (refs: SheetRef[]) => void;
   addAnalysis: (a: Omit<Analysis, 'id'>) => string;
   updateAnalysis: (id: string, patch: Partial<Analysis>) => void;
   addGraph: (tableId: string, options?: Partial<GraphOptions>) => string;
@@ -124,6 +126,43 @@ function writeCell(t: DataTable, col: number, row: number, rep: number, value: C
     return { ...d, values };
   });
   return { ...t, datasets };
+}
+
+function withoutSheet(p: Project, ref: SheetRef): Project {
+  if (ref.kind === 'table') {
+    const analyses = p.analyses.filter((a) => a.tableId !== ref.id);
+    const graphs = p.graphs.filter((g) => g.tableId !== ref.id);
+    return { ...p, tables: p.tables.filter((t) => t.id !== ref.id), analyses, graphs };
+  }
+  if (ref.kind === 'analysis') {
+    // Graphs of this analysis's results go with it.
+    const own = p.graphs.filter((g) => g.options.fromResults?.analysisId === ref.id);
+    if (own.length) p = own.reduce<Project>((q, g) => withoutSheet(q, { kind: 'graph', id: g.id }), p);
+    return {
+      ...p,
+      analyses: p.analyses.filter((a) => a.id !== ref.id),
+      graphs: p.graphs.map((g) =>
+        g.options.comparisonsFrom === ref.id || g.options.fitFrom === ref.id
+          ? {
+              ...g,
+              options: {
+                ...g.options,
+                comparisonsFrom: g.options.comparisonsFrom === ref.id ? null : g.options.comparisonsFrom,
+                fitFrom: g.options.fitFrom === ref.id ? null : g.options.fitFrom,
+              },
+            }
+          : g,
+      ),
+    };
+  }
+  if (ref.kind === 'graph')
+    return {
+      ...p,
+      graphs: p.graphs.filter((g) => g.id !== ref.id),
+      layouts: p.layouts?.map((l) => ({ ...l, panels: l.panels.map((id) => (id === ref.id ? null : id)), items: l.items?.filter((it) => it.graphId !== ref.id) })),
+    };
+  if (ref.kind === 'layout') return { ...p, layouts: (p.layouts ?? []).filter((l) => l.id !== ref.id) };
+  return p;
 }
 
 export const useStore = create<State>((set, get) => ({
@@ -265,39 +304,11 @@ export const useStore = create<State>((set, get) => ({
     );
   },
   removeSheet(ref) {
-    get().update((p) => {
-      if (ref.kind === 'table') {
-        const analyses = p.analyses.filter((a) => a.tableId !== ref.id);
-        const graphs = p.graphs.filter((g) => g.tableId !== ref.id);
-        return { ...p, tables: p.tables.filter((t) => t.id !== ref.id), analyses, graphs };
-      }
-      if (ref.kind === 'analysis') {
-        return {
-          ...p,
-          analyses: p.analyses.filter((a) => a.id !== ref.id),
-          graphs: p.graphs.map((g) =>
-            g.options.comparisonsFrom === ref.id || g.options.fitFrom === ref.id
-              ? {
-                  ...g,
-                  options: {
-                    ...g.options,
-                    comparisonsFrom: g.options.comparisonsFrom === ref.id ? null : g.options.comparisonsFrom,
-                    fitFrom: g.options.fitFrom === ref.id ? null : g.options.fitFrom,
-                  },
-                }
-              : g,
-          ),
-        };
-      }
-      if (ref.kind === 'graph')
-        return {
-          ...p,
-          graphs: p.graphs.filter((g) => g.id !== ref.id),
-          layouts: p.layouts?.map((l) => ({ ...l, panels: l.panels.map((id) => (id === ref.id ? null : id)), items: l.items?.filter((it) => it.graphId !== ref.id) })),
-        };
-      if (ref.kind === 'layout') return { ...p, layouts: (p.layouts ?? []).filter((l) => l.id !== ref.id) };
-      return p;
-    });
+    get().update((p) => withoutSheet(p, ref));
+    fixSelection(get, set);
+  },
+  removeSheets(refs) {
+    get().update((p) => refs.reduce(withoutSheet, p));
     fixSelection(get, set);
   },
   addAnalysis(a) {
