@@ -2,8 +2,10 @@
 // Runs before each build (see "prebuild" in package.json).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname;
+// fileURLToPath, not .pathname, so Windows paths come out right (the desktop build runs there).
+const root = fileURLToPath(new URL('..', import.meta.url));
 const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
 // Runtime packages, plus the service worker library that vite-plugin-pwa bundles into the site.
 const shipped = Object.entries(lock.packages)
