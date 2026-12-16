@@ -19,6 +19,17 @@ export interface DataTable {
   /** X values (XY tables only). */
   x: Cell[];
   datasets: DataSet[];
+  /** Where the data came from, when it was opened from the Examples gallery. Kept so credit travels with the data. */
+  credit?: TableCredit;
+}
+
+export interface TableCredit {
+  example: string;
+  author: string;
+  license: string;
+  /** Bundled license text, relative to the app's base URL. */
+  licenseFile: string;
+  sourceUrl: string;
 }
 
 export type AnalysisType = 'descriptive' | 'ttest' | 'anova1' | 'linreg';
@@ -57,6 +68,8 @@ export interface GraphOptions {
   widthMm: number;
   heightMm: number;
   yFromZero: boolean;
+  /** Logarithmic (base 10) X axis, for dose-response and other data spanning decades. XY graphs only. */
+  xLog?: boolean;
 }
 
 export interface Graph {

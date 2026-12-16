@@ -48,7 +48,7 @@ export default defineConfig({
       } as Record<string, unknown>,
       workbox: {
         clientsClaim: true,
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,pzfx,txt}'],
       },
     }),
   ],

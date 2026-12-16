@@ -7,7 +7,7 @@ import { exportPzfx } from '../io/pzfx';
 import { openFile } from '../io/openFile';
 import { useUI } from '../model/ui';
 import { install, isInstalled, updateNow } from '../pwa';
-import { IconInstall, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
+import { IconExamples, IconInstall, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
 
 interface Props {
   onNewTable: () => void;
@@ -15,13 +15,14 @@ interface Props {
   onExportGraph: (kind: 'svg' | 'png') => void;
   canExport: boolean;
   onInstallHelp: () => void;
+  onExamples: () => void;
 }
 
 export function saveProject(p: Project) {
   download(`${safeName(p.info.title)}${FILE_EXTENSION}`, new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }));
 }
 
-export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onInstallHelp }: Props) {
+export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onInstallHelp, onExamples }: Props) {
   const s = useStore();
   const { toast, canInstall, updateReady } = useUI();
   const installed = isInstalled();
@@ -66,6 +67,9 @@ export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onIns
           </button>
           <button className="tb" onClick={() => fileRef.current?.click()} title={`Open an ${APP_NAME} project, or import data tables from a Prism .pzfx file`}>
             <IconOpen /> Open
+          </button>
+          <button className="tb" onClick={onExamples} title="Open real, openly licensed data sets to try">
+            <IconExamples /> Examples
           </button>
           <button className="tb" onClick={() => saveProject(s.project)} title="Save a copy of the project to your computer (Ctrl+S)">
             <IconSave /> Save

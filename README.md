@@ -18,6 +18,10 @@ LDGraph is built for bench scientists who need the everyday workflow of a commer
 - **Graphs:** dot plot with mean and error bars, bars with points, box and whiskers, XY points with error bars and fitted lines. Significance brackets are drawn from the analysis results. Exact sizes in mm, colorblind-checked palettes, SVG and 600 dpi PNG export.
 - **Files:** projects save as open JSON (`.ldgraph`). Data tables can be exported to and imported from GraphPad Prism's XML format (`.pzfx`).
 
+## Examples
+
+**Examples** in the toolbar opens 11 real data sets from published research and teaching material, so you can try LDGraph without your own data. They come from the [LDGraph test-data collection](https://github.com/scott-jeffers/ldgraph-testdata), which only holds files shared under open licenses (MIT, Apache-2.0, CC0). The files and their license texts are bundled in [`public/examples`](public/examples), so examples work offline. Each example shows its authors, license and original source, and that credit stays with the tables you add to a project. The list and credits are in [`src/examples.ts`](src/examples.ts).
+
 ## Install it as an app
 
 LDGraph installs straight from the website: no installer, no admin rights, nothing that IT software flags. It is the same web app in its own window, and it works offline.

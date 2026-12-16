@@ -1,5 +1,5 @@
 import { forwardRef, useMemo } from 'react';
-import { scaleBand, scaleLinear } from 'd3-scale';
+import { scaleBand, scaleLinear, scaleLog } from 'd3-scale';
 import type { DataTable, Graph } from '../model/types';
 import { flatValues } from '../model/factory';
 import { describe, type Descriptives } from '../stats/descriptive';
@@ -385,10 +385,28 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   const left = yAxisWidth(y0, o.yTitle) + 2;
   const right = W - 6 - legendW;
   const y = y0.range([bottom, titleH]);
-  const x = scaleLinear().domain([Math.min(0, xlo), xhi === xlo ? xlo + 1 : xhi]).nice(6).range([left, right]);
-  const xticks = x.ticks(6);
+  // A log axis needs every X above zero; otherwise fall back to linear rather than drop points.
+  const logX = !!o.xLog && xlo > 0;
+  const x = logX
+    ? scaleLog()
+        .domain([10 ** Math.floor(Math.log10(xlo)), 10 ** Math.ceil(Math.log10(xhi === xlo ? xlo * 10 : xhi))])
+        .range([left, right])
+    : scaleLinear().domain([Math.min(0, xlo), xhi === xlo ? xlo + 1 : xhi]).nice(6).range([left, right]);
+  const xticks = logX ? decades(x.domain(), right - left) : x.ticks(6);
+  const xminor = logX ? minorLogTicks(x.domain()) : [];
   const xstep = xticks.length > 1 ? xticks[1] - xticks[0] : 1;
   const r = 3;
+  // Straight lines on a log axis are curves: sample the fit across the axis.
+  const fitPath = (f: { slope: number; intercept: number }) => {
+    const [d0, d1] = x.domain();
+    const n = logX ? 60 : 1;
+    const pts: string[] = [];
+    for (let k = 0; k <= n; k++) {
+      const xv = logX ? 10 ** (Math.log10(d0) + ((Math.log10(d1) - Math.log10(d0)) * k) / n) : d0 + ((d1 - d0) * k) / n;
+      pts.push(`${x(xv).toFixed(2)},${y(f.intercept + f.slope * xv).toFixed(2)}`);
+    }
+    return pts.join(' ');
+  };
 
   const fits = fitOut?.fits ?? [];
 
@@ -401,11 +419,14 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} />
       <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      {xminor.map((t) => (
+        <line key={`m${t}`} x1={x(t)} x2={x(t)} y1={bottom} y2={bottom + TICK * 0.55} stroke="#000" strokeWidth={AXIS * 0.8} />
+      ))}
       {xticks.map((t) => (
         <g key={t} transform={`translate(${x(t)},${bottom})`}>
           <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
           <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
-            {fmtTick(t, xstep)}
+            {logX ? <PowerOfTen v={t} /> : fmtTick(t, xstep)}
           </text>
         </g>
       ))}
@@ -426,17 +447,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
         const showReps = o.showPoints && o.errorBar === 'none';
         return (
           <g key={s.i}>
-            {fit && (
-              <line
-                clipPath={`url(#clip-${graph.id})`}
-                x1={x(x.domain()[0])}
-                x2={x(x.domain()[1])}
-                y1={y(fit.intercept + fit.slope * x.domain()[0])}
-                y2={y(fit.intercept + fit.slope * x.domain()[1])}
-                stroke={color}
-                strokeWidth={1.5}
-              />
-            )}
+            {fit && <polyline clipPath={`url(#clip-${graph.id})`} points={fitPath(fit)} fill="none" stroke={color} strokeWidth={1.5} />}
             {o.style === 'points-line' && !fit && (
               <polyline points={s.pts.map((p) => `${x(p.x)},${y(p.mean)}`).join(' ')} fill="none" stroke={color} strokeWidth={1.5} />
             )}
@@ -472,6 +483,36 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
         </g>
       )}
     </g>
+  );
+}
+
+/** Powers of ten across a log axis domain. */
+function decades([d0, d1]: number[], widthPx: number): number[] {
+  const out: number[] = [];
+  for (let e = Math.round(Math.log10(d0)); e <= Math.round(Math.log10(d1)); e++) out.push(10 ** e);
+  // Label every other (or third) decade when labels would touch, as journals do.
+  const perDecade = widthPx / Math.max(1, out.length - 1);
+  const every = Math.ceil(34 / perDecade);
+  return every > 1 ? out.filter((_, i) => i % every === 0) : out;
+}
+
+function minorLogTicks([d0, d1]: number[]): number[] {
+  const out: number[] = [];
+  for (let e = Math.round(Math.log10(d0)); e < Math.round(Math.log10(d1)); e++) for (let m = 2; m <= 9; m++) out.push(m * 10 ** e);
+  return out;
+}
+
+/** 10 with a superscript exponent; 1, 10 and 100 stay plain. */
+function PowerOfTen({ v }: { v: number }) {
+  const e = Math.round(Math.log10(v));
+  if (e >= 0 && e <= 2) return <>{String(10 ** e)}</>;
+  return (
+    <>
+      10
+      <tspan dy="-0.45em" fontSize={TICK_PT * PT * 0.75}>
+        {String(e).replace('-', '−')}
+      </tspan>
+    </>
   );
 }
 

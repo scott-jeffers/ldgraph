@@ -7,6 +7,8 @@ import { ResultsView } from './components/ResultsView';
 import { GraphView } from './components/GraphView';
 import { InfoView, LayoutsView } from './components/InfoView';
 import { NewTableDialog } from './components/NewTableDialog';
+import { ExamplesDialog } from './components/ExamplesDialog';
+import { CreditLine } from './components/CreditLine';
 import { AnalyzeDialog } from './components/AnalyzeDialog';
 import { exportPNG, exportSVG } from './graph/exportGraph';
 import { IconAnalyze } from './components/icons';
@@ -15,8 +17,9 @@ import { useUI } from './model/ui';
 import { installHelp, VERSION } from './pwa';
 import { RELEASES } from './changelog';
 import { APP_NAME } from './brand';
+import type { DataTable } from './model/types';
 
-type Dialog = { kind: 'newTable'; first?: boolean } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | null;
+type Dialog = { kind: 'newTable'; first?: boolean } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | null;
 
 export default function App() {
   const s = useStore();
@@ -50,18 +53,21 @@ export default function App() {
   let title = '';
   let kindLabel = '';
   let body: React.ReactNode = null;
+  let credited: DataTable | undefined;
   if (current.kind === 'table') {
     const t = project.tables.find((x) => x.id === current.id);
     if (t) {
       title = t.name;
       kindLabel = t.kind === 'xy' ? `XY table${t.replicates > 1 ? `, ${t.replicates} replicates` : ''}` : 'Column table';
       body = <DataGrid key={t.id} table={t} />;
+      credited = t;
     }
   } else if (current.kind === 'analysis') {
     const a = project.analyses.find((x) => x.id === current.id);
     if (a) {
       title = a.name;
       kindLabel = `Results of ${project.tables.find((t) => t.id === a.tableId)?.name ?? 'a deleted table'}`;
+      credited = project.tables.find((t) => t.id === a.tableId);
       body = <ResultsView analysis={a} table={project.tables.find((t) => t.id === a.tableId)} onChangeParams={() => setDialog({ kind: 'analyze', analysisId: a.id })} />;
     }
   } else if (current.kind === 'graph') {
@@ -71,6 +77,7 @@ export default function App() {
       title = g.name;
       kindLabel = `Graph of ${t.name}`;
       body = <GraphView ref={svgRef} graph={g} table={t} />;
+      credited = t;
     }
   } else if (current.kind === 'info') {
     title = 'Project info';
@@ -98,6 +105,7 @@ export default function App() {
         onExportGraph={exportGraph}
         canExport={!!currentGraph}
         onInstallHelp={() => setDialog({ kind: 'installHelp' })}
+        onExamples={() => setDialog({ kind: 'examples' })}
       />
       <Navigator
         onNewTable={() => setDialog({ kind: 'newTable' })}
@@ -127,6 +135,7 @@ export default function App() {
             </button>
           )}
         </div>
+        {credited?.credit && <CreditLine credit={credited.credit} />}
         <div className="sheet-body">{body}</div>
       </main>
 
@@ -176,7 +185,8 @@ export default function App() {
         </Modal>
       )}
       <Toasts />
-      {dialog?.kind === 'newTable' && <NewTableDialog first={dialog.first} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'newTable' && <NewTableDialog first={dialog.first} onClose={() => setDialog(null)} onExamples={() => setDialog({ kind: 'examples' })} />}
+      {dialog?.kind === 'examples' && <ExamplesDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'analyze' && familyTable && (
         <AnalyzeDialog
           table={familyTable}

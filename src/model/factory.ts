@@ -29,6 +29,20 @@ export function newTable(kind: TableKind, name: string, opts: { datasets?: numbe
   };
 }
 
+/** True when every X is positive and X covers at least three powers of ten, as in a dose-response series. */
+function spansDecades(t: DataTable): boolean {
+  const xs = t.x.filter((v): v is number => v !== null);
+  if (xs.length < 3 || xs.some((v) => v <= 0)) return false;
+  return Math.max(...xs) / Math.min(...xs) >= 1000;
+}
+
+/** Extra width for an XY graph's legend, so long data set names don't squeeze the plot. */
+function legendMm(t: DataTable): number {
+  if (t.datasets.length < 2) return 0;
+  const longest = Math.max(...t.datasets.map((d) => d.title.length));
+  return Math.min(45, Math.max(0, Math.round(longest * 1.6 - 12)));
+}
+
 export function defaultGraphOptions(table: DataTable): GraphOptions {
   return {
     style: table.kind === 'column' ? 'scatter' : 'points-line',
@@ -41,9 +55,10 @@ export function defaultGraphOptions(table: DataTable): GraphOptions {
     comparisonsFrom: null,
     showNs: false,
     fitFrom: null,
-    widthMm: table.kind === 'column' ? 70 : 85,
+    widthMm: table.kind === 'column' ? 70 : 85 + legendMm(table),
     heightMm: 65,
     yFromZero: table.kind === 'column',
+    xLog: table.kind === 'xy' && spansDecades(table),
   };
 }
 

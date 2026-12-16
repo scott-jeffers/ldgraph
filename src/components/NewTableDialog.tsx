@@ -53,7 +53,7 @@ function Diagram({ k }: { k: Kind }) {
   );
 }
 
-export function NewTableDialog({ onClose, first }: { onClose: () => void; first?: boolean }) {
+export function NewTableDialog({ onClose, first, onExamples }: { onClose: () => void; first?: boolean; onExamples: () => void }) {
   const addTable = useStore((s) => s.addTable);
   const count = useStore((s) => s.project.tables.length);
   const [kind, setKind] = useState<Kind>('column');
@@ -81,6 +81,9 @@ export function NewTableDialog({ onClose, first }: { onClose: () => void; first?
       onClose={onClose}
       footer={
         <>
+          <button className="btn link ex-link" onClick={onExamples}>
+            Or open an example from published research
+          </button>
           <button className="btn ghost" onClick={onClose}>
             Cancel
           </button>

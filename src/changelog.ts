@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.3.0',
+    date: '2026-12-16',
+    notes: [
+      'Examples: open real, openly licensed data from published research to try LDGraph. Find them in the toolbar or when you start a new table.',
+      'Each example keeps credit to its authors, with its license and a link to the original file.',
+      'XY graphs can use a logarithmic X axis. It turns on by itself for data like dose-response series.',
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-12-16',
     notes: [

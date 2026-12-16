@@ -134,6 +134,12 @@ export const GraphView = forwardRef<SVGSVGElement, { graph: Graph; table: DataTa
           <input type="checkbox" checked={o.yFromZero} onChange={(e) => set({ yFromZero: e.target.checked })} />
           Start the Y axis at zero
         </label>
+        {!isColumn && (
+          <label className="check">
+            <input type="checkbox" checked={!!o.xLog} onChange={(e) => set({ xLog: e.target.checked })} />
+            Logarithmic X axis
+          </label>
+        )}
 
         <fieldset>
           <legend>Titles</legend>

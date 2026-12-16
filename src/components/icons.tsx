@@ -58,6 +58,14 @@ export const IconOpen = (p: P) => (
     <path d="M2 4.5V3h4l1.2 1.5H12V7" />
   </svg>
 );
+/** A microscope slide with a stained specimen: example data. */
+export const IconExamples = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="1.5" y="4.5" width="13" height="7" rx="1" />
+    <path d="M4.5 4.5v7" />
+    <circle cx="9.5" cy="8" r="1.8" />
+  </svg>
+);
 export const IconSave = (p: P) => (
   <svg {...base(p)}>
     <path d="M8 2.5v7M5 7l3 3 3-3" />
