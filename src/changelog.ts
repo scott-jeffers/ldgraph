@@ -1,6 +1,17 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.30.0',
+    date: '2026-12-16',
+    notes: [
+      'Multiple linear regression (Multiple variables tables): coefficients with CIs and P values, R squared, adjusted R squared and VIF.',
+      'Simple and multiple logistic regression: odds ratios with CIs, the likelihood ratio test, and McFadden and Tjur R squared.',
+      'Principal component analysis: eigenvalues, variance explained, loadings, eigenvectors and scores.',
+      'Deming regression (XY tables) for comparing two methods when both are measured with error, with jackknife CIs.',
+      'Fixed: Identify outliers listed outlier values with too few digits.',
+    ],
+  },
+  {
     version: '0.29.0',
     date: '2026-12-16',
     notes: [

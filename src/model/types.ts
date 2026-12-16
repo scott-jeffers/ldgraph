@@ -73,7 +73,11 @@ export type AnalysisType =
   | 'roc'
   | 'blandaltman'
   | 'gof'
-  | 'rowstats';
+  | 'rowstats'
+  | 'multireg'
+  | 'logistic'
+  | 'pca'
+  | 'deming';
 
 export interface AnalysisOptions {
   tKind?: 'unpaired' | 'welch' | 'paired';
@@ -81,6 +85,10 @@ export interface AnalysisOptions {
   multiNonparam?: boolean;
   /** Row statistics: each data set's replicates, or all chosen data sets together. */
   rowScope?: 'each' | 'all';
+  /** Regression on a Multiple variables table: the outcome variable's data set id. */
+  yVar?: string;
+  /** Deming regression: ratio of the Y to the X error variance. */
+  demingRatio?: number;
   /** Rank tests: matched rows (Wilcoxon, Friedman) instead of independent groups (Mann-Whitney, Kruskal-Wallis). */
   paired?: boolean;
   /** Normality tests on log-transformed values (lognormality). */
