@@ -1,0 +1,476 @@
+import { forwardRef, useMemo } from 'react';
+import { scaleBand, scaleLinear } from 'd3-scale';
+import type { DataTable, Graph } from '../model/types';
+import { flatValues } from '../model/factory';
+import { describe, type Descriptives } from '../stats/descriptive';
+import { pStars } from '../stats/format';
+import { qt } from '../stats/distributions';
+import type { AnalysisOutput } from '../analysis/run';
+import { colorFor, shapePath, SHAPES } from './palette';
+
+/** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
+export const PX_PER_MM = 96 / 25.4;
+const FONT = 'Arial, Helvetica, sans-serif';
+const AXIS = 1.1; // ~0.8 pt
+const TICK = 4;
+const LABEL_PT = 9;
+const TICK_PT = 8;
+const PT = 96 / 72;
+
+interface Props {
+  table: DataTable;
+  graph: Graph;
+  comparisons?: AnalysisOutput | null;
+  fit?: AnalysisOutput | null;
+}
+
+function errorHalf(d: Descriptives, kind: Graph['options']['errorBar']): number {
+  if (kind === 'sd') return d.sd;
+  if (kind === 'sem') return d.sem;
+  if (kind === 'ci95') return d.n > 1 ? qt(0.975, d.n - 1) * d.sem : NaN;
+  return 0;
+}
+
+function textWidth(s: string, pt: number) {
+  // Arial averages ~0.55em per glyph; good enough for layout decisions.
+  return s.length * pt * PT * 0.55;
+}
+
+/** Spread points sideways so equal values don't hide each other (a simple beeswarm). */
+function beeswarm(values: number[], y: (v: number) => number, r: number, maxHalf: number): { v: number; dx: number }[] {
+  const sorted = [...values].sort((a, b) => a - b);
+  const placed: { v: number; dx: number; py: number }[] = [];
+  const step = r * 2.1;
+  for (const v of sorted) {
+    const py = y(v);
+    let dx = 0;
+    for (let k = 0; k < 40; k++) {
+      const cand = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * step * 0.55;
+      const clash = placed.some((p) => Math.abs(p.py - py) < step && Math.abs(p.dx - cand) < step);
+      if (!clash) {
+        dx = cand;
+        break;
+      }
+      dx = cand;
+    }
+    placed.push({ v, dx: Math.max(-maxHalf, Math.min(maxHalf, dx)), py });
+  }
+  return placed;
+}
+
+export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ table, graph, comparisons, fit }, ref) {
+  const o = graph.options;
+  const W = o.widthMm * PX_PER_MM;
+  const H = o.heightMm * PX_PER_MM;
+
+  const content = useMemo(() => {
+    return table.kind === 'column' ? columnGraph(table, graph, W, H, comparisons ?? null) : xyGraph(table, graph, W, H, fit ?? null);
+  }, [table, graph, W, H, comparisons, fit]);
+
+  return (
+    <svg
+      ref={ref}
+      xmlns="http://www.w3.org/2000/svg"
+      width={`${o.widthMm}mm`}
+      height={`${o.heightMm}mm`}
+      viewBox={`0 0 ${W.toFixed(2)} ${H.toFixed(2)}`}
+      fontFamily={FONT}
+      style={{ overflow: 'visible', background: '#fff' }}
+      role="img"
+      aria-label={o.title || graph.name}
+    >
+      <rect x={0} y={0} width={W} height={H} fill="#fff" />
+      {content}
+    </svg>
+  );
+});
+
+function niceY(lo: number, hi: number, fromZero: boolean, extraTop = 0) {
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
+    lo = 0;
+    hi = 1;
+  }
+  if (fromZero) {
+    lo = Math.min(0, lo);
+    hi = Math.max(0, hi);
+  }
+  if (lo === hi) hi = lo + 1;
+  const span = hi - lo;
+  return scaleLinear().domain([lo, hi + span * extraTop]).nice(6);
+}
+
+function fmtTick(v: number, step: number) {
+  const decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  const s = v.toFixed(Math.min(decimals, 6));
+  return s.replace('-', '−');
+}
+
+function YAxis({ y, left, top, bottom, title }: { y: ReturnType<typeof scaleLinear<number, number>>; left: number; top: number; bottom: number; title: string }) {
+  const ticks = y.ticks(6);
+  const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
+  const mid = (top + bottom) / 2;
+  const widest = Math.max(...ticks.map((t) => textWidth(fmtTick(t, step), TICK_PT)));
+  return (
+    <g>
+      <line x1={left} x2={left} y1={top} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      {ticks.map((t) => (
+        <g key={t} transform={`translate(${left},${y(t)})`}>
+          <line x1={-TICK} x2={0} stroke="#000" strokeWidth={AXIS} />
+          <text x={-TICK - 3} dy="0.32em" textAnchor="end" fontSize={TICK_PT * PT}>
+            {fmtTick(t, step)}
+          </text>
+        </g>
+      ))}
+      {title && (
+        <text
+          transform={`translate(${left - TICK - 8 - widest},${mid}) rotate(-90)`}
+          textAnchor="middle"
+          fontSize={LABEL_PT * PT}
+          fontWeight={700}
+        >
+          {title}
+        </text>
+      )}
+    </g>
+  );
+}
+
+function yAxisWidth(y: ReturnType<typeof scaleLinear<number, number>>, title: string) {
+  const ticks = y.ticks(6);
+  const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
+  const widest = Math.max(...ticks.map((t) => textWidth(fmtTick(t, step), TICK_PT)));
+  return TICK + 3 + widest + (title ? 8 + LABEL_PT * PT : 0) + 4;
+}
+
+// ---------------------------------------------------------------- Column graphs
+
+function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: AnalysisOutput | null) {
+  const o = graph.options;
+  const sets = table.datasets
+    .map((ds, i) => ({ i, title: ds.title, vals: flatValues(ds).filter((v): v is number => v !== null && Number.isFinite(v)) }))
+    .filter((s) => s.vals.length > 0);
+  if (!sets.length) return <EmptyNote W={W} H={H} text="Enter data to draw this graph" />;
+
+  const stats = sets.map((s) => describe(s.vals));
+  let lo = Infinity;
+  let hi = -Infinity;
+  sets.forEach((_, k) => {
+    const d = stats[k];
+    const e = errorHalf(d, o.errorBar) || 0;
+    const showsPoints = o.showPoints || o.style === 'box';
+    if (showsPoints || o.style === 'box') {
+      lo = Math.min(lo, d.min);
+      hi = Math.max(hi, d.max);
+    }
+    lo = Math.min(lo, d.mean - e);
+    hi = Math.max(hi, d.mean + e);
+  });
+
+  // Comparisons drawn as brackets above the data.
+  const rawComparisons = (cmp?.comparisons ?? []).filter((c) => o.showNs || c.p < 0.05);
+  const pos = new Map(sets.map((s, k) => [s.i, k]));
+  const brackets = rawComparisons
+    .filter((c) => pos.has(c.a) && pos.has(c.b))
+    .map((c) => ({ ...c, ka: Math.min(pos.get(c.a)!, pos.get(c.b)!), kb: Math.max(pos.get(c.a)!, pos.get(c.b)!) }))
+    .sort((a, b) => a.kb - a.ka - (b.kb - b.ka) || a.ka - b.ka);
+  // Assign rows so brackets that overlap horizontally stack.
+  const rows: { ka: number; kb: number }[][] = [];
+  const bracketRows = brackets.map((b) => {
+    let r = 0;
+    while (rows[r]?.some((x) => !(b.kb < x.ka || b.ka > x.kb))) r++;
+    (rows[r] ??= []).push(b);
+    return r;
+  });
+  const nRows = rows.length;
+
+  const titleH = o.title ? LABEL_PT * PT * 1.25 + 6 : 4;
+  const bracketBand = nRows * (TICK_PT * PT + 8);
+  const labels = sets.map((s) => s.title);
+  const plotGuessW = W * 0.75;
+  const band = plotGuessW / sets.length;
+  const rotate = labels.some((l) => textWidth(l, TICK_PT) > band * 0.95);
+  const xLabelH = rotate ? Math.min(70, Math.max(...labels.map((l) => textWidth(l, TICK_PT))) * 0.72 + 12) : TICK_PT * PT + 10;
+  const xTitleH = o.xTitle ? LABEL_PT * PT + 6 : 0;
+
+  const top = titleH + bracketBand;
+  const bottom = H - xLabelH - xTitleH - 4;
+  const y0 = niceY(lo, hi, o.yFromZero);
+  const left = yAxisWidth(y0, o.yTitle) + 2;
+  const right = W - 6;
+  const y = y0.range([bottom, top]);
+  const x = scaleBand<number>()
+    .domain(sets.map((_, k) => k))
+    .range([left + 4, right])
+    .paddingInner(o.style === 'bar' ? 0.35 : 0.3)
+    .paddingOuter(0.25);
+  const bw = x.bandwidth();
+  const r = Math.max(2.2, Math.min(3.4, bw / 9));
+  const capW = Math.min(bw * 0.3, 10);
+
+  const body = sets.map((s, k) => {
+    const d = stats[k];
+    const cx = x(k)! + bw / 2;
+    const color = colorFor(o.palette, s.i);
+    const shape = SHAPES[s.i % SHAPES.length];
+    const e = errorHalf(d, o.errorBar);
+    const points = o.showPoints ? beeswarm(s.vals, (v) => y(v), r, bw * 0.42) : [];
+    const pointMarks = points.map((p, j) => (
+      <path
+        key={j}
+        d={shapePath(shape, r)}
+        transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`}
+        fill={o.style === 'bar' ? '#fff' : color}
+        stroke={o.style === 'bar' ? color : '#fff'}
+        strokeWidth={o.style === 'bar' ? 1.1 : 0.6}
+      >
+        <title>{`${s.title}: ${p.v}`}</title>
+      </path>
+    ));
+    const hasErr = o.errorBar !== 'none' && Number.isFinite(e) && e > 0;
+    if (o.style === 'bar') {
+      const yb = y(Math.max(y.domain()[0], 0));
+      const ym = y(d.mean);
+      return (
+        <g key={s.i}>
+          <rect x={x(k)} width={bw} y={Math.min(yb, ym)} height={Math.abs(yb - ym)} fill={color} fillOpacity={0.18} stroke={color} strokeWidth={1.4}>
+            <title>{`${s.title}: mean ${d.mean.toPrecision(4)}, n=${d.n}`}</title>
+          </rect>
+          {pointMarks}
+          {hasErr && (
+            <g stroke="#000" strokeWidth={AXIS}>
+              <line x1={cx} x2={cx} y1={ym} y2={y(d.mean + (d.mean >= 0 ? e : -e))} />
+              <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean + (d.mean >= 0 ? e : -e))} y2={y(d.mean + (d.mean >= 0 ? e : -e))} />
+            </g>
+          )}
+        </g>
+      );
+    }
+    if (o.style === 'box') {
+      const bxw = bw * 0.6;
+      return (
+        <g key={s.i}>
+          <g stroke={color} strokeWidth={1.4} fill="none">
+            <line x1={cx} x2={cx} y1={y(d.max)} y2={y(d.q3)} />
+            <line x1={cx} x2={cx} y1={y(d.q1)} y2={y(d.min)} />
+            <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.max)} y2={y(d.max)} />
+            <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.min)} y2={y(d.min)} />
+            <rect x={cx - bxw / 2} width={bxw} y={y(d.q3)} height={Math.max(0.5, y(d.q1) - y(d.q3))} fill={color} fillOpacity={0.14}>
+              <title>{`${s.title}: median ${d.median}, IQR ${d.q1}–${d.q3}`}</title>
+            </rect>
+            <line x1={cx - bxw / 2} x2={cx + bxw / 2} y1={y(d.median)} y2={y(d.median)} strokeWidth={2} />
+          </g>
+          {o.showPoints && <g opacity={0.85}>{pointMarks}</g>}
+        </g>
+      );
+    }
+    // Scatter dot plot with mean and error bar.
+    const meanW = bw * 0.55;
+    return (
+      <g key={s.i}>
+        {pointMarks}
+        <g stroke="#000" strokeWidth={AXIS * 1.3} strokeLinecap="butt">
+          <line x1={cx - meanW / 2} x2={cx + meanW / 2} y1={y(d.mean)} y2={y(d.mean)} />
+          {hasErr && (
+            <>
+              <line x1={cx} x2={cx} y1={y(d.mean - e)} y2={y(d.mean + e)} strokeWidth={AXIS} />
+              <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean + e)} y2={y(d.mean + e)} strokeWidth={AXIS} />
+              <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean - e)} y2={y(d.mean - e)} strokeWidth={AXIS} />
+            </>
+          )}
+        </g>
+      </g>
+    );
+  });
+
+  const rowH = TICK_PT * PT + 8;
+  const bracketMarks = brackets.map((b, j) => {
+    const row = bracketRows[j];
+    const yb = top - 4 - row * rowH;
+    const xa = x(b.ka)! + bw / 2 + 1;
+    const xb = x(b.kb)! + bw / 2 - 1;
+    const label = pStars(b.p);
+    return (
+      <g key={j}>
+        <path d={`M${xa},${yb + 4}V${yb}H${xb}V${yb + 4}`} fill="none" stroke="#000" strokeWidth={AXIS} />
+        <text x={(xa + xb) / 2} y={yb - 2} textAnchor="middle" fontSize={(label === 'ns' ? TICK_PT : TICK_PT + 2) * PT}>
+          {label}
+        </text>
+      </g>
+    );
+  });
+
+  const xAxisY = bottom;
+  return (
+    <g>
+      {o.title && (
+        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700}>
+          {o.title}
+        </text>
+      )}
+      <YAxis y={y} left={left} top={top} bottom={bottom} title={o.yTitle} />
+      <line x1={left} x2={right} y1={xAxisY} y2={xAxisY} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      {y.domain()[0] < 0 && y.domain()[1] > 0 && <line x1={left} x2={right} y1={y(0)} y2={y(0)} stroke="#000" strokeWidth={0.6} strokeDasharray="2 2" />}
+      {sets.map((s, k) => {
+        const cx = x(k)! + bw / 2;
+        return (
+          <g key={s.i} transform={`translate(${cx},${xAxisY})`}>
+            <line y1={0} y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            {rotate ? (
+              <text transform={`translate(4,${TICK + 4}) rotate(-45)`} textAnchor="end" dy="0.71em" fontSize={TICK_PT * PT}>
+                {s.title}
+              </text>
+            ) : (
+              <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
+                {s.title}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      {o.xTitle && (
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700}>
+          {o.xTitle}
+        </text>
+      )}
+      {body}
+      {bracketMarks}
+    </g>
+  );
+}
+
+// ---------------------------------------------------------------- XY graphs
+
+function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: AnalysisOutput | null) {
+  const o = graph.options;
+  type Pt = { x: number; mean: number; err: number; reps: number[] };
+  const series = table.datasets.map((ds, i) => {
+    const pts: Pt[] = [];
+    ds.values.forEach((row, r) => {
+      const xv = table.x[r];
+      if (xv === null || xv === undefined) return;
+      const reps = row.filter((v): v is number => v !== null && Number.isFinite(v));
+      if (!reps.length) return;
+      const d = describe(reps);
+      const e = reps.length > 1 ? errorHalf(d, o.errorBar) : 0;
+      pts.push({ x: xv, mean: d.mean, err: Number.isFinite(e) ? e : 0, reps });
+    });
+    pts.sort((a, b) => a.x - b.x);
+    return { i, title: ds.title, pts };
+  }).filter((s) => s.pts.length);
+  if (!series.length) return <EmptyNote W={W} H={H} text="Enter X and Y values to draw this graph" />;
+
+  let xlo = Infinity, xhi = -Infinity, ylo = Infinity, yhi = -Infinity;
+  for (const s of series)
+    for (const p of s.pts) {
+      xlo = Math.min(xlo, p.x);
+      xhi = Math.max(xhi, p.x);
+      const showReps = o.showPoints && o.errorBar === 'none';
+      ylo = Math.min(ylo, p.mean - p.err, ...(showReps ? p.reps : []));
+      yhi = Math.max(yhi, p.mean + p.err, ...(showReps ? p.reps : []));
+    }
+
+  const showLegend = series.length > 1;
+  const legendW = showLegend ? Math.max(...series.map((s) => textWidth(s.title, TICK_PT))) + 26 : 0;
+  const titleH = o.title ? LABEL_PT * PT * 1.25 + 8 : 6;
+  const bottom = H - (TICK_PT * PT + 10) - (o.xTitle ? LABEL_PT * PT + 8 : 0) - 2;
+  const y0 = niceY(ylo, yhi, o.yFromZero);
+  const left = yAxisWidth(y0, o.yTitle) + 2;
+  const right = W - 6 - legendW;
+  const y = y0.range([bottom, titleH]);
+  const x = scaleLinear().domain([Math.min(0, xlo), xhi === xlo ? xlo + 1 : xhi]).nice(6).range([left, right]);
+  const xticks = x.ticks(6);
+  const xstep = xticks.length > 1 ? xticks[1] - xticks[0] : 1;
+  const r = 3;
+
+  const fits = fitOut?.fits ?? [];
+
+  return (
+    <g>
+      {o.title && (
+        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700}>
+          {o.title}
+        </text>
+      )}
+      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} />
+      <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      {xticks.map((t) => (
+        <g key={t} transform={`translate(${x(t)},${bottom})`}>
+          <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+          <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
+            {fmtTick(t, xstep)}
+          </text>
+        </g>
+      ))}
+      {o.xTitle && (
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700}>
+          {o.xTitle}
+        </text>
+      )}
+      <defs>
+        <clipPath id={`clip-${graph.id}`}>
+          <rect x={left} y={titleH - 2} width={right - left} height={bottom - titleH + 2} />
+        </clipPath>
+      </defs>
+      {series.map((s) => {
+        const color = colorFor(o.palette, s.i);
+        const shape = SHAPES[s.i % SHAPES.length];
+        const fit = fits.find((f) => f.datasetIndex === s.i)?.fit;
+        const showReps = o.showPoints && o.errorBar === 'none';
+        return (
+          <g key={s.i}>
+            {fit && (
+              <line
+                clipPath={`url(#clip-${graph.id})`}
+                x1={x(x.domain()[0])}
+                x2={x(x.domain()[1])}
+                y1={y(fit.intercept + fit.slope * x.domain()[0])}
+                y2={y(fit.intercept + fit.slope * x.domain()[1])}
+                stroke={color}
+                strokeWidth={1.5}
+              />
+            )}
+            {o.style === 'points-line' && !fit && (
+              <polyline points={s.pts.map((p) => `${x(p.x)},${y(p.mean)}`).join(' ')} fill="none" stroke={color} strokeWidth={1.5} />
+            )}
+            {o.errorBar !== 'none' &&
+              s.pts.map((p, j) =>
+                p.err > 0 ? (
+                  <g key={j} stroke={color} strokeWidth={AXIS}>
+                    <line x1={x(p.x)} x2={x(p.x)} y1={y(p.mean - p.err)} y2={y(p.mean + p.err)} />
+                    <line x1={x(p.x) - 3} x2={x(p.x) + 3} y1={y(p.mean + p.err)} y2={y(p.mean + p.err)} />
+                    <line x1={x(p.x) - 3} x2={x(p.x) + 3} y1={y(p.mean - p.err)} y2={y(p.mean - p.err)} />
+                  </g>
+                ) : null,
+              )}
+            {(showReps ? s.pts.flatMap((p) => p.reps.map((v) => ({ x: p.x, v }))) : s.pts.map((p) => ({ x: p.x, v: p.mean }))).map((p, j) => (
+              <path key={j} d={shapePath(shape, r)} transform={`translate(${x(p.x).toFixed(2)},${y(p.v).toFixed(2)})`} fill={color} stroke="#fff" strokeWidth={0.6}>
+                <title>{`${s.title}: X=${p.x}, Y=${+p.v.toPrecision(6)}`}</title>
+              </path>
+            ))}
+          </g>
+        );
+      })}
+      {showLegend && (
+        <g transform={`translate(${right + 12},${titleH + 6})`}>
+          {series.map((s, k) => (
+            <g key={s.i} transform={`translate(0,${k * (TICK_PT * PT + 6)})`}>
+              <line x1={0} x2={14} stroke={colorFor(o.palette, s.i)} strokeWidth={1.5} />
+              <path d={shapePath(SHAPES[s.i % SHAPES.length], r)} transform="translate(7,0)" fill={colorFor(o.palette, s.i)} />
+              <text x={19} dy="0.32em" fontSize={TICK_PT * PT}>
+                {s.title}
+              </text>
+            </g>
+          ))}
+        </g>
+      )}
+    </g>
+  );
+}
+
+function EmptyNote({ W, H, text }: { W: number; H: number; text: string }) {
+  return (
+    <text x={W / 2} y={H / 2} textAnchor="middle" fontSize={9 * PT} fill="#888">
+      {text}
+    </text>
+  );
+}

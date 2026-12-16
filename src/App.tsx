@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from 'react';
+import { familyTableId, useStore } from './model/store';
+import { Toolbar, saveProject } from './components/Toolbar';
+import { Navigator } from './components/Navigator';
+import { DataGrid } from './components/DataGrid';
+import { ResultsView } from './components/ResultsView';
+import { GraphView } from './components/GraphView';
+import { InfoView, LayoutsView } from './components/InfoView';
+import { NewTableDialog } from './components/NewTableDialog';
+import { AnalyzeDialog } from './components/AnalyzeDialog';
+import { exportPNG, exportSVG } from './graph/exportGraph';
+import { IconAnalyze } from './components/icons';
+
+type Dialog = { kind: 'newTable'; first?: boolean } | { kind: 'analyze'; analysisId?: string } | null;
+
+export default function App() {
+  const s = useStore();
+  const { project, current } = s;
+  const [dialog, setDialog] = useState<Dialog>(project.tables.length ? null : { kind: 'newTable', first: true });
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  const familyId = familyTableId(project, current);
+  const familyTable = project.tables.find((t) => t.id === familyId);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const inField = (e.target as HTMLElement).closest('input, textarea, select');
+      if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveProject(useStore.getState().project);
+      } else if (mod && !inField && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) useStore.getState().redo();
+        else useStore.getState().undo();
+      } else if (mod && !inField && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        useStore.getState().redo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  let title = '';
+  let kindLabel = '';
+  let body: React.ReactNode = null;
+  if (current.kind === 'table') {
+    const t = project.tables.find((x) => x.id === current.id);
+    if (t) {
+      title = t.name;
+      kindLabel = t.kind === 'xy' ? `XY table${t.replicates > 1 ? `, ${t.replicates} replicates` : ''}` : 'Column table';
+      body = <DataGrid key={t.id} table={t} />;
+    }
+  } else if (current.kind === 'analysis') {
+    const a = project.analyses.find((x) => x.id === current.id);
+    if (a) {
+      title = a.name;
+      kindLabel = `Results of ${project.tables.find((t) => t.id === a.tableId)?.name ?? 'a deleted table'}`;
+      body = <ResultsView analysis={a} table={project.tables.find((t) => t.id === a.tableId)} onChangeParams={() => setDialog({ kind: 'analyze', analysisId: a.id })} />;
+    }
+  } else if (current.kind === 'graph') {
+    const g = project.graphs.find((x) => x.id === current.id);
+    const t = g && project.tables.find((x) => x.id === g.tableId);
+    if (g && t) {
+      title = g.name;
+      kindLabel = `Graph of ${t.name}`;
+      body = <GraphView ref={svgRef} graph={g} table={t} />;
+    }
+  } else if (current.kind === 'info') {
+    title = 'Project info';
+    body = <InfoView />;
+  } else {
+    title = 'Figure layouts';
+    body = <LayoutsView />;
+  }
+
+  const currentGraph = current.kind === 'graph' ? project.graphs.find((g) => g.id === current.id) : undefined;
+
+  function exportGraph(kind: 'svg' | 'png') {
+    if (!svgRef.current || !currentGraph) return;
+    if (kind === 'svg') exportSVG(svgRef.current, currentGraph.name);
+    else exportPNG(svgRef.current, currentGraph.name).catch((e) => alert(e.message));
+  }
+
+  const editableTitle = current.kind === 'table' || current.kind === 'analysis' || current.kind === 'graph';
+
+  return (
+    <div className="app">
+      <Toolbar
+        onNewTable={() => setDialog({ kind: 'newTable' })}
+        onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })}
+        onExportGraph={exportGraph}
+        canExport={!!currentGraph}
+      />
+      <Navigator onNewTable={() => setDialog({ kind: 'newTable' })} onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })} />
+      <main className="sheet">
+        <div className="sheet-head">
+          <div className="sheet-title">
+            {editableTitle ? (
+              <input
+                key={'id' in current ? current.id : 'static'}
+                className="sheet-name"
+                defaultValue={title}
+                aria-label="Sheet name"
+                onBlur={(e) => e.target.value.trim() && e.target.value !== title && s.renameSheet(current, e.target.value.trim())}
+                onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+              />
+            ) : (
+              <h1 className="sheet-name">{title}</h1>
+            )}
+            {kindLabel && <span className="sheet-kind">{kindLabel}</span>}
+          </div>
+          {familyTable && current.kind === 'table' && (
+            <button className="analyze-cta" onClick={() => setDialog({ kind: 'analyze' })}>
+              <IconAnalyze /> Analyze
+            </button>
+          )}
+        </div>
+        <div className="sheet-body">{body}</div>
+      </main>
+
+      {dialog?.kind === 'newTable' && <NewTableDialog first={dialog.first} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'analyze' && familyTable && (
+        <AnalyzeDialog
+          table={familyTable}
+          existing={dialog.analysisId ? project.analyses.find((a) => a.id === dialog.analysisId) : undefined}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,111 @@
+import type { SVGProps } from 'react';
+
+/** Small line icons drawn for this app (16px grid, 1.5px stroke). */
+type P = SVGProps<SVGSVGElement>;
+const base = (p: P) => ({
+  width: 16,
+  height: 16,
+  viewBox: '0 0 16 16',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.5,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+  ...p,
+});
+
+export const IconTable = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="2" y="2.5" width="12" height="11" rx="1" />
+    <path d="M2 6h12M6.5 2.5v11" />
+  </svg>
+);
+export const IconInfo = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="8" cy="8" r="6" />
+    <path d="M8 7.2v4M8 4.8v.1" />
+  </svg>
+);
+export const IconResults = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3 2.5h7l3 3v8H3z" />
+    <path d="M5.5 8h5M5.5 10.5h3.5" />
+  </svg>
+);
+export const IconGraph = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2.5 2.5v11h11" />
+    <circle cx="6" cy="9.5" r=".9" fill="currentColor" />
+    <circle cx="9" cy="6.5" r=".9" fill="currentColor" />
+    <circle cx="12" cy="4.5" r=".9" fill="currentColor" />
+  </svg>
+);
+export const IconLayout = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="2.5" y="2.5" width="11" height="11" rx="1" />
+    <path d="M8 2.5v11M2.5 8H8" />
+  </svg>
+);
+export const IconPlus = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M8 3v10M3 8h10" />
+  </svg>
+);
+export const IconOpen = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2 4.5V13h10.5l1.5-6H4.5L2 13" />
+    <path d="M2 4.5V3h4l1.2 1.5H12V7" />
+  </svg>
+);
+export const IconSave = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M8 2.5v7M5 7l3 3 3-3" />
+    <path d="M2.5 11v2.5h11V11" />
+  </svg>
+);
+export const IconNew = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 2h5.5L12 4.5V14H4z" />
+    <path d="M8 7v4.5M5.8 9.2h4.4" />
+  </svg>
+);
+export const IconUndo = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M5 4L2.5 6.5 5 9" />
+    <path d="M2.5 6.5H10a3.5 3.5 0 010 7H7" />
+  </svg>
+);
+export const IconRedo = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M11 4l2.5 2.5L11 9" />
+    <path d="M13.5 6.5H6a3.5 3.5 0 000 7h3" />
+  </svg>
+);
+export const IconTrash = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9" />
+  </svg>
+);
+export const IconAnalyze = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M1.5 13.5h13" />
+    <path d="M1.5 12C4.8 12 5.6 4.5 8 4.5S11.2 12 14.5 12" />
+  </svg>
+);
+export const IconExport = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M8 10V2.5M5 5.5l3-3 3 3" />
+    <path d="M2.5 9v4.5h11V9" />
+  </svg>
+);
+export const IconClose = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 4l8 8M12 4l-8 8" />
+  </svg>
+);
+export const IconChevron = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6 4l4 4-4 4" />
+  </svg>
+);

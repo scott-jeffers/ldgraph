@@ -1,0 +1,151 @@
+import { useState, type ReactNode } from 'react';
+import { familyTableId, useStore } from '../model/store';
+import type { SheetRef } from '../model/types';
+import { IconGraph, IconInfo, IconLayout, IconPlus, IconResults, IconTable } from './icons';
+
+interface Props {
+  onNewTable: () => void;
+  onAnalyze: () => void;
+}
+
+function same(a: SheetRef, b: SheetRef) {
+  return a.kind === b.kind && ('id' in a ? a.id : '') === ('id' in b ? b.id : '');
+}
+
+interface ItemProps {
+sheet: SheetRef;
+name: string;
+tableId: string | null;
+icon: ReactNode;
+current: SheetRef;
+family: string | null;
+editing: string | null;
+setEditing: (k: string | null) => void;
+select: (r: SheetRef) => void;
+renameSheet: (r: SheetRef, name: string) => void;
+}
+
+function Item({ sheet, name, tableId, icon, current, family, editing, setEditing, select, renameSheet }: ItemProps) {
+  const key = `${sheet.kind}:${'id' in sheet ? sheet.id : ''}`;
+  const active = same(sheet, current);
+  const kin = !active && tableId !== null && tableId === family;
+  return (
+    <li>
+      {editing === key ? (
+        <input
+          className="nav-rename"
+          autoFocus
+          defaultValue={name}
+          onBlur={(e) => {
+            if (e.target.value.trim()) renameSheet(sheet, e.target.value.trim());
+            setEditing(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            if (e.key === 'Escape') setEditing(null);
+          }}
+        />
+      ) : (
+        <button
+          className={`nav-item${active ? ' active' : ''}${kin ? ' kin' : ''}`}
+          onClick={() => select(sheet)}
+          onDoubleClick={() => sheet.kind !== 'info' && sheet.kind !== 'layouts' && setEditing(key)}
+          aria-current={active ? 'page' : undefined}
+          title={kin ? `${name} (linked to the selected table)` : name}
+        >
+          {icon}
+          <span>{name}</span>
+        </button>
+      )}
+    </li>
+  );
+}
+
+
+export function Navigator({ onNewTable, onAnalyze }: Props) {
+  const { project, current, select, renameSheet, addGraph } = useStore();
+  const family = familyTableId(project, current);
+  const [editing, setEditing] = useState<string | null>(null);
+  const common = { current, family, editing, setEditing, select, renameSheet };
+
+  const tableOf = (id: string) => project.tables.find((t) => t.id === id);
+
+  return (
+    <nav className="navigator" aria-label="Project">
+      <div className="nav-project">{project.info.title}</div>
+
+      <section>
+        <h2>
+          Data Tables
+          <button className="nav-add" onClick={onNewTable} title="New data table" aria-label="New data table">
+            <IconPlus />
+          </button>
+        </h2>
+        <ul>
+          {project.tables.map((t) => (
+            <Item {...common} key={t.id} sheet={{ kind: 'table', id: t.id }} name={t.name} tableId={t.id} icon={<IconTable />} />
+          ))}
+          {!project.tables.length && <li className="nav-empty">No tables yet</li>}
+        </ul>
+      </section>
+
+      <section>
+        <h2>Info</h2>
+        <ul>
+          <Item {...common} sheet={{ kind: 'info' }} name="Project info" tableId={null} icon={<IconInfo />} />
+        </ul>
+      </section>
+
+      <section>
+        <h2>
+          Results
+          <button className="nav-add" onClick={onAnalyze} title="Analyze" aria-label="New analysis" disabled={!family}>
+            <IconPlus />
+          </button>
+        </h2>
+        <ul>
+          {project.analyses.map((a) => (
+            <Item {...common} key={a.id} sheet={{ kind: 'analysis', id: a.id }} name={a.name} tableId={a.tableId} icon={<IconResults />} />
+          ))}
+          {!project.analyses.length && <li className="nav-empty">Click Analyze on a table</li>}
+        </ul>
+      </section>
+
+      <section>
+        <h2>
+          Graphs
+          <button
+            className="nav-add"
+            onClick={() => family && addGraph(family)}
+            title="New graph of the selected table"
+            aria-label="New graph"
+            disabled={!family}
+          >
+            <IconPlus />
+          </button>
+        </h2>
+        <ul>
+          {project.graphs.map((g) => (
+            <Item
+              {...common}
+              key={g.id}
+              sheet={{ kind: 'graph', id: g.id }}
+              name={g.name || tableOf(g.tableId)?.name || 'Graph'}
+              tableId={g.tableId}
+              icon={<IconGraph />}
+            />
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h2>Layouts</h2>
+        <ul>
+          <Item {...common} sheet={{ kind: 'layouts' }} name="Figure layouts" tableId={null} icon={<IconLayout />} />
+        </ul>
+      </section>
+
+      <p className="nav-foot">Saved in this browser. Your data never leaves this computer.</p>
+    </nav>
+  );
+}

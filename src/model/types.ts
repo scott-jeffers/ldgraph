@@ -1,0 +1,89 @@
+export type Cell = number | null;
+
+export type TableKind = 'xy' | 'column';
+
+export interface DataSet {
+  id: string;
+  title: string;
+  /** values[row][replicate] */
+  values: Cell[][];
+}
+
+export interface DataTable {
+  id: string;
+  name: string;
+  kind: TableKind;
+  /** Y replicates per row (side-by-side subcolumns). Column tables always use 1. */
+  replicates: number;
+  xTitle: string;
+  /** X values (XY tables only). */
+  x: Cell[];
+  datasets: DataSet[];
+}
+
+export type AnalysisType = 'descriptive' | 'ttest' | 'anova1' | 'linreg';
+
+export interface AnalysisOptions {
+  tKind?: 'unpaired' | 'welch' | 'paired';
+}
+
+export interface Analysis {
+  id: string;
+  name: string;
+  type: AnalysisType;
+  tableId: string;
+  datasetIds: string[];
+  options: AnalysisOptions;
+}
+
+export type ColumnGraphStyle = 'scatter' | 'bar' | 'box';
+export type XYGraphStyle = 'points' | 'points-line';
+export type ErrorBarKind = 'sd' | 'sem' | 'ci95' | 'none';
+export type PaletteName = 'stain' | 'mono' | 'contrast';
+
+export interface GraphOptions {
+  style: ColumnGraphStyle | XYGraphStyle;
+  errorBar: ErrorBarKind;
+  showPoints: boolean;
+  title: string;
+  xTitle: string;
+  yTitle: string;
+  palette: PaletteName;
+  /** Analysis whose pairwise comparisons are drawn as brackets. */
+  comparisonsFrom: string | null;
+  showNs: boolean;
+  /** Fit line from a linear regression analysis (XY graphs). */
+  fitFrom: string | null;
+  widthMm: number;
+  heightMm: number;
+  yFromZero: boolean;
+}
+
+export interface Graph {
+  id: string;
+  name: string;
+  tableId: string;
+  options: GraphOptions;
+}
+
+export interface ProjectInfo {
+  title: string;
+  experimenter: string;
+  notes: string;
+}
+
+export interface Project {
+  format: 'ldgraph-project';
+  version: 1;
+  info: ProjectInfo;
+  tables: DataTable[];
+  analyses: Analysis[];
+  graphs: Graph[];
+}
+
+export type SheetRef =
+  | { kind: 'info' }
+  | { kind: 'table'; id: string }
+  | { kind: 'analysis'; id: string }
+  | { kind: 'graph'; id: string }
+  | { kind: 'layouts' };
