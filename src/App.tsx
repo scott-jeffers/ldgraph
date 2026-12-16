@@ -49,6 +49,9 @@ export default function App() {
   const familyTable = project.tables.find((t) => t.id === familyId);
 
   const toast = useUI((u) => u.toast);
+  const home = useUI((u) => u.home);
+  // Opening or starting any project leaves the start screen.
+  useEffect(() => useUI.getState().setHome(false), [s.projectId]);
   useEffect(() => {
     function render(svg: SVGSVGElement, name: string, what: PictureFormat | 'copy') {
       if (what !== 'copy') exportPicture(svg, name, what)?.catch((e) => toast(e instanceof Error ? e.message : String(e)));
@@ -255,10 +258,11 @@ export default function App() {
     </>
   );
 
-  if (!s.projectId) {
+  if (!s.projectId || home) {
     return (
       <>
         <Welcome
+          resume={s.projectId ? { title: s.project.info.title, sheet: title, preview: s.project.tables[0] } : undefined}
           onNewTable={(kind) => void newProject().then(() => setDialog({ kind: 'newTable', first: true, initialKind: kind }))}
           onExamples={() => setDialog({ kind: 'examples' })}
           onInstallHelp={() => setDialog({ kind: 'installHelp' })}

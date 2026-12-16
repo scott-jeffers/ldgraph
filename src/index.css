@@ -1477,9 +1477,11 @@ input.sheet-name:focus {
 .ex {
   display: grid;
   grid-template-columns: 240px 1fr;
-  min-height: 460px;
+  /* One size for every example: the list and the details scroll inside it. */
+  height: min(540px, calc(100vh - 170px));
 }
 .ex-list {
+  overflow-y: auto;
   border-right: 1px solid var(--rule);
   padding: 10px 10px 14px;
   background: var(--surface-2);
@@ -1511,27 +1513,20 @@ input.sheet-name:focus {
 .ex-detail {
   padding: 18px 26px 20px;
   min-width: 0;
+  overflow-y: auto;
 }
-/* The preview sits on a "slide": white glass with a frosted label end, like the slides the data came from. */
+/* The preview sits on a white slide of fixed height, centered. */
 .ex-slide {
   position: relative;
   margin: 0;
   height: 250px;
-  padding: 10px 14px 10px 44px;
+  padding: 10px 14px;
   display: grid;
   place-items: center;
   background: #fff;
   border: 1px solid var(--rule-strong);
   border-radius: 6px;
   overflow: hidden;
-}
-.ex-slide::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 28px;
-  border-right: 1px solid var(--rule);
-  background: repeating-linear-gradient(135deg, var(--x-tint) 0 3px, var(--surface-2) 3px 6px);
 }
 .ex-slide svg {
   width: auto !important;
@@ -1978,6 +1973,47 @@ input.sheet-name:focus {
   outline: none;
   border-color: var(--select);
   box-shadow: 0 0 0 3px var(--select-wash);
+}
+/* Text placed on a graph: the words, then Bold, Arrow and Delete in a row beneath. */
+.note-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--cell-rule);
+}
+.note-row:first-of-type {
+  border-top: none;
+  padding-top: 2px;
+}
+.note-row > input {
+  grid-column: 1 / -1;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  padding: 5px 8px;
+  background: var(--paper);
+  font: inherit;
+  font-size: 13px;
+  min-width: 0;
+}
+.note-row > input:focus {
+  outline: none;
+  border-color: var(--select);
+  box-shadow: 0 0 0 3px var(--select-wash);
+}
+.note-row .mini-btn {
+  justify-self: end;
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.note-row .mini-btn:hover {
+  color: var(--bad);
+  text-decoration: underline;
 }
 .check.mini {
   display: inline-flex;
@@ -2609,4 +2645,51 @@ input.sheet-name:focus {
   .family-tabs {
     display: none;
   }
+}
+
+/* ---------- Home: the logo and the Continue strip ---------- */
+.brand-logo {
+  display: inline-flex;
+  border: 0;
+  background: none;
+  padding: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.brand-logo:hover svg {
+  filter: brightness(1.25);
+}
+.brand-logo:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 2px;
+}
+.resume {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--select);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px var(--shadow, rgba(30, 28, 59, 0.08));
+}
+.resume-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.resume-name b {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.resume-name small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.resume .btn {
+  margin-left: auto;
+  flex: none;
 }

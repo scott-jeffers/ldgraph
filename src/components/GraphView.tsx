@@ -21,7 +21,9 @@ import { SEP, type MenuSource } from "../menu/model";
 import { pictureItems, sheetMenu } from "../menu/sheets";
 import { graphElementMenu, graphTarget, seriesStyle } from "../menu/graphMenus";
 import { NAMED_COLORS, SHAPE_NAMES, SHAPES, colorFor } from "../graph/palette";
-import type { SeriesStyle } from "../model/types";
+import type { GraphNote, SeriesStyle } from "../model/types";
+import { uid } from "../model/ids";
+import { lookFrom } from "../graph/template";
 
 function Seg<T extends string>({
   value,
@@ -124,6 +126,17 @@ const pict = {
       </g>
     </svg>
   ),
+  forest: (
+    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
+      <path d="M12 1v18" stroke="currentColor" strokeWidth="1" strokeDasharray="2 1.5" />
+      <path d="M5 5h12M9 10h14M3 15h11" stroke="currentColor" strokeWidth="1.3" />
+      <g fill="currentColor">
+        <rect x="9.5" y="3.5" width="3" height="3" />
+        <rect x="14.5" y="8.5" width="3" height="3" />
+        <rect x="7" y="13.5" width="3" height="3" />
+      </g>
+    </svg>
+  ),
   stacked: (
     <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
       <g stroke="currentColor" strokeWidth="1.3">
@@ -150,8 +163,28 @@ const pict = {
   ),
 };
 
+/**
+ * A first guess at a Y axis break: the widest empty stretch between the table's values,
+ * so a few tall values don't squash the rest.
+ */
+function suggestBreak(t: DataTable): { from: number; to: number; lowerShare: number } {
+  const v = t.datasets
+    .flatMap((d) => d.values.flat())
+    .filter((x): x is number => typeof x === "number" && Number.isFinite(x))
+    .sort((a, b) => a - b);
+  let best = { from: 0, to: 0 };
+  for (let i = 1; i < v.length; i++) if (v[i] - v[i - 1] > best.to - best.from) best = { from: v[i - 1], to: v[i] };
+  if (!(best.to > best.from)) return { from: 0, to: 1, lowerShare: 0.66 };
+  const pad = (best.to - best.from) * 0.1;
+  const r = (x: number) => Number(x.toPrecision(2));
+  return { from: r(best.from + pad), to: r(best.to - pad), lowerShare: 0.66 };
+}
+
+/** The graph whose look "Copy format" took, for "Paste format" on another graph. */
+let copiedLook: { graph: Graph; table: DataTable } | null = null;
+
 /** Styles that draw no individual values, and styles that have no error bars. */
-const NO_POINTS = new Set<string>(["box", "histogram", "before-after", "stacked"]);
+const NO_POINTS = new Set<string>(["box", "histogram", "before-after", "stacked", "forest"]);
 const NO_ERROR_BARS = new Set<string>(["box", "histogram", "violin", "before-after", "stacked"]);
 
 export const GraphView = forwardRef<
@@ -200,6 +233,7 @@ export const GraphView = forwardRef<
                 { v: "scatter", label: "Dot plot" },
                 { v: "bar", label: "Bars" },
                 { v: "box", label: "Box and whiskers" },
+                { v: "forest", label: "Forest plot" },
                 ...(isSummary(table)
                   ? []
                   : [
@@ -244,8 +278,69 @@ export const GraphView = forwardRef<
     set({ series });
   };
 
+  const notes = o.notes ?? [];
+  const setNote = (id: string, patch: Partial<GraphNote> | null, key?: string) =>
+    set(
+      {
+        notes: patch === null ? notes.filter((n) => n.id !== id) : notes.map((n) => (n.id === id ? { ...n, ...patch } : n)),
+      },
+      key,
+    );
+  /** A point on the page, as fractions of the graph's width and height. */
+  const toGraph = (clientX: number, clientY: number) => {
+    const svg = zoomRef.current?.querySelector("svg");
+    const m = svg?.getScreenCTM();
+    if (!svg || !m) return null;
+    const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
+    const vb = svg.viewBox.baseVal;
+    return { x: Math.min(1, Math.max(0, p.x / vb.width)), y: Math.min(1, Math.max(0, p.y / vb.height)) };
+  };
+  const addNote = (at?: { x: number; y: number }) => {
+    const n: GraphNote = { id: uid("note"), text: "Text", x: at?.x ?? 0.5, y: at?.y ?? 0.12 };
+    set({ notes: [...notes, n] });
+    requestAnimationFrame(() => openFormat("notes", `note-${n.id}`));
+  };
+  /** Drag a note, or the tip of its arrow, to move it. */
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const el = (e.target as Element).closest<SVGElement>('[data-el="note"], [data-el="note-arrow"]');
+    const id = el?.dataset.id;
+    const note = notes.find((n) => n.id === id);
+    if (!el || !note) return;
+    e.preventDefault();
+    const tip = el.dataset.el === "note-arrow";
+    const start = toGraph(e.clientX, e.clientY);
+    if (!start) return;
+    const from = tip ? note.arrow! : { x: note.x, y: note.y };
+    const move = (ev: PointerEvent) => {
+      const p = toGraph(ev.clientX, ev.clientY);
+      if (!p) return;
+      const at = { x: from.x + p.x - start.x, y: from.y + p.y - start.y };
+      setNote(note.id, tip ? { arrow: at } : at, `note-drag-${note.id}`);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   const onMenu = menuHandler(graph.name, (e): MenuSource => {
     const ref = { kind: "graph" as const, id: graph.id };
+    const noteEl = (e.target as Element).closest?.<SVGElement>('[data-el="note"], [data-el="note-arrow"]');
+    const note = notes.find((n) => n.id === noteEl?.dataset.id);
+    if (note)
+      return [
+        { label: "Edit text…", primary: true, run: () => openFormat("notes", `note-${note.id}`) },
+        { label: "Bold", role: "checkbox", checked: !!note.bold, run: () => setNote(note.id, { bold: !note.bold }) },
+        note.arrow
+          ? { label: "Remove the arrow", run: () => setNote(note.id, { arrow: undefined }) }
+          : { label: "Add an arrow", run: () => setNote(note.id, { arrow: { x: Math.min(0.95, note.x + 0.1), y: Math.min(0.95, note.y + 0.15) } }) },
+        SEP,
+        { label: "Delete text", run: () => setNote(note.id, null) },
+      ];
+    const clickAt = "clientX" in e ? toGraph(e.clientX, e.clientY) : null;
     const tgt = graphTarget(e.target);
     if (tgt) {
       const items = graphElementMenu(
@@ -257,6 +352,13 @@ export const GraphView = forwardRef<
     }
     return [
       { label: "Format graph…", primary: true, run: () => openFormat() },
+      { label: "Add text here", run: () => addNote(clickAt ?? undefined) },
+      { label: "Copy format", run: () => (copiedLook = { graph, table }) },
+      {
+        label: "Paste format",
+        disabled: !copiedLook && "Copy the format of a graph first",
+        run: () => copiedLook && set(lookFrom(copiedLook.graph, copiedLook.table, table)),
+      },
       SEP,
       ...pictureItems(ref),
       SEP,
@@ -325,6 +427,7 @@ export const GraphView = forwardRef<
             className="graph-zoom"
             data-canvas-content=""
             ref={zoomRef}
+            onPointerDown={onPointerDown}
             tabIndex={0}
             aria-label="Graph. Use the arrow keys to move between its parts and Shift+F10 for a part's menu."
             onKeyDown={(e) => {
@@ -359,6 +462,27 @@ export const GraphView = forwardRef<
 
       <aside className="format" aria-label="Format graph" ref={formatPanel}>
         <h3>Format graph</h3>
+        {project.graphs.length > 1 && (
+          <label className="field match-look">
+            <span>Match the look of</span>
+            <select
+              value=""
+              onChange={(e) => {
+                const src = project.graphs.find((g) => g.id === e.target.value);
+                if (src) set(lookFrom(src, project.tables.find((t) => t.id === src.tableId), table));
+              }}
+            >
+              <option value="">Choose a graph…</option>
+              {project.graphs
+                .filter((g) => g.id !== graph.id)
+                .map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
 
         <fieldset>
           <legend>Style</legend>
@@ -411,6 +535,7 @@ export const GraphView = forwardRef<
                 { v: "scatter", label: "Dot plot", pict: pict.scatter },
                 { v: "bar", label: "Bars", pict: pict.bar },
                 { v: "box", label: "Box", pict: pict.box },
+                { v: "forest" as const, label: "Forest", pict: pict.forest },
                 ...(isSummary(table)
                   ? []
                   : [
@@ -437,6 +562,21 @@ export const GraphView = forwardRef<
           )}
         </fieldset>
 
+        {o.style === "forest" && (
+          <fieldset>
+            <legend>Reference line</legend>
+            <label className="field inline">
+              <span>No effect at</span>
+              <input
+                type="number"
+                step="any"
+                value={o.refLine ?? 0}
+                onChange={(e) => set({ refLine: e.target.value === "" ? null : +e.target.value }, `ref-${graph.id}`)}
+              />
+            </label>
+            <p className="hint">Use 0 for differences and 1 for ratios. Each row shows its mean and error bar; choose 95% CI below.</p>
+          </fieldset>
+        )}
         {o.style === "histogram" && (
           <fieldset>
             <legend>Bins</legend>
@@ -541,6 +681,16 @@ export const GraphView = forwardRef<
               onChange={(e) => set({ yTitle: e.target.value }, `y-${graph.id}`)}
             />
           </label>
+          {isXY && table.datasets.some((d) => o.series?.[d.id]?.rightAxis) && (
+            <label className="field">
+              <span>Right Y axis</span>
+              <input
+                data-field="y2-title"
+                value={o.y2Title ?? ""}
+                onChange={(e) => set({ y2Title: e.target.value }, `y2-${graph.id}`)}
+              />
+            </label>
+          )}
           <label className="field">
             <span>X axis</span>
             <input
@@ -653,6 +803,52 @@ export const GraphView = forwardRef<
           {o.yLog && (
             <p className="hint">A log axis needs every value above zero; otherwise the axis stays linear.</p>
           )}
+          {(isColumn || isGrouped || isXY) && o.style !== "histogram" && o.style !== "forest" && (
+            <div data-section="y-break">
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!!o.yBreak}
+                  disabled={!!o.yLog}
+                  onChange={(e) => set({ yBreak: e.target.checked ? suggestBreak(table) : null })}
+                />
+                Break the Y axis
+              </label>
+              {o.yBreak && (
+                <div className="size-row three">
+                  <label className="field">
+                    <span>Leave out from</span>
+                    <input
+                      type="number"
+                      data-field="break-from"
+                      value={o.yBreak.from}
+                      onChange={(e) => e.target.value !== "" && set({ yBreak: { ...o.yBreak!, from: +e.target.value } }, `brk-${graph.id}`)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>to</span>
+                    <input
+                      type="number"
+                      value={o.yBreak.to}
+                      onChange={(e) => e.target.value !== "" && set({ yBreak: { ...o.yBreak!, to: +e.target.value } }, `brk-${graph.id}`)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Lower part</span>
+                    <select
+                      value={o.yBreak.lowerShare ?? 0.66}
+                      onChange={(e) => set({ yBreak: { ...o.yBreak!, lowerShare: +e.target.value } })}
+                    >
+                      <option value={0.33}>One third</option>
+                      <option value={0.5}>Half</option>
+                      <option value={0.66}>Two thirds</option>
+                      <option value={0.8}>Most</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
           <label className="field">
             <span>Text size</span>
             <select
@@ -762,6 +958,24 @@ export const GraphView = forwardRef<
                     <label className="check mini" title="Open (outlined) markers">
                       <input type="checkbox" checked={st.open} onChange={(e) => setSeries(i, { open: e.target.checked })} />
                       Open
+                    </label>
+                  )}
+                  {(o.style === "bar" || o.style === "stacked") && (
+                    <select
+                      aria-label={`Fill of ${ds.title}`}
+                      value={o.series?.[ds.id]?.pattern ?? ""}
+                      onChange={(e) => setSeries(i, { pattern: (e.target.value || undefined) as SeriesStyle["pattern"] })}
+                    >
+                      <option value="">Solid fill</option>
+                      <option value="hatch">Hatched</option>
+                      <option value="crosshatch">Cross-hatched</option>
+                      <option value="dots">Dotted</option>
+                    </select>
+                  )}
+                  {isXY && table.datasets.length > 1 && (
+                    <label className="check mini" title="Draw this data set against a second Y axis on the right">
+                      <input type="checkbox" checked={!!o.series?.[ds.id]?.rightAxis} onChange={(e) => setSeries(i, { rightAxis: e.target.checked })} />
+                      Right axis
                     </label>
                   )}
                   <label className="check mini" title="Leave this data set off the graph">
@@ -900,6 +1114,41 @@ export const GraphView = forwardRef<
             )}
           </fieldset>
         ) : null}
+
+        <fieldset data-section="notes">
+          <legend>Text and arrows</legend>
+          {notes.map((n) => (
+            <div className="note-row" key={n.id}>
+              <input
+                data-field={`note-${n.id}`}
+                aria-label="Text"
+                value={n.text}
+                onChange={(e) => setNote(n.id, { text: e.target.value }, `note-${n.id}`)}
+              />
+              <label className="check mini">
+                <input type="checkbox" checked={!!n.bold} onChange={(e) => setNote(n.id, { bold: e.target.checked })} />
+                Bold
+              </label>
+              <label className="check mini">
+                <input
+                  type="checkbox"
+                  checked={!!n.arrow}
+                  onChange={(e) =>
+                    setNote(n.id, { arrow: e.target.checked ? { x: Math.min(0.95, n.x + 0.1), y: Math.min(0.95, n.y + 0.15) } : undefined })
+                  }
+                />
+                Arrow
+              </label>
+              <button className="mini-btn" aria-label={`Delete "${n.text}"`} onClick={() => setNote(n.id, null)}>
+                Delete
+              </button>
+            </div>
+          ))}
+          <button className="btn small" onClick={() => addNote()}>
+            Add text
+          </button>
+          <p className="hint">Drag text, or an arrow's tip, on the graph to move it. Right-click the graph to add text where you click.</p>
+        </fieldset>
 
         <fieldset>
           <legend>Size (mm)</legend>

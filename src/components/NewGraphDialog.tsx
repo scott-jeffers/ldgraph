@@ -34,6 +34,12 @@ function choicesFor(t: DataTable): Choice[] {
       note: "Mean as a bar, with an error bar.",
       patch: { style: "bar", showPoints: false },
     });
+    out.push({
+      id: "forest",
+      name: "Forest plot",
+      note: "Each column's mean and 95% CI on one line, against a line of no effect.",
+      patch: { style: "forest", showPoints: false, errorBar: "ci95" },
+    });
     if (!summary)
       out.push(
         {

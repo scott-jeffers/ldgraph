@@ -56,3 +56,47 @@ describe('tick number format', () => {
     expect(formatTick(5, 1, 'sci')).toBe('5');
   });
 });
+
+import { scaleLinear } from 'd3-scale';
+import { breakScale, isBroken } from '../src/graph/axisBreak';
+
+describe('broken Y axis', () => {
+  const base = scaleLinear().domain([0, 1000]).range([300, 0]);
+  const y = breakScale(base, { from: 50, to: 800, lowerShare: 0.6 });
+  it('keeps the ends and leaves a gap', () => {
+    expect(isBroken(y)).toBe(true);
+    expect(y(0)).toBeCloseTo(300);
+    expect(y(1000)).toBeCloseTo(0);
+    // lower part: 60% of (300 − 8) = 175.2 px for 0–50
+    expect(y(50)).toBeCloseTo(300 - 175.2);
+    expect(y(800)).toBeCloseTo(300 - 175.2 - 8);
+  });
+  it('ticks skip the gap', () => {
+    const t = y.ticks(6);
+    expect(t.some((v) => v > 50 && v < 800)).toBe(false);
+    expect(t[0]).toBe(0);
+    expect(t[t.length - 1]).toBe(1000);
+  });
+  it('ignores a break outside the axis', () => expect(isBroken(breakScale(base, { from: 1200, to: 1500 }))).toBe(false));
+});
+
+import { lookFrom } from '../src/graph/template';
+import { newGraph, newTable } from '../src/model/factory';
+
+describe('graph templates', () => {
+  const a = newTable('column', 'A', { datasets: 2 });
+  const b = newTable('column', 'B', { datasets: 2 });
+  const xy = newTable('xy', 'C', { datasets: 2 });
+  const src = newGraph(a);
+  Object.assign(src.options, { style: 'violin', palette: 'mono', fontPt: 10, title: 'Mine', yMax: 9, series: { [a.datasets[1].id]: { color: '#123456', hidden: true } } });
+  it('copies the look but not the words or data ranges', () => {
+    const p = lookFrom(src, a, b);
+    expect(p.palette).toBe('mono');
+    expect(p.fontPt).toBe(10);
+    expect(p.style).toBe('violin');
+    expect(p.title).toBeUndefined();
+    expect(p.yMax).toBeUndefined();
+    expect(p.series).toEqual({ [b.datasets[1].id]: { color: '#123456' } });
+  });
+  it('keeps the graph type when the table kind differs', () => expect(lookFrom(src, a, xy).style).toBeUndefined());
+});
