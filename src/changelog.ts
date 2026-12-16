@@ -1,6 +1,17 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.35.0',
+    date: '2026-12-16',
+    notes: [
+      'Free-form layouts: drag on the empty page to choose everything inside a box, or press Ctrl+A for every item.',
+      'Group items with Ctrl+G (Ctrl+Shift+G ungroups) so they move and get chosen together, and lock an item so it can’t be moved or removed by accident.',
+      'Hold Alt while dragging to drag copies and leave the originals in place. A small readout shows the position while moving and the size while resizing.',
+      'Double-click a text item to type in it on the page, or double-click a graph to open it.',
+      'Grid layouts: drag a panel onto another to swap them, and double-click a panel to open its graph.',
+    ],
+  },
+  {
     version: '0.34.0',
     date: '2026-12-16',
     notes: [

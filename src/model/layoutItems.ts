@@ -187,3 +187,56 @@ export function freeSpot(l: Layout, w: number, h: number): { x: number; y: numbe
   for (let y = 0; y + h <= l.heightMm; y += 5) for (let x = 0; x + w <= l.widthMm; x += 5) if (!hits(x, y)) return { x, y };
   return { x: Math.max(0, (l.widthMm - w) / 2), y: Math.max(0, (l.heightMm - h) / 2) };
 }
+
+/** Unlocked items that overlap a box dragged on the page (all in mm), for drag-to-select. */
+export function itemsInBox(items: LayoutItem[], box: { x: number; y: number; w: number; h: number }): string[] {
+  const x0 = Math.min(box.x, box.x + box.w);
+  const x1 = Math.max(box.x, box.x + box.w);
+  const y0 = Math.min(box.y, box.y + box.h);
+  const y1 = Math.max(box.y, box.y + box.h);
+  return items.filter((it) => !it.locked && it.x < x1 && it.x + it.w > x0 && it.y < y1 && it.y + it.h > y0).map((it) => it.id);
+}
+
+/** The chosen ids plus every other member of their groups, in page order. */
+export function expandGroups(items: LayoutItem[], ids: string[]): string[] {
+  const groups = new Set(items.filter((it) => ids.includes(it.id) && it.group).map((it) => it.group));
+  return items.filter((it) => ids.includes(it.id) || (it.group && groups.has(it.group))).map((it) => it.id);
+}
+
+/** Puts the chosen items in one new group (two or more), or takes them out of their groups. */
+export function groupItems(items: LayoutItem[], ids: string[], on: boolean): LayoutItem[] {
+  if (on && ids.length < 2) return items;
+  const g = on ? uid('grp') : undefined;
+  return items.map((it) => {
+    if (!ids.includes(it.id)) return it;
+    const next: LayoutItem = { ...it, group: g };
+    if (!g) delete next.group;
+    return next;
+  });
+}
+
+/** Locks or unlocks the chosen items. */
+export function lockItems(items: LayoutItem[], ids: string[], on: boolean): LayoutItem[] {
+  return items.map((it) => {
+    if (!ids.includes(it.id)) return it;
+    const next: LayoutItem = { ...it, locked: on };
+    if (!on) delete next.locked;
+    return next;
+  });
+}
+
+/** The box around several items, in mm. */
+export function boundsOf(items: LayoutItem[]): { x: number; y: number; w: number; h: number } | null {
+  if (!items.length) return null;
+  const x0 = Math.min(...items.map((i) => i.x));
+  const y0 = Math.min(...items.map((i) => i.y));
+  const x1 = Math.max(...items.map((i) => i.x + i.w));
+  const y1 = Math.max(...items.map((i) => i.y + i.h));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** A size or position for a readout: whole millimetres, or one decimal when it has one. */
+export function mmText(v: number): string {
+  const r = Math.round(v * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+}

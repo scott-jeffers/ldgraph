@@ -98,6 +98,12 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: 'Up', alt: 'Shift+Up', label: 'Free-form layout: nudge the chosen items 1 mm, or 5 mm' },
       { keys: 'Shift+Drag', label: 'Free-form layout: resize and keep the shape' },
       { keys: 'Mod+D', alt: 'Del', label: 'Free-form layout: duplicate or remove the chosen items' },
+      { keys: 'Mod+A', label: 'Free-form layout: choose every item' },
+      { keys: 'Drag', label: 'Free-form layout: drag on the empty page to choose the items inside a box' },
+      { keys: 'Alt+Drag', label: 'Free-form layout: drag copies and leave the originals in place' },
+      { keys: 'Mod+G', alt: 'Mod+Shift+G', label: 'Free-form layout: group or ungroup the chosen items' },
+      { keys: 'Double-click', alt: 'F2', label: 'Free-form layout: type in a text item, or open a graph' },
+      { keys: 'Drag', label: 'Grid layout: drag a panel onto another to swap them' },
     ],
   },
   {

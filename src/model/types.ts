@@ -292,6 +292,10 @@ export interface LayoutItem {
   bold?: boolean;
   /** Picture as a data: URL (PNG or JPEG), so the project stays one self-contained file. */
   src?: string;
+  /** Can't be moved, resized or nudged until unlocked (it can still be chosen). */
+  locked?: boolean;
+  /** Items with the same group id are chosen and moved together. */
+  group?: string;
   /** Description of the picture, for screen readers and exports. */
   alt?: string;
 }
