@@ -299,3 +299,34 @@ export function graphTypeMenu(g: Graph, t: DataTable, set: (patch: Partial<Graph
     items: all.map((c) => ({ label: c.name, icon: c.icon, role: 'radio' as const, checked: cur?.id === c.id, run: () => set(choicePatch(c)) })),
   };
 }
+
+/** Styles whose marks don't need a zero baseline, so fitting the axes may let Y start nearer the data. */
+const FLOATING = new Set(['scatter', 'box', 'violin', 'before-after', 'points', 'points-line']);
+
+/**
+ * What "Fit axes to the data" changes: typed ranges are cleared, and on point, box and
+ * violin graphs Y stops being held at zero. Bars, areas and histograms keep their zero
+ * baseline, since a bar's length is its value. Null when the axes already follow the data.
+ */
+export function fitAxesPatch(o: GraphOptions): Partial<GraphOptions> | null {
+  const patch: Partial<GraphOptions> = {};
+  if (o.yMin != null || o.yMax != null || o.xMin != null || o.xMax != null) Object.assign(patch, { yMin: null, yMax: null, xMin: null, xMax: null });
+  if (o.yFromZero && !o.yLog && FLOATING.has(o.style)) patch.yFromZero = false;
+  return Object.keys(patch).length ? patch : null;
+}
+
+/**
+ * The two "fit" commands on a graph's background menu (right-click, or long-press on a phone):
+ * fit the axes to the data, and fit the whole graph to the window (Mod+0).
+ */
+export function fitItems(o: GraphOptions, set: (patch: Partial<GraphOptions>) => void, fitWindow: () => void): MenuSource {
+  const patch = fitAxesPatch(o);
+  return [
+    {
+      label: msg('Fit axes to the data'),
+      disabled: !patch && msg('The axes already fit the data'),
+      run: () => patch && set(patch),
+    },
+    { label: msg('Fit to the window'), shortcut: 'Mod+0', run: fitWindow },
+  ];
+}

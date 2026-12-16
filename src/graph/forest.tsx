@@ -7,7 +7,7 @@ import { mv } from './moved';
 import { scaleLinear } from 'd3-scale';
 import type { DataTable, Graph } from '../model/types';
 import { columnCellStats } from '../model/summary';
-import { AXIS, PlotMark, EmptyNote, LABEL_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth } from './GraphSVG';
+import { AXIS, PlotMark, EmptyNote, LABEL_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand } from './GraphSVG';
 import { shapePath } from './palette';
 import { rich } from './richText';
 
@@ -33,7 +33,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
   const dec = Math.min(4, Math.max(0, 1 - Math.floor(Math.log10(minWidth))));
   const fmtNum = (v: number) => v.toFixed(dec).replace('-', '−');
   const label = (r: (typeof rows)[number]) => `${fmtNum(r.mean)} [${fmtNum(r.lo)}, ${fmtNum(r.hi)}]`;
-  const titleH = o.title ? LABEL_PT * PT * 1.25 + 8 : 6;
+  const titleH = o.title ? titleBand() : 6;
   const left = Math.min(W * 0.4, Math.max(...rows.map((r) => textWidth(r.title, TICK_PT))) + 12);
   const valuesW = Math.max(...rows.map((r) => textWidth(label(r), TICK_PT))) + 14;
   const right = W - 6 - valuesW;
