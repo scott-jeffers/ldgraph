@@ -39,6 +39,7 @@ import { clean, ss } from "../stats/descriptive";
 import { brownForsytheAnova, welchAnova, welchPair } from "../stats/moreTests";
 import {
   linearRegression,
+  regressionBand,
   type LinearRegressionResult,
 } from "../stats/regression";
 import { fmt, fmtDf, formatP, pStars } from "../stats/format";
@@ -715,6 +716,8 @@ function linreg(t: DataTable, idx: number[]): AnalysisOutput {
     curves: fits.map((f) => ({
       datasetIndex: f.datasetIndex,
       f: (x: number) => f.fit.intercept + f.fit.slope * x,
+      band: (x: number) => regressionBand(f.fit, x),
+      label: `Y = ${fmt(f.fit.slope)}X ${f.fit.intercept < 0 ? "−" : "+"} ${fmt(Math.abs(f.fit.intercept))}, R² = ${f.fit.rSquared.toFixed(3)}`,
     })),
   };
 }

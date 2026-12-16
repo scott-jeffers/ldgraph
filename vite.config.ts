@@ -47,7 +47,9 @@ export default defineConfig({
       } as Record<string, unknown>,
       workbox: {
         clientsClaim: true,
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,pzfx,txt}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,ttf,pzfx,txt}'],
+        // Parts of the PDF library that graph export never loads.
+        globIgnores: ['**/html2canvas-*.js', '**/purify.es-*.js', '**/index.es-*.js'],
       },
     }),
   ],

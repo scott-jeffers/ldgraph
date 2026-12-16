@@ -1,3 +1,4 @@
+import { PICTURE_FORMATS, type PictureFormat } from '../graph/exportGraph';
 /**
  * Actions and menus for whole sheets (tables, results, graphs, layouts). Shared by
  * the navigator, the sheet bodies and the toolbar, so each action has one meaning.
@@ -16,7 +17,7 @@ export interface AppActions {
   changeParameters: (analysisId: string) => void;
   newTable: () => void;
   /** Export or copy a graph or layout; it is opened first if it isn't the current sheet. */
-  picture: (ref: SheetRef, what: 'svg' | 'png' | 'copy') => void;
+  picture: (ref: SheetRef, what: PictureFormat | 'copy') => void;
   /** Open the keyboard shortcuts sheet. */
   shortcuts: () => void;
 }
@@ -105,10 +106,7 @@ export function pictureItems(ref: SheetRef): MenuSource {
     {
       kind: 'sub',
       label: 'Export',
-      items: [
-        { label: 'SVG, for journals and Illustrator', run: () => app.picture(ref, 'svg') },
-        { label: 'PNG, 600 dpi', run: () => app.picture(ref, 'png') },
-      ],
+      items: PICTURE_FORMATS.map((f) => ({ label: f.label, run: () => app.picture(ref, f.v) })),
     },
   ];
 }

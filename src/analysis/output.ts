@@ -49,6 +49,10 @@ export interface Curve {
   datasetIndex: number;
   f: (x: number) => number;
   logX?: boolean;
+  /** Half-width of the 95% confidence band of the fitted line at x, where the fit provides one. */
+  band?: (x: number) => number;
+  /** A short label for the graph, such as "Y = 2.1X + 0.4, R² = 0.98". */
+  label?: string;
 }
 
 /** "P = 0.0123" or "P < 0.0001", for summary sentences. */

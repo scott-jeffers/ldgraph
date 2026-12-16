@@ -49,6 +49,18 @@ function choicesFor(t: DataTable): Choice[] {
           patch: { style: "box", showPoints: false },
         },
         {
+          id: "violin",
+          name: "Violin",
+          note: "The shape of each column's distribution, with median and quartiles.",
+          patch: { style: "violin", showPoints: false },
+        },
+        {
+          id: "before-after",
+          name: "Before-after",
+          note: "Each row's values joined by a line, for paired data.",
+          patch: { style: "before-after", showPoints: false },
+        },
+        {
           id: "histogram",
           name: "Histogram",
           note: "How many values fall in each bin.",
@@ -73,6 +85,12 @@ function choicesFor(t: DataTable): Choice[] {
         note: "Bars with every value on top.",
         patch: { style: "bar", showPoints: true },
       });
+    out.push({
+      id: "stacked",
+      name: "Stacked bars",
+      note: "One bar per row, with each column's mean stacked on the last.",
+      patch: { style: "stacked", showPoints: false },
+    });
     out.push({
       id: "dots",
       name: "Clustered dot plot",
@@ -112,6 +130,12 @@ function choicesFor(t: DataTable): Choice[] {
         name: "Survival curve",
         note: "Kaplan-Meier staircase, censored subjects as ticks.",
         patch: {},
+      },
+      {
+        id: "km-risk",
+        name: "Survival curve and number at risk",
+        note: "The same curve, with how many subjects remain at each time below it.",
+        patch: { atRisk: true },
       },
     ];
   return [

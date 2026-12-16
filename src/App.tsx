@@ -12,7 +12,7 @@ import { NewTableDialog } from './components/NewTableDialog';
 import { ExamplesDialog } from './components/ExamplesDialog';
 import { CreditLine } from './components/CreditLine';
 import { AnalyzeDialog } from './components/AnalyzeDialog';
-import { copyGraphImage, exportPNG, exportSVG } from './graph/exportGraph';
+import { copyGraphImage, exportPicture, type PictureFormat } from './graph/exportGraph';
 import { ContextMenu } from './components/ContextMenu';
 import { menuHandler } from './menu/menu';
 import { app, sameSheet, setAppActions, sheetMenu, sheetName } from './menu/sheets';
@@ -50,9 +50,8 @@ export default function App() {
 
   const toast = useUI((u) => u.toast);
   useEffect(() => {
-    function render(svg: SVGSVGElement, name: string, what: 'svg' | 'png' | 'copy') {
-      if (what === 'svg') exportSVG(svg, name);
-      else if (what === 'png') exportPNG(svg, name).catch((e) => toast(e.message));
+    function render(svg: SVGSVGElement, name: string, what: PictureFormat | 'copy') {
+      if (what !== 'copy') exportPicture(svg, name, what)?.catch((e) => toast(e instanceof Error ? e.message : String(e)));
       else
         copyGraphImage(svg)
           .then(() => toast('Copied. Paste it into your slides or document.'))
@@ -220,10 +219,9 @@ export default function App() {
         ? (project.layouts ?? []).find((l) => l.id === current.id)
         : undefined;
 
-  function exportGraph(kind: 'svg' | 'png') {
+  function exportGraph(kind: PictureFormat) {
     if (!svgRef.current || !currentGraph) return;
-    if (kind === 'svg') exportSVG(svgRef.current, currentGraph.name);
-    else exportPNG(svgRef.current, currentGraph.name).catch((e) => alert(e.message));
+    exportPicture(svgRef.current, currentGraph.name, kind)?.catch((e) => toast(e instanceof Error ? e.message : String(e)));
   }
 
   const editableTitle = current.kind === 'table' || current.kind === 'analysis' || current.kind === 'graph';

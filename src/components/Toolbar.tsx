@@ -1,3 +1,4 @@
+import { PICTURE_FORMATS, type PictureFormat } from '../graph/exportGraph';
 import { useRef } from 'react';
 import { useStore } from '../model/store';
 import { APP_NAME } from '../brand';
@@ -18,7 +19,7 @@ interface Props {
   onNewTable: () => void;
   onAnalyze: () => void;
   onNewGraph: () => void;
-  onExportGraph: (kind: 'svg' | 'png') => void;
+  onExportGraph: (kind: PictureFormat) => void;
   canExport: boolean;
   onInstallHelp: () => void;
   onExamples: () => void;
@@ -162,11 +163,23 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
 
       <div className="tb-group" aria-label="Export">
         <div className="tb-buttons">
-          <button className="tb" disabled={!canExport} onClick={() => onExportGraph('svg')} title="Vector file for journals and Illustrator">
-            <IconExport /> SVG
-          </button>
-          <button className="tb" disabled={!canExport} onClick={() => onExportGraph('png')} title="600 dpi image">
-            <IconExport /> PNG
+          <button
+            className="tb"
+            disabled={!canExport}
+            aria-haspopup="menu"
+            title="Save this graph or layout as PDF, SVG, PNG or TIFF"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              useMenu.getState().show(
+                r.left,
+                r.bottom + 4,
+                PICTURE_FORMATS.map((f, k) => ({ label: f.label, primary: k === 0, run: () => onExportGraph(f.v) })),
+                'Export picture',
+                e.currentTarget,
+              );
+            }}
+          >
+            <IconExport /> Picture
           </button>
           <button
             className="tb"

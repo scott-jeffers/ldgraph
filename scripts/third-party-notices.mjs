@@ -23,5 +23,12 @@ for (const [p, v] of shipped) {
   const file = existsSync(dir) && readdirSync(dir).find((f) => /^(licen[cs]e|copying|ofl)(\.|$)/i.test(f));
   out.push(file ? readFileSync(join(dir, file), 'utf8').trim() : `License: ${v.license}. No license file was included in the package.`, '');
 }
+// Fonts copied into public/fonts (subset for PDF export), each folder with its license.
+const fonts = join(root, 'public', 'fonts');
+for (const f of existsSync(fonts) ? readdirSync(fonts).sort() : []) {
+  const lic = join(fonts, f, 'OFL.txt');
+  if (!existsSync(lic)) continue;
+  out.push('='.repeat(72), `${f} font, subset for PDF export  (OFL-1.1)`, '='.repeat(72), readFileSync(lic, 'utf8').trim(), '');
+}
 writeFileSync(join(root, 'public', 'THIRD_PARTY_NOTICES.txt'), out.join('\n'));
 console.log(`Third-party notices: ${shipped.length} packages`);

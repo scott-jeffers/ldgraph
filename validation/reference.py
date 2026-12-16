@@ -669,6 +669,11 @@ out["contextra"] = {"mc": MC, "mcChi2": float(mc_c.statistic), "mcP": float(mc_c
                     "dg": DG, "sens": cp_ci(45, 50), "spec": cp_ci(135, 150), "ppv": cp_ci(45, 60), "npv": cp_ci(135, 140),
                     "gofO": GOF_O, "gofE": GOF_E, "gofChi2": float(g.statistic), "gofP": float(g.pvalue)}
 
+# Violin plots: Gaussian kernel density with Silverman's bandwidth.
+_kd = stats.gaussian_kde(PLANT["trt1"], bw_method="silverman")
+_kx = [3.0, 3.59, 4.2, 4.69, 5.5, 6.03, 7.0]
+out["kde"] = {"values": PLANT["trt1"], "x": _kx, "bw": float(np.sqrt(_kd.covariance[0, 0])), "density": [float(v) for v in _kd(_kx)]}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):
