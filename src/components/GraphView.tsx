@@ -35,7 +35,7 @@ function Seg<T extends string>({
   label: string;
 }) {
   return (
-    <div className="seg" role="radiogroup" aria-label={label}>
+    <div className={options.length > 4 ? "seg grid" : "seg"} role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.v}
@@ -102,6 +102,36 @@ const pict = {
       </g>
     </svg>
   ),
+  violin: (
+    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth="1.3">
+        <path d="M8 2C9 6 11.5 8 11 11.5S8.5 17 8 18.5C7.5 17 5.5 15 5 11.5S7 6 8 2Z" />
+        <path d="M20 3C21 5 23.5 9 23 12S20.5 16 20 18C19.5 16 17.5 15 17 12S19 5 20 3Z" />
+        <path d="M5.6 11h4.8M17.4 11.5h5.2" />
+      </g>
+    </svg>
+  ),
+  "before-after": (
+    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
+      <path d="M7 14L21 7M7 10L21 9M7 16L21 12" stroke="currentColor" strokeWidth="1" opacity="0.7" />
+      <g fill="currentColor">
+        <circle cx="7" cy="14" r="1.6" />
+        <circle cx="7" cy="10" r="1.6" />
+        <circle cx="7" cy="16" r="1.6" />
+        <circle cx="21" cy="7" r="1.6" />
+        <circle cx="21" cy="9" r="1.6" />
+        <circle cx="21" cy="12" r="1.6" />
+      </g>
+    </svg>
+  ),
+  stacked: (
+    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
+      <g stroke="currentColor" strokeWidth="1.3">
+        <path d="M5 19V12h7v7M16 19V9h7v10" fill="none" />
+        <path d="M5 12V6h7v6M16 9V3h7v6" fill="currentColor" fillOpacity="0.35" />
+      </g>
+    </svg>
+  ),
   "points-line": (
     <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
       <path
@@ -119,6 +149,10 @@ const pict = {
     </svg>
   ),
 };
+
+/** Styles that draw no individual values, and styles that have no error bars. */
+const NO_POINTS = new Set<string>(["box", "histogram", "before-after", "stacked"]);
+const NO_ERROR_BARS = new Set<string>(["box", "histogram", "violin", "before-after", "stacked"]);
 
 export const GraphView = forwardRef<
   SVGSVGElement,
@@ -158,6 +192,7 @@ export const GraphView = forwardRef<
         : isGrouped
           ? [
               { v: "bar", label: "Bars" },
+              { v: "stacked", label: "Stacked bars" },
               { v: "scatter", label: "Dot plot" },
             ]
           : isColumn
@@ -165,7 +200,13 @@ export const GraphView = forwardRef<
                 { v: "scatter", label: "Dot plot" },
                 { v: "bar", label: "Bars" },
                 { v: "box", label: "Box and whiskers" },
-                ...(isSummary(table) ? [] : [{ v: "histogram", label: "Histogram" }]),
+                ...(isSummary(table)
+                  ? []
+                  : [
+                      { v: "violin", label: "Violin" },
+                      { v: "before-after", label: "Before-after" },
+                      { v: "histogram", label: "Histogram" },
+                    ]),
               ]
             : [
                 { v: "points", label: "Points" },
@@ -229,12 +270,11 @@ export const GraphView = forwardRef<
           run: () =>
             set({
               style: c.v as Graph["options"]["style"],
-              ...(c.v === "box" || c.v === "histogram" ? { showPoints: false } : {}),
+              ...(NO_POINTS.has(c.v) ? { showPoints: false } : {}),
             }),
         })),
       },
-      o.style !== "box" &&
-        o.style !== "histogram" &&
+      !NO_ERROR_BARS.has(o.style) &&
         hasErrorBars && {
           kind: "sub",
           label: "Error bars",
@@ -333,9 +373,19 @@ export const GraphView = forwardRef<
               ]}
             />
           ) : k === "survival" ? (
-            <p className="hint">
-              Kaplan-Meier staircase. Censored subjects show as tick marks.
-            </p>
+            <>
+              <p className="hint">
+                Kaplan-Meier staircase. Censored subjects show as tick marks.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!!o.atRisk}
+                  onChange={(e) => set({ atRisk: e.target.checked })}
+                />
+                Show the number at risk under the X axis
+              </label>
+            </>
           ) : isGrouped ? (
             <Seg<ColumnGraphStyle>
               label="Graph style"
@@ -343,6 +393,7 @@ export const GraphView = forwardRef<
               onChange={(v) => set({ style: v })}
               options={[
                 { v: "bar", label: "Bars", pict: pict.bar },
+                { v: "stacked", label: "Stacked", pict: pict.stacked },
                 { v: "scatter", label: "Dot plot", pict: pict.scatter },
               ]}
             />
@@ -353,14 +404,20 @@ export const GraphView = forwardRef<
               onChange={(v) =>
                 set({
                   style: v,
-                  showPoints: v === "box" || v === "histogram" ? false : o.showPoints,
+                  showPoints: NO_POINTS.has(v) ? false : o.showPoints,
                 })
               }
               options={[
                 { v: "scatter", label: "Dot plot", pict: pict.scatter },
                 { v: "bar", label: "Bars", pict: pict.bar },
                 { v: "box", label: "Box", pict: pict.box },
-                ...(isSummary(table) ? [] : [{ v: "histogram" as const, label: "Histogram", pict: pict.histogram }]),
+                ...(isSummary(table)
+                  ? []
+                  : [
+                      { v: "violin" as const, label: "Violin", pict: pict.violin },
+                      { v: "before-after" as const, label: "Before-after", pict: pict["before-after"] },
+                      { v: "histogram" as const, label: "Histogram", pict: pict.histogram },
+                    ]),
               ]}
             />
           ) : (
@@ -401,7 +458,7 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
 
-        {o.style !== "box" && o.style !== "histogram" && hasErrorBars && (
+        {!NO_ERROR_BARS.has(o.style) && hasErrorBars && (
           <fieldset>
             <legend>Error bars</legend>
             <Seg<ErrorBarKind>
@@ -432,7 +489,7 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
 
-        {(isColumn || isXY || k === "grouped") && !isSummary(table) && o.style !== "histogram" && (
+        {(isColumn || isXY || k === "grouped") && !isSummary(table) && o.style !== "histogram" && o.style !== "before-after" && o.style !== "stacked" && (
           <label className="check">
             <input
               type="checkbox"
@@ -609,6 +666,20 @@ export const GraphView = forwardRef<
               <option value={12}>12 pt, for slides</option>
             </select>
           </label>
+          {k !== "parts" && (
+            <label className="field">
+              <span>Axis numbers</span>
+              <select
+                data-field="num-format"
+                value={o.numFormat ?? "auto"}
+                onChange={(e) => set({ numFormat: e.target.value as "auto" | "thousands" | "sci" })}
+              >
+                <option value="auto">Plain (12500)</option>
+                <option value="thousands">Thousands separators (12,500)</option>
+                <option value="sci">Scientific (1.25×10⁴)</option>
+              </select>
+            </label>
+          )}
           {k !== "parts" && k !== "contingency" && (
             <div className="field">
               <span>Marker size</span>
@@ -805,6 +876,28 @@ export const GraphView = forwardRef<
                   ))}
               </select>
             </label>
+            {o.fitFrom && (
+              <>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={!!o.fitEquation}
+                    onChange={(e) => set({ fitEquation: e.target.checked })}
+                  />
+                  Show the equation and R²
+                </label>
+                {fitOut?.curves?.some((c) => c.band) && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={!!o.fitBand}
+                      onChange={(e) => set({ fitBand: e.target.checked })}
+                    />
+                    Shade the 95% confidence band
+                  </label>
+                )}
+              </>
+            )}
           </fieldset>
         ) : null}
 

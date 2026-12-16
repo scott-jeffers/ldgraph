@@ -992,6 +992,16 @@ input.sheet-name:focus {
 .seg button + button {
   border-left: 1px solid var(--rule-strong);
 }
+/* Five or more choices sit in rows of three, with hairlines between the cells. */
+.seg.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--rule-strong);
+}
+.seg.grid button + button {
+  border-left: none;
+}
 .seg button.on {
   background: var(--select-wash);
   color: var(--select);

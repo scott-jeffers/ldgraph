@@ -130,7 +130,7 @@ export interface Analysis {
   options: AnalysisOptions;
 }
 
-export type ColumnGraphStyle = 'scatter' | 'bar' | 'box' | 'histogram';
+export type ColumnGraphStyle = 'scatter' | 'bar' | 'box' | 'histogram' | 'violin' | 'before-after' | 'stacked';
 export type XYGraphStyle = 'points' | 'points-line';
 export type PartsGraphStyle = 'pie' | 'donut';
 export type ErrorBarKind = 'sd' | 'sem' | 'ci95' | 'none';
@@ -181,6 +181,14 @@ export interface GraphOptions {
   hiddenPairs?: string[];
   /** Label brackets with stars (default) or the P value. */
   pLabel?: 'stars' | 'p';
+  /** How axis tick numbers are written: automatic, with thousands separators, or in scientific notation. */
+  numFormat?: 'auto' | 'thousands' | 'sci';
+  /** Survival graphs: a table of how many subjects are still at risk under the X axis. */
+  atRisk?: boolean;
+  /** XY graphs with a fit: shade the 95% confidence band of the fitted line. */
+  fitBand?: boolean;
+  /** XY graphs with a fit: write the equation and R² on the graph. */
+  fitEquation?: boolean;
 }
 
 /** How one data set is drawn, when it differs from the palette's defaults. */

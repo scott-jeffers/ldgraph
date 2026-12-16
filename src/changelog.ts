@@ -1,6 +1,17 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.20.0',
+    date: '2026-12-16',
+    notes: [
+      'New graph types: violin plots and before-after (paired) plots for Column tables, and stacked bars for Grouped tables. Find them under Style in Format graph, in New graph, or by right-clicking a graph.',
+      'Survival graphs can show the number at risk under the X axis.',
+      'A fitted line can show its equation and R² on the graph, and a linear regression line can shade its 95% confidence band.',
+      'Axis numbers can be written with thousands separators (12,500) or in scientific notation (1.25×10⁴).',
+      'Export a graph or layout as a vector PDF (text stays text) or a 600 dpi TIFF, as well as SVG and PNG, from the Picture button or the right-click menu.',
+    ],
+  },
+  {
     version: '0.19.0',
     date: '2026-12-16',
     notes: [

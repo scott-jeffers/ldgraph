@@ -1,4 +1,22 @@
-/** Export a rendered graph as a standalone SVG file or a high-resolution PNG. */
+/** Export a rendered graph as SVG, PDF, a high-resolution PNG or TIFF, or copy it as a picture. */
+import { APP_NAME } from '../brand';
+
+/** The picture formats a graph or layout can be exported as. */
+export type PictureFormat = 'svg' | 'pdf' | 'png' | 'tiff';
+
+export const PICTURE_FORMATS: { v: PictureFormat; label: string }[] = [
+  { v: 'pdf', label: 'PDF, vector with text' },
+  { v: 'svg', label: 'SVG, for journals and Illustrator' },
+  { v: 'png', label: 'PNG, 600 dpi' },
+  { v: 'tiff', label: 'TIFF, 600 dpi' },
+];
+
+export async function exportPicture(svg: SVGSVGElement, name: string, kind: PictureFormat) {
+  if (kind === 'svg') return exportSVG(svg, name);
+  if (kind === 'pdf') return exportPDF(svg, name);
+  if (kind === 'tiff') return exportTIFF(svg, name);
+  return exportPNG(svg, name);
+}
 
 export function svgString(svg: SVGSVGElement): string {
   const clone = svg.cloneNode(true) as SVGSVGElement;
@@ -66,4 +84,82 @@ export async function copyGraphImage(svg: SVGSVGElement): Promise<void> {
   if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write)
     throw new Error("This browser can't copy pictures. Use Export PNG instead.");
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob(svg, 300) })]);
+}
+
+/** Render the SVG to raw pixels at the given resolution, on white. */
+async function pixels(svg: SVGSVGElement, dpi: number) {
+  const vb = svg.viewBox.baseVal;
+  const scale = dpi / 96;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(vb.width * scale);
+  canvas.height = Math.round(vb.height * scale);
+  const ctx = canvas.getContext('2d')!;
+  const img = new Image();
+  const url = URL.createObjectURL(new Blob([svgString(svg)], { type: 'image/svg+xml' }));
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error('Could not render the graph image.'));
+    img.src = url;
+  });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  URL.revokeObjectURL(url);
+  return { data: ctx.getImageData(0, 0, canvas.width, canvas.height).data, width: canvas.width, height: canvas.height };
+}
+
+/** An uncompressed RGB TIFF at the given resolution, as many journals ask for. */
+export async function exportTIFF(svg: SVGSVGElement, name: string, dpi = 600) {
+  const { encodeTiff } = await import('./tiff');
+  const px = await pixels(svg, dpi);
+  const bytes = encodeTiff(px.data, px.width, px.height, dpi);
+  download(`${safeName(name)}-${dpi}dpi.tif`, new Blob([bytes as BlobPart], { type: 'image/tiff' }));
+}
+
+async function fontBase64(file: string): Promise<string> {
+  const res = await fetch(`${import.meta.env.BASE_URL}fonts/arimo/${file}`);
+  if (!res.ok) throw new Error('The PDF font could not be loaded.');
+  const buf = new Uint8Array(await res.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/**
+ * A vector PDF the size of the graph, with its text kept as text. The graph font is
+ * embedded (Arimo, which has the same widths as Arial), so minus signs, superscripts
+ * and Greek letters come out right.
+ */
+export async function pdfBlob(svg: SVGSVGElement): Promise<Blob> {
+  const [{ jsPDF }, { svg2pdf }] = await Promise.all([import('jspdf'), import('svg2pdf.js')]);
+  const vb = svg.viewBox.baseVal;
+  const pt = 72 / 96;
+  const w = vb.width * pt;
+  const h = vb.height * pt;
+  const doc = new jsPDF({ unit: 'pt', format: [w, h], orientation: w > h ? 'landscape' : 'portrait', compress: true });
+  const [regular, bold] = await Promise.all([fontBase64('Arimo-Regular.ttf'), fontBase64('Arimo-Bold.ttf')]);
+  doc.addFileToVFS('Arimo-Regular.ttf', regular);
+  doc.addFont('Arimo-Regular.ttf', 'Arimo', 'normal');
+  doc.addFileToVFS('Arimo-Bold.ttf', bold);
+  doc.addFont('Arimo-Bold.ttf', 'Arimo', 'bold');
+  // Parse a clean copy of the exported SVG so screen-only parts stay out, and point its text at the embedded font.
+  const clean = new DOMParser().parseFromString(svgString(svg), 'image/svg+xml').documentElement as unknown as SVGSVGElement;
+  clean.querySelectorAll('[font-family]').forEach((n) => n.setAttribute('font-family', 'Arimo'));
+  clean.setAttribute('font-family', 'Arimo');
+  // svg2pdf needs the element in the document to resolve styles.
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden';
+  host.appendChild(document.importNode(clean, true));
+  document.body.appendChild(host);
+  try {
+    await svg2pdf(host.firstElementChild as Element, doc, { x: 0, y: 0, width: w, height: h });
+  } finally {
+    host.remove();
+  }
+  doc.setProperties({ title: svg.getAttribute('aria-label') ?? 'Graph', creator: APP_NAME });
+  return doc.output('blob');
+}
+
+export async function exportPDF(svg: SVGSVGElement, name: string) {
+  download(`${safeName(name)}.pdf`, await pdfBlob(svg));
 }
