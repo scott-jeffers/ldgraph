@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.63.0',
+    date: '2026-12-16',
+    notes: [
+      'Results are in Spanish, French, German, Simplified Chinese and Japanese too: tab names, every row label, Yes/No answers, CI ranges and the summary sentence. Data set names, numbers and P values stay as they are, and exports use the same language.',
+      'The results toolbar, sheet headers, the Analyze and Graph tabs, the save chip and Project info follow the chosen language as well.',
+    ],
+  },
+  {
     version: '0.62.0',
     date: '2026-12-16',
     notes: [

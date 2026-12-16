@@ -1,5 +1,6 @@
 import { hasUnsavedWork, useStore } from '../model/store';
 import { canSaveInPlace, saveProject } from '../io/projectFile';
+import { t } from '../i18n';
 
 /**
  * Where the project's work is kept, under the app name at the top left.
@@ -8,34 +9,33 @@ import { canSaveInPlace, saveProject } from '../io/projectFile';
  */
 export function SaveStatus() {
   const { project, file, fileSaved, saveState } = useStore();
-  const title = project.info.title || 'Untitled project';
+  const title = project.info.title || t('Untitled project');
   const unsaved = hasUnsavedWork({ project, file, fileSaved });
   const save = () => void saveProject();
-  const verb = canSaveInPlace ? 'save it to a file' : 'download a copy';
 
   let chip: React.ReactNode;
   if (saveState === 'failed') {
     chip = (
-      <button className="save-chip bad" onClick={save} title={`This browser couldn't keep your latest changes, so they exist only in this tab. Click to ${verb} now.`}>
-        Can't save here
+      <button className="save-chip bad" onClick={save} title={canSaveInPlace ? t("This browser couldn't keep your latest changes, so they exist only in this tab. Click to save them to a file now.") : t("This browser couldn't keep your latest changes, so they exist only in this tab. Click to download a copy now.")}>
+        {t("Can't save here")}
       </button>
     );
   } else if (file && !unsaved) {
     chip = (
-      <span className="save-chip ok" title={file.handle ? `Every change is in ${file.name}` : `Nothing has changed since ${file.name} was opened or downloaded`}>
-        {file.handle ? 'Saved to file' : 'Matches file'}
+      <span className="save-chip ok" title={file.handle ? t('Every change is in {name}', { name: file.name }) : t('Nothing has changed since {name} was opened or downloaded', { name: file.name })}>
+        {file.handle ? t('Saved to file') : t('Matches file')}
       </span>
     );
   } else if (file) {
     chip = (
-      <button className="save-chip warn" onClick={save} title={`Your changes are kept in this browser. Click or press Ctrl+S to ${file.handle ? `save them to ${file.name}` : 'download a new copy'}.`}>
-        Unsaved changes
+      <button className="save-chip warn" onClick={save} title={file.handle ? t('Your changes are kept in this browser. Click or press Ctrl+S to save them to {name}.', { name: file.name }) : t('Your changes are kept in this browser. Click or press Ctrl+S to download a new copy.')}>
+        {t('Unsaved changes')}
       </button>
     );
   } else if (unsaved) {
     chip = (
-      <button className="save-chip" onClick={save} title={`Saved in this browser as you work. Click or press Ctrl+S to ${verb}.`}>
-        In this browser only
+      <button className="save-chip" onClick={save} title={canSaveInPlace ? t('Saved in this browser as you work. Click or press Ctrl+S to save it to a file.') : t('Saved in this browser as you work. Click or press Ctrl+S to download a copy.')}>
+        {t('In this browser only')}
       </button>
     );
   } else {
