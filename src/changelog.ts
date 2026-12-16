@@ -11,6 +11,13 @@ export const RELEASES: { version: string; date: string; notes: string[] }[] = [
     ],
   },
   {
+    version: '0.59.0',
+    date: '2026-12-16',
+    notes: [
+      'Help is in Spanish, French, German, Simplified Chinese and Japanese too: every page, the checks LDGraph runs on your data, and search in your language. Method citations stay as published.',
+    ],
+  },
+  {
     version: '0.58.0',
     date: '2026-12-16',
     notes: [

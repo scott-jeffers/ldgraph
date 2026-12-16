@@ -11,6 +11,7 @@ import { shapiroWilk } from '../stats/normality';
 import { oneWayAnova } from '../stats/anova';
 import { pIs as formatP } from '../analysis/output';
 import { topicForAnalysis } from './topics';
+import { msg, t as tr } from '../i18n';
 
 export interface Check {
   label: string;
@@ -39,25 +40,25 @@ function normalityCheck(label: string, samples: number[][], what: string): Check
     return {
       label,
       status: 'judge',
-      detail: `Too few values to test (a normality test needs about ${MIN_NORMAL_N} or more). Judge from what you know about this kind of measurement.`,
+      detail: tr('Too few values to test (a normality test needs about {n} or more). Judge from what you know about this kind of measurement.', { n: MIN_NORMAL_N }),
     };
   }
   const tested = usable.filter((s) => s.length >= MIN_NORMAL_N);
   const ps = tested.map((s) => shapiroWilk(s).p);
   const worst = Math.min(...ps);
   return worst < 0.05
-    ? { label, status: 'warn', detail: `Shapiro-Wilk on ${what}: ${formatP(worst)}, so they may not be Gaussian. A log transform or a rank test may fit better.`, suggest: 'nonparam' }
-    : { label, status: 'ok', detail: `Shapiro-Wilk on ${what}: ${tested.length > 1 ? "smallest " : ""}${formatP(worst)}, no sign of a departure.` };
+    ? { label, status: 'warn', detail: tr('Shapiro-Wilk on {what}: {p}, so they may not be Gaussian. A log transform or a rank test may fit better.', { what: tr(what), p: formatP(worst) }), suggest: 'nonparam' }
+    : { label, status: 'ok', detail: tested.length > 1 ? tr('Shapiro-Wilk on {what}: smallest {p}, no sign of a departure.', { what: tr(what), p: formatP(worst) }) : tr('Shapiro-Wilk on {what}: {p}, no sign of a departure.', { what: tr(what), p: formatP(worst) }) };
 }
 
 function equalSdCheck(groups: number[][], unequalAllowed: boolean, alt: string): Check {
-  const label = 'Similar SDs';
-  if (unequalAllowed) return { label, status: 'ok', detail: 'You chose a test that does not assume equal SDs.' };
-  if (groups.some((g) => g.length < 2)) return { label, status: 'judge', detail: 'Each group needs two or more values to compare SDs.' };
+  const label = tr('Similar SDs');
+  if (unequalAllowed) return { label, status: 'ok', detail: tr('You chose a test that does not assume equal SDs.') };
+  if (groups.some((g) => g.length < 2)) return { label, status: 'judge', detail: tr('Each group needs two or more values to compare SDs.') };
   const bf = oneWayAnova(groups).brownForsythe;
   return bf.p < 0.05
-    ? { label, status: 'warn', detail: `Brown-Forsythe test ${formatP(bf.p)}: the SDs differ more than chance would explain. ${alt}` }
-    : { label, status: 'ok', detail: `Brown-Forsythe test ${formatP(bf.p)}, so the SDs look alike.` };
+    ? { label, status: 'warn', detail: `${tr('Brown-Forsythe test {p}: the SDs differ more than chance would explain.', { p: formatP(bf.p) })} ${tr(alt)}` }
+    : { label, status: 'ok', detail: tr('Brown-Forsythe test {p}, so the SDs look alike.', { p: formatP(bf.p) }) };
 }
 
 /** Checks for one analysis on its table, or [] when there is nothing to say. */
@@ -70,7 +71,7 @@ export function assumptionChecks(a: Analysis, table: DataTable | undefined): Che
   const t = withoutExcluded(table);
   const cols = chosenColumns(a, t);
   const groups = cols.map((c) => nums(c.values));
-  const independent: Check = { label: 'Independent values', status: 'judge', detail: 'Each value should come from a different subject or experiment. LDGraph can\'t tell this from the numbers.' };
+  const independent: Check = { label: tr('Independent values'), status: 'judge', detail: tr("Each value should come from a different subject or experiment. LDGraph can't tell this from the numbers.") };
 
   if (a.type === 'ttest' && groups.length === 2) {
     if (a.options.tKind === 'paired') {
@@ -82,13 +83,13 @@ export function assumptionChecks(a: Analysis, table: DataTable | undefined): Che
         if (typeof x === 'number' && typeof y === 'number') diffs.push(y - x);
       }
       return [
-        normalityCheck('Gaussian differences', [diffs], 'the paired differences'),
-        { label: 'Pairs on the same row', status: 'judge', detail: 'Each row should hold two values from the same subject or matched set.' },
+        normalityCheck(tr('Gaussian differences'), [diffs], msg('the paired differences')),
+        { label: tr('Pairs on the same row'), status: 'judge', detail: tr('Each row should hold two values from the same subject or matched set.') },
       ];
     }
     return [
-      normalityCheck('Gaussian values', groups, 'each group'),
-      equalSdCheck(groups, a.options.tKind === 'welch', "Welch's t test doesn't assume equal SDs: change parameters and pick it."),
+      normalityCheck(tr('Gaussian values'), groups, msg('each group')),
+      equalSdCheck(groups, a.options.tKind === 'welch', msg("Welch's t test doesn't assume equal SDs: change parameters and pick it.")),
       independent,
     ];
   }
@@ -98,21 +99,21 @@ export function assumptionChecks(a: Analysis, table: DataTable | undefined): Che
       const m = g.reduce((s, v) => s + v, 0) / (g.length || 1);
       return g.map((v) => v - m);
     });
-    const out: Check[] = [normalityCheck('Gaussian residuals', [residuals], 'the residuals')];
+    const out: Check[] = [normalityCheck(tr('Gaussian residuals'), [residuals], msg('the residuals'))];
     if (a.options.paired) {
-      out.push({ label: 'Matched rows', status: 'judge', detail: 'Each row should be one subject measured in every group. The Geisser-Greenhouse correction allows for unequal variances of the differences unless you assumed sphericity.' });
+      out.push({ label: tr('Matched rows'), status: 'judge', detail: tr('Each row should be one subject measured in every group. The Geisser-Greenhouse correction allows for unequal variances of the differences unless you assumed sphericity.') });
     } else {
-      out.push(equalSdCheck(groups, !!a.options.unequalVar, 'Welch or Brown-Forsythe ANOVA does not assume equal SDs: change parameters and tick it.'), independent);
+      out.push(equalSdCheck(groups, !!a.options.unequalVar, msg('Welch or Brown-Forsythe ANOVA does not assume equal SDs: change parameters and tick it.')), independent);
     }
     return out;
   }
 
   if (a.type === 'onesample' && groups.length) {
-    return [normalityCheck('Gaussian values (for the t test)', groups, 'each data set'), independent];
+    return [normalityCheck(tr('Gaussian values (for the t test)'), groups, msg('each data set')), independent];
   }
 
   if (a.type === 'outliers' && groups.length) {
-    return [{ label: 'A reason to remove values', status: 'judge', detail: 'Remove a value only for a reason you can state, and report it.' }, ...generic.slice(1)];
+    return [{ label: tr('A reason to remove values'), status: 'judge', detail: tr('Remove a value only for a reason you can state, and report it.') }, ...generic.slice(1)];
   }
 
   return generic;
