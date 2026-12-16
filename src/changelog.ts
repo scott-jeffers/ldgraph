@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.52.0',
+    date: '2026-12-16',
+    notes: [
+      'Documentation site at ldgraph.com/docs: a quick start, every graph type, every keyboard shortcut, files and backups, and a page for every analysis with what to check first, the defaults and the published method. It is built from the same pages as Help, with search.',
+      'Each Help page links to its page on the documentation site, so you can share or bookmark it.',
+    ],
+  },
+  {
     version: '0.50.0',
     date: '2026-12-16',
     notes: [
