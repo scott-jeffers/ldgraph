@@ -7,4 +7,5 @@
 - Product name and domain live in `src/brand.ts`.
 - Statistics: pure TypeScript in `src/stats`. Every new statistic needs SciPy or R reference values in `validation/reference.py` and a test in `tests/`. Use the defaults bench scientists expect (two-tailed, 95% CI, pooled t test, Tukey-Kramer) and state them on results. Take methods from published papers and public documentation only; never install, run or inspect commercial graphing software, and cite the method in code comments.
 - Graph palettes must pass the dataviz palette validator; every data set also gets a distinct marker shape.
-- Commands: `npm run dev`, `npm test`, `npx tsc -b`, `npm run build`.
+- Site layout: landing page at `/` (`index.html`, `src/landing/`), app at `/app/` (`app/index.html`), docs at `/docs/`. One service worker at `/sw.js` with scope `/`; the manifest `id` stays `/` so installs made before the move keep updating. Landing clips are recorded from each build by `npm run demos` (deploy workflow); keep its selectors working when the UI changes.
+- Commands: `npm run dev`, `npm test`, `npx tsc -b`, `npm run build`, `npm run demos` (after a build; needs ffmpeg).

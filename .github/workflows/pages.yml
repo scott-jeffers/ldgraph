@@ -38,6 +38,12 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Browser tests (every example, sample table, analysis and graph style; accessibility audit)
         run: npx playwright test
+      - name: Record the landing page's demo clips from this build
+        # A clip that fails to record leaves a placeholder on the landing page; it never blocks a release.
+        continue-on-error: true
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y --no-install-recommends ffmpeg
+          npm run demos
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:

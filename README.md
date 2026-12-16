@@ -4,7 +4,7 @@ Free, open-source scientific graphing and statistics that runs in your browser.
 
 LDGraph is built for bench scientists who need the everyday workflow of a commercial graphing and statistics package without the subscription: pick a table type, paste your replicates, click **Analyze**, and get validated statistics and a journal-ready graph that update when the data changes. It is free forever, has no accounts, and your data never leaves your computer.
 
-**Use it:** [ldgraph.com](https://ldgraph.com). **Read the docs:** [ldgraph.com/docs](https://ldgraph.com/docs/), built from the same help pages the app opens with F1.
+**Use it:** [ldgraph.com/app](https://ldgraph.com/app/) (the site root explains LDGraph and shows short demo clips). **Read the docs:** [ldgraph.com/docs](https://ldgraph.com/docs/), built from the same help pages the app opens with F1.
 
 ## What works today
 

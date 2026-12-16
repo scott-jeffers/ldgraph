@@ -9,7 +9,7 @@
 // Format: #share=1.<base64url of the DEFLATE-compressed project JSON> (RFC 1951, RFC 4648 section 5).
 
 import { Inflate, deflateSync, strFromU8, strToU8 } from 'fflate';
-import { APP_DOMAIN } from '../brand';
+import { APP_DOMAIN, APP_PATH } from '../brand';
 import type { Project } from '../model/types';
 
 const PREFIX = '#share=1.';
@@ -53,7 +53,7 @@ export function encodeProject(p: Project): string {
 }
 
 /** A full link to the app with the project inside. */
-export function shareUrl(p: Project, base = typeof location !== 'undefined' && location.origin.startsWith('http') ? location.origin + location.pathname : `https://${APP_DOMAIN}/`): string {
+export function shareUrl(p: Project, base = typeof location !== 'undefined' && location.origin.startsWith('http') ? location.origin + location.pathname : `https://${APP_DOMAIN}/${APP_PATH}`): string {
   return base + encodeProject(p);
 }
 

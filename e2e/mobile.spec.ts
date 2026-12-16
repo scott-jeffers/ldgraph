@@ -9,7 +9,7 @@ test.describe('phone', () => {
   test.use(phone);
 
   test('the start screen fits the width', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/app/');
     await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });

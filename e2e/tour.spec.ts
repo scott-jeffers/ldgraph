@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('first-run tour is offered once, walks four steps and can be replayed from Help', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app/');
   await page.getByRole('button', { name: /All \d+ examples/ }).click();
   await page.getByRole('dialog').getByRole('option').first().click();
   await page.getByRole('button', { name: 'Open example' }).click();

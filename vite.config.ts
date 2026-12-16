@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { APP_PATH } from './src/brand.ts'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
@@ -82,7 +83,9 @@ export default defineConfig({
         theme_color: '#1e1c3b',
         background_color: '#ecebf3',
         display: 'standalone',
-        start_url: base,
+        // The site root is the landing page and the app lives at /app/. The id stays the
+        // site root so copies installed before the move remain the same app and update in place.
+        start_url: base + APP_PATH,
         scope: base,
         id: base,
         icons: [
@@ -93,7 +96,7 @@ export default defineConfig({
         // The installed app opens LDGraph projects from the computer.
         file_handlers: [
           {
-            action: base,
+            action: base + APP_PATH,
             accept: {
               'application/x-ldgraph+json': ['.ldgraph'],
             },
@@ -104,8 +107,10 @@ export default defineConfig({
       } as Record<string, unknown>,
       workbox: {
         clientsClaim: true,
-        // The documentation pages are their own site, never the app.
-        navigateFallbackDenylist: [/^\/docs\//],
+        // Offline, any address under /app/ opens the app. The landing page and the
+        // documentation are precached pages of their own, never the app.
+        navigateFallback: base + APP_PATH + 'index.html',
+        navigateFallbackAllowlist: [new RegExp('^' + base + APP_PATH)],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,ttf,pzfx,txt}'],
         // Parts of the PDF library that graph export never loads.
         globIgnores: ['**/html2canvas-*.js', '**/purify.es-*.js', '**/index.es-*.js'],
@@ -114,6 +119,8 @@ export default defineConfig({
   ],
   build: {
     rolldownOptions: {
+      // Two pages: the landing page at the site root and the app at /app/.
+      input: { landing: resolve('index.html'), app: resolve('app/index.html') },
       output: {
         // React and the d3 helpers change far less often than LDGraph itself, so they get
         // their own files: after an update the browser only fetches the app's own code again.
