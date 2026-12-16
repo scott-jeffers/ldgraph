@@ -21,7 +21,8 @@
   background: var(--nav-fg);
 }
 .sn-backup.stale {
-  color: #f0c27a;
+  color: var(--nav-strong);
+  font-weight: 600;
 }
 .sn-backup.stale::before {
   content: '';
@@ -29,7 +30,8 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: currentColor;
+  /* Amber on every navigator color; the words carry the meaning. */
+  background: #e0a23b;
   margin-right: 6px;
   vertical-align: 1px;
 }

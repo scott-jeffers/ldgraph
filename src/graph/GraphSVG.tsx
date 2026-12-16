@@ -1,6 +1,7 @@
+import { describeGraph } from './describe';
 import { mv, setMoved, withMove } from './moved';
 import { dateTicks } from '../model/dates';
-import { forwardRef, useMemo } from 'react';
+import { forwardRef, useId, useMemo } from 'react';
 import { withoutExcluded } from '../model/edit';
 import { scaleBand, scaleLinear, scaleLog } from 'd3-scale';
 import { kaplanMeier } from '../stats/survival';
@@ -235,6 +236,9 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
   const table = useMemo(() => hideSets(withoutExcluded(entered), o), [entered, o]);
   const W = o.widthMm * PX_PER_MM;
   const H = o.heightMm * PX_PER_MM;
+  // Read by screen readers, and kept as the description inside exported SVG files.
+  const description = useMemo(() => describeGraph(table, graph), [table, graph]);
+  const descId = `desc-${useId().replace(/:/g, '')}`;
 
   const content = useMemo(() => {
     applyStyle(graph.options, table.datasets, graph.id);
@@ -275,7 +279,9 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
       style={{ overflow: 'visible', background: '#fff' }}
       role="img"
       aria-label={plainText(o.title) || graph.name}
+      aria-describedby={descId}
     >
+      <desc id={descId}>{description}</desc>
       <rect x={0} y={0} width={W} height={H} fill="#fff" />
       {content}
     </svg>

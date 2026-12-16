@@ -4,6 +4,7 @@ import { TOPICS, searchTopics, topicById, type HelpGroup, type HelpTopic } from 
 import { assumptionChecks, type Check } from './checks';
 import { useStore } from '../model/store';
 import { analysisDef } from '../analysis/registry';
+import { useTour } from '../components/tourState';
 import './HelpPanel.css';
 
 const GROUPS: HelpGroup[] = ['Start here', 'Analyses', 'Ideas', 'Data tables', 'Graphs and layouts'];
@@ -152,6 +153,21 @@ function TopicPage({ topic, analysisId, onBack, onGo }: { topic: HelpTopic; anal
       )}
 
       {topic.body?.map((p, i) => <p key={i}>{p}</p>)}
+      {topic.id === 'start' && (
+        <p>
+          <button
+            className="linkish"
+            disabled={!useStore.getState().projectId}
+            title={useStore.getState().projectId ? undefined : 'Open or start a project first'}
+            onClick={() => {
+              useHelp.getState().close();
+              useTour.getState().start();
+            }}
+          >
+            Take the four-step tour
+          </button>
+        </p>
+      )}
 
       {!analysis && topic.checks && (
         <>
