@@ -42,3 +42,19 @@ test.describe('on a first visit from a German browser', () => {
     await expect(page.getByRole('heading', { name: 'Willkommen bei LDGraph' })).toBeVisible();
   });
 });
+
+test('help pages and data checks follow the language', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openSample(page, 'Column', 'Plant growth');
+  await page.locator('.navigator').getByLabel('Language').selectOption('es');
+  await page.keyboard.press('F1');
+  const help = page.locator('aside.help');
+  await expect(help.getByRole('heading', { name: 'Empieza aquí' })).toBeVisible();
+  await help.getByRole('button', { name: /Cómo se organiza LDGraph/ }).click();
+  await expect(help.getByRole('heading', { name: 'Cómo se organiza LDGraph' })).toBeVisible();
+  await help.getByRole('button', { name: /Toda la ayuda/ }).click();
+  await help.getByLabel('Buscar en la ayuda').fill('prueba t');
+  await expect(help.getByRole('button', { name: /^Prueba t/ }).first()).toBeVisible();
+  await page.locator('.navigator').getByLabel('Idioma').selectOption('en');
+  expect(errors).toEqual([]);
+});

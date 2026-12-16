@@ -504,12 +504,14 @@ export function topicForAnalysis(type: AnalysisType): HelpTopic | undefined {
 }
 
 /** Topics matching a search, best first: title words, then keywords and summary. */
-export function searchTopics(q: string): HelpTopic[] {
+export function searchTopics(q: string, local: (t: HelpTopic) => HelpTopic = (t) => t): HelpTopic[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return TOPICS;
   const scored = TOPICS.map((t) => {
-    const title = t.title.toLowerCase();
-    const rest = `${t.keywords ?? ''} ${t.summary}`.toLowerCase();
+    // The translated title and summary count, and so do the English ones and keywords.
+    const l = local(t);
+    const title = (l.title === t.title ? t.title : `${l.title} ${t.title}`).toLowerCase();
+    const rest = `${t.keywords ?? ''} ${t.summary} ${l.summary === t.summary ? '' : l.summary}`.toLowerCase();
     let score = 0;
     for (const w of words) {
       if (title.includes(w)) score += title.startsWith(w) ? 4 : 3;
