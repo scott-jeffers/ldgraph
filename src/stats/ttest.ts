@@ -107,7 +107,7 @@ function pairedTTest(aRaw: ReadonlyArray<number | null>, bRaw: ReadonlyArray<num
   for (let i = 0; i < n; i++) sxy += (a[i] - mA) * (b[i] - mB);
   const r = sxy / Math.sqrt(ss(a, mA) * ss(b, mB));
   const tr = (r * Math.sqrt(n - 2)) / Math.sqrt(1 - r * r);
-  // Prism reports the one-tailed P for "was pairing effective?"
+  // One-tailed P for "was pairing effective?" (a positive correlation).
   const pr = n > 2 ? (r > 0 ? 0.5 * tTwoTailed(tr, n - 2) : 1 - 0.5 * tTwoTailed(tr, n - 2)) : NaN;
   return {
     kind: 'paired',

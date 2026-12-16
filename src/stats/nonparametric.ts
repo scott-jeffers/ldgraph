@@ -2,7 +2,7 @@
  * Rank-based tests: Mann-Whitney, Wilcoxon matched-pairs signed rank,
  * Kruskal-Wallis with Dunn's multiple comparisons, and Friedman.
  *
- * Small samples without ties get exact P values (as Prism does); otherwise the
+ * Small samples without ties get exact P values; otherwise the
  * normal or chi-square approximation is used, with the correction for ties and
  * no continuity correction. Each result says which method was used.
  */
@@ -95,7 +95,7 @@ export function mannWhitney(rawA: ReadonlyArray<number | null>, rawB: ReadonlyAr
 }
 
 export interface WilcoxonResult {
-  /** Sum of signed ranks (W), Prism's convention: positive ranks minus negative ranks. */
+  /** Sum of signed ranks (W): positive ranks minus negative ranks, the usual reporting convention. */
   W: number;
   sumPositive: number;
   sumNegative: number;
@@ -191,7 +191,7 @@ export function kruskalWallis(rawGroups: ReadonlyArray<ReadonlyArray<number | nu
   const k = groups.length;
   const m = (k * (k - 1)) / 2;
   const dunn: DunnRow[] = [];
-  // Dunn (1964) with the tie-corrected variance, as Prism uses.
+  // Dunn (1964) with the tie-corrected variance.
   const varBase = (N * (N + 1)) / 12 - tieSum / (12 * (N - 1));
   for (let i = 0; i < k; i++)
     for (let j = i + 1; j < k; j++) {

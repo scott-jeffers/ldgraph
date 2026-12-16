@@ -1,7 +1,7 @@
 /**
  * Nested t test and nested one-way ANOVA: a linear mixed model with group as a fixed
- * effect and subject (subcolumn) as a random intercept, fitted by REML. As in Prism,
- * the degrees of freedom come from the number of subjects, not the number of values.
+ * effect and subject (subcolumn) as a random intercept, fitted by REML. The
+ * degrees of freedom come from the number of subjects, not the number of values.
  * Checked against statsmodels MixedLM.
  */
 import { fUpper, qt, tTwoTailed } from './distributions';

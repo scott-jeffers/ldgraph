@@ -4,7 +4,7 @@ Free, open-source scientific graphing and statistics that runs in your browser.
 
 LDGraph is built for bench scientists who need the everyday workflow of a commercial graphing and statistics package without the subscription: pick a table type, paste your replicates, click **Analyze**, and get validated statistics and a journal-ready graph that update when the data changes. It is free forever, has no accounts, and your data never leaves your computer.
 
-**Status:** early foundation (v0.1). See [what works today](#what-works-today) and the [roadmap](#roadmap).
+**Status:** in active development. See [what works today](#what-works-today) and the [roadmap](#roadmap).
 
 ## What works today
 
@@ -20,7 +20,7 @@ LDGraph is built for bench scientists who need the everyday workflow of a commer
 
 ## Examples
 
-**Examples** in the toolbar opens 11 real data sets from published research and teaching material, so you can try LDGraph without your own data. They come from the [LDGraph test-data collection](https://github.com/scott-jeffers/ldgraph-testdata), which only holds files shared under open licenses (MIT, Apache-2.0, CC0). The files and their license texts are bundled in [`public/examples`](public/examples), so examples work offline. Each example shows its authors, license and original source, and that credit stays with the tables you add to a project. The list and credits are in [`src/examples.ts`](src/examples.ts).
+**Examples** in the toolbar opens 11 real data sets from published research and teaching material, so you can try LDGraph without your own data. They come from the [LDGraph test-data collection](https://github.com/scott-jeffers/ldgraph-testdata), which only holds files shared under open licenses (MIT, Apache-2.0, CC0). The files and their license texts are bundled in [`public/examples`](public/examples), so examples work offline. The bundled copies have program-generated templates, sticky notes and login names removed; the data is unchanged ([details](public/examples/CHANGES.md)). Each example shows its authors, license and original source, and that credit stays with the tables you add to a project. The list and credits are in [`src/examples.ts`](src/examples.ts).
 
 ## Install it as an app
 
@@ -56,17 +56,19 @@ The build is a static site with no server component, so it can be hosted anywher
 
 ## Roadmap
 
-1. Prism parity for the most-used 20%: grouped tables and two-way ANOVA, nonlinear regression (4PL dose-response, EC50/IC50), Kaplan-Meier with log-rank, Dunnett and Šídák comparisons, nonparametric tests, figure layouts.
-2. Import `.prism` (Prism 10+) data tables.
+1. The everyday analyses bench scientists rely on: grouped tables and two-way ANOVA, nonlinear regression (4PL dose-response, EC50/IC50), Kaplan-Meier with log-rank, Dunnett and Šídák comparisons, nonparametric tests, figure layouts.
+2. Open data tables from `.pzfx` and `.prism` files (done in v0.6).
 3. An offline desktop build.
 4. After parity: a guided "which test?" assistant, journal style presets, reproducible R and Python script export, and a published validation report for every release.
 
 ## Contributing
 
-Issues and pull requests are welcome. Statistical changes need a reference value in `validation/reference.py` and a test in `tests/`.
+Issues and pull requests are welcome. Statistical changes need a reference value in `validation/reference.py` and a test in `tests/`. Methods must come from published papers or public documentation. Please don't contribute anything taken from running, inspecting or decompiling commercial software, or copied from its help text.
 
 ## License
 
 [GNU AGPL-3.0-or-later](LICENSE).
 
-GraphPad Prism is a trademark of GraphPad Software, LLC. LDGraph is an independent project and is not affiliated with or endorsed by GraphPad Software. The `.pzfx` support is based on the publicly documented XML format and the MIT-licensed [pzfx](https://github.com/Yue-Jiang/pzfx) package; no GraphPad code is used. If you use Prism under a company license, check your license terms before converting Prism files for commercial work.
+GraphPad Prism is a trademark of GraphPad Software, LLC. LDGraph is an independent project and is not affiliated with or endorsed by GraphPad Software. LDGraph reads `.pzfx` and `.prism` files only so people can work with their own data. The `.pzfx` support follows the MIT-licensed [pzfx](https://github.com/Yue-Jiang/pzfx) R package, and the `.prism` reader was written from openly licensed files using standard zip and JSON tools. No GraphPad software was installed, run, decompiled or copied to build LDGraph, and statistics are validated against SciPy and R. If you use Prism under a company license, check your license terms before converting Prism files for commercial work.
+
+Third-party licenses for the libraries and fonts in the app are in [`public/THIRD_PARTY_NOTICES.txt`](public/THIRD_PARTY_NOTICES.txt), generated on each build.

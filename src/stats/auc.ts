@@ -1,5 +1,5 @@
 /**
- * Area under a curve by the trapezoid rule, as Prism computes it: on the mean Y at
+ * Area under a curve by the trapezoid rule on the mean Y at
  * each X, above a baseline, with the standard error from the replicates
  * (Gagnon and Peterson 1998) and a list of peaks.
  */
@@ -34,7 +34,7 @@ export interface AucResult {
   nPoints: number;
 }
 
-/** Points must be sorted by X. Peaks below `minHeight` (fraction of the tallest Y above baseline) are ignored, Prism's default being 10%. */
+/** Points must be sorted by X. Peaks below `minHeight` (fraction of the tallest Y above baseline) are ignored; 10% is the default. */
 export function areaUnderCurve(pts: readonly AucPoint[], baseline = 0, minHeightFraction = 0.1, confidence = 0.95): AucResult {
   if (pts.length < 2) throw new Error('Area under the curve needs at least two X values.');
   const ys = pts.map((p) => p.mean - baseline);

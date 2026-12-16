@@ -16,7 +16,8 @@ import { Modal } from './components/Modal';
 import { useUI } from './model/ui';
 import { installHelp, VERSION } from './pwa';
 import { RELEASES } from './changelog';
-import { APP_NAME } from './brand';
+import { APP_NAME, SOURCE_URL } from './brand';
+import { assetUrl } from './examples';
 import type { DataTable } from './model/types';
 import { kindLabel as kindLabelFor } from './model/kinds';
 
@@ -160,7 +161,7 @@ export default function App() {
       )}
       {dialog?.kind === 'whatsNew' && (
         <Modal
-          title={`What's new in ${APP_NAME}`}
+          title={`About ${APP_NAME} and what's new`}
           onClose={() => setDialog(null)}
           footer={
             <button className="btn primary" onClick={() => setDialog(null)}>
@@ -169,6 +170,28 @@ export default function App() {
           }
         >
           <div className="prose">
+            <section className="about">
+              <h3>About {APP_NAME}</h3>
+              <p>
+                {APP_NAME} is free software under the GNU AGPL-3.0-or-later.{' '}
+                <a href={SOURCE_URL} target="_blank" rel="noreferrer">
+                  Get the source code
+                </a>{' '}
+                or read the{' '}
+                <a href={assetUrl('THIRD_PARTY_NOTICES.txt')} target="_blank" rel="noreferrer">
+                  licenses of the libraries and fonts it uses
+                </a>
+                .
+              </p>
+              <p>Your data stays on this computer. {APP_NAME} has no accounts and collects nothing about you or your work.</p>
+              <p>
+                Results come with no warranty. Check them before you publish, and don't use {APP_NAME} for clinical diagnosis or treatment.
+              </p>
+              <p>
+                GraphPad Prism is a trademark of GraphPad Software, LLC. {APP_NAME} is an independent project, not affiliated with or
+                endorsed by GraphPad Software. It opens .pzfx and .prism files so you can work with your own data.
+              </p>
+            </section>
             {RELEASES.map((r) => (
               <section key={r.version}>
                 <h3>

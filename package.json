@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "validate:reference": "python3 validation/reference.py > tests/fixtures/reference.json"
+    "validate:reference": "python3 validation/reference.py > tests/fixtures/reference.json",
+    "prebuild": "node scripts/third-party-notices.mjs"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",

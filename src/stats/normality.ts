@@ -1,5 +1,5 @@
 /**
- * Normality tests, the four Prism offers: Shapiro-Wilk, D'Agostino-Pearson omnibus,
+ * Normality tests: Shapiro-Wilk, D'Agostino-Pearson omnibus,
  * Anderson-Darling and Kolmogorov-Smirnov (Lilliefors, with the Dallal-Wilkinson P value).
  * Shapiro-Wilk follows Royston (1995) algorithm AS R94, as SciPy and R do.
  */
@@ -117,7 +117,7 @@ export function dagostinoPearson(raw: ReadonlyArray<number | null>): NormalityTe
   const term2 = Math.sign(denom) * Math.cbrt((1 - 2 / A) / Math.abs(denom));
   const Zk = (term1 - term2) / Math.sqrt(2 / (9 * A));
   const K2 = Zs * Zs + Zk * Zk;
-  // Sample skewness and excess kurtosis as Prism reports them (bias-corrected).
+  // Sample skewness and excess kurtosis, bias-corrected (G1, G2; Joanes and Gill 1998).
   const G1 = (Math.sqrt(n * (n - 1)) / (n - 2)) * b1;
   const G2 = ((n - 1) / ((n - 2) * (n - 3))) * ((n + 1) * (b2 - 3) + 6);
   return { stat: K2, p: chiSqUpper(K2, 2), skewness: G1, kurtosis: G2 };

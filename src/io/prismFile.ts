@@ -1,6 +1,6 @@
 // Reads the data tables out of a Prism 10 project file (.prism). The file is a zip
 // archive of JSON descriptions plus one plain CSV file per data table, so this only
-// reads documented-by-inspection data files; it never runs or decodes Prism itself.
+// reads those files, learned from openly licensed examples; it never runs or decodes Prism itself.
 // LDGraph reads .prism files but never writes them.
 import { unzipSync, strFromU8 } from 'fflate';
 import type { Cell, DataTable, TableKind } from '../model/types';
