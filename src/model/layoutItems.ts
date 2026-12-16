@@ -240,3 +240,18 @@ export function mmText(v: number): string {
   const r = Math.round(v * 10) / 10;
   return Number.isInteger(r) ? String(r) : r.toFixed(1);
 }
+
+/** What a screen reader hears when the choice on a free-form page changes. */
+export function describeChoice(items: LayoutItem[], ids: string[], graphName: (id: string) => string | undefined): string {
+  const chosen = items.filter((it) => ids.includes(it.id));
+  if (!chosen.length) return "Nothing chosen.";
+  const name = (it: LayoutItem) =>
+    it.kind === "text" ? `text “${(it.text ?? "").trim().slice(0, 40) || "empty"}”` : it.kind === "picture" ? `picture${it.alt ? ` “${it.alt}”` : ""}` : `graph ${(it.graphId && graphName(it.graphId)) || "(none)"}`;
+  const head = chosen.length === 1 ? name(chosen[0]) : `${chosen.length} items: ${chosen.slice(0, 3).map(name).join(", ")}${chosen.length > 3 ? ", and more" : ""}`;
+  const b = boundsOf(chosen)!;
+  const extra = [
+    chosen.length > 1 && chosen.every((it) => it.group && it.group === chosen[0].group) ? "grouped" : "",
+    chosen.some((it) => it.locked) ? (chosen.every((it) => it.locked) ? "locked" : "some locked") : "",
+  ].filter(Boolean);
+  return `Chosen: ${head}${extra.length ? `, ${extra.join(", ")}` : ""}. At ${mmText(b.x)}, ${mmText(b.y)} mm, ${mmText(b.w)} × ${mmText(b.h)} mm.`;
+}

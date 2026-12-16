@@ -24,7 +24,7 @@ import { uid } from "../model/ids";
 import { lookFrom } from "../graph/template";
 import { choicePatch, choicesFor, currentChoice } from "../graph/graphTypes";
 import { typeIcon } from "../graph/typeIcons";
-import { drill, formatSpot, hitTarget, parentSel, partsInOrder, sameSel, selGroup, selName, type GraphSel } from "../graph/selection";
+import { drill, formatSpot, hitNear, hitTarget, parentSel, partsInOrder, sameSel, selGroup, selName, type GraphSel } from "../graph/selection";
 import { InlineText, SelectionFrames, useSelectionLayer } from "./GraphSelection";
 import { movablePart, snapMove } from "../graph/moved";
 import type { MovablePart } from "../model/types";
@@ -344,7 +344,7 @@ export const GraphView = forwardRef<
     if (e.button !== 0 || (e.target as Element).closest('[data-pan]')?.getAttribute("data-pan")) return;
     if ((e.target as Element).closest(".sel-card")) return;
     if (editing) return;
-    const hit = hitTarget(e.target);
+    const hit = hitTarget(e.target) ?? (e.pointerType === "mouse" ? null : hitNear(e.clientX, e.clientY, 14, e.currentTarget));
     // Empty space on the graph selects the graph itself, with handles to resize it.
     const next = hit ? drill(sel, hit) : { el: "graph" };
     choose(next);

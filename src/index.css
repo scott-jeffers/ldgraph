@@ -3440,3 +3440,44 @@ input.sheet-name:focus {
   stroke-width: 2;
   stroke-dasharray: 6 4;
 }
+
+/* ---------- Direct editing: screen readers and touch ---------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* Parts that can be dragged don't scroll the canvas under a finger. */
+.graph-zoom svg [data-el='title'],
+.graph-zoom svg [data-el='legend'],
+.graph-zoom svg [data-el='y-title'],
+.graph-zoom svg [data-el='axis-x'] text,
+.graph-zoom svg [data-el='bracket'],
+.graph-zoom svg [data-el='note'],
+.free-item,
+.free-handle {
+  touch-action: none;
+}
+@media (pointer: coarse) {
+  /* Fingertip-sized resize handles: a bigger square, and a wider invisible grip around it. */
+  .rz {
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    border-radius: 4px;
+  }
+  .rz::before {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
+  .sel-card button {
+    min-height: 40px;
+  }
+}
