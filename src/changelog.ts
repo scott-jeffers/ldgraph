@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.79.0',
+    date: '2026-12-16',
+    notes: [
+      'Claude can now open a file you give it through the LDGraph connector: CSV or Excel, an .ldgraph project, or a data file from another graphing program, attached to the chat or as a web link. It reads the tables with the app\'s own readers, runs the analyses and graphs you ask for, and hands back a link that opens everything in LDGraph. Files up to 6 MB; nothing is kept.',
+    ],
+  },
+  {
     version: '0.78.0',
     date: '2026-12-16',
     notes: [

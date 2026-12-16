@@ -85,20 +85,21 @@ const GUIDES: Guide[] = [
       <h2>What Claude can do with it</h2>
       <ul>
         <li><b>Make a project</b>: data tables, analyses and graphs together, with the results, graph pictures and a link to open it all.</li>
+        <li><b>Open a file you give Claude</b>: CSV or Excel, an <code>.ldgraph</code> project, or a data file from another graphing program, attached to the chat or as a web link. Claude gets its tables, runs the analyses and graphs you ask for, and gives you a link to all of it.</li>
         <li><b>Run one analysis</b>: t tests, ANOVA with multiple comparisons, nonparametric tests, linear and nonlinear regression, survival curves with the log-rank test, contingency tables and more, with the same defaults as the app (two-tailed P values, 95% confidence intervals).</li>
         <li><b>Draw a graph</b> as a picture, and as SVG for a journal.</li>
         <li><b>Save the data</b> as a data-table file other graphing programs open, or as an <code>.ldgraph</code> project file.</li>
         <li><b>Read a link</b> someone sent you, explain the results, change the project and hand back a new link.</li>
       </ul>
       <h2>Where your data goes</h2>
-      <p>The ${APP_NAME} app itself never uploads anything, and that doesn't change. The server is a separate door that only people who ask Claude go through: what you give Claude goes to Claude and to this server, which builds the project in memory, answers, and forgets it. It has no database and keeps no copies, and it doesn't log what you send. The link it makes holds the project after the <code>#</code>, the part browsers never send to a server, so opening it uploads nothing either.</p>
+      <p>The ${APP_NAME} app itself never uploads anything, and that doesn't change. The server is a separate door that only people who ask Claude go through: what you give Claude goes to Claude and to this server, which builds the project in memory, answers, and forgets it. A file you give by web link is downloaded once, for that one answer, and not kept. It has no database and keeps no copies, and it doesn't log what you send. The link it makes holds the project after the <code>#</code>, the part browsers never send to a server, so opening it uploads nothing either.</p>
       <h2>Limits</h2>
-      <p>Each request can carry up to 1 MB: 20 tables, 40 analyses, 40 graphs and 100,000 values. Each address can make 60 requests a minute. Bigger projects belong in the app, where there is no limit but your computer.</p>
+      <p>Each request can carry up to 1 MB, or a file of up to 6 MB to open: 20 tables, 40 analyses, 40 graphs and 100,000 values. Each address can make 60 requests a minute. Bigger projects belong in the app, where there is no limit but your computer.</p>
       <h2>For scripts</h2>
       <p>The same tools answer plain HTTP at <code>${API_URL}/v1/</code>, so any language can use them. <code>GET /v1/guide</code> describes the table types, analyses and graph types. For example, to get a graph as a PNG:</p>
       <pre><code>curl -X POST '${API_URL}/v1/graph?format=png' -H 'Content-Type: application/json' -o graph.png \\
   -d '{"table": {"type": "column", "data_sets": [{"title": "Vehicle", "values": [412, 388, 455, 501]}, {"title": "Drug", "values": [290, 305, 262, 318]}]}, "graph": {"type": "bars"}, "analysis": {"type": "ttest"}}'</code></pre>
-      <p>The other endpoints are <code>/v1/project</code>, <code>/v1/analyze</code>, <code>/v1/export</code> (data tables as a file other graphing programs open) and <code>/v1/read-link</code>. The server is in the <a href="${SOURCE_URL}/tree/main/server">server folder of the source</a>, under the same AGPL license as the app, so you can run your own copy.</p>
+      <p>The other endpoints are <code>/v1/project</code>, <code>/v1/open</code> (a file as text, base64 or a link), <code>/v1/analyze</code>, <code>/v1/export</code> (data tables as a file other graphing programs open) and <code>/v1/read-link</code>. The server is in the <a href="${SOURCE_URL}/tree/main/server">server folder of the source</a>, under the same AGPL license as the app, so you can run your own copy.</p>
       <p class="muted">Links open at <a href="https://${APP_DOMAIN}/${APP_PATH}">${APP_DOMAIN}/${APP_PATH}</a>.</p>`,
   },
   {

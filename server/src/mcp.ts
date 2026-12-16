@@ -79,7 +79,7 @@ async function callTool(id: Id, params: Record<string, unknown>, deps: McpDeps) 
   const args = params.arguments ?? {};
   if (typeof args !== 'object' || Array.isArray(args)) return err(id, -32602, 'arguments must be an object.');
   try {
-    const out = tool.run(args as Record<string, unknown>);
+    const out = await tool.run(args as Record<string, unknown>);
     return ok(id, { content: await toContent(out, deps), structuredContent: out.data, isError: false });
   } catch (e) {
     const message = e instanceof SpecError ? e.message : `${APP_NAME} couldn't finish this: ${e instanceof Error ? e.message : String(e)}`;
