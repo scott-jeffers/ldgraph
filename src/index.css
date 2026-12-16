@@ -1370,3 +1370,7 @@ input.sheet-name:focus {
   border-bottom: 1px solid var(--rule);
   background: var(--paper);
 }
+
+.check.sub {
+  margin-left: 26px;
+}

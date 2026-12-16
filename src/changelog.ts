@@ -1,20 +1,27 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.8.0',
+    date: '2026-12-16',
+    notes: [
+      "One-way ANOVA lets you choose the multiple comparisons: Tukey, Bonferroni, Šídák, Holm-Šídák or Fisher's LSD for every pair, or Dunnett and the others against a control column.",
+      'Repeated-measures one-way ANOVA, with the Geisser-Greenhouse correction unless you assume sphericity.',
+      'Eight more curve-fit equations: five-parameter asymmetric dose-response, specific binding with Hill slope, total binding, two phase decay and association, Boltzmann sigmoid, power series and cubic.',
+    ],
+  },
+  {
     version: '0.7.0',
     date: '2026-12-16',
     notes: [
       'Enter XY, Column and Grouped tables as summary data: mean with SD, SEM or %CV (with or without n), or mean with error values or limits. Choose this when you create the table.',
       't tests, one-way and two-way ANOVA, multiple t tests and curve fits work from mean, SD and n, and give the same results as the raw values would.',
-      'Summary tables open from .pzfx and .prism files, so every table in the test collection now comes in.',
     ],
   },
   {
     version: '0.6.0',
     date: '2026-12-16',
     notes: [
-      'Open Prism 10 project files (.prism): their data tables come in, including Multiple variables and Nested tables.',
-      '.pzfx files bring in and save every table type they can hold: XY, Column, Grouped, Contingency, Survival and Parts of whole.',
+      'Importing data tables now brings in every table type, including Multiple variables and Nested tables.',
       'Tables entered as mean with SD, SEM or CV are listed as not imported yet, so nothing is left out silently.',
     ],
   },

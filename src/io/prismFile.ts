@@ -99,7 +99,7 @@ export function importPrism(bytes: Uint8Array): PzfxImport {
   try {
     files = unzipSync(bytes, { filter: (f) => f.name === 'document.json' || f.name.startsWith('data/') });
   } catch {
-    throw new Error('This .prism file could not be opened. Files from Prism 9 and earlier use an older format that LDGraph can’t read; save them as .pzfx in Prism instead.');
+    throw new Error('This file could not be opened. It may use an older format that LDGraph can’t read; try a .pzfx copy of it instead.');
   }
   const json = <T>(name: string): T | null => {
     const b = files[name];
@@ -111,7 +111,7 @@ export function importPrism(bytes: Uint8Array): PzfxImport {
     }
   };
   const doc = json<{ sheets?: { data?: string[] } }>('document.json');
-  if (!doc) throw new Error('This file is not a Prism project.');
+  if (!doc) throw new Error('This file is not a project LDGraph can read.');
   const out: PzfxImport = { tables: [], skipped: [] };
   for (const sid of doc.sheets?.data ?? []) {
     const sheet = json<SheetJson>(`data/sheets/${sid}/sheet.json`);

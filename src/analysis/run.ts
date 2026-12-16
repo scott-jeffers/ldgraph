@@ -9,6 +9,9 @@ export type { AnalysisOutput, KVRow, ResultTab, Comparison, Curve } from './outp
 import { describe } from '../stats/descriptive';
 import { tTest } from '../stats/ttest';
 import { oneWayAnova } from '../stats/anova';
+import { rmAnova } from '../stats/anovaRM';
+import { pairsFor, postHoc, POSTHOC_NAMES, type CompareFamily, type PairInput, type PostHocMethod } from '../stats/posthoc';
+import { ss } from '../stats/descriptive';
 import { linearRegression, type LinearRegressionResult } from '../stats/regression';
 import { fmt, fmtDf, formatP, pStars } from '../stats/format';
 
@@ -19,6 +22,7 @@ export function runAnalysis(a: Analysis, t: DataTable | undefined): AnalysisOutp
   const def = analysisDef(a.type, t.kind);
   const fi = Y_FORMATS[t.yFormat as Exclude<YFormat, 'replicates'>];
   if (def.rawOnly) return { tabs: [], error: `${def.name} needs the individual values. This table holds ${fi.label.toLowerCase()}.` };
+  if (a.options.paired && a.type === 'anova1') return { tabs: [], error: 'Repeated-measures ANOVA needs each subject\'s values. This table holds summary data, so turn off matching.' };
   if (a.options.tKind === 'paired' && a.type === 'ttest') return { tabs: [], error: 'A paired t test needs the individual pairs of values. This table holds summary data, so choose an unpaired or Welch t test.' };
   const needsN = ['ttest', 'anova1', 'anova2', 'multit', 'auc'].includes(a.type);
   if (needsN && !fi.hasN) return { tabs: [], error: `This analysis needs the sample size of each mean. Change the table to a format with n (for example Mean, SD and n) and enter it.` };
@@ -39,7 +43,7 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
       case 'ttest':
         return ttest(a, t, idx);
       case 'anova1':
-        return anova(t, idx);
+        return anova(a, t, idx);
       case 'linreg':
         return linreg(t, idx);
       case 'normality':
@@ -165,69 +169,150 @@ function ttest(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
   };
 }
 
-function anova(t: DataTable, idx: number[]): AnalysisOutput {
+function anova(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
   if (idx.length < 2) throw new Error('Choose at least two data sets.');
-  const r = oneWayAnova(idx.map((i) => flatValues(t.datasets[i])));
+  const o = a.options;
   const names = idx.map((i) => label(t, i));
+  const k = idx.length;
+  const family: CompareFamily = o.family ?? 'all';
+  const control = Math.min(k - 1, Math.max(0, o.control ?? 0));
+  let method: PostHocMethod = o.postHoc ?? (family === 'control' ? 'dunnett' : 'tukey');
+  if (family === 'all' && method === 'dunnett') method = 'tukey';
+  if (family === 'control' && method === 'tukey') method = 'dunnett';
+  const pairs = pairsFor(k, family, control);
   const main: KVRow[] = [
     { label: 'Table analyzed', value: t.name },
     { label: 'Data sets analyzed', value: names.join(', ') },
-    { label: 'ANOVA summary', section: true },
-    { label: 'F', value: fmt(r.F) },
-    { label: 'P value', value: formatP(r.p) },
-    { label: 'P value summary', value: pStars(r.p) },
-    { label: 'Significant diff. among means (P < 0.05)?', value: sig(r.p) },
-    { label: 'R squared', value: fmt(r.rSquared) },
-    { label: 'Brown-Forsythe test', section: true },
-    { label: 'F (DFn, DFd)', value: `${fmt(r.brownForsythe.F)} (${r.brownForsythe.dfn}, ${r.brownForsythe.dfd})` },
-    { label: 'P value', value: formatP(r.brownForsythe.p) },
-    { label: 'P value summary', value: pStars(r.brownForsythe.p) },
-    { label: 'Are SDs significantly different (P < 0.05)?', value: sig(r.brownForsythe.p) },
   ];
-  if (r.bartlett) {
+  let inputs: PairInput[];
+  let lambdas: number[];
+  let means: number[];
+  let ns: number[];
+  let pMain: number;
+  let test: string;
+  if (o.paired) {
+    const rows = t.datasets[idx[0]].values.map((_, r) => idx.map((i) => flatCell(t, i, r)));
+    const r = rmAnova(rows, !!o.sphericity);
+    means = r.means;
+    ns = means.map(() => r.subjects);
+    pMain = r.p;
+    test = 'repeated-measures one-way ANOVA';
     main.push(
-      { label: "Bartlett's test", section: true },
-      { label: 'Bartlett\'s statistic (corrected)', value: fmt(r.bartlett.chi2) },
-      { label: 'P value', value: formatP(r.bartlett.p) },
-      { label: 'P value summary', value: pStars(r.bartlett.p) },
-      { label: 'Are SDs significantly different (P < 0.05)?', value: sig(r.bartlett.p) },
+      { label: 'Repeated measures ANOVA summary', section: true },
+      { label: 'Assume sphericity (equal variability of differences)?', value: r.sphericity ? 'Yes' : 'No' },
+      { label: 'F', value: fmt(r.F) },
+      { label: 'P value', value: formatP(r.p) },
+      { label: 'P value summary', value: pStars(r.p) },
+      { label: 'Statistically significant (P < 0.05)?', value: sig(r.p) },
+      { label: 'Geisser-Greenhouse\'s epsilon', value: fmt(r.epsilon) },
+      { label: 'R squared', value: fmt(r.rSquared) },
+      { label: 'Was the matching effective?', section: true },
+      { label: 'F', value: fmt(r.subjectF) },
+      { label: 'P value', value: formatP(r.subjectP) },
+      { label: 'P value summary', value: pStars(r.subjectP) },
+      { label: 'Is there significant matching (P < 0.05)?', value: sig(r.subjectP) },
+      { label: 'ANOVA table', section: true, values: ['SS', 'DF', 'MS', 'F (DFn, DFd)', 'P value'] },
+      { label: 'Treatment (between columns)', values: [fmt(r.treatment.ss), String(r.treatment.df), fmt(r.treatment.ms), `F (${fmtDf(r.dfn)}, ${fmtDf(r.dfd)}) = ${fmt(r.F)}`, pEq(r.p)] },
+      { label: 'Individual (between rows)', values: [fmt(r.subjectsRow.ss), String(r.subjectsRow.df), fmt(r.subjectsRow.ms), `F (${r.subjectsRow.df}, ${r.residual.df}) = ${fmt(r.subjectF)}`, pEq(r.subjectP)] },
+      { label: 'Residual (random)', values: [fmt(r.residual.ss), String(r.residual.df), fmt(r.residual.ms), '', ''] },
+      { label: 'Total', values: [fmt(r.total.ss), String(r.total.df), '', '', ''] },
+      { label: 'Data summary', section: true },
+      { label: 'Number of treatments (columns)', value: String(k) },
+      { label: 'Number of subjects (rows)', value: String(r.subjects) },
     );
+    // Without sphericity, each comparison uses only its own two columns (paired differences, n − 1 df).
+    inputs = pairs.map(([i, j]) => {
+      const d = r.data.map((row) => row[i] - row[j]);
+      const se = r.sphericity ? Math.sqrt((2 * r.residual.ms) / r.subjects) : Math.sqrt(ss(d) / (d.length - 1) / d.length);
+      return { a: i, b: j, diff: r.means[i] - r.means[j], se, df: r.sphericity ? r.residual.df : r.subjects - 1 };
+    });
+    lambdas = pairs.map(() => Math.SQRT1_2);
+  } else {
+    const r = oneWayAnova(idx.map((i) => flatValues(t.datasets[i])));
+    means = r.groups.map((g) => g.mean);
+    ns = r.groups.map((g) => g.n);
+    pMain = r.p;
+    test = 'one-way ANOVA';
+    main.push(
+      { label: 'ANOVA summary', section: true },
+      { label: 'F', value: fmt(r.F) },
+      { label: 'P value', value: formatP(r.p) },
+      { label: 'P value summary', value: pStars(r.p) },
+      { label: 'Significant diff. among means (P < 0.05)?', value: sig(r.p) },
+      { label: 'R squared', value: fmt(r.rSquared) },
+      { label: 'Brown-Forsythe test', section: true },
+      { label: 'F (DFn, DFd)', value: `${fmt(r.brownForsythe.F)} (${r.brownForsythe.dfn}, ${r.brownForsythe.dfd})` },
+      { label: 'P value', value: formatP(r.brownForsythe.p) },
+      { label: 'P value summary', value: pStars(r.brownForsythe.p) },
+      { label: 'Are SDs significantly different (P < 0.05)?', value: sig(r.brownForsythe.p) },
+    );
+    if (r.bartlett) {
+      main.push(
+        { label: "Bartlett's test", section: true },
+        { label: "Bartlett's statistic (corrected)", value: fmt(r.bartlett.chi2) },
+        { label: 'P value', value: formatP(r.bartlett.p) },
+        { label: 'P value summary', value: pStars(r.bartlett.p) },
+        { label: 'Are SDs significantly different (P < 0.05)?', value: sig(r.bartlett.p) },
+      );
+    }
+    main.push(
+      { label: 'ANOVA table', section: true, values: ['SS', 'DF', 'MS', 'F (DFn, DFd)', 'P value'] },
+      {
+        label: 'Treatment (between columns)',
+        values: [fmt(r.between.ss), String(r.between.df), fmt(r.between.ms), `F (${r.between.df}, ${r.within.df}) = ${fmt(r.F)}`, pEq(r.p)],
+      },
+      { label: 'Residual (within columns)', values: [fmt(r.within.ss), String(r.within.df), fmt(r.within.ms), '', ''] },
+      { label: 'Total', values: [fmt(r.total.ss), String(r.total.df), '', '', ''] },
+      { label: 'Data summary', section: true },
+      { label: 'Number of treatments (columns)', value: String(k) },
+      { label: 'Number of values (total)', value: String(r.groups.reduce((sum, g) => sum + g.n, 0)) },
+    );
+    inputs = pairs.map(([i, j]) => ({
+      a: i,
+      b: j,
+      diff: means[i] - means[j],
+      se: Math.sqrt(r.within.ms * (1 / ns[i] + 1 / ns[j])),
+      df: r.within.df,
+    }));
+    lambdas = pairs.map(([, j]) => Math.sqrt(ns[j] / (ns[j] + ns[control])));
   }
-  main.push(
-    { label: 'ANOVA table', section: true, values: ['SS', 'DF', 'MS', 'F (DFn, DFd)', 'P value'] },
-    {
-      label: 'Treatment (between columns)',
-      values: [fmt(r.between.ss), String(r.between.df), fmt(r.between.ms), `F (${r.between.df}, ${r.within.df}) = ${fmt(r.F)}`, pEq(r.p)],
-    },
-    { label: 'Residual (within columns)', values: [fmt(r.within.ss), String(r.within.df), fmt(r.within.ms), '', ''] },
-    { label: 'Total', values: [fmt(r.total.ss), String(r.total.df), '', '', ''] },
-    { label: 'Data summary', section: true },
-    { label: 'Number of treatments (columns)', value: String(idx.length) },
-    { label: 'Number of values (total)', value: String(r.groups.reduce((s, g) => s + g.n, 0)) },
-  );
+  const rows = postHoc(inputs, method, k, 0.95, lambdas);
+  const hasCi = method !== 'holm-sidak';
+  const title = `${POSTHOC_NAMES[method]} multiple comparisons test`;
   const mc: KVRow[] = [
-    { label: "Tukey's multiple comparisons test", section: true, values: ['Mean Diff.', '95.00% CI of diff.', 'Below threshold?', 'Summary', 'Adjusted P Value'] },
-    ...r.tukey.map((c) => ({
+    { label: 'Compare', value: family === 'control' ? `Each mean with ${names[control]} (control)` : 'Every mean with every other mean' },
+    { label: title, section: true, values: hasCi ? ['Mean Diff.', '95.00% CI of diff.', 'Below threshold?', 'Summary', 'Adjusted P Value'] : ['Mean Diff.', 'Below threshold?', 'Summary', 'Adjusted P Value', ''] },
+    ...rows.map((c) => ({
       label: `${names[c.a]} vs. ${names[c.b]}`,
-      values: [fmt(c.diff), `${fmt(c.ciLow)} to ${fmt(c.ciHigh)}`, sig(c.p), pStars(c.p), formatP(c.p)],
+      values: hasCi
+        ? [fmt(c.diff), `${fmt(c.ciLow!)} to ${fmt(c.ciHigh!)}`, sig(c.p), pStars(c.p), formatP(c.p)]
+        : [fmt(c.diff), sig(c.p), pStars(c.p), formatP(c.p), ''],
     })),
-    { label: 'Test details', section: true, values: ['Mean 1', 'Mean 2', 'Mean Diff.', 'SE of diff.', 'q, DF'] },
-    ...r.tukey.map((c) => ({
+    { label: 'Test details', section: true, values: ['Mean 1', 'Mean 2', 'Mean Diff.', 'SE of diff.', `${rows[0]?.statName ?? 't'}, DF`] },
+    ...rows.map((c) => ({
       label: `${names[c.a]} vs. ${names[c.b]}`,
-      values: [fmt(r.groups[c.a].mean), fmt(r.groups[c.b].mean), fmt(c.diff), fmt(c.se), `${fmt(c.q)}, ${r.within.df}`],
+      values: [fmt(means[c.a]), fmt(means[c.b]), fmt(c.diff), fmt(c.se), `${fmt(c.stat)}, ${fmtDf(c.df)}`],
     })),
   ];
+  if (method === 'lsd') mc.splice(1, 0, { label: 'Note', value: "Fisher's LSD does not correct P values for multiple comparisons." });
+  const nSig = rows.filter((c) => c.p < 0.05).length;
   return {
     tabs: [
       { name: 'ANOVA results', rows: main, columns: ['', '', '', '', ''] },
       { name: 'Multiple comparisons', rows: mc, columns: ['', '', '', '', ''] },
     ],
-    comparisons: r.tukey.map((c) => ({ a: idx[c.a], b: idx[c.b], p: c.p })),
+    comparisons: rows.map((c) => ({ a: idx[c.a], b: idx[c.b], p: c.p })),
     summary:
-      r.p < 0.05
-        ? `The means differ significantly (one-way ANOVA, P ${formatP(r.p).startsWith('<') ? formatP(r.p) : '= ' + formatP(r.p)}). ${r.tukey.filter((c) => c.p < 0.05).length} of ${r.tukey.length} pairs differ by Tukey's test.`
-        : `No significant difference among the means (one-way ANOVA, P = ${formatP(r.p)}).`,
+      pMain < 0.05
+        ? `The means differ significantly (${test}, ${pEq(pMain)}). ${nSig} of ${rows.length} comparisons are significant by ${POSTHOC_NAMES[method]} test.`
+        : `No significant difference among the means (${test}, ${pEq(pMain)}).`,
   };
+}
+
+/** One value per cell of a column table (the first subcolumn). */
+function flatCell(t: DataTable, i: number, r: number): number | null {
+  const v = t.datasets[i].values[r]?.[0];
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
 function linreg(t: DataTable, idx: number[]): AnalysisOutput {

@@ -18,7 +18,15 @@ export type ModelId =
   | 'assoc1'
   | 'growth'
   | 'gauss'
-  | 'poly2';
+  | 'poly2'
+  | 'fivePL'
+  | 'decay2'
+  | 'assoc2'
+  | 'boltzmann'
+  | 'hill'
+  | 'totalbind'
+  | 'power'
+  | 'poly3';
 
 export interface Model {
   id: ModelId;
@@ -204,6 +212,127 @@ export const MODELS: Model[] = [
     params: ['B0', 'B1', 'B2'],
     f: (x, p) => p[0] + p[1] * x + p[2] * x * x,
     guess: (x, y) => [mean(y), slopeSign(x, y), 0],
+  },
+  {
+    id: 'fivePL',
+    name: 'Asymmetric sigmoidal, five parameters (log X)',
+    group: 'Dose-response, stimulation',
+    equation: 'Y = Bottom + (Top − Bottom) / (1 + 10^((LogXb − X) × HillSlope))^S, with LogXb = LogEC50 + (1/HillSlope) × log10(2^(1/S) − 1)',
+    params: ['Bottom', 'Top', 'LogEC50', 'HillSlope', 'S'],
+    f: (x, p) => {
+      const logXb = p[2] + (1 / p[3]) * Math.log10(2 ** (1 / p[4]) - 1);
+      return p[0] + (p[1] - p[0]) / (1 + 10 ** ((logXb - x) * p[3])) ** p[4];
+    },
+    logX: true,
+    guess: (x, y) => {
+      const [lo, hi] = minmax(y);
+      return [lo, hi, xAtHalf(x, y), slopeSign(x, y), 1];
+    },
+    derived: (p, ci) => [{ name: 'EC50', value: 10 ** p[2], ci: [10 ** ci[2][0], 10 ** ci[2][1]] }],
+  },
+  {
+    id: 'hill',
+    name: 'Specific binding with Hill slope',
+    group: 'Enzyme kinetics and binding',
+    equation: 'Y = Bmax × X^h / (Kd^h + X^h)',
+    params: ['Bmax', 'Kd', 'h'],
+    f: (x, p) => (p[0] * Math.abs(x) ** p[2]) / (Math.abs(p[1]) ** p[2] + Math.abs(x) ** p[2]),
+    guess: (x, y) => [Math.max(...y), xAtHalf(x, y) || mean(x), 1],
+  },
+  {
+    id: 'totalbind',
+    name: 'One site, total binding',
+    group: 'Enzyme kinetics and binding',
+    equation: 'Y = Bmax × X / (Kd + X) + NS × X',
+    params: ['Bmax', 'Kd', 'NS'],
+    f: (x, p) => (p[0] * x) / (p[1] + x) + p[2] * x,
+    guess: (x, y) => [Math.max(...y), xAtHalf(x, y) || mean(x), 0],
+  },
+  {
+    id: 'decay2',
+    name: 'Two phase decay',
+    group: 'Exponential',
+    equation: 'Y = Plateau + SpanFast × exp(−KFast × X) + SpanSlow × exp(−KSlow × X), SpanFast = (Y0 − Plateau) × PercentFast / 100',
+    params: ['Y0', 'Plateau', 'PercentFast', 'KFast', 'KSlow'],
+    f: (x, p) => {
+      const span = p[0] - p[1];
+      return p[1] + span * (p[2] / 100) * Math.exp(-p[3] * x) + span * (1 - p[2] / 100) * Math.exp(-p[4] * x);
+    },
+    guess: (x, y) => {
+      const i0 = x.indexOf(Math.min(...x));
+      const i1 = x.indexOf(Math.max(...x));
+      const span = Math.max(...x) - Math.min(...x) || 1;
+      return [y[i0], y[i1], 50, 10 / span, 1 / span];
+    },
+    derived: (p) => [
+      { name: 'Half-life (fast)', value: Math.LN2 / p[3] },
+      { name: 'Half-life (slow)', value: Math.LN2 / p[4] },
+    ],
+  },
+  {
+    id: 'assoc2',
+    name: 'Two phase association',
+    group: 'Exponential',
+    equation: 'Y = Y0 + SpanFast × (1 − exp(−KFast × X)) + SpanSlow × (1 − exp(−KSlow × X)), SpanFast = (Plateau − Y0) × PercentFast / 100',
+    params: ['Y0', 'Plateau', 'PercentFast', 'KFast', 'KSlow'],
+    f: (x, p) => {
+      const span = p[1] - p[0];
+      return p[0] + span * (p[2] / 100) * (1 - Math.exp(-p[3] * x)) + span * (1 - p[2] / 100) * (1 - Math.exp(-p[4] * x));
+    },
+    guess: (x, y) => {
+      const i0 = x.indexOf(Math.min(...x));
+      const i1 = x.indexOf(Math.max(...x));
+      const span = Math.max(...x) - Math.min(...x) || 1;
+      return [y[i0], y[i1], 50, 10 / span, 1 / span];
+    },
+    derived: (p) => [
+      { name: 'Half-time (fast)', value: Math.LN2 / p[3] },
+      { name: 'Half-time (slow)', value: Math.LN2 / p[4] },
+    ],
+  },
+  {
+    id: 'boltzmann',
+    name: 'Boltzmann sigmoid',
+    group: 'Other',
+    equation: 'Y = Bottom + (Top − Bottom) / (1 + exp((V50 − X) / Slope))',
+    params: ['Bottom', 'Top', 'V50', 'Slope'],
+    f: (x, p) => p[0] + (p[1] - p[0]) / (1 + Math.exp((p[2] - x) / p[3])),
+    guess: (x, y) => {
+      const [lo, hi] = minmax(y);
+      const [a, b] = minmax(x);
+      return [lo, hi, xAtHalf(x, y), (slopeSign(x, y) * (b - a)) / 10 || 1];
+    },
+  },
+  {
+    id: 'power',
+    name: 'Power series',
+    group: 'Other',
+    equation: 'Y = A × X^B',
+    params: ['A', 'B'],
+    f: (x, p) => p[0] * Math.abs(x) ** p[1],
+    guess: (x, y) => {
+      const pts = x.map((v, i) => [v, y[i]] as const).filter(([a, b]) => a > 0 && b > 0);
+      if (pts.length < 2) return [mean(y) || 1, 1];
+      const lx = pts.map((q) => Math.log(q[0]));
+      const ly = pts.map((q) => Math.log(q[1]));
+      const mx = mean(lx), my = mean(ly);
+      let sxy = 0, sxx = 0;
+      lx.forEach((v, i) => {
+        sxy += (v - mx) * (ly[i] - my);
+        sxx += (v - mx) ** 2;
+      });
+      const b = sxx ? sxy / sxx : 1;
+      return [Math.exp(my - b * mx), b];
+    },
+  },
+  {
+    id: 'poly3',
+    name: 'Third order polynomial (cubic)',
+    group: 'Other',
+    equation: 'Y = B0 + B1 × X + B2 × X² + B3 × X³',
+    params: ['B0', 'B1', 'B2', 'B3'],
+    f: (x, p) => p[0] + p[1] * x + p[2] * x * x + p[3] * x * x * x,
+    guess: (x, y) => [mean(y), slopeSign(x, y), 0, 0],
   },
   {
     id: 'line',

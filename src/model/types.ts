@@ -75,6 +75,12 @@ export interface AnalysisOptions {
   /** 2×2 contingency tables: Fisher's exact test (default) or chi-square. */
   contTest?: 'fisher' | 'chisq';
   yates?: boolean;
+  /** One-way ANOVA: multiple comparisons test, which pairs, and the control data set (index among those analyzed). */
+  postHoc?: import('../stats/posthoc').PostHocMethod;
+  family?: import('../stats/posthoc').CompareFamily;
+  control?: number;
+  /** Repeated measures: assume sphericity instead of the Geisser-Greenhouse correction. */
+  sphericity?: boolean;
 }
 
 export interface Analysis {

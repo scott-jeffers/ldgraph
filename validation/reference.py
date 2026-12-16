@@ -191,6 +191,44 @@ MY = np.array([0.9, 1.5, 2.6, 3.6, 4.4, 5.1, 5.3])
 pm, cm = curve_fit(lambda x, v, k: v * x / (k + x), MX, MY, p0=[5, 3], ftol=1e-15, xtol=1e-15, gtol=1e-15)
 more["mm"] = {"x": MX.tolist(), "y": MY.tolist(), "p": pm.tolist(), "se": np.sqrt(np.diag(cm)).tolist()}
 
+
+# More curve-fit equations: synthetic data from known parameters plus fixed noise.
+rng = np.random.default_rng(20261216)
+def mk(f, x, ptrue, sd):
+    x = np.asarray(x, float)
+    return x, f(x, *ptrue) + rng.normal(0, sd, len(x))
+def fit5(x, b, t, l, h, s_):
+    lxb = l + (1 / h) * np.log10(2 ** (1 / s_) - 1)
+    return b + (t - b) / (1 + 10 ** ((lxb - x) * h)) ** s_
+def hill(x, bm, kd, h): return bm * np.abs(x) ** h / (np.abs(kd) ** h + np.abs(x) ** h)
+def totb(x, bm, kd, ns): return bm * x / (kd + x) + ns * x
+def dec2(x, y0, pl, pf, kf, ks):
+    sp = y0 - pl
+    return pl + sp * pf / 100 * np.exp(-kf * x) + sp * (1 - pf / 100) * np.exp(-ks * x)
+def as2(x, y0, pl, pf, kf, ks):
+    sp = pl - y0
+    return y0 + sp * pf / 100 * (1 - np.exp(-kf * x)) + sp * (1 - pf / 100) * (1 - np.exp(-ks * x))
+def boltz(x, b, t, v, sl): return b + (t - b) / (1 + np.exp((v - x) / sl))
+def powr(x, a, b_): return a * np.abs(x) ** b_
+def p3(x, a, b_, c, d): return a + b_ * x + c * x ** 2 + d * x ** 3
+CASES = {
+    "fivePL": (fit5, np.repeat(np.linspace(-9, -4, 11), 2), [5, 100, -6.5, 1.2, 0.6], 2.0, [0, 100, -6.5, 1, 1]),
+    "hill": (hill, np.repeat([0.1, 0.3, 1, 2, 4, 8, 16, 32, 64], 2), [120, 5, 1.8], 3.0, [120, 5, 1]),
+    "totalbind": (totb, [0.5, 1, 2, 4, 8, 12, 16, 24, 32, 48], [800, 6, 4], 15.0, [800, 6, 0]),
+    "decay2": (dec2, [0, 0.5, 1, 2, 3, 4, 6, 8, 10, 15, 20, 30, 40, 60], [100, 5, 60, 1.5, 0.08], 1.0, [100, 5, 50, 1, 0.1]),
+    "assoc2": (as2, [0, 0.5, 1, 2, 3, 4, 6, 8, 10, 15, 20, 30, 40, 60], [2, 90, 40, 1.2, 0.06], 1.0, [2, 90, 50, 1, 0.1]),
+    "boltzmann": (boltz, np.linspace(-80, 20, 15), [2, 98, -35, 8], 2.0, [0, 100, -30, 10]),
+    "power": (powr, [1, 2, 3, 5, 8, 12, 18, 25, 40], [3.5, 0.75], 0.5, [3, 1]),
+    "poly3": (p3, np.linspace(-3, 3, 13), [1.5, -2, 0.7, 0.4], 0.3, [0, 0, 0, 0]),
+}
+curves = {}
+for name, (f, x, ptrue, sd, p0) in CASES.items():
+    xx, yy = mk(f, x, ptrue, sd)
+    pp, cc = curve_fit(f, xx, yy, p0=p0, ftol=1e-15, xtol=1e-15, gtol=1e-15, maxfev=100000)
+    curves[name] = {"x": xx.tolist(), "y": yy.tolist(), "p": pp.tolist(), "se": np.sqrt(np.diag(cc)).tolist(),
+                    "ss": float(np.sum((yy - f(xx, *pp)) ** 2))}
+more["curves"] = curves
+
 # ---------- Survival, contingency, two-way ANOVA, multiple t tests, nested (v0.5) ----------
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
@@ -314,6 +352,60 @@ dfb, dfw = len(GS) - 1, N - len(GS)
 F = (ssb / dfb) / (ssw / dfw)
 summ["anova"] = {"groups": GS, "F": F, "p": stats.f.sf(F, dfb, dfw), "dfb": dfb, "dfw": dfw}
 out["summary"] = summ
+
+# Multiple comparisons after one-way ANOVA (UNEQUAL groups): raw t tests on the pooled
+# residual variance, then statsmodels' adjustments; Dunnett from scipy.stats.dunnett.
+from statsmodels.stats.multitest import multipletests
+def posthoc(groups):
+    k = len(groups); N = sum(len(g) for g in groups); dfw = N - k
+    msw = sum(((np.array(g) - np.mean(g)) ** 2).sum() for g in groups) / dfw
+    pairs = [(i, j) for i in range(k) for j in range(i + 1, k)]
+    def tp(i, j):
+        se = np.sqrt(msw * (1 / len(groups[i]) + 1 / len(groups[j])))
+        t = (np.mean(groups[i]) - np.mean(groups[j])) / se
+        return t, 2 * stats.t.sf(abs(t), dfw), se
+    raw = [tp(i, j) for i, j in pairs]
+    praw = [r[1] for r in raw]
+    res = {"pairs": pairs, "raw": praw, "t": [abs(r[0]) for r in raw]}
+    for name, meth in (("bonferroni", "bonferroni"), ("sidak", "sidak"), ("holm_sidak", "holm-sidak")):
+        res[name] = list(multipletests(praw, method=meth)[1])
+    m = len(pairs)
+    tb = stats.t.ppf(1 - 0.05 / (2 * m), dfw)
+    res["bonferroni_ci"] = [[(np.mean(groups[i]) - np.mean(groups[j])) - tb * r[2], (np.mean(groups[i]) - np.mean(groups[j])) + tb * r[2]] for (i, j), r in zip(pairs, raw)]
+    d = stats.dunnett(*groups[1:], control=groups[0], random_state=1)
+    dci = d.confidence_interval(0.95)
+    # scipy.stats.dunnett integrates by quasi-Monte Carlo, which is noisy for tiny P values,
+    # so P values also come from adaptive quadrature of the same distribution.
+    from scipy import integrate
+    n0 = len(groups[0]); lam = [np.sqrt(len(g) / (len(g) + n0)) for g in groups[1:]]
+    def up_norm(c):
+        def inner(w):
+            pr = 1.0
+            for l in lam:
+                sd_ = np.sqrt(1 - l * l)
+                pr *= stats.norm.cdf((c - l * w) / sd_) - stats.norm.cdf((-c - l * w) / sd_)
+            return stats.norm.pdf(w) * (1 - pr)
+        return integrate.quad(inner, -10, 10, epsabs=1e-15, limit=200)[0]
+    dens = lambda s_: stats.chi.pdf(s_ * np.sqrt(dfw), dfw) * np.sqrt(dfw)
+    pq = [integrate.quad(lambda s_: dens(s_) * up_norm(t * s_), 0, 8, epsabs=1e-15, limit=200)[0] for t in np.abs(d.statistic)]
+    res["dunnett"] = {"p": pq, "p_scipy": list(d.pvalue), "t": list(np.abs(d.statistic)), "ciLow": list(dci.low), "ciHigh": list(dci.high)}
+    return res
+out["posthoc"] = {"unequal": posthoc(UNEQUAL), "plant": posthoc([PLANT["ctrl"], PLANT["trt1"], PLANT["trt2"]])}
+
+# Repeated-measures one-way ANOVA: statsmodels AnovaRM (sphericity assumed), and the
+# Geisser-Greenhouse epsilon from the eigenvalues of the orthonormal-contrast covariance.
+import pandas as pd
+from statsmodels.stats.anova import AnovaRM
+RM = [[45, 50, 55, 61], [42, 42, 45, 49], [36, 41, 43, 47], [39, 35, 40, 46], [51, 55, 59, 60], [44, 49, 56, 58], [38, 41, 41, 45]]
+df_rm = pd.DataFrame([{"subj": i, "cond": j, "y": v} for i, r in enumerate(RM) for j, v in enumerate(r)])
+arm = AnovaRM(df_rm, "y", "subj", within=["cond"]).fit().anova_table
+X = np.array(RM, float); kk = X.shape[1]
+Q = np.linalg.qr(np.vstack([np.ones(kk), np.eye(kk)[:-1]]).T)[0][:, 1:]
+lam = np.linalg.eigvalsh(Q.T @ np.cov(X, rowvar=False) @ Q)
+eps = lam.sum() ** 2 / ((kk - 1) * (lam ** 2).sum())
+Fv = float(arm["F Value"].iloc[0]); d1, d2 = float(arm["Num DF"].iloc[0]), float(arm["Den DF"].iloc[0])
+out["rm"] = {"data": RM, "F": Fv, "dfn": d1, "dfd": d2, "p": float(arm["Pr > F"].iloc[0]), "epsilon": eps,
+             "pGG": stats.f.sf(Fv, d1 * eps, d2 * eps)}
 
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 

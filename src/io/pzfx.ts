@@ -156,7 +156,7 @@ export function importPzfx(xml: string): PzfxImport {
   // Some files wrap the project inside an XSL stylesheet; look for it one level down.
   const top = doc.documentElement;
   const root = top.localName === 'GraphPadPrismFile' ? top : (Array.from(top.children).find((c) => c.localName === 'GraphPadPrismFile') ?? top);
-  if (root.localName !== 'GraphPadPrismFile') throw new Error('This file is not a Prism XML (.pzfx) project.');
+  if (root.localName !== 'GraphPadPrismFile') throw new Error('This file is not a .pzfx project LDGraph can read.');
   const out: PzfxImport = { tables: [], skipped: [] };
   const tableEls = Array.from(root.children).filter((c) => c.localName === 'Table' || c.localName === 'HugeTable');
   for (const el of tableEls) {
