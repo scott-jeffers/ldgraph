@@ -28,7 +28,7 @@ export interface GraphSel {
 
 /** Parts that can be selected. Container groups (all notes, pair lines) are not. */
 const SELECTABLE = new Set([
-  'graph', 'series', 'point', 'curve', 'axis-x', 'axis-y', 'axis-y2', 'axis-break', 'title', 'legend', 'legend-item',
+  'graph', 'series', 'point', 'curve', 'axis-x', 'axis-y', 'y-title', 'axis-y2', 'axis-break', 'title', 'legend', 'legend-item',
   'bracket', 'note', 'note-arrow', 'equation', 'at-risk', 'ref-line',
 ]);
 
@@ -118,6 +118,7 @@ export function selName(s: GraphSel, t: DataTable): string {
     case 'curve': return `Fitted curve, ${setName(t, s.i)}`;
     case 'axis-x': return s.label ? 'X axis title' : 'X axis';
     case 'axis-y': return 'Y axis';
+    case 'y-title': return 'Y axis title';
     case 'axis-y2': return 'Right Y axis';
     case 'title': return 'Title';
     case 'legend': return 'Legend';
@@ -134,7 +135,7 @@ export function selName(s: GraphSel, t: DataTable): string {
 /** The group a selection sits in, for the breadcrumb ("Data sets", "Axes"…). */
 export function selGroup(s: GraphSel): string | null {
   if (s.el === 'series' || s.el === 'point' || s.el === 'curve') return 'Data sets';
-  if (s.el.startsWith('axis')) return 'Axes';
+  if (s.el.startsWith('axis') || s.el === 'y-title') return 'Axes';
   if (s.el === 'legend-item') return 'Legend';
   return null;
 }
@@ -155,6 +156,8 @@ export function formatSpot(s: GraphSel, t: DataTable): { section?: string; field
       return s.label || !isXY ? { section: 'titles', field: 'x-title' } : { section: 'axes', field: 'x-min' };
     case 'title':
       return { section: 'titles', field: 'graph-title' };
+    case 'y-title':
+      return { section: 'titles', field: 'y-title' };
     case 'legend':
       return { section: 'legend' };
     case 'bracket':

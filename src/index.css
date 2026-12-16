@@ -3376,3 +3376,24 @@ input.sheet-name:focus {
   flex-direction: row;
   justify-content: center;
 }
+/* Typing in place on a graph: a white box over the text, in the selection blue. */
+.inline-text {
+  position: absolute;
+  z-index: 3;
+  height: auto;
+  padding: 2px 8px;
+  border: 1.5px solid var(--select);
+  border-radius: 4px;
+  background: var(--paper);
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+  text-align: center;
+  line-height: 1.3;
+  box-shadow: 0 0 0 4px var(--select-wash), 0 6px 18px var(--shadow);
+  outline: none;
+}
+/* Grouped parts are grabbed anywhere inside their outline, not only on their ink. */
+.graph-zoom svg [data-el='legend'],
+.graph-zoom svg [data-el='bracket'] {
+  pointer-events: bounding-box;
+}

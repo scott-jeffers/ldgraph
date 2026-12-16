@@ -208,9 +208,14 @@ export interface GraphOptions {
   yBreak?: { from: number; to: number; lowerShare?: number } | null;
   /** Forest plots: where the vertical reference line sits (0 for differences, 1 for ratios). */
   refLine?: number | null;
+  /** Labels dragged from their usual place, as [dx, dy] fractions of the graph's width and height. */
+  moved?: Partial<Record<MovablePart, [number, number]>>;
   /** Free text placed on the graph, optionally with an arrow. Positions are fractions of the graph's width and height. */
   notes?: GraphNote[];
 }
+
+/** Parts of a graph that can be dragged to a new place. */
+export type MovablePart = 'title' | 'legend' | 'xTitle' | 'yTitle' | 'brackets';
 
 /** A text label placed on a graph by the person. */
 export interface GraphNote {

@@ -34,7 +34,8 @@ export function graphTarget(target: EventTarget | null): GraphTarget | null {
   const node = target instanceof Element ? target.closest<SVGElement | HTMLElement>('[data-el]') : null;
   if (!node) return null;
   const n = (k: string) => (node.dataset[k] !== undefined ? Number(node.dataset[k]) : undefined);
-  return { el: node.dataset.el!, i: n('i'), a: n('a'), b: n('b'), v: n('v'), x: n('x') };
+  const el = node.dataset.el === 'y-title' ? 'axis-y' : node.dataset.el!;
+  return { el, i: n('i'), a: n('a'), b: n('b'), v: n('v'), x: n('x') };
 }
 
 function setTitle(t: DataTable, i: number) {
@@ -169,6 +170,18 @@ function legendItems(ctx: GraphMenuContext): MenuSource {
 }
 
 export function graphElementMenu(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElement | null): MenuSource | null {
+  const items = elementItems(ctx, tgt, svg);
+  // A label dragged from its usual place can be put back.
+  const part = ({ title: 'title', legend: 'legend', 'legend-item': 'legend', bracket: 'brackets', 'axis-x': 'xTitle', 'axis-y': 'yTitle' } as const)[tgt.el as 'title'];
+  const moved = part && ctx.graph.options.moved?.[part];
+  if (!items || !moved) return items;
+  const rest = { ...ctx.graph.options.moved };
+  delete rest[part];
+  const names = { title: 'title', legend: 'legend', brackets: 'brackets', xTitle: 'X axis title', yTitle: 'Y axis title' };
+  return [...items, SEP, { label: `Put the ${names[part]} back in place`, run: () => ctx.set({ moved: rest }) }];
+}
+
+function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElement | null): MenuSource | null {
   const { graph: g, table: t, set } = ctx;
   const o = g.options;
   const s = useStore.getState();

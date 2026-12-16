@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.32.0',
+    date: '2026-12-16',
+    notes: [
+      'Drag the title, the legend, either axis title or the comparison brackets to move them on the graph. They snap back when you bring them near their usual place (hold Alt to place them freely), and stay in the same spot relative to the graph when you resize it.',
+      'Type in place: double-click the title, an axis title, a legend entry or a text label (or select it and press F2). Enter keeps the text and Esc puts it back. Renaming a legend entry renames the data set.',
+      'Arrow keys move a selected title, legend, axis title or text label a little; hold Shift to move it further.',
+      'Put a moved label back from its right-click menu, or put them all back from Titles in Format graph.',
+    ],
+  },
+  {
     version: '0.31.0',
     date: '2026-12-16',
     notes: [
