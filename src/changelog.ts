@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.50.0',
+    date: '2026-12-16',
+    notes: [
+      'X error bars: tick X error column above an XY table to add a ± X column next to X. Each value is drawn as a horizontal error bar on that row\'s points, and Format graph can hide them. The column moves with its rows when you sort, insert or delete, and it is included when you export the table or put it on a layout.',
+    ],
+  },
+  {
     version: '0.49.0',
     date: '2026-12-16',
     notes: [
