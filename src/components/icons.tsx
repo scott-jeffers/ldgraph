@@ -68,6 +68,12 @@ export const IconList = (p: P) => (
     <path d="M3 4h10M3 8h10M3 12h10" />
   </svg>
 );
+export const IconHome = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2 7.5 8 2.5l6 5" />
+    <path d="M4 6.3V13.5h3V10h2v3.5h3V6.3" />
+  </svg>
+);
 export const IconPlus = (p: P) => (
   <svg {...base(p)}>
     <path d="M8 3v10M3 8h10" />

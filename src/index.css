@@ -2646,3 +2646,50 @@ input.sheet-name:focus {
     display: none;
   }
 }
+
+/* ---------- Home: the logo and the Continue strip ---------- */
+.brand-logo {
+  display: inline-flex;
+  border: 0;
+  background: none;
+  padding: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.brand-logo:hover svg {
+  filter: brightness(1.25);
+}
+.brand-logo:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 2px;
+}
+.resume {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--select);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px var(--shadow, rgba(30, 28, 59, 0.08));
+}
+.resume-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.resume-name b {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.resume-name small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.resume .btn {
+  margin-left: auto;
+  flex: none;
+}

@@ -13,6 +13,9 @@ interface UI {
   updateReady: boolean;
   setCanInstall: (v: boolean) => void;
   setUpdateReady: (v: boolean) => void;
+  /** The start screen is showing over the open project (Home). */
+  home: boolean;
+  setHome: (v: boolean) => void;
 }
 
 let n = 0;
@@ -30,4 +33,6 @@ export const useUI = create<UI>((set) => ({
   updateReady: false,
   setCanInstall: (v) => set({ canInstall: v }),
   setUpdateReady: (v) => set({ updateReady: v }),
+  home: false,
+  setHome: (v) => set({ home: v }),
 }));

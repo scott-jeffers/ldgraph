@@ -64,7 +64,9 @@ export function ExamplesDialog({ onClose }: { onClose: () => void }) {
     };
   }, [ex]);
 
-  const projectOpen = useStore((s) => s.projectId !== null);
+  // On the start screen an example opens as its own project, even while one is open behind it.
+  const onHome = useUI((s) => s.home);
+  const projectOpen = useStore((s) => s.projectId !== null) && !onHome;
 
   function add() {
     if (!got || 'error' in got) return;

@@ -11,6 +11,7 @@ export const RELEASES: { version: string; date: string; notes: string[] }[] = [
       'Bars can be hatched, cross-hatched or dotted, so they still tell apart in black and white.',
       'Reuse a look: Match the look of another graph at the top of Format graph, or Copy format and Paste format from the right-click menu.',
       'The Examples window keeps one size as you move between examples, and its previews are titled with the example\'s name.',
+      'Home: the new Home button, or the logo, shows the start screen while your project stays open. Continue (or Esc) takes you straight back. File, New project now opens the start screen too, with every table type and the examples.',
     ],
   },
   {

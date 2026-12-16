@@ -8,6 +8,7 @@ import { OPEN_ACCEPT } from '../io/openFile';
 import { openExample } from '../io/openExample';
 import type { DataTable, TableKind } from '../model/types';
 import { useUI } from '../model/ui';
+import { useStore } from '../model/store';
 import { menuHandler, useMenu } from '../menu/menu';
 import { SEP, tidy, type MenuSource } from '../menu/model';
 import { install, isInstalled } from '../pwa';
@@ -219,6 +220,8 @@ function useFeatured(): Featured[] {
 }
 
 interface Props {
+  /** The project that stays open behind the start screen, when it was reached with Home. */
+  resume?: { title: string; sheet: string; preview?: DataTable };
   onNewTable: (kind: TableKind) => void;
   onExamples: () => void;
   onInstallHelp: () => void;
@@ -228,7 +231,18 @@ interface Props {
  * The start screen: new project by table type, recent projects kept in this
  * browser, and real example data to try. Files dropped anywhere on it open.
  */
-export function Welcome({ onNewTable, onExamples, onInstallHelp }: Props) {
+export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props) {
+  const openId = useStore((s) => s.projectId);
+  const back = () => useUI.getState().setHome(false);
+  // Esc goes back to the open project, as long as no dialog or menu is taking the key.
+  useEffect(() => {
+    if (!resume) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role="dialog"], [role="menu"]')) back();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [resume]);
   const entries = useLibrary((l) => l.entries);
   const toast = useUI((u) => u.toast);
   const featured = useFeatured();
@@ -308,6 +322,18 @@ export function Welcome({ onNewTable, onExamples, onInstallHelp }: Props) {
         </aside>
 
         <main className="welcome-main">
+          {resume && (
+            <div className="resume">
+              <Thumb preview={resume.preview ? tablePreview(resume.preview, 14) : null} />
+              <span className="resume-name">
+                <b>Continue {resume.title}</b>
+                <small>{resume.sheet ? `You were on ${resume.sheet}` : 'Still open'}</small>
+              </span>
+              <button className="btn primary" onClick={back} autoFocus>
+                Back to the project
+              </button>
+            </div>
+          )}
           <div className="welcome-head">
             <div>
               <h1>{entries.length ? 'Welcome back' : `Welcome to ${APP_NAME}`}</h1>
@@ -335,7 +361,7 @@ export function Welcome({ onNewTable, onExamples, onInstallHelp }: Props) {
               <ul className="recent-list">
                 {shown.map((e) => (
                   <li key={e.id} onContextMenu={menuHandler(e.title, () => rowMenu(e))}>
-                    <button className="recent-row" onClick={() => void openLibraryProject(e.id)}>
+                    <button className="recent-row" onClick={() => (e.id === openId ? back() : void openLibraryProject(e.id))}>
                       <Thumb preview={e.preview} />
                       <span className="recent-name">
                         <b>{e.title}</b>

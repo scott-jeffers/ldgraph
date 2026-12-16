@@ -5,7 +5,7 @@ import { APP_NAME } from '../brand';
 import { download, safeName } from '../graph/exportGraph';
 import { exportPzfx, pzfxUnsupported } from '../io/pzfx';
 import { canSaveInPlace, downloadProjectCopy, importWithPicker, openAndReport, openWithPicker, saveProject, saveProjectAs } from '../io/projectFile';
-import { backUpAllProjects, closeProject, newProject } from '../io/library';
+import { backUpAllProjects, closeProject } from '../io/library';
 import { OPEN_ACCEPT } from '../io/openFile';
 import { SEP, tidy } from '../menu/model';
 import { SaveStatus } from './SaveStatus';
@@ -13,7 +13,7 @@ import { useUI } from '../model/ui';
 import { useMenu } from '../menu/menu';
 import { canDeleteSheet, deleteSheet } from '../menu/sheets';
 import { install, isInstalled, updateNow } from '../pwa';
-import { IconInstall, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
+import { IconHome, IconInstall, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
 
 interface Props {
   onNewTable: () => void;
@@ -23,6 +23,11 @@ interface Props {
   canExport: boolean;
   onInstallHelp: () => void;
   onExamples: () => void;
+}
+
+/** Show the start screen over the open project. */
+function goHome() {
+  useUI.getState().setHome(true);
 }
 
 export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canExport, onInstallHelp, onExamples }: Props) {
@@ -44,6 +49,7 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
   return (
     <header className="toolbar">
       <div className="brand" title={APP_NAME}>
+        <button className="brand-logo" onClick={goHome} title="Start screen" aria-label="Start screen">
         <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
           <rect x="1" y="1" width="20" height="20" rx="5" fill="#1E1C3B" />
           <path d="M5.5 15.5V6.5M5.5 15.5h11" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
@@ -51,6 +57,7 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
           <circle cx="12.5" cy="9.5" r="1.5" fill="#fff" />
           <circle cx="15.5" cy="7" r="1.5" fill="#D23F74" />
         </svg>
+        </button>
         <div className="brand-text">
           <span>{APP_NAME}</span>
           <SaveStatus />
@@ -59,6 +66,9 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
 
       <div className="tb-group" aria-label="File">
         <div className="tb-buttons">
+          <button className="tb home-btn" onClick={goHome} title="Start screen: recent projects, new projects and examples. Your project stays open.">
+            <IconHome /> Home
+          </button>
           <button
             className="tb"
             aria-haspopup="menu"
@@ -69,7 +79,8 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
                 r.left,
                 r.bottom + 4,
                 tidy([
-                  { label: 'New project', run: () => void newProject().then(onNewTable) },
+                  // The start screen lists every table type and the examples; the open project stays open behind it.
+                  { label: 'New project…', run: goHome },
                   { label: 'Open…', shortcut: 'Mod+O', run: () => void openWithPicker(() => fileRef.current?.click()) },
                   { label: 'Import data into this project…', run: importWithPicker },
                   { label: 'Examples…', run: onExamples },
