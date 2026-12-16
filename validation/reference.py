@@ -649,6 +649,26 @@ out["extras"] = {"grubbs": {"x": GR, "steps": grubbs_steps(GR)},
                         "loa": [float(bias - stats.norm.ppf(0.975) * sdd), float(bias + stats.norm.ppf(0.975) * sdd)],
                         "biasCI": [float(bias - h), float(bias + h)]}}
 
+
+# ---- contingency extras: McNemar (statsmodels), Cochran-Armitage trend, diagnostic CIs, goodness of fit
+from statsmodels.stats.contingency_tables import mcnemar as sm_mcnemar, Table as SmTable
+MC = [[59, 6], [16, 80]]
+mc_c = sm_mcnemar(MC, exact=False, correction=True); mc_e = sm_mcnemar(MC, exact=True)
+TR = [[10, 90], [15, 85], [22, 78], [30, 70]]
+tr_tab = SmTable(np.array(TR, float))
+oa = tr_tab.test_ordinal_association(row_scores=np.arange(1, 5), col_scores=np.array([0, 1]))
+Ntr = float(np.sum(TR))
+ca_chi2 = float(oa.zscore**2 * Ntr / (Ntr - 1))  # Cochran-Armitage = linear-by-linear × N/(N−1)
+DG = [[45, 15], [5, 135]]
+def cp_ci(k, n):
+    c = stats.binomtest(k, n).proportion_ci(confidence_level=0.95, method="exact"); return [float(c.low), float(c.high)]
+GOF_O = [18, 55, 27]; GOF_E = [25, 50, 25]
+g = stats.chisquare(GOF_O, f_exp=np.array(GOF_E) * sum(GOF_O) / sum(GOF_E))
+out["contextra"] = {"mc": MC, "mcChi2": float(mc_c.statistic), "mcP": float(mc_c.pvalue), "mcExactP": float(mc_e.pvalue),
+                    "tr": TR, "trChi2": ca_chi2, "trP": float(stats.chi2.sf(ca_chi2, 1)),
+                    "dg": DG, "sens": cp_ci(45, 50), "spec": cp_ci(135, 150), "ppv": cp_ci(45, 60), "npv": cp_ci(135, 140),
+                    "gofO": GOF_O, "gofE": GOF_E, "gofChi2": float(g.statistic), "gofP": float(g.pvalue)}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

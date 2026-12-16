@@ -1,4 +1,4 @@
-import { blandAltmanAnalysis, outliers, rocAnalysis } from "./column3";
+import { blandAltmanAnalysis, gofAnalysis, outliers, rocAnalysis } from "./column3";
 import { compareRegressions } from "../stats/regressionCompare";
 import type { Analysis, DataTable, YFormat } from "../model/types";
 import { flatValues } from "../model/factory";
@@ -163,6 +163,8 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
         return rocAnalysis(a, t, idx);
       case "blandaltman":
         return blandAltmanAnalysis(a, t, idx);
+      case "gof":
+        return gofAnalysis(a, t, idx);
       case "transform":
       case "normalize":
         return { tabs: [], error: "This makes a new data table rather than results." };

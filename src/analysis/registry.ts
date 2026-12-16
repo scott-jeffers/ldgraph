@@ -103,6 +103,16 @@ export const ANALYSES: AnalysisDef[] = [
     rawOnly: true,
   },
   {
+    type: 'gof',
+    name: 'Chi-square goodness of fit',
+    group: 'Column analyses',
+    blurb: 'Do observed counts (one category per row) match an expected distribution? Pick the observed counts, then optionally a data set of expected counts or percents.',
+    tables: ['column'],
+    minSets: 1,
+    maxSets: 2,
+    rawOnly: true,
+  },
+  {
     type: 'normality',
     name: 'Normality and lognormality tests',
     group: 'Column analyses',
@@ -175,9 +185,9 @@ export const ANALYSES: AnalysisDef[] = [
   },
   {
     type: 'multit',
-    name: 'Multiple t tests',
+    name: 'Multiple t or Mann-Whitney tests',
     group: 'Grouped analyses',
-    blurb: 'One t test per row comparing two columns, corrected for multiple comparisons.',
+    blurb: 'One t test or Mann-Whitney test per row comparing two columns, corrected for multiple comparisons.',
     tables: ['grouped'],
     minSets: 2,
     maxSets: 2,

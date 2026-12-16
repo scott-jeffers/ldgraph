@@ -4,7 +4,10 @@ import { fmt, fmtDf, formatP, pStars } from '../stats/format';
 import { twoWayAnova } from '../stats/anova2';
 import { multipleTTests } from '../stats/multiple';
 import { compareSurvival, hazardRatio, kaplanMeier, type Subject } from '../stats/survival';
-import { chiSquare, fisherExact, riskMeasures } from '../stats/contingency';
+import { chiSquare, diagnostic, fisherExact, mcnemar, riskMeasures, trendChi } from '../stats/contingency';
+import { clopperPearson } from '../stats/columnExtras';
+import { mannWhitney } from '../stats/nonparametric';
+import { holmSidak, twoStageBKY } from '../stats/multiple';
 import { nestedAnova, type NestedSubject } from '../stats/nested';
 import { label, pEq, pIs, sig, type AnalysisOutput, type KVRow } from './output';
 
@@ -83,6 +86,7 @@ export function multiT(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput
   if (!rows.length) throw new Error('Each row needs at least two values in both columns.');
   const pairs = rows.map((r) => [(t.datasets[idx[0]].values[r] ?? []).filter(num), (t.datasets[idx[1]].values[r] ?? []).filter(num)] as [number[], number[]]);
   const fdr = (a.options.correction ?? 'holm-sidak') === 'fdr';
+  if (a.options.multiNonparam) return multiMW(t, rows, pairs, idx, fdr);
   const res = multipleTTests(pairs, { welch: a.options.tKind === 'welch', correction: fdr ? 'fdr' : 'holm-sidak', Q: 0.01 });
   const A = label(t, idx[0]);
   const B = label(t, idx[1]);
@@ -101,6 +105,35 @@ export function multiT(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput
   return {
     tabs: [{ name: 'Multiple t tests', rows: rowsOut, columns: Array(8).fill('') }],
     summary: `${n} of ${res.length} rows ${fdr ? 'are discoveries' : 'differ significantly'} (${a.options.tKind === 'welch' ? "Welch's" : 'unpaired'} t tests, ${fdr ? 'false discovery rate 1%' : 'Holm-Šídák, alpha 0.05'}).`,
+  };
+}
+
+/** Multiple Mann-Whitney tests, one per row, with the same Holm-Šídák or FDR control as the t tests. */
+function multiMW(t: DataTable, rows: number[], pairs: [number[], number[]][], idx: number[], fdr: boolean): AnalysisOutput {
+  const tests = pairs.map(([x, y]) => mannWhitney(x, y));
+  const ps = tests.map((r) => r.p);
+  const adj = fdr ? twoStageBKY(ps, 0.01) : null;
+  const hs = fdr ? null : holmSidak(ps);
+  const A = label(t, idx[0]);
+  const B = label(t, idx[1]);
+  const rowsOut: KVRow[] = [
+    {
+      label: fdr ? 'Two-stage step-up (Benjamini, Krieger, Yekutieli), Q = 1%' : 'Holm-Šídák method, alpha = 0.05',
+      section: true,
+      values: [fdr ? 'Discovery?' : 'Significant?', 'P value', `Median of ${A}`, `Median of ${B}`, `Difference (${B} − ${A}), Hodges-Lehmann`, 'U', 'Exact?', fdr ? 'q value' : 'Adjusted P Value'],
+    },
+    ...tests.map((r, k) => {
+      const signif = fdr ? adj!.discovery[k] : hs![k] < 0.05;
+      return {
+        label: rowLabel(t, rows[k]),
+        values: [signif ? 'Yes' : 'No', formatP(r.p), fmt(r.medianA), fmt(r.medianB), fmt(r.hodgesLehmann), fmt(r.U), r.exact ? 'Exact' : 'Estimate', formatP(fdr ? adj!.q[k] : hs![k])],
+      };
+    }),
+  ];
+  const n = tests.filter((_, k) => (fdr ? adj!.discovery[k] : hs![k] < 0.05)).length;
+  return {
+    tabs: [{ name: 'Multiple Mann-Whitney tests', rows: rowsOut, columns: Array(8).fill('') }],
+    summary: `${n} of ${tests.length} rows ${fdr ? 'are discoveries' : 'differ significantly'} (Mann-Whitney tests, ${fdr ? 'false discovery rate 1%' : 'Holm-Šídák, alpha 0.05'}).`,
   };
 }
 
@@ -188,9 +221,22 @@ export function contingency(a: Analysis, t: DataTable, idx: number[]): AnalysisO
   if (table.flat().some((v) => v < 0 || !Number.isInteger(v))) throw new Error('Contingency tables hold counts: whole numbers of zero or more.');
   const is2x2 = rows.length === 2 && idx.length === 2;
   const useFisher = is2x2 && (a.options.contTest ?? 'fisher') === 'fisher';
+  const useMcNemar = is2x2 && a.options.contTest === 'mcnemar';
   const out: KVRow[] = [{ label: 'Table analyzed', value: t.name }];
   let p: number;
-  if (useFisher) {
+  if (useMcNemar) {
+    const m = mcnemar(table);
+    p = m.exactP;
+    out.push(
+      { label: "McNemar's test (paired)", section: true },
+      { label: 'Discordant pairs', value: `${m.b} and ${m.c}` },
+      { label: 'Chi-square (continuity corrected), df', value: `${fmt(m.chi2)}, 1` },
+      { label: 'P value (chi-square)', value: formatP(m.p) },
+      { label: 'P value (exact binomial)', value: formatP(m.exactP) },
+      { label: 'P value summary', value: pStars(m.exactP) },
+      { label: 'Statistically significant (P < 0.05)?', value: sig(m.exactP) },
+    );
+  } else if (useFisher) {
     p = fisherExact(table);
     out.push(
       { label: "Fisher's exact test", section: true },
@@ -212,7 +258,18 @@ export function contingency(a: Analysis, t: DataTable, idx: number[]): AnalysisO
     const small = c.expected.flat().filter((e) => e < 5).length;
     if (small) out.push({ label: 'Caution', value: `${small} cell${small > 1 ? 's have' : ' has'} an expected count under 5, so the chi-square approximation may be poor.${is2x2 ? " Use Fisher's exact test." : ''}` });
   }
-  if (is2x2) {
+  if (!is2x2 && idx.length === 2 && rows.length > 2) {
+    const tr = trendChi(table);
+    out.push(
+      { label: 'Chi-square test for trend', section: true },
+      { label: 'Chi-square, df', value: `${fmt(tr.chi2)}, 1` },
+      { label: 'P value', value: formatP(tr.p) },
+      { label: 'P value summary', value: pStars(tr.p) },
+      { label: 'Is there a linear trend across rows?', value: sig(tr.p) },
+      { label: 'Assumes', value: 'Rows are in order, scored 1, 2, 3 and so on (Cochran-Armitage)' },
+    );
+  }
+  if (is2x2 && !useMcNemar) {
     const rm = riskMeasures(table);
     const out1 = label(t, idx[0]);
     out.push(
@@ -222,18 +279,42 @@ export function contingency(a: Analysis, t: DataTable, idx: number[]): AnalysisO
       { label: 'Attributable risk (difference)', values: [fmt(rm.riskDifference), `${fmt(rm.rdCI[0])} to ${fmt(rm.rdCI[1])}`] },
       { label: 'Methods', values: ['Katz (relative risk), Woolf (odds ratio), Wald (difference)', ''] },
     );
+    if (a.options.diagnostic) {
+      const dg = diagnostic(table, (k, n) => clopperPearson(k, n));
+      const pc = (x: { value: number; ci: [number, number] }) => [`${fmt(100 * x.value)}%`, `${fmt(100 * x.ci[0])}% to ${fmt(100 * x.ci[1])}%`];
+      out.push(
+        { label: 'Diagnostic test (rows: test +, test −; columns: disease, no disease)', section: true, values: ['Value', '95% CI (exact)'] },
+        { label: 'Sensitivity', values: pc(dg.sensitivity) },
+        { label: 'Specificity', values: pc(dg.specificity) },
+        { label: 'Positive predictive value', values: pc(dg.ppv) },
+        { label: 'Negative predictive value', values: pc(dg.npv) },
+        { label: 'Likelihood ratio (positive)', values: [Number.isFinite(dg.lrPositive) ? fmt(dg.lrPositive) : '', ''] },
+      );
+    }
   }
   const totals: KVRow[] = [
     { label: '', section: true, values: [...idx.map((i) => label(t, i)), 'Total'] },
     ...rows.map((r, k) => ({ label: rowLabel(t, r), values: [...table[k].map(String), String(table[k].reduce((x, y) => x + y, 0))] })),
     { label: 'Total', values: [...idx.map((_, j) => String(table.reduce((s, row) => s + row[j], 0))), String(table.flat().reduce((x, y) => x + y, 0))] },
   ];
+  const first = label(t, idx[0]);
+  const props: KVRow[] = [
+    { label: '', section: true, values: [`Fraction ${first}`, '95% CI (Clopper-Pearson)'] },
+    ...rows.map((r, k) => {
+      const n = table[k].reduce((x, y) => x + y, 0);
+      const ci = n ? clopperPearson(table[k][0], n) : [NaN, NaN];
+      return { label: rowLabel(t, r), values: n ? [fmt(table[k][0] / n), `${fmt(ci[0])} to ${fmt(ci[1])}`] : ['', ''] };
+    }),
+  ];
   return {
     tabs: [
-      { name: 'Results', rows: out, columns: is2x2 ? ['', ''] : undefined },
+      { name: 'Results', rows: out, columns: is2x2 && !useMcNemar ? ['', ''] : undefined },
       { name: 'Counts', rows: totals, columns: Array(idx.length + 1).fill('') },
+      { name: 'Proportions', rows: props, columns: ['', ''] },
     ],
-    summary: `Outcome ${p < 0.05 ? 'depends significantly' : 'does not depend significantly'} on group (${useFisher ? "Fisher's exact test" : 'chi-square test'}, ${pIs(p)}).`,
+    summary: useMcNemar
+      ? `The paired outcomes ${p < 0.05 ? 'differ significantly' : 'do not differ significantly'} (McNemar's test, exact ${pIs(p)}).`
+      : `Outcome ${p < 0.05 ? 'depends significantly' : 'does not depend significantly'} on group (${useFisher ? "Fisher's exact test" : 'chi-square test'}, ${pIs(p)}).`,
   };
 }
 

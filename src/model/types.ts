@@ -69,10 +69,13 @@ export type AnalysisType =
   | 'normalize'
   | 'outliers'
   | 'roc'
-  | 'blandaltman';
+  | 'blandaltman'
+  | 'gof';
 
 export interface AnalysisOptions {
   tKind?: 'unpaired' | 'welch' | 'paired';
+  /** Multiple comparisons per row: Mann-Whitney tests instead of t tests. */
+  multiNonparam?: boolean;
   /** Rank tests: matched rows (Wilcoxon, Friedman) instead of independent groups (Mann-Whitney, Kruskal-Wallis). */
   paired?: boolean;
   /** Normality tests on log-transformed values (lognormality). */
@@ -87,7 +90,9 @@ export interface AnalysisOptions {
   /** Multiple t tests: how to correct for multiple comparisons. */
   correction?: 'holm-sidak' | 'fdr';
   /** 2×2 contingency tables: Fisher's exact test (default) or chi-square. */
-  contTest?: 'fisher' | 'chisq';
+  contTest?: 'fisher' | 'chisq' | 'mcnemar';
+  /** 2×2 tables: also report sensitivity, specificity and predictive values. */
+  diagnostic?: boolean;
   yates?: boolean;
   /** One-way ANOVA: multiple comparisons test, which pairs, and the control data set (index among those analyzed). */
   postHoc?: import('../stats/posthoc').PostHocMethod;

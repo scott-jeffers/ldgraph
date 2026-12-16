@@ -4,6 +4,7 @@ import { flatValues } from "../model/factory";
 import { clean } from "../stats/descriptive";
 import { fmt, formatP, pStars } from "../stats/format";
 import { blandAltman, grubbs, roc } from "../stats/columnExtras";
+import { goodnessOfFit } from "../stats/contingency";
 import { label, pEq, sig, type AnalysisOutput, type KVRow } from "./output";
 
 const pct = (v: number) => `${fmt(100 * v)}%`;
@@ -131,5 +132,52 @@ export function blandAltmanAnalysis(_a: Analysis, t: DataTable, idx: number[]): 
       { name: "Difference vs. average", rows: pts },
     ],
     summary: `${na} reads ${fmt(Math.abs(r.bias))} ${r.bias >= 0 ? "higher" : "lower"} than ${nb} on average; 95% of differences are expected between ${fmt(r.loa[0])} and ${fmt(r.loa[1])} (Bland-Altman).`,
+  };
+}
+
+/**
+ * Chi-square goodness of fit: the first data set holds observed counts, one per row; the
+ * second, if chosen, holds the expected counts or percents (rescaled to the observed total).
+ * With one data set every row is expected to be equally common.
+ */
+export function gofAnalysis(_a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
+  if (!idx.length || idx.length > 2) throw new Error("Choose the observed counts, and optionally the expected values.");
+  const obsRaw = flatValues(t.datasets[idx[0]]);
+  const expRaw = idx[1] !== undefined ? flatValues(t.datasets[idx[1]]) : null;
+  const rows: number[] = [];
+  obsRaw.forEach((v, r) => {
+    if (v == null || !Number.isFinite(v)) return;
+    if (expRaw && (expRaw[r] == null || !Number.isFinite(expRaw[r]!))) return;
+    rows.push(r);
+  });
+  if (rows.length < 2) throw new Error("Goodness of fit needs at least two categories (rows).");
+  const obs = rows.map((r) => obsRaw[r]!);
+  if (obs.some((v) => v < 0 || !Number.isInteger(v))) throw new Error("Observed values must be counts: whole numbers of zero or more.");
+  const exp = expRaw ? rows.map((r) => expRaw[r]!) : rows.map(() => 1);
+  if (exp.some((v) => !(v > 0))) throw new Error("Expected values must all be above zero.");
+  const g = goodnessOfFit(obs, exp);
+  const small = g.expected.filter((e) => e < 5).length;
+  const res: KVRow[] = [
+    { label: "Chi-square goodness of fit", section: true },
+    { label: "Chi-square, df", value: `${fmt(g.chi2)}, ${g.df}` },
+    { label: "P value", value: formatP(g.p) },
+    { label: "P value summary", value: pStars(g.p) },
+    { label: "Does the distribution differ from expected?", value: sig(g.p) },
+    { label: "Expected values", value: expRaw ? `From ${label(t, idx[1])}, scaled to the observed total` : "Equal in every category" },
+  ];
+  if (small) res.push({ label: "Caution", value: `${small} categor${small > 1 ? "ies have" : "y has"} an expected count under 5, so the chi-square approximation may be poor.` });
+  const cats: KVRow[] = [
+    { label: "Category", section: true, values: ["Observed", "Expected", "(O − E)² / E"] },
+    ...rows.map((r, k) => ({
+      label: `Row ${r + 1}`,
+      values: [String(obs[k]), fmt(g.expected[k]), fmt((obs[k] - g.expected[k]) ** 2 / g.expected[k])],
+    })),
+  ];
+  return {
+    tabs: [
+      { name: "Results", rows: res },
+      { name: "Observed vs. expected", rows: cats },
+    ],
+    summary: `The observed counts ${g.p < 0.05 ? "differ significantly" : "do not differ significantly"} from the expected distribution (chi-square goodness of fit, ${pEq(g.p)}).`,
   };
 }

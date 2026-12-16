@@ -86,3 +86,70 @@ export function riskMeasures(t: number[][], confidence = 0.95): RiskResult {
     rdCI: [rd - z * seRD, rd + z * seRD],
   };
 }
+
+// ------------------------------------------------------------------ Paired 2×2, trend, diagnostics
+
+/**
+ * McNemar's test for a paired 2×2 table (McNemar 1947): only the discordant cells b and c
+ * count. Chi-square with the continuity correction, (|b − c| − 1)² / (b + c), and the exact
+ * two-sided binomial P on the discordant pairs.
+ */
+export function mcnemar(t: number[][]): { chi2: number; p: number; exactP: number; b: number; c: number } {
+  const b = t[0][1];
+  const c = t[1][0];
+  const n = b + c;
+  if (n === 0) return { chi2: 0, p: 1, exactP: 1, b, c };
+  const chi2 = Math.max(0, Math.abs(b - c) - 1) ** 2 / n;
+  const k = Math.min(b, c);
+  let tail = 0;
+  for (let i = 0; i <= k; i++) tail += Math.exp(lgamma(n + 1) - lgamma(i + 1) - lgamma(n - i + 1) - n * Math.LN2);
+  return { chi2, p: chiSqUpper(chi2, 1), exactP: Math.min(1, 2 * tail), b, c };
+}
+
+/**
+ * Chi-square test for trend (Cochran 1954; Armitage 1955) for a table with ordered rows
+ * (scores 1, 2, 3, …) and two outcome columns: does the fraction in the first column rise
+ * or fall steadily across rows? One degree of freedom.
+ */
+export function trendChi(t: number[][]): { chi2: number; p: number } {
+  const k = t.length;
+  const s = Array.from({ length: k }, (_, i) => i + 1);
+  const r = t.map((row) => row[0]);
+  const n = t.map((row) => row[0] + row[1]);
+  const N = n.reduce((a, v) => a + v, 0);
+  const R = r.reduce((a, v) => a + v, 0);
+  const pbar = R / N;
+  const sbar = s.reduce((a, v, i) => a + v * n[i], 0) / N;
+  const num = s.reduce((a, v, i) => a + (v - sbar) * (r[i] - n[i] * pbar), 0);
+  const den = pbar * (1 - pbar) * s.reduce((a, v, i) => a + n[i] * (v - sbar) ** 2, 0);
+  const chi2 = den > 0 ? (num * num) / den : 0;
+  return { chi2, p: chiSqUpper(chi2, 1) };
+}
+
+/**
+ * A diagnostic test as a 2×2 table: rows are test positive / test negative, columns are
+ * disease present / absent. Proportions get Clopper-Pearson exact CIs.
+ */
+export function diagnostic(t: number[][], ci: (k: number, n: number) => [number, number]) {
+  const [[a, b], [c, d]] = t;
+  const prop = (k: number, n: number) => ({ value: n ? k / n : NaN, ci: n ? ci(k, n) : ([NaN, NaN] as [number, number]) });
+  const sens = prop(a, a + c);
+  const spec = prop(d, b + d);
+  return {
+    sensitivity: sens,
+    specificity: spec,
+    ppv: prop(a, a + b),
+    npv: prop(d, c + d),
+    lrPositive: sens.value / (1 - spec.value),
+  };
+}
+
+/** Chi-square goodness of fit: observed counts against expected counts (scaled to the same total). */
+export function goodnessOfFit(observed: number[], expected: number[]): { chi2: number; df: number; p: number; expected: number[] } {
+  const N = observed.reduce((a, v) => a + v, 0);
+  const E = expected.reduce((a, v) => a + v, 0);
+  const exp = expected.map((e) => (e * N) / E);
+  const chi2 = observed.reduce((a, o, i) => a + (o - exp[i]) ** 2 / exp[i], 0);
+  const df = observed.length - 1;
+  return { chi2, df, p: chiSqUpper(chi2, df), expected: exp };
+}

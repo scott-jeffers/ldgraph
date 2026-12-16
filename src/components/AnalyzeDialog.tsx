@@ -132,7 +132,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     o0.correction ?? "holm-sidak",
   );
   const [welch, setWelch] = useState(o0.tKind === "welch");
-  const [contTest, setContTest] = useState<"fisher" | "chisq">(
+  const [multiMW, setMultiMW] = useState(!!o0.multiNonparam);
+  const [diag, setDiag] = useState(!!o0.diagnostic);
+  const [contTest, setContTest] = useState<"fisher" | "chisq" | "mcnemar">(
     o0.contTest ?? "fisher",
   );
   const [yates, setYates] = useState(!!o0.yates);
@@ -272,9 +274,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                         : {}),
                     }
                   : type === "multit"
-                    ? { correction, tKind: welch ? "welch" : "unpaired" }
+                    ? { correction, tKind: welch ? "welch" : "unpaired", multiNonparam: multiMW }
                     : type === "contingency"
-                      ? { contTest, yates }
+                      ? { contTest, yates, diagnostic: diag }
                       : type === "anova1"
                         ? {
                             paired: paired && !isSummary(table),
@@ -1144,13 +1146,16 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           {type === "multit" && (
             <>
               <fieldset>
-                <legend>Each t test</legend>
+                <legend>Each test</legend>
                 <label className="radio">
                   <input
                     type="radio"
                     name="mtw"
-                    checked={!welch}
-                    onChange={() => setWelch(false)}
+                    checked={!welch && !multiMW}
+                    onChange={() => {
+                      setWelch(false);
+                      setMultiMW(false);
+                    }}
                   />
                   <span>
                     Unpaired t test, assuming equal SDs in the two columns
@@ -1160,10 +1165,25 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   <input
                     type="radio"
                     name="mtw"
-                    checked={welch}
-                    onChange={() => setWelch(true)}
+                    checked={welch && !multiMW}
+                    onChange={() => {
+                      setWelch(true);
+                      setMultiMW(false);
+                    }}
                   />
                   <span>Welch's t test, not assuming equal SDs</span>
+                </label>
+                <label className="radio">
+                  <input
+                    type="radio"
+                    name="mtw"
+                    checked={multiMW}
+                    onChange={() => setMultiMW(true)}
+                  />
+                  <span>
+                    Mann-Whitney test
+                    <small>Compares ranks, with no assumption about the distribution.</small>
+                  </span>
                 </label>
               </fieldset>
               <fieldset>
@@ -1235,6 +1255,31 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     onChange={(e) => setYates(e.target.checked)}
                   />
                   Apply Yates' continuity correction
+                </label>
+              )}
+              <label className="radio">
+                <input
+                  type="radio"
+                  name="ct"
+                  checked={contTest === "mcnemar"}
+                  onChange={() => setContTest("mcnemar")}
+                />
+                <span>
+                  McNemar's test
+                  <small>For paired data: each subject counted once, before and after or by two methods.</small>
+                </span>
+              </label>
+              {contTest !== "mcnemar" && (
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={diag}
+                    onChange={(e) => setDiag(e.target.checked)}
+                  />
+                  <span>
+                    Report sensitivity, specificity and predictive values
+                    <small>Rows: test positive, test negative. Columns: disease, no disease.</small>
+                  </span>
                 </label>
               )}
             </fieldset>

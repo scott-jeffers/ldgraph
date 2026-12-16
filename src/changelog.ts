@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.19.0',
+    date: '2026-12-16',
+    notes: [
+      "Contingency tables: McNemar's test for paired data, the chi-square test for trend across ordered rows, sensitivity, specificity and predictive values with exact CIs, and each row's proportion with its Clopper-Pearson CI.",
+      'Chi-square goodness of fit: compare observed counts with equal or entered expected counts or percents.',
+      'Multiple t tests can now run a Mann-Whitney test in each row instead.',
+    ],
+  },
+  {
     version: '0.18.2',
     date: '2026-12-16',
     notes: [
