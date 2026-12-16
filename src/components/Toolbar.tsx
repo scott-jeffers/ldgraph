@@ -3,22 +3,28 @@ import { useStore } from '../model/store';
 import { APP_NAME, FILE_EXTENSION } from '../brand';
 import { download, safeName } from '../graph/exportGraph';
 import type { Project } from '../model/types';
-import { exportPzfx, importPzfx } from '../io/pzfx';
-import { IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
+import { exportPzfx } from '../io/pzfx';
+import { openFile } from '../io/openFile';
+import { useUI } from '../model/ui';
+import { install, isInstalled, updateNow } from '../pwa';
+import { IconInstall, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
 
 interface Props {
   onNewTable: () => void;
   onAnalyze: () => void;
   onExportGraph: (kind: 'svg' | 'png') => void;
   canExport: boolean;
+  onInstallHelp: () => void;
 }
 
 export function saveProject(p: Project) {
   download(`${safeName(p.info.title)}${FILE_EXTENSION}`, new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }));
 }
 
-export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport }: Props) {
+export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onInstallHelp }: Props) {
   const s = useStore();
+  const { toast, canInstall, updateReady } = useUI();
+  const installed = isInstalled();
   const fileRef = useRef<HTMLInputElement>(null);
   const cur = s.current;
   const canDelete = cur.kind === 'table' || cur.kind === 'analysis' || cur.kind === 'graph';
@@ -32,26 +38,11 @@ export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport }: Pro
           : undefined;
 
   async function open(f: File) {
-    if (f.name.toLowerCase().endsWith('.pzfx')) {
-      try {
-        const r = importPzfx(await f.text());
-        s.importTables(r.tables);
-        const msg = [
-          r.tables.length ? `Added ${r.tables.length} data table${r.tables.length > 1 ? 's' : ''} from ${f.name}.` : `No XY or Column tables were found in ${f.name}.`,
-          r.skipped.length ? `Not imported yet: ${r.skipped.join(', ')}.` : '',
-        ].filter(Boolean);
-        if (!r.tables.length || r.skipped.length) alert(msg.join('\n\n'));
-      } catch (e) {
-        alert(e instanceof Error ? e.message : String(e));
-      }
-      return;
-    }
     try {
-      const p = JSON.parse(await f.text()) as Project;
-      if (p.format !== 'ldgraph-project') throw new Error();
-      s.loadProject(p);
-    } catch {
-      alert(`That file isn't an ${APP_NAME} project.`);
+      const msg = await openFile(f);
+      if (msg) toast(msg);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -160,6 +151,30 @@ export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport }: Pro
         </div>
         <span className="tb-label">Export</span>
       </div>
+
+      {(updateReady || !installed || canInstall) && (
+        <div className="tb-group tb-app" aria-label="App">
+          <div className="tb-buttons">
+            {updateReady && (
+              <button className="tb update" onClick={() => void updateNow()} title="A new version is ready. Your project and undo history are kept.">
+                <IconRefresh /> Update
+              </button>
+            )}
+            {!installed && (
+              <button
+                className="tb"
+                onClick={async () => {
+                  if ((await install()) === 'help') onInstallHelp();
+                }}
+                title={`Install ${APP_NAME} as an app on this computer`}
+              >
+                <IconInstall /> Install app
+              </button>
+            )}
+          </div>
+          <span className="tb-label">App</span>
+        </div>
+      )}
     </header>
   );
 }

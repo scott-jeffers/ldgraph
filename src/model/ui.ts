@@ -1,0 +1,33 @@
+import { create } from 'zustand';
+
+interface Toast {
+  id: number;
+  text: string;
+}
+
+interface UI {
+  toasts: Toast[];
+  toast: (text: string) => void;
+  dismiss: (id: number) => void;
+  canInstall: boolean;
+  updateReady: boolean;
+  setCanInstall: (v: boolean) => void;
+  setUpdateReady: (v: boolean) => void;
+}
+
+let n = 0;
+export const useUI = create<UI>((set) => ({
+  toasts: [],
+  toast(text) {
+    const id = ++n;
+    set((s) => ({ toasts: [...s.toasts.slice(-2), { id, text }] }));
+    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 7000);
+  },
+  dismiss(id) {
+    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+  },
+  canInstall: false,
+  updateReady: false,
+  setCanInstall: (v) => set({ canInstall: v }),
+  setUpdateReady: (v) => set({ updateReady: v }),
+}));

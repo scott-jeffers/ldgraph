@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { familyTableId, useStore } from '../model/store';
 import type { SheetRef } from '../model/types';
+import { VERSION } from '../pwa';
 import { THEMES, applyTheme, initialTheme, type ThemeKey } from '../theme';
 import { IconGraph, IconInfo, IconLayout, IconPlus, IconResults, IconTable } from './icons';
 
 interface Props {
   onNewTable: () => void;
   onAnalyze: () => void;
+  onWhatsNew: () => void;
 }
 
 function same(a: SheetRef, b: SheetRef) {
@@ -63,7 +65,7 @@ function Item({ sheet, name, tableId, icon, current, family, editing, setEditing
 }
 
 
-export function Navigator({ onNewTable, onAnalyze }: Props) {
+export function Navigator({ onNewTable, onAnalyze, onWhatsNew }: Props) {
   const { project, current, select, renameSheet, addGraph } = useStore();
   const family = familyTableId(project, current);
   const [editing, setEditing] = useState<string | null>(null);
@@ -158,6 +160,9 @@ export function Navigator({ onNewTable, onAnalyze }: Props) {
           </select>
         </label>
         <p>Saved in this browser. Your data never leaves this computer.</p>
+        <button className="nav-version" onClick={onWhatsNew}>
+          Version {VERSION}: what's new
+        </button>
       </div>
     </nav>
   );

@@ -17,8 +17,10 @@ import '@fontsource/public-sans/700.css';
 import './index.css';
 import './themes.css';
 import { applyTheme, initialTheme } from './theme';
+import { startApp } from './pwa';
 
 applyTheme(initialTheme());
+startApp();
 import App from './App';
 
 createRoot(document.getElementById('root')!).render(

@@ -49,15 +49,64 @@ function load(): Project | null {
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+function writeNow(p: Project): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+    return true;
+  } catch {
+    return false; /* storage full or unavailable: the project stays in memory */
+  }
+}
 function persist(p: Project) {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
+  saveTimer = setTimeout(() => writeNow(p), 300);
+}
+
+// Never lose the last edit when the window closes or goes to the background.
+if (typeof window !== 'undefined') {
+  const flush = () => {
+    clearTimeout(saveTimer);
+    writeNow(useStore.getState().project);
+  };
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
+}
+
+const SESSION_KEY = 'ldgraph.session';
+
+/**
+ * Save the project now, plus the open sheet and undo history, so an update can
+ * reload the app and put everything back. Returns false if the project couldn't be kept.
+ */
+export function keepWorkForReload(): boolean {
+  clearTimeout(saveTimer);
+  const st = useStore.getState();
+  if (!writeNow(st.project)) return false;
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ current: st.current, past: st.past.slice(-50), future: st.future.slice(0, 50) }));
+  } catch {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ current: st.current, past: [], future: [] }));
     } catch {
-      /* storage full or unavailable: the project stays in memory */
+      /* private mode: the project itself is still saved */
     }
-  }, 300);
+  }
+  return true;
+}
+
+/** After a reload for an update: bring back the open sheet and undo history. */
+export function restoreSession(): boolean {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    sessionStorage.removeItem(SESSION_KEY);
+    if (!raw) return false;
+    const s = JSON.parse(raw) as { current: SheetRef; past: Project[]; future: Project[] };
+    useStore.setState({ current: s.current, past: s.past ?? [], future: s.future ?? [] });
+    fixSelection(useStore.getState, useStore.setState);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 let lastCoalesce: { key: string; at: number } | null = null;

@@ -10,8 +10,13 @@ import { NewTableDialog } from './components/NewTableDialog';
 import { AnalyzeDialog } from './components/AnalyzeDialog';
 import { exportPNG, exportSVG } from './graph/exportGraph';
 import { IconAnalyze } from './components/icons';
+import { Modal } from './components/Modal';
+import { useUI } from './model/ui';
+import { installHelp, VERSION } from './pwa';
+import { RELEASES } from './changelog';
+import { APP_NAME } from './brand';
 
-type Dialog = { kind: 'newTable'; first?: boolean } | { kind: 'analyze'; analysisId?: string } | null;
+type Dialog = { kind: 'newTable'; first?: boolean } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | null;
 
 export default function App() {
   const s = useStore();
@@ -92,8 +97,13 @@ export default function App() {
         onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })}
         onExportGraph={exportGraph}
         canExport={!!currentGraph}
+        onInstallHelp={() => setDialog({ kind: 'installHelp' })}
       />
-      <Navigator onNewTable={() => setDialog({ kind: 'newTable' })} onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })} />
+      <Navigator
+        onNewTable={() => setDialog({ kind: 'newTable' })}
+        onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })}
+        onWhatsNew={() => setDialog({ kind: 'whatsNew' })}
+      />
       <main className="sheet">
         <div className="sheet-head">
           <div className="sheet-title">
@@ -120,6 +130,52 @@ export default function App() {
         <div className="sheet-body">{body}</div>
       </main>
 
+      {dialog?.kind === 'installHelp' && (
+        <Modal
+          title={`Install ${APP_NAME}`}
+          onClose={() => setDialog(null)}
+          footer={
+            <button className="btn primary" onClick={() => setDialog(null)}>
+              OK
+            </button>
+          }
+        >
+          <div className="prose">
+            <p>{installHelp()}</p>
+            <p className="muted">
+              It's the same app as this page in its own window: no installer, no admin rights, it works offline, and it keeps your project. Updates install themselves.
+            </p>
+          </div>
+        </Modal>
+      )}
+      {dialog?.kind === 'whatsNew' && (
+        <Modal
+          title={`What's new in ${APP_NAME}`}
+          onClose={() => setDialog(null)}
+          footer={
+            <button className="btn primary" onClick={() => setDialog(null)}>
+              Close
+            </button>
+          }
+        >
+          <div className="prose">
+            {RELEASES.map((r) => (
+              <section key={r.version}>
+                <h3>
+                  {r.version}
+                  {r.version === VERSION && <span className="badge">You have this version</span>}
+                </h3>
+                <ul>
+                  {r.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </Modal>
+      )}
+      <Toasts />
       {dialog?.kind === 'newTable' && <NewTableDialog first={dialog.first} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'analyze' && familyTable && (
         <AnalyzeDialog
@@ -128,6 +184,23 @@ export default function App() {
           onClose={() => setDialog(null)}
         />
       )}
+    </div>
+  );
+}
+
+function Toasts() {
+  const { toasts, dismiss } = useUI();
+  if (!toasts.length) return null;
+  return (
+    <div className="toasts" role="status" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className="toast">
+          <span>{t.text}</span>
+          <button onClick={() => dismiss(t.id)} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
+      ))}
     </div>
   );
 }

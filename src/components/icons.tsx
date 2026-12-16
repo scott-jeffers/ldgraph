@@ -108,3 +108,15 @@ export const IconChevron = (p: P) => (
     <path d="M6 4l4 4-4 4" />
   </svg>
 );
+export const IconInstall = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="2" y="2.5" width="12" height="9" rx="1" />
+    <path d="M5.5 14h5M8 5v4M6.2 7.3L8 9l1.8-1.7" />
+  </svg>
+);
+export const IconRefresh = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M13 8a5 5 0 11-1.5-3.6" />
+    <path d="M13 2.5v3h-3" />
+  </svg>
+);

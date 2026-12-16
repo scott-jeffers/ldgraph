@@ -1,0 +1,21 @@
+/** What's new, newest first. Shown after an update and from the version link. */
+export const RELEASES: { version: string; date: string; notes: string[] }[] = [
+  {
+    version: '0.2.0',
+    date: '2026-12-16',
+    notes: [
+      'Install LDGraph as an app. It works offline and opens .ldgraph and .pzfx files from your computer.',
+      'Updates install themselves at a quiet moment, and your project and undo history come back as they were.',
+      'Four looks to choose from under Look, including a dark mode.',
+      'Long group names on graphs wrap onto two lines instead of rotating.',
+    ],
+  },
+  {
+    version: '0.1.0',
+    date: '2026-12-16',
+    notes: [
+      'Column and XY data tables, t tests, one-way ANOVA with Tukey, linear regression, and publication graphs.',
+      'Export and import data tables as .pzfx.',
+    ],
+  },
+];

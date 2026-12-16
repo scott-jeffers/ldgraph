@@ -18,6 +18,17 @@ LDGraph is built for bench scientists who need the everyday workflow of a commer
 - **Graphs:** dot plot with mean and error bars, bars with points, box and whiskers, XY points with error bars and fitted lines. Significance brackets are drawn from the analysis results. Exact sizes in mm, colorblind-checked palettes, SVG and 600 dpi PNG export.
 - **Files:** projects save as open JSON (`.ldgraph`). Data tables can be exported to and imported from GraphPad Prism's XML format (`.pzfx`).
 
+## Install it as an app
+
+LDGraph installs straight from the website: no installer, no admin rights, nothing that IT software flags. It is the same web app in its own window, and it works offline.
+
+- **Chrome or Edge (Windows, Mac, ChromeOS, Linux):** click **Install app** in the toolbar, or the install icon in the address bar. LDGraph then appears in your Start menu or Dock and shows up in **Open with** for `.ldgraph` and `.pzfx` files.
+- **Safari on a Mac (macOS 14+):** File › Add to Dock.
+- **iPhone / iPad:** Share › Add to Home Screen. **Android:** ⋮ › Install app.
+- **Firefox:** use it in a tab. It works offline once loaded.
+
+**Updates** arrive on their own. A new version is applied right after LDGraph opens or while it's in the background, and your project, the sheet you were on and your undo history come back as they were. If you want it sooner, an **Update** button appears in the toolbar. See what changed under *Version … what's new* at the bottom of the navigator.
+
 ## Validated statistics
 
 Every statistic is checked against SciPy and against published R output for classic data sets (`PlantGrowth`, `sleep`). Run the suite with:
