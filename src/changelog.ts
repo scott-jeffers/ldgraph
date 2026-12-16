@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.13.1',
+    date: '2026-12-16',
+    notes: [
+      'Export results: the Export button on a results sheet saves an Excel workbook (one sheet per results tab) or a CSV file, or prints a clean page you can save as PDF. Ctrl+P on a results sheet prints just the results.',
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-12-16',
     notes: [

@@ -16,7 +16,7 @@ interface Choice {
 }
 
 /** The graph types that fit each kind of table. Each is drawn from the table's own data. */
-export function choicesFor(t: DataTable): Choice[] {
+function choicesFor(t: DataTable): Choice[] {
   const k = t.kind;
   const summary = isSummary(t);
   if (k === "column" || k === "multi" || k === "nested") {

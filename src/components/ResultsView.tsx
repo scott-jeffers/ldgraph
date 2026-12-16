@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Analysis, DataTable } from '../model/types';
 import { runAnalysis } from '../analysis/run';
 import { analysisDef } from '../analysis/registry';
-import { menuHandler } from '../menu/menu';
+import { menuHandler, useMenu } from '../menu/menu';
+import { downloadCSV, downloadXlsx, printResults } from '../io/exportResults';
+import { IconExport } from './icons';
 import { SEP } from '../menu/model';
 import { sheetMenu } from '../menu/sheets';
 import { resultTabTSV } from '../io/resultsText';
@@ -20,6 +22,18 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
       ?.writeText(text)
       .then(() => toast(`Copied ${what}.`))
       .catch(() => toast("The browser didn't allow copying. Select the text and press Ctrl+C."));
+
+  // Ctrl+P (Cmd+P) prints the results cleanly instead of the whole app window.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p' && !out.error) {
+        e.preventDefault();
+        printResults([{ title: analysis.name, subtitle: table ? `Data table: ${table.name}` : undefined, out, corner }], analysis.name);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [out, analysis.name, table, corner]);
 
   const onMenu = menuHandler(analysis.name, (e) => {
     const picked = window.getSelection()?.toString().trim();
@@ -48,9 +62,33 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
             </button>
           ))}
         </div>
-        <button className="btn ghost" onClick={onChangeParams}>
-          Change parameters
-        </button>
+        <span className="results-actions">
+          <button
+            className="btn ghost"
+            disabled={!!out.error}
+            aria-haspopup="menu"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const items = { title: analysis.name, subtitle: table ? `Data table: ${table.name}` : undefined, out, corner };
+              useMenu.getState().show(
+                r.left,
+                r.bottom + 4,
+                [
+                  { label: 'Excel workbook (.xlsx)', primary: true, run: () => downloadXlsx([items], analysis.name) },
+                  { label: 'CSV file', run: () => downloadCSV(out, analysis.name, corner) },
+                  { label: 'Print or save as PDF…', shortcut: 'Mod+P', run: () => printResults([items], analysis.name) },
+                ],
+                'Export results',
+                e.currentTarget,
+              );
+            }}
+          >
+            <IconExport /> Export
+          </button>
+          <button className="btn ghost" onClick={onChangeParams}>
+            Change parameters
+          </button>
+        </span>
       </div>
 
       {out.error ? (

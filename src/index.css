@@ -1806,4 +1806,12 @@ input.sheet-name:focus {
   text-decoration: line-through;
   text-decoration-color: var(--muted);
   text-decoration-thickness: 1px;
+.results-actions {
+  display: flex;
+  gap: 8px;
+}
+.results-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
