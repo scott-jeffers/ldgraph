@@ -20,6 +20,11 @@ const STYLE: Record<string, string> = {
   forest: 'Forest plot',
   points: 'XY graph of points',
   'points-line': 'XY graph of points joined by lines',
+  hbar: 'Horizontal bar graph',
+  heatmap: 'Heatmap',
+  bubble: 'Bubble plot',
+  volcano: 'Volcano plot',
+  area: 'XY area graph',
   pie: 'Pie chart',
   donut: 'Donut chart',
 };
@@ -30,7 +35,7 @@ const MAX_SETS = 8;
 export function describeGraph(t: DataTable, g: Graph): string {
   const o = g.options;
   const kind =
-    t.kind === 'survival' ? 'Survival curve' : t.kind === 'grouped' && o.style !== 'stacked' ? 'Grouped graph' : t.kind === 'contingency' ? 'Graph of counts' : (STYLE[o.style] ?? 'Graph');
+    t.kind === 'survival' ? 'Survival curve' : t.kind === 'grouped' && o.style !== 'stacked' && o.style !== 'heatmap' ? 'Grouped graph' : t.kind === 'contingency' ? 'Graph of counts' : (STYLE[o.style] ?? 'Graph');
   const title = plainText(o.title) || g.name;
   const parts = [`${kind}${title ? `: ${title}` : ''}, from the ${KINDS[t.kind].name} table ${t.name}.`];
   const axes = [o.xTitle && `X axis: ${o.xTitle}`, o.yTitle && `Y axis: ${o.yTitle}${o.yLog ? ' (log scale)' : ''}`].filter(Boolean);

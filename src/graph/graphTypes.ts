@@ -37,6 +37,13 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
       patch: { style: "bar", showPoints: false },
     });
     out.push({
+      id: "hbars",
+      icon: "hbar",
+      name: "Horizontal bars",
+      note: "Mean as a bar running across, for long names or many columns.",
+      patch: { style: "hbar", showPoints: false },
+    });
+    out.push({
       id: "forest",
         icon: "forest",
       name: "Forest plot",
@@ -81,6 +88,23 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
           patch: { style: "histogram", showPoints: false, yFromZero: true },
         },
       );
+    if (k === "multi")
+      out.push(
+        {
+          id: "bubble",
+          icon: "bubble",
+          name: "Bubble plot",
+          note: "Two variables place each row; a third sets the bubble's area.",
+          patch: { style: "bubble", showPoints: false },
+        },
+        {
+          id: "volcano",
+          icon: "volcano",
+          name: "Volcano plot",
+          note: "Change across, −log10 P up, with the notable changes marked.",
+          patch: { style: "volcano", showPoints: false },
+        },
+      );
     return out;
   }
   if (k === "grouped") {
@@ -107,6 +131,13 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
       name: "Stacked bars",
       note: "One bar per row, with each column's mean stacked on the last.",
       patch: { style: "stacked", showPoints: false },
+    });
+    out.push({
+      id: "heatmap",
+      icon: "heatmap",
+      name: "Heatmap",
+      note: "Rows by columns, each cell shaded by its mean.",
+      patch: { style: "heatmap", showPoints: false },
     });
     out.push({
       id: "dots",
@@ -175,6 +206,13 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
       name: "Points only",
       note: "Mean of each X, for a curve fit or a scatter.",
       patch: { style: "points" },
+    },
+    {
+      id: "area",
+      icon: "area",
+      name: "Area",
+      note: "Mean of each X joined in order, with the area below it shaded.",
+      patch: { style: "area" },
     },
   ];
 }

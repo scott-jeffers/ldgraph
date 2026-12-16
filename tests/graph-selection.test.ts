@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { drill, formatSpot, parentSel, sameSel, selGroup, selName, selSelector } from '../src/graph/selection';
 import { choicePatch, choicesFor, currentChoice } from '../src/graph/graphTypes';
 import { defaultGraphOptions, newTable } from '../src/model/factory';
+import { typeIcon } from '../src/graph/typeIcons';
 
 const col = newTable('column', 'T', { datasets: 2, rows: 3 });
 col.datasets[0].title = 'Control';
@@ -66,9 +67,15 @@ describe('selecting graph parts', () => {
 
 describe('graph types', () => {
   it('offers one list per table kind', () => {
-    expect(choicesFor(col).map((c) => c.id)).toEqual(['dots', 'bars', 'forest', 'bars-points', 'box', 'violin', 'before-after', 'histogram']);
-    expect(choicesFor(xy).map((c) => c.id)).toEqual(['connected', 'points']);
-    for (const c of [...choicesFor(col), ...choicesFor(xy)]) expect(c.icon).toBeTruthy();
+    expect(choicesFor(col).map((c) => c.id)).toEqual(['dots', 'bars', 'hbars', 'forest', 'bars-points', 'box', 'violin', 'before-after', 'histogram']);
+    expect(choicesFor(xy).map((c) => c.id)).toEqual(['connected', 'points', 'area']);
+    const multi = newTable('multi', 'M', { datasets: 3, rows: 3 });
+    const grouped = newTable('grouped', 'G', { datasets: 2, rows: 3, replicates: 2 });
+    expect(choicesFor(multi).map((c) => c.id)).toContain('volcano');
+    expect(choicesFor(multi).map((c) => c.id)).toContain('bubble');
+    expect(choicesFor(col).map((c) => c.id)).not.toContain('volcano');
+    expect(choicesFor(grouped).map((c) => c.id)).toContain('heatmap');
+    for (const c of [...choicesFor(col), ...choicesFor(xy), ...choicesFor(multi), ...choicesFor(grouped)]) expect(typeIcon(c.icon)).toBeTruthy();
   });
 
   it('recognises the type a graph shows', () => {

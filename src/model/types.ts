@@ -150,8 +150,8 @@ export interface Analysis {
   options: AnalysisOptions;
 }
 
-export type ColumnGraphStyle = 'scatter' | 'bar' | 'box' | 'histogram' | 'violin' | 'before-after' | 'stacked' | 'forest';
-export type XYGraphStyle = 'points' | 'points-line';
+export type ColumnGraphStyle = 'scatter' | 'bar' | 'hbar' | 'box' | 'histogram' | 'violin' | 'before-after' | 'stacked' | 'forest' | 'heatmap' | 'bubble' | 'volcano';
+export type XYGraphStyle = 'points' | 'points-line' | 'area';
 export type PartsGraphStyle = 'pie' | 'donut';
 export type ErrorBarKind = 'sd' | 'sem' | 'ci95' | 'none';
 export type PaletteName = 'stain' | 'mono' | 'contrast';
@@ -213,6 +213,12 @@ export interface GraphOptions {
   y2Title?: string;
   /** A break in the Y axis: values between `from` and `to` are left out, and the lower part gets `lowerShare` of the height. */
   yBreak?: { from: number; to: number; lowerShare?: number } | null;
+  /** Bubble plots (Multiple variables tables): which variables give X, Y and bubble area, by data set index. */
+  bubble?: { x: number; y: number; size: number };
+  /** Volcano plots (Multiple variables tables): the effect and P value variables by data set index, and the cut-offs that mark a change as notable. */
+  volcano?: { fc: number; p: number; fcCut: number; pCut: number };
+  /** Heatmaps: write each cell's value inside it. */
+  cellValues?: boolean;
   /** Forest plots: where the vertical reference line sits (0 for differences, 1 for ratios). */
   refLine?: number | null;
   /** Labels dragged from their usual place, as [dx, dy] fractions of the graph's width and height. */
