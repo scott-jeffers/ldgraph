@@ -20,6 +20,10 @@ export interface MenuAction {
   role?: 'checkbox' | 'radio';
   /** A small picture before the label, by name (see graph/typeIcons). */
   icon?: string;
+  /** A short tag after the label, such as "suggested". */
+  badge?: string;
+  /** Color dots after the label, for palettes. */
+  swatches?: string[];
 }
 
 export interface MenuSub {
@@ -34,7 +38,16 @@ export interface MenuSeparator {
   kind: 'sep';
 }
 
-export type MenuEntry = MenuAction | MenuSub | MenuSeparator;
+/** A small label over a group of items. It can't be focused or run. */
+export interface MenuHeading {
+  kind: 'heading';
+  label: string;
+}
+
+export type MenuEntry = MenuAction | MenuSub | MenuSeparator | MenuHeading;
+
+/** Items that can take focus: everything but separators and headings. */
+export const focusable = (e: MenuEntry): e is MenuAction | MenuSub => e.kind !== 'sep' && e.kind !== 'heading';
 
 /** Falsy entries are dropped, so callers can write `cond && {…}`. */
 export type MenuSource = (MenuEntry | false | null | undefined | '' | 0)[];
@@ -44,6 +57,8 @@ export function tidy(src: MenuSource): MenuEntry[] {
   const out: MenuEntry[] = [];
   for (const e of src) {
     if (!e) continue;
+    // A heading with nothing under it before the next separator heads nothing.
+    if (e.kind === 'sep' && out[out.length - 1]?.kind === 'heading') out.pop();
     if (e.kind === 'sep' && (!out.length || out[out.length - 1].kind === 'sep')) continue;
     if (e.kind === 'sub') {
       const items = tidy(e.items);
@@ -53,7 +68,7 @@ export function tidy(src: MenuSource): MenuEntry[] {
     }
     out.push(e);
   }
-  while (out.length && out[out.length - 1].kind === 'sep') out.pop();
+  while (out.length && (out[out.length - 1].kind === 'sep' || out[out.length - 1].kind === 'heading')) out.pop();
   return out;
 }
 
@@ -81,7 +96,7 @@ export function step(items: MenuEntry[], from: number, dir: 1 | -1): number {
   const n = items.length;
   for (let k = 1; k <= n; k++) {
     const i = (((from + dir * k) % n) + n) % n;
-    if (items[i].kind !== 'sep') return i;
+    if (focusable(items[i])) return i;
   }
   return -1;
 }
@@ -103,7 +118,7 @@ export function findByPrefix(items: MenuEntry[], from: number, prefix: string): 
   for (let k = start; k <= n; k++) {
     const i = (((from + k) % n) + n) % n;
     const e = items[i];
-    if (e.kind !== 'sep' && e.label.toLowerCase().startsWith(p)) return i;
+    if (focusable(e) && e.label.toLowerCase().startsWith(p)) return i;
   }
   return -1;
 }

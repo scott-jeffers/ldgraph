@@ -171,7 +171,15 @@ export type ColumnGraphStyle = 'scatter' | 'bar' | 'hbar' | 'box' | 'histogram' 
 export type XYGraphStyle = 'points' | 'points-line' | 'area';
 export type PartsGraphStyle = 'pie' | 'donut';
 export type ErrorBarKind = 'sd' | 'sem' | 'ci95' | 'none';
-export type PaletteName = 'stain' | 'mono' | 'contrast';
+export type PaletteName = 'stain' | 'mono' | 'contrast' | 'harbor' | 'field' | 'ember' | 'blues' | 'rose' | 'greens' | 'greys';
+
+/** One row of a results table, picked to be graphed: kept by its English tab, section and row names. */
+export interface ResultsPick {
+  analysisId: string;
+  tab: string;
+  section: string;
+  row: string;
+}
 
 export interface GraphOptions {
   style: ColumnGraphStyle | XYGraphStyle | PartsGraphStyle;
@@ -224,6 +232,8 @@ export interface GraphOptions {
   atRisk?: boolean;
   /** XY graphs with a fit: shade the 95% confidence band of the fitted line. */
   fitBand?: boolean;
+  /** A graph of results: it draws this row of an analysis's results instead of its table's data. */
+  fromResults?: ResultsPick;
   /** XY graphs with a fit: write the equation and R² on the graph. */
   fitEquation?: boolean;
   /** Title of the right-hand Y axis, used when a data set is drawn against it (XY graphs). */

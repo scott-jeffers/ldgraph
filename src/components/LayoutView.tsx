@@ -3,7 +3,7 @@ import { forwardRef, useMemo, useState } from "react";
 import { useStore } from "../model/store";
 import type { Layout, Project } from "../model/types";
 import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
-import { graphOutputs } from "../graph/outputs";
+import { graphOutputs, graphSource } from "../graph/outputs";
 import { letter } from "../model/factory";
 import { menuHandler } from "../menu/menu";
 import { SEP } from "../menu/model";
@@ -123,7 +123,8 @@ const GridLayoutSVG = forwardRef<
     () =>
       l.panels.slice(0, l.rows * l.cols).map((gid, i) => {
         const g = project.graphs.find((x) => x.id === gid);
-        const tb = g && project.tables.find((x) => x.id === g.tableId);
+        const raw = g && project.tables.find((x) => x.id === g.tableId);
+        const tb = g && raw ? graphSource(project, g, raw) : undefined;
         return { i, g, tb, out: g && tb ? graphOutputs(project, g, tb) : null };
       }),
     [l, project],

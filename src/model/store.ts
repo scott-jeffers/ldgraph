@@ -56,7 +56,8 @@ export interface State {
   updateGraph: (id: string, patch: Partial<GraphOptions>, coalesceKey?: string) => void;
   renameSheet: (ref: SheetRef, name: string) => void;
   setInfo: (patch: Partial<ProjectInfo>) => void;
-  addLayout: () => string;
+  /** A new layout with these graphs (default: the first four), in a grid that fits them. */
+  addLayout: (graphIds?: string[]) => string;
   addFolder: (name?: string, tableIds?: string[]) => string;
   renameFolder: (id: string, name: string) => void;
   /** Removes the folder; its tables stay, outside any folder. */
@@ -390,17 +391,17 @@ export const useStore = create<State>((set, get) => ({
       return { ...p, tables, folders };
     });
   },
-  addLayout() {
+  addLayout(graphIds) {
     const p = get().project;
     // Start with the graphs that exist, up to four, in a grid that fits them.
-    const graphs = p.graphs.slice(0, 4).map((g) => g.id);
-    const cols = graphs.length >= 2 ? 2 : 1;
-    const rows = graphs.length > 2 ? 2 : 1;
+    const graphs = graphIds?.length ? graphIds.slice(0, 12) : p.graphs.slice(0, 4).map((g) => g.id);
+    const cols = graphs.length >= 5 ? 3 : graphs.length >= 2 ? 2 : 1;
+    const rows = Math.max(1, Math.ceil(graphs.length / cols));
     const l: Layout = {
       id: uid('lay'),
       name: `Figure ${(p.layouts?.length ?? 0) + 1}`,
       widthMm: 175,
-      heightMm: rows === 1 ? 75 : 145,
+      heightMm: Math.min(240, rows === 1 ? 75 : 70 * rows + 5),
       rows,
       cols,
       panels: Array.from({ length: rows * cols }, (_, i) => graphs[i] ?? null),

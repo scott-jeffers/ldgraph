@@ -4,7 +4,7 @@ import { PICTURE_FORMATS, type PictureFormat } from '../graph/exportGraph';
  * the navigator, the sheet bodies and the toolbar, so each action has one meaning.
  */
 import { familyTableId, useStore } from '../model/store';
-import type { Project, SheetRef, TableKind } from '../model/types';
+import type { AnalysisType, Project, SheetRef, TableKind } from '../model/types';
 import { SEP, type MenuAction, type MenuEntry, type MenuSource, type MenuSub } from './model';
 import { graphTypeMenu } from './graphMenus';
 import { draws } from '../analysis/registry';
@@ -18,7 +18,8 @@ import { msg, t as tr } from '../i18n';
 
 /** What App can do that the store can't: dialogs and the rendered graph. Set by App on mount. */
 export interface AppActions {
-  analyze: (tableId: string) => void;
+  /** Open Analyze for a table, optionally with an analysis already picked. */
+  analyze: (tableId: string, start?: AnalysisType) => void;
   changeParameters: (analysisId: string) => void;
   newTable: () => void;
   /** Export or copy a graph or layout; it is opened first if it isn't the current sheet. */

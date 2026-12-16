@@ -280,6 +280,7 @@ function ResizeFrame({ box, graph, lock, onCommit, onLive, plot }: { box: Box; g
           <div className="rz-ghost" style={{ left: g.left, top: g.top, width: g.w, height: g.hh }} />
           <div className="rz-readout" style={{ left: g.left + g.w, top: g.top + g.hh + 10 }}>
             {plot ? t("Plot {pw} × {ph} mm, graph {gw} × {gh}", { pw: drag!.shown.w, ph: drag!.shown.h, gw: drag!.r.w, gh: drag!.r.h }) : `${drag!.r.w} × ${drag!.r.h} mm${label ? ` · ${label}` : ""}`}
+            {drag!.h.length === 2 && !lock && <span className="rz-tip"> · {t("Shift keeps the shape")}</span>}
           </div>
         </>
       )}

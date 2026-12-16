@@ -374,7 +374,7 @@ function isLogScale(y: ReturnType<typeof scaleLinear<number, number>>) {
 }
 
 /** Y ticks: decades on a log axis, the person's step if set, else about six nice ticks. */
-function yTicks(y: ReturnType<typeof scaleLinear<number, number>>): number[] {
+function yTicks(y: ReturnType<typeof scaleLinear<number, number>>, thin = true): number[] {
   const [a, b] = y.domain();
   if (isLogScale(y)) return decades([a, b], Infinity);
   if (isBroken(y)) {
@@ -385,7 +385,29 @@ function yTicks(y: ReturnType<typeof scaleLinear<number, number>>): number[] {
       if (!kept.length || Math.abs(y(t) - y(kept[kept.length - 1])) >= TICK_PT * PT * 1.15) kept.push(t);
     return kept;
   }
-  return stepTicks([a, b], Y_STEP) ?? y.ticks(6);
+  return stepTicks([a, b], Y_STEP) ?? fewerTicks(y, (ts) => !thin || ts.every((t, i) => i === 0 || Math.abs(y(t) - y(ts[i - 1])) >= TICK_PT * PT * 1.2));
+}
+
+/**
+ * About six nice ticks, or fewer when their labels would run into each other on a small
+ * graph or at a large text size. Fewer ticks are still nice numbers (d3's 1-2-5 steps).
+ */
+function fewerTicks(sc: { ticks: (n: number) => number[] }, fits: (ticks: number[]) => boolean): number[] {
+  for (let n = 6; n >= 2; n--) {
+    const ts = sc.ticks(n);
+    if (fits(ts)) return ts;
+  }
+  // Even two steps crowd: keep the ends, or just the first.
+  const ts = sc.ticks(2);
+  const ends = ts.length > 1 ? [ts[0], ts[ts.length - 1]] : ts;
+  return fits(ends) ? ends : ts.slice(0, 1);
+}
+
+/** X tick labels sit side by side: each pair needs its half-widths plus a small gap between centers. */
+function xLabelsFit(x: (v: number) => number, ts: number[]): boolean {
+  const step = ts.length > 1 ? ts[1] - ts[0] : 1;
+  const w = ts.map((t) => textWidth(fmtTick(t, step), TICK_PT));
+  return ts.every((t, i) => i === 0 || Math.abs(x(t) - x(ts[i - 1])) >= (w[i] + w[i - 1]) / 2 + TICK_PT * PT * 0.6);
 }
 
 function yTickText(y: ReturnType<typeof scaleLinear<number, number>>, t: number, step: number) {
@@ -450,7 +472,8 @@ export function PlotMark({ left, top, right, bottom }: { left: number; top: numb
 }
 
 function yAxisWidth(y: ReturnType<typeof scaleLinear<number, number>>, title: string) {
-  const ticks = yTicks(y);
+  // Before the axis has its length, size it for the full set of ticks; thinning only drops labels.
+  const ticks = yTicks(y, false);
   const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
   const widest = Math.max(...ticks.map((t) => textWidth(yTickText(y, t, step), TICK_PT)));
   return TICK + 3 + widest + (title ? 8 + LABEL_PT * PT : 0) + 4;
@@ -842,7 +865,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       ? dateScale(o, xlo, xhi).range([left, right])
       : xLinear(o, xlo, xhi).range([left, right]);
   const xDateTicks = dateX ? dateTicks(x.domain()[0], x.domain()[1], Math.max(2, Math.floor((right - left) / (dateX === 'datetime' ? 72 : 52)))) : null;
-  const xticks = xDateTicks ? xDateTicks.map((t) => t.v) : logX ? decades(x.domain(), right - left) : stepTicks(x.domain(), o.xStep) ?? x.ticks(6);
+  const xticks = xDateTicks ? xDateTicks.map((t) => t.v) : logX ? decades(x.domain(), right - left) : stepTicks(x.domain(), o.xStep) ?? fewerTicks(x, (ts) => xLabelsFit(x, ts));
   const xClip = o.xMin != null || o.xMax != null || o.yMin != null || o.yMax != null;
   const xminor = logX ? minorLogTicks(x.domain()) : [];
   const xstep = xticks.length > 1 ? xticks[1] - xticks[0] : 1;

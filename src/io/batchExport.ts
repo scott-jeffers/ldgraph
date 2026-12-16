@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { zipSync } from 'fflate';
 import { GraphSVG } from '../graph/GraphSVG';
-import { graphOutputs } from '../graph/outputs';
+import { graphOutputs, graphSource } from '../graph/outputs';
 import { download, pictureBlob, safeName, type PictureFormat } from '../graph/exportGraph';
 import type { Project } from '../model/types';
 import { useUI } from '../model/ui';
@@ -18,7 +18,7 @@ export async function exportAllGraphs(project: Project, kind: PictureFormat, onP
   document.body.appendChild(host);
   try {
     for (const [k, g] of graphs.entries()) {
-      const t = project.tables.find((x) => x.id === g.tableId)!;
+      const t = graphSource(project, g, project.tables.find((x) => x.id === g.tableId)!);
       host.innerHTML = renderToStaticMarkup(createElement(GraphSVG, { table: t, graph: g, ...graphOutputs(project, g, t) }));
       const svg = host.querySelector('svg');
       if (!svg) continue;

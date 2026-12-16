@@ -13,7 +13,7 @@ import { plainText, rich } from "../graph/richText";
 import { useStore } from "../model/store";
 import type { Layout, LayoutItem, Project } from "../model/types";
 import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
-import { graphOutputs } from "../graph/outputs";
+import { graphOutputs, graphSource } from "../graph/outputs";
 import { layoutTableData, tableSourceKey, tableSources } from "../model/layoutTable";
 import { layoutTableSvg } from "../graph/layoutTableDraw";
 import { uid } from "../model/ids";
@@ -129,7 +129,7 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
             <g key={it.id}>
               {g && tb ? (
                 <svg x={x + mm(gut)} y={y} width={Math.max(1, w - mm(gut))} height={h} viewBox={`0 0 ${mm(g.options.widthMm)} ${mm(g.options.heightMm)}`} preserveAspectRatio="xMidYMid meet">
-                  <GraphSVG table={tb} graph={g} comparisons={out?.comparisons} fit={out?.fit} />
+                  <GraphSVG table={graphSource(project, g, tb)} graph={g} comparisons={out?.comparisons} fit={out?.fit} />
                 </svg>
               ) : edit ? (
                 <text data-screen-only x={x + w / 2} y={y + h / 2} textAnchor="middle" fontSize={11} fill="#5e5b7a">
