@@ -4,6 +4,8 @@ import type { SheetRef } from '../model/types';
 import { VERSION } from '../pwa';
 import { SOURCE_URL } from '../brand';
 import { THEMES, applyTheme, initialTheme, type ThemeKey } from '../theme';
+import { menuHandler } from '../menu/menu';
+import { deleteSheet, sectionMenu, sheetMenu } from '../menu/sheets';
 import { IconGraph, IconInfo, IconLayout, IconPlus, IconResults, IconTable } from './icons';
 
 interface Props {
@@ -33,6 +35,7 @@ function Item({ sheet, name, tableId, icon, current, family, editing, setEditing
   const key = `${sheet.kind}:${'id' in sheet ? sheet.id : ''}`;
   const active = same(sheet, current);
   const kin = !active && tableId !== null && tableId === family;
+  const renamable = sheet.kind !== 'info' && sheet.kind !== 'layouts';
   return (
     <li>
       {editing === key ? (
@@ -53,7 +56,17 @@ function Item({ sheet, name, tableId, icon, current, family, editing, setEditing
         <button
           className={`nav-item${active ? ' active' : ''}${kin ? ' kin' : ''}`}
           onClick={() => select(sheet)}
-          onDoubleClick={() => sheet.kind !== 'info' && sheet.kind !== 'layouts' && setEditing(key)}
+          onDoubleClick={() => renamable && setEditing(key)}
+          onKeyDown={(e) => {
+            if (e.key === 'F2' && renamable) {
+              e.preventDefault();
+              setEditing(key);
+            } else if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) {
+              e.preventDefault();
+              deleteSheet(sheet);
+            }
+          }}
+          onContextMenu={menuHandler(name, () => sheetMenu(sheet, { rename: renamable ? () => setEditing(key) : undefined }))}
           aria-current={active ? 'page' : undefined}
           title={kin ? `${name} (linked to the selected table)` : name}
         >
@@ -78,7 +91,7 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew }: Props) {
     <nav className="navigator" aria-label="Project">
       <div className="nav-project">{project.info.title}</div>
 
-      <section>
+      <section onContextMenu={menuHandler('Data Tables', () => sectionMenu('tables'))}>
         <h2>
           Data Tables
           <button className="nav-add" onClick={onNewTable} title="New data table" aria-label="New data table">
@@ -100,7 +113,7 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew }: Props) {
         </ul>
       </section>
 
-      <section>
+      <section onContextMenu={menuHandler('Results', () => sectionMenu('results'))}>
         <h2>
           Results
           <button className="nav-add" onClick={onAnalyze} title="Analyze" aria-label="New analysis" disabled={!family}>
@@ -115,7 +128,7 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew }: Props) {
         </ul>
       </section>
 
-      <section>
+      <section onContextMenu={menuHandler('Graphs', () => sectionMenu('graphs'))}>
         <h2>
           Graphs
           <button
@@ -142,7 +155,7 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew }: Props) {
         </ul>
       </section>
 
-      <section>
+      <section onContextMenu={menuHandler('Layouts', () => sectionMenu('layouts'))}>
         <h2>
           Layouts
           <button className="nav-add" onClick={() => addLayout()} title="New layout" aria-label="New layout" disabled={!project.graphs.length}>

@@ -11,7 +11,11 @@ import { NewTableDialog } from './components/NewTableDialog';
 import { ExamplesDialog } from './components/ExamplesDialog';
 import { CreditLine } from './components/CreditLine';
 import { AnalyzeDialog } from './components/AnalyzeDialog';
-import { exportPNG, exportSVG } from './graph/exportGraph';
+import { copyGraphImage, exportPNG, exportSVG } from './graph/exportGraph';
+import { ContextMenu } from './components/ContextMenu';
+import { menuHandler } from './menu/menu';
+import { app, sameSheet, setAppActions, sheetMenu, sheetName } from './menu/sheets';
+import type { SheetRef } from './model/types';
 import { IconAnalyze } from './components/icons';
 import { Modal } from './components/Modal';
 import { useUI } from './model/ui';
@@ -35,6 +39,38 @@ export default function App() {
   const familyId = familyTableId(project, current);
   const familyTable = project.tables.find((t) => t.id === familyId);
 
+  const toast = useUI((u) => u.toast);
+  useEffect(() => {
+    function render(svg: SVGSVGElement, name: string, what: 'svg' | 'png' | 'copy') {
+      if (what === 'svg') exportSVG(svg, name);
+      else if (what === 'png') exportPNG(svg, name).catch((e) => toast(e.message));
+      else
+        copyGraphImage(svg)
+          .then(() => toast('Copied. Paste it into your slides or document.'))
+          .catch((e) => toast(e instanceof Error && e.name !== 'NotAllowedError' ? e.message : "The picture couldn't be copied. Use Export PNG instead."));
+    }
+    setAppActions({
+      analyze(tableId) {
+        const st = useStore.getState();
+        if (familyTableId(st.project, st.current) !== tableId) st.select({ kind: 'table', id: tableId });
+        setDialog({ kind: 'analyze' });
+      },
+      changeParameters(analysisId) {
+        useStore.getState().select({ kind: 'analysis', id: analysisId });
+        setDialog({ kind: 'analyze', analysisId });
+      },
+      newTable: () => setDialog({ kind: 'newTable' }),
+      picture(ref: SheetRef, what) {
+        const st = useStore.getState();
+        const name = sheetName(st.project, ref);
+        // The current sheet renders now, inside the click, which Safari needs for the clipboard.
+        if (sameSheet(ref, st.current) && svgRef.current) return render(svgRef.current, name, what);
+        st.select(ref);
+        requestAnimationFrame(() => requestAnimationFrame(() => svgRef.current && render(svgRef.current, name, what)));
+      },
+    });
+  }, [toast]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
@@ -46,6 +82,12 @@ export default function App() {
         e.preventDefault();
         if (e.shiftKey) useStore.getState().redo();
         else useStore.getState().undo();
+      } else if (mod && e.shiftKey && !inField && e.key.toLowerCase() === 'c') {
+        const cur = useStore.getState().current;
+        if (cur.kind === 'graph' || cur.kind === 'layout') {
+          e.preventDefault();
+          app.picture(cur, 'copy');
+        }
       } else if (mod && !inField && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         useStore.getState().redo();
@@ -131,7 +173,7 @@ export default function App() {
         onWhatsNew={() => setDialog({ kind: 'whatsNew' })}
       />
       <main className="sheet">
-        <div className="sheet-head">
+        <div className="sheet-head" onContextMenu={menuHandler(title || 'Sheet', () => sheetMenu(current, { open: false }))}>
           <div className="sheet-title">
             {editableTitle ? (
               <input
@@ -221,6 +263,7 @@ export default function App() {
         </Modal>
       )}
       <Toasts />
+      <ContextMenu />
       {dialog?.kind === 'newTable' && <NewTableDialog first={dialog.first} onClose={() => setDialog(null)} onExamples={() => setDialog({ kind: 'examples' })} />}
       {dialog?.kind === 'examples' && <ExamplesDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'analyze' && familyTable && (
