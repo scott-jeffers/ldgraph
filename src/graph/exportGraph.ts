@@ -109,11 +109,22 @@ async function pixels(svg: SVGSVGElement, dpi: number) {
 }
 
 /** An uncompressed RGB TIFF at the given resolution, as many journals ask for. */
-export async function exportTIFF(svg: SVGSVGElement, name: string, dpi = 600) {
+export async function tiffBlob(svg: SVGSVGElement, dpi = 600): Promise<Blob> {
   const { encodeTiff } = await import('./tiff');
   const px = await pixels(svg, dpi);
-  const bytes = encodeTiff(px.data, px.width, px.height, dpi);
-  download(`${safeName(name)}-${dpi}dpi.tif`, new Blob([bytes as BlobPart], { type: 'image/tiff' }));
+  return new Blob([encodeTiff(px.data, px.width, px.height, dpi) as BlobPart], { type: 'image/tiff' });
+}
+
+export async function exportTIFF(svg: SVGSVGElement, name: string, dpi = 600) {
+  download(`${safeName(name)}-${dpi}dpi.tif`, await tiffBlob(svg, dpi));
+}
+
+/** A picture of the graph in any export format, with the file extension to use. */
+export async function pictureBlob(svg: SVGSVGElement, kind: PictureFormat): Promise<{ blob: Blob; ext: string }> {
+  if (kind === 'svg') return { blob: new Blob([svgString(svg)], { type: 'image/svg+xml' }), ext: 'svg' };
+  if (kind === 'pdf') return { blob: await pdfBlob(svg), ext: 'pdf' };
+  if (kind === 'tiff') return { blob: await tiffBlob(svg), ext: 'tif' };
+  return { blob: await pngBlob(svg), ext: 'png' };
 }
 
 async function fontBase64(file: string): Promise<string> {

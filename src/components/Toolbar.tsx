@@ -176,15 +176,37 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
         <div className="tb-buttons">
           <button
             className="tb"
-            disabled={!canExport}
+            disabled={!canExport && !s.project.graphs.length}
             aria-haspopup="menu"
-            title="Save this graph or layout as PDF, SVG, PNG or TIFF"
+            title="Save this graph or layout, or every graph at once, as PDF, SVG, PNG or TIFF"
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               useMenu.getState().show(
                 r.left,
                 r.bottom + 4,
-                PICTURE_FORMATS.map((f, k) => ({ label: f.label, primary: k === 0, run: () => onExportGraph(f.v) })),
+                tidy([
+                  ...PICTURE_FORMATS.map((f, k) => ({
+                    label: f.label,
+                    primary: k === 0,
+                    disabled: canExport ? (false as const) : 'Open a graph or layout first',
+                    run: () => onExportGraph(f.v),
+                  })),
+                  SEP,
+                  s.project.graphs.length > 1 && {
+                    kind: 'sub' as const,
+                    label: `Every graph (${s.project.graphs.length}) in one zip`,
+                    items: PICTURE_FORMATS.map((f) => ({
+                      label: f.label,
+                      run: () => {
+                        toast(`Exporting ${s.project.graphs.length} graphs…`);
+                        void import('../io/batchExport')
+                          .then((m) => m.exportAllGraphs(s.project, f.v))
+                          .then((n) => toast(`Downloaded ${n} graphs in one zip file.`))
+                          .catch((err) => toast(err instanceof Error ? err.message : String(err)));
+                      },
+                    })),
+                  },
+                ]),
                 'Export picture',
                 e.currentTarget,
               );

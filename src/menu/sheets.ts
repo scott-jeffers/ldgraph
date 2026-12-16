@@ -8,6 +8,8 @@ import type { Project, SheetRef } from '../model/types';
 import { SEP, type MenuAction, type MenuEntry, type MenuSource } from './model';
 import { draws } from '../analysis/registry';
 import { duplicateFamily, duplicateSheet, moveSheet } from '../model/sheetOps';
+import { runOnTables, similarTables } from '../model/reuse';
+import { useUI } from '../model/ui';
 import { tableCSV } from '../io/tableCSV';
 import { download, safeName } from '../graph/exportGraph';
 
@@ -126,6 +128,7 @@ export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boo
     SEP,
     ref.kind === 'table' && analyzeItem(ref.id),
     ref.kind === 'analysis' && { label: 'Change parameters…', run: () => app.changeParameters(ref.id) },
+    ref.kind === 'analysis' && runOnOthersItem(p, ref.id),
     !!tableId && ref.kind !== 'analysis' && { label: 'New graph of this table', run: () => { s.addGraph(tableId!); } },
     ref.kind === 'analysis' && analysisGraphItem(p, ref.id),
     SEP,
@@ -143,6 +146,30 @@ export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boo
     SEP,
     canDeleteSheet(ref) && { label: 'Delete…', shortcut: opts.open !== false ? 'Del' : undefined, run: () => deleteSheet(ref) },
   ];
+}
+
+/** "Run on other tables": the same analysis, same settings, on tables of the same kind. */
+function runOnOthersItem(p: Project, analysisId: string): MenuEntry | false {
+  const others = similarTables(p, analysisId);
+  const a = p.analyses.find((x) => x.id === analysisId);
+  if (!others.length || !a) return false;
+  const run = (ids: string[]) => {
+    const s = useStore.getState();
+    const r = runOnTables(s.project, analysisId, ids);
+    if (!r.created.length) return;
+    s.update(() => r.project);
+    s.select({ kind: 'analysis', id: r.created[0] });
+    useUI.getState().toast(`Ran ${a.name} on ${r.created.length} more table${r.created.length > 1 ? 's' : ''}. The results are under each table.`);
+  };
+  return {
+    kind: 'sub',
+    label: 'Run on other tables',
+    items: [
+      others.length > 1 && { label: `All ${others.length} ${others.length > 1 ? 'similar tables' : ''}`.trim(), primary: true, run: () => run(others.map((t) => t.id)) },
+      others.length > 1 && SEP,
+      ...others.map((t) => ({ label: t.name, run: () => run([t.id]) })),
+    ],
+  };
 }
 
 /** "Show on graph": which graph draws this analysis's brackets or curve. */
