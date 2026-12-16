@@ -11,7 +11,7 @@ import { clean } from '../stats/descriptive';
 import { formatP } from '../stats/format';
 import { shapePath } from './palette';
 import { plainText, rich } from './richText';
-import { AXIS, EmptyNote, LABEL_PT, PT, PlotMark, TICK, TICK_PT, YAxis, colorOf, errorHalf, errorLow, fmtTick, markFill, niceY, shapeOf, textWidth, yAxisWidth, titleBand } from './GraphSVG';
+import { AXIS, EmptyNote, LABEL_PT, TITLE_PT, PT, PlotMark, TICK, TICK_PT, YAxis, colorOf, errorHalf, errorLow, fmtTick, markFill, niceY, shapeOf, textWidth, yAxisWidth, titleBand } from './GraphSVG';
 import { HEAT_RAMP, VOLCANO_DEFAULT, bubbleKey, bubblePoints, bubbleRadius, heatColor, heatInk, volcanoPoints } from './moreGraphs';
 
 type Linear = ReturnType<typeof scaleLinear<number, number>>;
@@ -19,8 +19,8 @@ type Linear = ReturnType<typeof scaleLinear<number, number>>;
 function title(o: Graph['options'], x: number) {
   if (!o.title) return null;
   return (
-    <text x={x} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-      {rich(o.title, LABEL_PT * PT * 1.1)}
+    <text x={x} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+      {rich(o.title, TITLE_PT * PT)}
     </text>
   );
 }

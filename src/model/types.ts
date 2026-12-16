@@ -204,6 +204,10 @@ export interface GraphOptions {
   yMax?: number | null;
   /** Tick label size in points (axis titles are one point larger). Default 8. */
   fontPt?: number;
+  /** Graph title size in points; absent means a little larger than the axis titles. */
+  titlePt?: number;
+  /** Typeface for every word on the graph (see graph/fonts.ts). Absent means Arial. */
+  fontFamily?: import('../graph/fonts').FontId;
   /** Marker size relative to the automatic size. Default 1. */
   markerScale?: number;
   /** Show the legend when there are several data sets. Default true. */
@@ -222,6 +226,15 @@ export interface GraphOptions {
   xMin?: number | null;
   xMax?: number | null;
   xStep?: number | null;
+  /** Ticks typed by the person: exact positions, optional labels (any text) and minor ticks between them. */
+  yTicks?: number[] | null;
+  yTickLabels?: string[] | null;
+  yMinor?: number;
+  xTicks?: number[] | null;
+  xTickLabels?: string[] | null;
+  xMinor?: number;
+  /** Category axes (column graphs): labels shown under each group instead of the data set titles, by data set id. */
+  xLabels?: Record<string, string>;
   /** Comparison brackets the person hid, as "a-b" data set index pairs. */
   hiddenPairs?: string[];
   /** Label brackets with stars (default) or the P value. */
@@ -232,6 +245,8 @@ export interface GraphOptions {
   atRisk?: boolean;
   /** XY graphs with a fit: shade the 95% confidence band of the fitted line. */
   fitBand?: boolean;
+  /** A dashed line across the plot at Y = 0 (estimation plots of a difference). */
+  zeroLine?: boolean;
   /** A graph of results: it draws this row of an analysis's results instead of its table's data. */
   fromResults?: ResultsPick;
   /** XY graphs with a fit: write the equation and R² on the graph. */
@@ -345,6 +360,18 @@ export interface LayoutItem {
   analysisId?: string;
   tab?: number;
   tableId?: string;
+  /** Text and table items: typeface (graph/fonts.ts); Arial when absent. */
+  fontFamily?: import('../graph/fonts').FontId;
+  /** Table items: how the table is ruled (journal three-line rules by default). */
+  tableStyle?: 'journal' | 'grid' | 'banded' | 'plain';
+  /** Table items: round numbers to this many decimals; absent keeps them as written. */
+  decimals?: number | null;
+  /** Table items: header background; absent means none. */
+  headerColor?: string;
+  /** Table items: rows left out, by their label (kept by label so they stay out when the data changes). */
+  hiddenRows?: string[];
+  /** Table items: title shown above the table; absent uses the sheet's name, empty hides it. */
+  title?: string;
 }
 
 export interface ProjectInfo {

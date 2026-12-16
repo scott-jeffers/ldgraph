@@ -1,4 +1,5 @@
 /** Export a rendered graph as SVG, PDF, a high-resolution PNG or TIFF, or copy it as a picture. */
+import { pdfFontFile, pdfFontFor } from './fonts';
 import { APP_NAME } from '../brand';
 import { msg } from '../i18n';
 
@@ -50,6 +51,34 @@ export function exportSVG(svg: SVGSVGElement, name: string) {
   download(`${safeName(name)}.svg`, new Blob([svgString(svg)], { type: 'image/svg+xml' }));
 }
 
+/**
+ * The SVG as a picture source for PNG and TIFF. A picture can't use the page's fonts, so the
+ * free twins of the fonts it uses (other than Arial, which every system has) go inside it.
+ */
+async function rasterSource(svg: SVGSVGElement): Promise<string> {
+  const text = svgString(svg);
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+  const fams = new Set<ReturnType<typeof pdfFontFor>>();
+  [doc, ...doc.querySelectorAll('[font-family]')].forEach((n) => fams.add(pdfFontFor(n.getAttribute('font-family'))));
+  fams.delete('arimo');
+  if (!fams.size) return text;
+  const twin = { tinos: 'Tinos', gelasio: 'Gelasio', carlito: 'Carlito', caladea: 'Caladea', cousine: 'Cousine', arimo: 'Arimo' } as const;
+  const rules: string[] = [];
+  for (const fam of fams)
+    for (const [style, w, st] of [['normal', 400, 'normal'], ['bold', 700, 'normal'], ['italic', 400, 'italic']] as const) {
+      try {
+        rules.push(`@font-face{font-family:${twin[fam]};font-weight:${w};font-style:${st};src:url(data:font/ttf;base64,${await fontBase64(pdfFontFile(fam, style))})}`);
+      } catch {
+        // Offline without the file: the system's own font, or a generic one, draws the text.
+      }
+    }
+  if (!rules.length) return text;
+  const style = doc.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'style');
+  style.textContent = rules.join('\n');
+  doc.insertBefore(style, doc.firstChild);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(doc);
+}
+
 /** Render the SVG to a PNG at the given resolution. */
 export async function pngBlob(svg: SVGSVGElement, dpi = 600): Promise<Blob> {
   const vb = svg.viewBox.baseVal;
@@ -59,7 +88,7 @@ export async function pngBlob(svg: SVGSVGElement, dpi = 600): Promise<Blob> {
   canvas.height = Math.round(vb.height * scale);
   const ctx = canvas.getContext('2d')!;
   const img = new Image();
-  const url = URL.createObjectURL(new Blob([svgString(svg)], { type: 'image/svg+xml' }));
+  const url = URL.createObjectURL(new Blob([await rasterSource(svg)], { type: 'image/svg+xml' }));
   await new Promise<void>((resolve, reject) => {
     img.onload = () => resolve();
     img.onerror = () => reject(new Error('Could not render the graph image.'));
@@ -96,7 +125,7 @@ async function pixels(svg: SVGSVGElement, dpi: number) {
   canvas.height = Math.round(vb.height * scale);
   const ctx = canvas.getContext('2d')!;
   const img = new Image();
-  const url = URL.createObjectURL(new Blob([svgString(svg)], { type: 'image/svg+xml' }));
+  const url = URL.createObjectURL(new Blob([await rasterSource(svg)], { type: 'image/svg+xml' }));
   await new Promise<void>((resolve, reject) => {
     img.onload = () => resolve();
     img.onerror = () => reject(new Error('Could not render the graph image.'));
@@ -129,7 +158,7 @@ export async function pictureBlob(svg: SVGSVGElement, kind: PictureFormat): Prom
 }
 
 async function fontBase64(file: string): Promise<string> {
-  const res = await fetch(`${import.meta.env.BASE_URL}fonts/arimo/${file}`);
+  const res = await fetch(`${import.meta.env.BASE_URL}fonts/${file}`);
   if (!res.ok) throw new Error('The PDF font could not be loaded.');
   const buf = new Uint8Array(await res.arrayBuffer());
   let s = '';
@@ -138,12 +167,30 @@ async function fontBase64(file: string): Promise<string> {
 }
 
 /**
- * A vector PDF the size of the graph, with its text kept as text. The graph font is
- * embedded (Arimo, which has the same widths as Arial), so minus signs, superscripts
- * and Greek letters come out right.
+ * A vector PDF the size of the graph, with its text kept as text. The graph's fonts are
+ * embedded (free fonts with the same widths as Arial, Times New Roman and the others; see
+ * graph/fonts.ts), so minus signs, superscripts and Greek letters come out right.
  */
 export async function pdfBlob(svg: SVGSVGElement): Promise<Blob> {
   return pdfPages([svg], svg.getAttribute('aria-label') ?? 'Graph');
+}
+
+const FACES = ['normal', 'bold', 'italic', 'bolditalic'] as const;
+
+/** The PDF family each element's text is drawn in, from the nearest font-family attribute. */
+function pdfFamilies(root: Element): Set<ReturnType<typeof pdfFontFor>> {
+  const used = new Set<ReturnType<typeof pdfFontFor>>();
+  const walk = (el: Element, inherited: string) => {
+    const own = el.getAttribute('font-family');
+    const fam = own ? pdfFontFor(own) : inherited;
+    if (own) el.setAttribute('font-family', fam);
+    if (el.tagName.toLowerCase() === 'text' || el.tagName.toLowerCase() === 'tspan') used.add(fam as ReturnType<typeof pdfFontFor>);
+    for (const c of el.children) walk(c, fam);
+  };
+  const top = pdfFontFor(root.getAttribute('font-family'));
+  root.setAttribute('font-family', top);
+  for (const c of root.children) walk(c, top);
+  return used;
 }
 
 /** Several pictures as one PDF, one page each, every page the size of its picture. */
@@ -156,29 +203,36 @@ export async function pdfPages(svgs: SVGSVGElement[], title: string): Promise<Bl
   };
   const first = size(svgs[0]);
   const doc = new jsPDF({ unit: 'pt', format: [first.w, first.h], orientation: first.w > first.h ? 'landscape' : 'portrait', compress: true });
-  // All four faces, so bold and italic words inside labels stay in the same typeface.
-  const faces: [string, string][] = [
-    ['Arimo-Regular.ttf', 'normal'],
-    ['Arimo-Bold.ttf', 'bold'],
-    ['Arimo-Italic.ttf', 'italic'],
-    ['Arimo-BoldItalic.ttf', 'bolditalic'],
-  ];
-  const data = await Promise.all(faces.map(([file]) => fontBase64(file)));
-  faces.forEach(([file, style], k) => {
-    doc.addFileToVFS(file, data[k]);
-    doc.addFont(file, 'Arimo', style);
-  });
+  // Parse a clean copy of each exported SVG so screen-only parts stay out, and point its text at the embedded fonts.
+  const cleans = svgs.map((svg) => new DOMParser().parseFromString(svgString(svg), 'image/svg+xml').documentElement as unknown as SVGSVGElement);
+  const used = new Set<ReturnType<typeof pdfFontFor>>(['arimo']);
+  for (const c of cleans) for (const f of pdfFamilies(c)) used.add(f);
+  // All four faces of each font used, so bold and italic words inside labels stay in the same typeface.
+  for (const fam of used) {
+    const files = FACES.map((st) => pdfFontFile(fam, st));
+    let data: string[];
+    try {
+      data = await Promise.all(files.map((f) => fontBase64(f)));
+    } catch (e) {
+      // Offline without this font: its text falls back to Arimo rather than failing the export.
+      if (fam === 'arimo') throw e;
+      for (const c of cleans) c.querySelectorAll(`[font-family="${fam}"]`).forEach((n) => n.setAttribute('font-family', 'arimo'));
+      if (cleans.some((c) => c.getAttribute('font-family') === fam)) cleans.forEach((c) => c.getAttribute('font-family') === fam && c.setAttribute('font-family', 'arimo'));
+      continue;
+    }
+    FACES.forEach((style, k) => {
+      const file = files[k].replace('/', '-');
+      doc.addFileToVFS(file, data[k]);
+      doc.addFont(file, fam, style);
+    });
+  }
   for (const [k, svg] of svgs.entries()) {
     const { w, h } = size(svg);
     if (k > 0) doc.addPage([w, h], w > h ? 'landscape' : 'portrait');
-    // Parse a clean copy of the exported SVG so screen-only parts stay out, and point its text at the embedded font.
-    const clean = new DOMParser().parseFromString(svgString(svg), 'image/svg+xml').documentElement as unknown as SVGSVGElement;
-    clean.querySelectorAll('[font-family]').forEach((n) => n.setAttribute('font-family', 'Arimo'));
-    clean.setAttribute('font-family', 'Arimo');
     // svg2pdf needs the element in the document to resolve styles.
     const host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden';
-    host.appendChild(document.importNode(clean, true));
+    host.appendChild(document.importNode(cleans[k], true));
     document.body.appendChild(host);
     try {
       await svg2pdf(host.firstElementChild as Element, doc, { x: 0, y: 0, width: w, height: h });

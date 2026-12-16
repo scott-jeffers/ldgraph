@@ -9,7 +9,7 @@ import type { DataTable, Graph } from '../model/types';
 import { flatValues } from '../model/factory';
 import { clean } from '../stats/descriptive';
 import { autoBins, binCounts } from '../stats/moreTests';
-import { wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth, titleBand } from './GraphSVG';
+import { wholeYTicks, AXIS, EmptyNote, LABEL_PT, TITLE_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth, titleBand } from './GraphSVG';
 import { rich } from './richText';
 
 export function histogramGraph(table: DataTable, graph: Graph, W: number, H: number) {
@@ -45,8 +45,8 @@ export function histogramGraph(table: DataTable, graph: Graph, W: number, H: num
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {rich(o.title, LABEL_PT * PT * 1.1)}
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+          {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle || 'Count'} right={right} />

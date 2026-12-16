@@ -1,3 +1,4 @@
+import { fontCss, fontInfo } from './fonts';
 import { viewTable } from '../model/convert';
 import { describeGraph } from './describe';
 import { mv, setMoved, withMove } from './moved';
@@ -25,14 +26,21 @@ import { plainText, rich } from './richText';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
 export const PX_PER_MM = 96 / 25.4;
-const FONT = 'Arial, Helvetica, sans-serif';
+/** Average glyph width of the graph's typeface, in em (graph/fonts.ts). */
+let FONT_EM = 0.55;
 const AXIS = 1.1; // ~0.8 pt
 const TICK = 4;
 // Text and marker sizes are set from each graph's options just before it is laid out.
 let LABEL_PT = 9;
+/** Graph title size in points: its own when set, else a little larger than the axis titles. */
+let TITLE_PT = 9.9;
 let TICK_PT = 8;
 let MARK = 1;
 let Y_RANGE: { min?: number; max?: number } = {};
+/** Y ticks typed by the person, their labels (any text) and minor ticks between them. */
+let Y_TICKS: number[] | null = null;
+let Y_LABELS: string[] | null = null;
+let Y_MINOR = 0;
 let Y_LOG = false;
 let Y_STEP = 0;
 let LEGEND_TOP = false;
@@ -120,10 +128,15 @@ function applyStyle(o: Graph['options'], datasets: DataSet[], graphId = '') {
   GRAPH_ID = graphId;
   TICK_PT = o.fontPt ?? 8;
   LABEL_PT = TICK_PT + 1;
+  TITLE_PT = o.titlePt ?? LABEL_PT * 1.1;
+  FONT_EM = fontInfo(o.fontFamily).em;
   MARK = o.markerScale ?? 1;
   Y_RANGE = { min: o.yMin ?? undefined, max: o.yMax ?? undefined };
   Y_LOG = !!o.yLog;
   Y_STEP = o.yStep && o.yStep > 0 ? o.yStep : 0;
+  Y_TICKS = cleanTicks(o.yTicks);
+  Y_LABELS = Y_TICKS && o.yTickLabels?.length ? o.yTickLabels : null;
+  Y_MINOR = Math.max(0, Math.min(9, Math.round(o.yMinor ?? 0)));
   LEGEND_TOP = o.legendPos === 'top';
   NUM_FMT = o.numFormat ?? 'auto';
   Y_BREAK = o.yBreak ?? null;
@@ -206,7 +219,7 @@ const PT = 96 / 72;
  * and a clear gap so the title never crowds that label.
  */
 export function titleBand(): number {
-  return LABEL_PT * PT * 1.1 + LABEL_PT * PT * 0.25 + (TICK_PT * PT) / 2 + 5;
+  return TITLE_PT * PT * 1.25 + (TICK_PT * PT) / 2 + 5;
 }
 
 interface Props {
@@ -234,8 +247,8 @@ function errorLow(d: Descriptives & { up?: number; down?: number }, kind: Graph[
 }
 
 function textWidth(s: string, pt: number) {
-  // Arial averages ~0.55em per glyph; good enough for layout decisions.
-  return s.length * pt * PT * 0.55;
+  // Arial averages ~0.55em per glyph (other fonts a little more or less); good enough for layout decisions.
+  return s.length * pt * PT * FONT_EM;
 }
 
 /** Spread points sideways so equal values don't hide each other (a simple beeswarm). */
@@ -312,7 +325,7 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
       width={`${o.widthMm}mm`}
       height={`${o.heightMm}mm`}
       viewBox={`0 0 ${W.toFixed(2)} ${H.toFixed(2)}`}
-      fontFamily={FONT}
+      fontFamily={fontCss(o.fontFamily)}
       style={{ overflow: 'visible', background: '#fff' }}
       role="img"
       aria-label={plainText(o.title) || graph.name}
@@ -340,6 +353,14 @@ function niceY(lo: number, hi: number, fromZero: boolean, extraTop = 0, dataLo =
   }
   if (fromZero && dataLo >= 0 && lo < 0) return niceY(0, hi, fromZero, extraTop).clamp(true);
   const { min, max } = Y_RANGE;
+  // Typed ticks: the axis runs from the first to the last, or further if the data does.
+  if (Y_TICKS && !(min !== undefined && max !== undefined)) {
+    const lo2 = Number.isFinite(lo) ? (fromZero ? Math.min(0, lo) : lo) : Y_TICKS[0];
+    const hi2 = Number.isFinite(hi) ? hi + (hi - lo2) * extraTop : Y_TICKS[Y_TICKS.length - 1];
+    const a = min ?? Math.min(lo2, Y_TICKS[0]);
+    const b = max ?? Math.max(hi2, Y_TICKS[Y_TICKS.length - 1]);
+    if (b > a) return scaleLinear().domain([a, b]);
+  }
   // A range typed by the person wins; a half-set range keeps the automatic other end.
   if (min !== undefined && max !== undefined && max > min) return scaleLinear().domain([min, max]);
   if (min !== undefined || max !== undefined) {
@@ -376,6 +397,7 @@ function isLogScale(y: ReturnType<typeof scaleLinear<number, number>>) {
 /** Y ticks: decades on a log axis, the person's step if set, else about six nice ticks. */
 function yTicks(y: ReturnType<typeof scaleLinear<number, number>>, thin = true): number[] {
   const [a, b] = y.domain();
+  if (Y_TICKS) return inDomain(Y_TICKS, [a, b]).filter((t) => !isBroken(y) || t <= y.gap[0] || t >= y.gap[1]);
   if (isLogScale(y)) return decades([a, b], Infinity);
   if (isBroken(y)) {
     const [g0, g1] = y.gap;
@@ -410,7 +432,16 @@ function xLabelsFit(x: (v: number) => number, ts: number[]): boolean {
   return ts.every((t, i) => i === 0 || Math.abs(x(t) - x(ts[i - 1])) >= (w[i] + w[i - 1]) / 2 + TICK_PT * PT * 0.6);
 }
 
+/** The person's own label for a typed tick, if they gave one. */
+function ownLabel(ticks: number[] | null, labels: string[] | null | undefined, t: number): string | undefined {
+  if (!ticks || !labels) return undefined;
+  const k = ticks.findIndex((v) => Math.abs(v - t) <= 1e-9 * Math.max(1, Math.abs(t)));
+  return k >= 0 && labels[k] !== undefined && labels[k].trim() !== '' ? labels[k].trim() : undefined;
+}
+
 function yTickText(y: ReturnType<typeof scaleLinear<number, number>>, t: number, step: number) {
+  const own = ownLabel(Y_TICKS, Y_LABELS, t);
+  if (own !== undefined) return own;
   if (!isLogScale(y)) return fmtTick(t, step);
   const e = Math.round(Math.log10(t));
   return e >= 0 && e <= 2 ? String(10 ** e) : `10${e}`;
@@ -437,13 +468,14 @@ function YAxis({ y, left, top, bottom, title, right }: { y: ReturnType<typeof sc
       ) : (
         <line x1={left} x2={left} y1={top} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
       )}
-      {log &&
-        minorLogTicks(y.domain()).map((t) => <line key={`m${t}`} x1={left - TICK * 0.55} x2={left} y1={y(t)} y2={y(t)} stroke="#000" strokeWidth={AXIS * 0.8} />)}
+      {(log && !Y_MINOR ? minorLogTicks(y.domain()) : minorTicks(ticks, Y_MINOR, y.domain(), log)).map((t) => (
+        <line key={`m${t}`} x1={left - TICK * 0.55} x2={left} y1={y(t)} y2={y(t)} stroke="#000" strokeWidth={AXIS * 0.8} />
+      ))}
       {ticks.map((t) => (
         <g key={t} transform={`translate(${left},${y(t)})`}>
           <line x1={-TICK} x2={0} stroke="#000" strokeWidth={AXIS} />
           <text x={-TICK - 3} dy="0.32em" textAnchor="end" fontSize={TICK_PT * PT}>
-            {log ? <PowerOfTen v={t} /> : fmtTick(t, step)}
+            {ownLabel(Y_TICKS, Y_LABELS, t) ?? (log ? <PowerOfTen v={t} /> : fmtTick(t, step))}
           </text>
         </g>
       ))}
@@ -461,6 +493,13 @@ function YAxis({ y, left, top, bottom, title, right }: { y: ReturnType<typeof sc
     </g>
     </>
   );
+}
+
+/** A dashed line at Y = 0 across the plot, when zero is on the axis. */
+function ZeroLine({ y, left, right }: { y: ReturnType<typeof scaleLinear<number, number>>; left: number; right: number }) {
+  const [a, b] = y.domain();
+  if (isLogScale(y) || Math.min(a, b) > 0 || Math.max(a, b) < 0) return null;
+  return <line data-el="zero-line" x1={left} x2={right} y1={y(0)} y2={y(0)} stroke="#6B6B6B" strokeWidth={AXIS * 0.9} strokeDasharray="4 3" />;
 }
 
 /**
@@ -526,7 +565,7 @@ function rightAxisWidth(y: ReturnType<typeof scaleLinear<number, number>>, title
 
 function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: AnalysisOutput | null) {
   const o = graph.options;
-  const all = table.datasets.map((ds, i) => ({ i, title: ds.title, st: columnCellStats(table, i) }));
+  const all = table.datasets.map((ds, i) => ({ i, title: o.xLabels?.[ds.id] ?? ds.title, st: columnCellStats(table, i) }));
   const sets = all
     .filter((s) => s.st)
     .map((s) => ({ i: s.i, title: s.title, vals: s.st!.points, rows: table.datasets[s.i].values.map(firstValue) }));
@@ -736,11 +775,12 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {rich(o.title, LABEL_PT * PT * 1.1)}
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+          {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={top} bottom={bottom} title={o.yTitle} right={right} />
+      {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
       <g data-el="axis-x" tabIndex={-1}>
       <rect data-screen-only x={left} y={xAxisY - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
       <line x1={left} x2={right} y1={xAxisY} y2={xAxisY} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
@@ -841,12 +881,13 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   // The right axis is always automatic and linear; the typed range, step and log setting are the left axis's.
   let y2: ReturnType<typeof scaleLinear<number, number>> | null = null;
   if (hasRight) {
-    const saved = { Y_RANGE, Y_LOG, Y_STEP };
+    const saved = { Y_RANGE, Y_LOG, Y_STEP, Y_TICKS };
     Y_RANGE = {};
     Y_LOG = false;
     Y_STEP = 0;
+    Y_TICKS = null;
     y2 = niceY(ext[1].lo, ext[1].hi, o.yFromZero, 0, ext[1].dataLo);
-    ({ Y_RANGE, Y_LOG, Y_STEP } = saved);
+    ({ Y_RANGE, Y_LOG, Y_STEP, Y_TICKS } = saved);
   }
   const rightW = y2 ? rightAxisWidth(y2, o.y2Title ?? '') : 0;
   const right = W - 6 - legendW - rightW;
@@ -865,9 +906,11 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       ? dateScale(o, xlo, xhi).range([left, right])
       : xLinear(o, xlo, xhi).range([left, right]);
   const xDateTicks = dateX ? dateTicks(x.domain()[0], x.domain()[1], Math.max(2, Math.floor((right - left) / (dateX === 'datetime' ? 72 : 52)))) : null;
-  const xticks = xDateTicks ? xDateTicks.map((t) => t.v) : logX ? decades(x.domain(), right - left) : stepTicks(x.domain(), o.xStep) ?? fewerTicks(x, (ts) => xLabelsFit(x, ts));
+  const xOwn = dateX ? null : cleanTicks(o.xTicks);
+  const xticks = xOwn ? inDomain(xOwn, x.domain()) : xDateTicks ? xDateTicks.map((t) => t.v) : logX ? decades(x.domain(), right - left) : stepTicks(x.domain(), o.xStep) ?? fewerTicks(x, (ts) => xLabelsFit(x, ts));
   const xClip = o.xMin != null || o.xMax != null || o.yMin != null || o.yMax != null;
-  const xminor = logX ? minorLogTicks(x.domain()) : [];
+  const xMinorN = Math.max(0, Math.min(9, Math.round(o.xMinor ?? 0)));
+  const xminor = logX && !xMinorN ? minorLogTicks(x.domain()) : minorTicks(xticks, xMinorN, x.domain(), logX);
   const xstep = xticks.length > 1 ? xticks[1] - xticks[0] : 1;
   const r = 3 * MARK;
   // Fitted curves are sampled across the axis (a straight line is a curve on a log axis, and vice versa).
@@ -909,11 +952,12 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {rich(o.title, LABEL_PT * PT * 1.1)}
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+          {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
+      {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
       {y2 && RightYAxis({ y: y2, right, top: titleH, bottom, title: o.y2Title ?? '' })}
       <g data-el="axis-x" tabIndex={-1}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={TICK_PT * PT + 13} fill="transparent" />
@@ -925,7 +969,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
         <g key={t} transform={`translate(${x(t)},${bottom})`}>
           <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
           <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
-            {logX ? <PowerOfTen v={t} /> : xDateTicks ? xDateTicks.find((d) => d.v === t)?.label : fmtTick(t, xstep)}
+            {ownLabel(xOwn, o.xTickLabels, t) ?? (logX ? <PowerOfTen v={t} /> : xDateTicks ? xDateTicks.find((d) => d.v === t)?.label : fmtTick(t, xstep))}
           </text>
         </g>
       ))}
@@ -1037,10 +1081,51 @@ function dateScale(o: Graph['options'], xlo: number, xhi: number) {
 }
 
 function xLinear(o: Graph['options'], xlo: number, xhi: number) {
-  const a = o.xMin ?? Math.min(0, xlo);
-  const b = o.xMax ?? (xhi === xlo ? xlo + 1 : xhi);
+  const own = cleanTicks(o.xTicks);
+  const a = o.xMin ?? Math.min(0, xlo, own?.[0] ?? Infinity);
+  const b = o.xMax ?? Math.max(xhi === xlo ? xlo + 1 : xhi, own?.[own.length - 1] ?? -Infinity);
   const sc = scaleLinear().domain([a, b > a ? b : a + 1]);
-  return o.xMin == null && o.xMax == null ? sc.nice(6) : sc;
+  return o.xMin == null && o.xMax == null && !own ? sc.nice(6) : sc;
+}
+
+/** Typed ticks, sorted, without repeats or non-numbers; null when there are none. */
+export function cleanTicks(ts: number[] | null | undefined): number[] | null {
+  const out = [...new Set((ts ?? []).filter((v) => Number.isFinite(v)))].sort((a, b) => a - b);
+  return out.length ? out : null;
+}
+
+/** The ticks that fall on the axis. */
+function inDomain(ts: number[], [a, b]: number[]): number[] {
+  const lo = Math.min(a, b);
+  const hi = Math.max(a, b);
+  const eps = (hi - lo) * 1e-9;
+  return ts.filter((t) => t >= lo - eps && t <= hi + eps);
+}
+
+/**
+ * `n` minor ticks evenly between each pair of major ticks, and on past the first and last
+ * major tick at the same spacing, as far as the axis goes. Even in log space on a log axis.
+ */
+export function minorTicks(major: number[], n: number, domain: number[], log = false): number[] {
+  if (n <= 0 || major.length < 2) return [];
+  const f = log ? Math.log10 : (v: number) => v;
+  const g = log ? (v: number) => 10 ** v : (v: number) => v;
+  const lo = Math.min(...domain.map(f));
+  const hi = Math.max(...domain.map(f));
+  const m = major.map(f);
+  const out: number[] = [];
+  const fill = (a: number, b: number) => {
+    for (let k = 1; k <= n; k++) {
+      const v = a + ((b - a) * k) / (n + 1);
+      if (v > lo + 1e-12 && v < hi - 1e-12) out.push(g(v));
+    }
+  };
+  for (let i = 1; i < m.length; i++) fill(m[i - 1], m[i]);
+  const s0 = m[1] - m[0];
+  const s1 = m[m.length - 1] - m[m.length - 2];
+  for (let a = m[0] - s0; a + s0 > lo && s0 > 0; a -= s0) fill(a, a + s0);
+  for (let a = m[m.length - 1]; a < hi && s1 > 0; a += s1) fill(a, a + s1);
+  return out;
 }
 
 /** Ticks every `step` across a domain, or null for automatic. */
@@ -1148,11 +1233,12 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {rich(o.title, LABEL_PT * PT * 1.1)}
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+          {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
+      {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
       <g data-el="axis-x" tabIndex={-1}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
       <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
@@ -1284,11 +1370,12 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {rich(o.title, LABEL_PT * PT * 1.1)}
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+          {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
+      {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
       <g data-el="axis-x" tabIndex={-1}>
       <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
       {xticks.map((t) => (
@@ -1409,8 +1496,8 @@ function partsGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={W / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {rich(o.title, LABEL_PT * PT * 1.1)}
+        <text x={W / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+          {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       {arcs}
@@ -1503,4 +1590,4 @@ function EmptyNote({ W, H, text }: { W: number; H: number; text: string }) {
 }
 
 /** Shared with graph renderers in their own files (histogram.tsx). */
-export { errorHalf, errorLow, markFill, shapeOf, wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth };
+export { TITLE_PT, errorHalf, errorLow, markFill, shapeOf, wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth };

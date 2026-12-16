@@ -113,7 +113,8 @@ export default defineConfig({
         navigateFallbackAllowlist: [new RegExp('^' + base + APP_PATH)],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,ttf,pzfx,txt}'],
         // Parts of the PDF library that graph export never loads.
-        globIgnores: ['**/html2canvas-*.js', '**/purify.es-*.js', '**/index.es-*.js'],
+        // Carlito ships unsubset (its license reserves the name), so it is fetched only when a PDF needs it.
+        globIgnores: ['**/html2canvas-*.js', '**/purify.es-*.js', '**/index.es-*.js', '**/fonts/carlito/**'],
       },
     }),
   ],
