@@ -9,6 +9,8 @@ import { menuHandler } from '../menu/menu';
 import { SEP, type MenuSource } from '../menu/model';
 import { analyzeItem } from '../menu/sheets';
 import { formatDate, looksLikeDates, parseDate, type DateKind } from '../model/dates';
+import { parseNumber } from '../model/numbers';
+import { FindBar } from './FindBar';
 import { deleteDataSets, deleteRows, insertDataSet, insertRows, isExcluded, moveDataSet, replicatesLoseData, series, setExcluded, setReplicates, sortRows } from '../model/edit';
 
 const HINTS: Partial<Record<DataTable['kind'], string>> = {
@@ -39,10 +41,8 @@ interface Pos {
 }
 
 function parseCell(s: string): Cell | 'invalid' {
-  const t = s.trim().replace(/−/g, '-');
-  if (t === '') return null;
-  const n = Number(t.replace(/,(?=\d{3}\b)/g, ''));
-  return Number.isFinite(n) ? n : 'invalid';
+  const n = parseNumber(s);
+  return n === null ? null : Number.isFinite(n) ? n : 'invalid';
 }
 
 function display(v: Cell | undefined) {
@@ -57,6 +57,8 @@ const VIRTUAL_FROM = 400;
 const OVERSCAN = 30;
 export function DataGrid({ table }: { table: DataTable }) {
   const { setCell, setCells, renameDataSet, setXTitle, setXDate, addDataSet, setRowTitles, editTable } = useStore();
+  /** Find (false) or find and replace (true) is open. */
+  const [finding, setFinding] = useState<null | boolean>(null);
   const xDate: DateKind | undefined = table.kind === 'xy' ? table.xDate : undefined;
   const info = KINDS[table.kind];
   const cols: GCol[] = useMemo(() => {
@@ -247,6 +249,11 @@ export function DataGrid({ table }: { table: DataTable }) {
 
   function onGridKey(e: KeyboardEvent<HTMLDivElement>) {
     if (editing) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'h')) {
+      e.preventDefault();
+      setFinding(e.key === 'h');
+      return;
+    }
     const ext = e.shiftKey;
     switch (e.key) {
       case 'ArrowDown':
@@ -606,6 +613,8 @@ export function DataGrid({ table }: { table: DataTable }) {
       },
       SEP,
       { label: 'Select all', shortcut: 'Mod+A', run: selectAll },
+      { label: 'Find…', shortcut: 'Mod+F', run: () => setFinding(false) },
+      { label: 'Find and replace…', shortcut: 'Mod+H', run: () => setFinding(true) },
       SEP,
       analyzeItem(table.id),
     ];
@@ -634,6 +643,20 @@ export function DataGrid({ table }: { table: DataTable }) {
 
   return (
     <div className="grid-wrap">
+      {finding !== null && (
+        <FindBar
+          table={table}
+          replace={finding}
+          onGo={(h) => {
+            const c = cols.findIndex((g) => g.col === h.col && (h.col < 0 || g.rep === h.rep));
+            if (c >= 0) jumpTo({ r: h.r, c });
+          }}
+          onClose={() => {
+            setFinding(null);
+            requestAnimationFrame(() => gridRef.current?.focus({ preventScroll: true }));
+          }}
+        />
+      )}
       {(hint || table.kind === 'xy') && (
         <p className="grid-hint">
           {hint}

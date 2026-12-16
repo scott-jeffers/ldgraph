@@ -6,12 +6,12 @@ import { importPzfx } from './pzfx';
 import { importPrism } from './prismFile';
 import { tableFromDelimited } from './delimited';
 import { tablesFromXlsx } from './xlsx';
-import { newProject, openProjectFromFile } from './library';
+import { newProject, openProjectFromFile, restoreBackup } from './library';
 import { APP_NAME } from '../brand';
 
 /** File types Open and Import accept. */
 export const DATA_EXTENSIONS = ['.csv', '.tsv', '.txt', '.xlsx', '.pzfx', '.prism'];
-export const OPEN_ACCEPT = ['.ldgraph', '.json', ...DATA_EXTENSIONS].join(',');
+export const OPEN_ACCEPT = ['.ldgraph', '.json', '.zip', ...DATA_EXTENSIONS].join(',');
 
 const baseName = (n: string) => n.replace(/\.[^.]+$/, '');
 
@@ -23,6 +23,12 @@ async function readTables(f: File): Promise<{ tables: DataTable[]; skipped: stri
   if (lower.endsWith('.xlsx')) return tablesFromXlsx(new Uint8Array(await f.arrayBuffer()));
   const t = tableFromDelimited(await f.text(), baseName(f.name));
   return { tables: t ? [t] : [], skipped: [] };
+}
+
+/** A zip archive (a backup of projects), whatever the file is called. */
+async function isZip(f: File): Promise<boolean> {
+  const b = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+  return b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
 }
 
 function isProjectFile(f: File): boolean {
@@ -48,6 +54,11 @@ function report(f: File, r: { tables: DataTable[]; skipped: string[] }, verb: st
  * Returns a message for the person.
  */
 export async function openFile(f: File, handle?: FileSystemFileHandle): Promise<string | null> {
+  if (f.name.toLowerCase().endsWith('.zip') || (isProjectFile(f) && (await isZip(f)))) {
+    const r = await restoreBackup(new Uint8Array(await f.arrayBuffer()));
+    if (!r.restored) return `No ${APP_NAME} projects were found in ${f.name}.`;
+    return `Restored ${r.restored} project${r.restored === 1 ? '' : 's'} from ${f.name}. They are listed on the start screen.${r.skipped.length ? ` Skipped ${r.skipped.length} other file${r.skipped.length === 1 ? '' : 's'}.` : ''}`;
+  }
   if (!isProjectFile(f)) {
     const r = await readTables(f);
     if (!r.tables.length) return report(f, r, 'Opened');

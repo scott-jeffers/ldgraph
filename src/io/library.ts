@@ -7,7 +7,7 @@
 // Projects from earlier versions (one project in localStorage, then one in
 // IndexedDB) move into the library on first start.
 
-import { strToU8, zipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { create } from 'zustand';
 import { FILE_EXTENSION } from '../brand';
 import { emptyProject } from '../model/factory';
@@ -43,7 +43,17 @@ const projectKey = (id: string) => `project:${id}`;
 /** Set for the life of the tab, so a reload reopens the project and a fresh visit shows the welcome screen. */
 const TAB_KEY = 'ldgraph.tab-open';
 
-export const useLibrary = create<{ entries: LibraryEntry[]; loaded: boolean }>(() => ({ entries: [], loaded: false }));
+/** When every project was last backed up from this browser (localStorage, so it survives the library). */
+const BACKUP_KEY = 'ldgraph.last-backup';
+function readLastBackup(): number | null {
+  try {
+    return Number(localStorage.getItem(BACKUP_KEY)) || null;
+  } catch {
+    return null;
+  }
+}
+
+export const useLibrary = create<{ entries: LibraryEntry[]; loaded: boolean; lastBackup: number | null }>(() => ({ entries: [], loaded: false, lastBackup: readLastBackup() }));
 
 const byRecent = (a: LibraryEntry, b: LibraryEntry) => b.updatedAt - a.updatedAt;
 
@@ -297,6 +307,12 @@ export async function backUpAllProjects(): Promise<number> {
   const day = new Date();
   const stamp = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
   download(`LDGraph projects ${stamp}.zip`, new Blob([zipSync(files)], { type: 'application/zip' }));
+  try {
+    localStorage.setItem(BACKUP_KEY, String(Date.now()));
+  } catch {
+    /* private mode: no reminder */
+  }
+  useLibrary.setState({ lastBackup: Date.now() });
   return Object.keys(files).length;
 }
 
@@ -322,4 +338,35 @@ export async function restoreSession(): Promise<boolean> {
   useStore.setState({ current: s.current, past: s.past ?? [], future: s.future ?? [] });
   fixSelection(useStore.getState, useStore.setState);
   return true;
+}
+
+/**
+ * Restore a backup: every LDGraph project in a zip is added to the library as a new
+ * entry. Nothing already in the library is replaced, and the open project stays open.
+ */
+export async function restoreBackup(zip: Uint8Array): Promise<{ restored: number; skipped: string[] }> {
+  const files = unzipSync(zip);
+  const skipped: string[] = [];
+  const added: LibraryEntry[] = [];
+  for (const [name, bytes] of Object.entries(files)) {
+    if (name.endsWith('/')) continue;
+    let p: Project | null = null;
+    try {
+      p = JSON.parse(strFromU8(bytes)) as Project;
+    } catch {
+      p = null;
+    }
+    if (!p || p.format !== 'ldgraph-project' || !Array.isArray(p.tables)) {
+      skipped.push(name.split('/').pop() || name);
+      continue;
+    }
+    const id = uid('prj');
+    if (!(await setItem(projectKey(id), p))) throw new Error('This browser has no room left to restore the backup. Delete some projects and try again.');
+    added.push(entryFor(id, { project: p, file: null, fileSaved: null }));
+  }
+  if (added.length) {
+    setEntries([...useLibrary.getState().entries, ...added]);
+    await writeIndex();
+  }
+  return { restored: added.length, skipped };
 }
