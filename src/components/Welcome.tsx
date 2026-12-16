@@ -17,6 +17,7 @@ import { install, isInstalled } from '../pwa';
 import { IconInstall, IconOpen } from './icons';
 import { StorageNote } from './StorageNote';
 import { LanguagePicker } from './LanguagePicker';
+import { useFormFactor } from '../ui/formFactor';
 import { msg, t, tn, useT } from '../i18n';
 
 /** The table types, in the order scientists meet them, with a one-line use. */
@@ -254,6 +255,14 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
   const installed = isInstalled();
   const input = useRef<HTMLInputElement>(null);
   const pick = () => void openWithPicker(() => input.current?.click());
+  // On a phone the storage and language settings fold away at the bottom of the page.
+  const phone = useFormFactor() === 'phone';
+  const foot = (
+    <div className="welcome-foot">
+      <StorageNote />
+      <LanguagePicker />
+    </div>
+  );
 
   function rowMenu(e: LibraryEntry): MenuSource {
     return [
@@ -302,10 +311,7 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
               </li>
             ))}
           </ul>
-          <div className="welcome-foot">
-            <StorageNote />
-            <LanguagePicker />
-          </div>
+          {!phone && foot}
         </aside>
 
         <main className="welcome-main">
@@ -334,7 +340,7 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
             </div>
           </div>
 
-          <section aria-labelledby="recent-h">
+          <section className="welcome-recent" aria-labelledby="recent-h">
             <div className="welcome-sec">
               <h2 id="recent-h">{t('Recent projects')}</h2>
               {entries.length > 0 && <span>{tn(entries.length, '{n} project in this browser', '{n} projects in this browser')}</span>}
@@ -378,7 +384,7 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
             )}
           </section>
 
-          <section aria-labelledby="ex-h">
+          <section className="welcome-examples" aria-labelledby="ex-h">
             <div className="welcome-sec">
               <h2 id="ex-h">{t('Try an example')}</h2>
               <span>{t('Real data shared openly by researchers')}</span>
@@ -403,6 +409,12 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
             </ul>
           </section>
         </main>
+        {phone && (
+          <details className="welcome-settings">
+            <summary>{t('Storage, backup and language')}</summary>
+            {foot}
+          </details>
+        )}
       </div>
       <input
         ref={input}

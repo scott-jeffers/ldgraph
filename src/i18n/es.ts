@@ -295,4 +295,5 @@ export const es: Record<string, string> = {
   "row {n}": "fila {n}",
   "Next row": "Fila siguiente",
   "Next column": "Columna siguiente",
+  "Storage, backup and language": "Almacenamiento, copia de seguridad e idioma",
 };

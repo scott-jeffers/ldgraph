@@ -295,4 +295,5 @@ export const de: Record<string, string> = {
   "row {n}": "Zeile {n}",
   "Next row": "Nächste Zeile",
   "Next column": "Nächste Spalte",
+  "Storage, backup and language": "Speicher, Sicherung und Sprache",
 };

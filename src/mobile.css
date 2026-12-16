@@ -283,23 +283,98 @@ body {
     width: 20px;
     height: 20px;
   }
+  /* One scrolling column, in the order people reach for things on a phone:
+     the open project, recent projects, a new project, examples, then settings. */
   .welcome {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 14px calc(22px + env(safe-area-inset-bottom));
+  }
+  .welcome-main {
+    display: contents;
+  }
+  .welcome > *,
+  .welcome-main > * {
+    flex: none;
+    max-width: none;
+  }
+  .resume {
+    order: 1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 12px;
+  }
+  .resume .btn {
+    grid-column: 1 / -1;
+    margin: 0;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .resume-name b {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .welcome-head {
+    order: 2;
+  }
+  .welcome-head h1 {
+    font-size: 24px;
+  }
+  .welcome-head:not(:first-child) {
+    display: none;
+  }
+  .drop-hint {
+    display: none;
+  }
+  .welcome-recent {
+    order: 3;
+  }
+  .welcome-recent:has(.recent-empty) {
+    display: none;
+  }
+  .welcome-kinds {
+    order: 4;
+    overflow: visible;
+    border-radius: 10px;
+    padding: 18px 8px 10px;
   }
   .welcome-kinds ul {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .welcome-kinds {
-    overflow: visible;
-    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  .welcome-examples {
+    order: 5;
   }
-  .welcome-main {
-    padding: 18px 14px 22px;
-    order: -1;
+  .welcome-settings {
+    order: 6;
+    background: var(--nav-bg);
+    color: var(--nav-fg);
+    border-radius: 10px;
+    padding: 0 14px;
   }
-
+  .welcome-settings summary {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    color: var(--nav-strong);
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .welcome-settings[open] {
+    padding-bottom: 14px;
+  }
+  .welcome-settings .welcome-foot {
+    margin: 0;
+  }
+  .welcome-sec {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
   /* The frame: app bar, sheet, navigator bar. Fixed heights, so nothing jumps. */
   .app.ff-phone {
     grid-template-columns: minmax(0, 1fr);
