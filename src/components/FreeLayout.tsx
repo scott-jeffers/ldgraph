@@ -1,0 +1,629 @@
+/**
+ * Free-form figure layouts: graphs, text and pictures placed anywhere on the page. Drag to
+ * move, drag the corner to resize (Shift keeps the shape), with snapping to the page, to other
+ * items and to whole millimetres. Arrow keys nudge, Delete removes.
+ */
+import { forwardRef, useMemo, useRef, useState, type ReactNode } from "react";
+import { useStore } from "../model/store";
+import type { Layout, LayoutItem, Project } from "../model/types";
+import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
+import { graphOutputs } from "../graph/outputs";
+import { uid } from "../model/ids";
+import { menuHandler } from "../menu/menu";
+import { SEP, type MenuSource } from "../menu/model";
+import { sheetMenu } from "../menu/sheets";
+import { useUI } from "../model/ui";
+import {
+  alignItems,
+  clampItem,
+  distributeItems,
+  freeLetters,
+  freeSpot,
+  LETTER_GUTTER_MM,
+  matchSize,
+  restack,
+  snapMove,
+  snapSize,
+  type AlignHow,
+  type Guide,
+} from "../model/layoutItems";
+
+const PT_PX = 96 / 72;
+const LINE = 1.25;
+const mm = (v: number) => v * PX_PER_MM;
+
+/** Lines of a text item and the height they need, in mm. */
+function textHeightMm(it: LayoutItem) {
+  const lines = (it.text ?? "").split("\n").length;
+  return ((it.fontSize ?? 9) * PT_PX * LINE * lines) / PX_PER_MM + 1;
+}
+
+/** Roughly how wide a text item's longest line is, in mm (Arial averages about 0.55 em). */
+function textWidthMm(it: LayoutItem) {
+  const longest = Math.max(1, ...(it.text ?? "").split("\n").map((s) => s.length));
+  return (longest * (it.fontSize ?? 9) * PT_PX * (it.bold ? 0.6 : 0.55)) / PX_PER_MM + 1;
+}
+
+interface Edit {
+  selected: string[];
+  guides: Guide[];
+  onItemDown: (e: React.PointerEvent, id: string) => void;
+  onHandleDown: (e: React.PointerEvent, id: string) => void;
+  onItemMenu: (id: string) => (e: React.MouseEvent) => void;
+}
+
+/** The free-form page as SVG. With `edit`, also the screen-only selection frames and handles. */
+export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project: Project; edit?: Edit }>(function FreeLayoutSVG(
+  { layout: l, project, edit },
+  ref,
+) {
+  const W = mm(l.widthMm);
+  const H = mm(l.heightMm);
+  const items = useMemo(() => l.items ?? [], [l.items]);
+  const letters = useMemo(() => freeLetters(l), [l]);
+  const gut = l.letters === "none" ? 0 : LETTER_GUTTER_MM;
+  const outs = useMemo(() => {
+    const m = new Map<string, ReturnType<typeof graphOutputs> | null>();
+    for (const it of items) {
+      const g = project.graphs.find((x) => x.id === it.graphId);
+      const t = g && project.tables.find((x) => x.id === g.tableId);
+      if (g && t) m.set(it.id, graphOutputs(project, g, t));
+    }
+    return m;
+  }, [items, project]);
+  return (
+    <svg
+      ref={ref}
+      xmlns="http://www.w3.org/2000/svg"
+      width={`${l.widthMm}mm`}
+      height={`${l.heightMm}mm`}
+      viewBox={`0 0 ${W.toFixed(2)} ${H.toFixed(2)}`}
+      fontFamily="Arial, Helvetica, sans-serif"
+      style={{ background: "#fff" }}
+      role="img"
+      aria-label={l.name}
+    >
+      <rect width={W} height={H} fill="#fff" />
+      {items.map((it) => {
+        const x = mm(it.x);
+        const y = mm(it.y);
+        const w = mm(it.w);
+        const h = mm(it.h);
+        if (it.kind === "graph") {
+          const g = project.graphs.find((gg) => gg.id === it.graphId);
+          const t = g && project.tables.find((tt) => tt.id === g.tableId);
+          const out = outs.get(it.id);
+          const lt = letters.get(it.id);
+          return (
+            <g key={it.id}>
+              {g && t ? (
+                <svg x={x + mm(gut)} y={y} width={Math.max(1, w - mm(gut))} height={h} viewBox={`0 0 ${mm(g.options.widthMm)} ${mm(g.options.heightMm)}`} preserveAspectRatio="xMidYMid meet">
+                  <GraphSVG table={t} graph={g} comparisons={out?.comparisons} fit={out?.fit} />
+                </svg>
+              ) : edit ? (
+                <text data-screen-only x={x + w / 2} y={y + h / 2} textAnchor="middle" fontSize={11} fill="#5e5b7a">
+                  Graph deleted
+                </text>
+              ) : null}
+              {lt && (
+                <text x={x} y={y + 12} fontSize={13.5} fontWeight={700} fill="#000">
+                  {lt}
+                </text>
+              )}
+            </g>
+          );
+        }
+        if (it.kind === "text") {
+          const fs = (it.fontSize ?? 9) * PT_PX;
+          return (
+            <text key={it.id} x={x} y={y + fs} fontSize={fs} fontWeight={it.bold ? 700 : 400} fill="#000">
+              {(it.text ?? "").split("\n").map((line, i) => (
+                <tspan key={i} x={x} dy={i ? fs * LINE : 0}>
+                  {line || " "}
+                </tspan>
+              ))}
+            </text>
+          );
+        }
+        return it.src ? (
+          <image key={it.id} href={it.src} x={x} y={y} width={w} height={h} preserveAspectRatio="xMidYMid meet">
+            {it.alt && <title>{it.alt}</title>}
+          </image>
+        ) : null;
+      })}
+      {edit && (
+        <g data-screen-only>
+          {items.map((it) => {
+            const on = edit.selected.includes(it.id);
+            return (
+              <rect
+                key={it.id}
+                data-item={it.id}
+                x={mm(it.x)}
+                y={mm(it.y)}
+                width={mm(it.w)}
+                height={mm(it.h)}
+                fill="transparent"
+                stroke={on ? "#3b4ba8" : "transparent"}
+                strokeWidth={on ? 1.5 : 1}
+                className="free-item"
+                onPointerDown={(e) => edit.onItemDown(e, it.id)}
+                onContextMenu={edit.onItemMenu(it.id)}
+              >
+                <title>{itemLabel(it, project)}</title>
+              </rect>
+            );
+          })}
+          {edit.selected.length === 1 &&
+            items
+              .filter((it) => it.id === edit.selected[0])
+              .map((it) => (
+                <rect
+                  key="handle"
+                  className="free-handle"
+                  x={mm(it.x + it.w) - 5}
+                  y={mm(it.y + it.h) - 5}
+                  width={10}
+                  height={10}
+                  rx={2}
+                  fill="#fff"
+                  stroke="#3b4ba8"
+                  strokeWidth={1.5}
+                  onPointerDown={(e) => edit.onHandleDown(e, it.id)}
+                >
+                  <title>Drag to resize. Hold Shift to keep the shape.</title>
+                </rect>
+              ))}
+          {edit.guides.map((gd, i) =>
+            gd.axis === "x" ? (
+              <line key={i} x1={mm(gd.at)} x2={mm(gd.at)} y1={0} y2={H} stroke="#2f3d8f" strokeWidth={0.8} strokeDasharray="4 3" pointerEvents="none" />
+            ) : (
+              <line key={i} y1={mm(gd.at)} y2={mm(gd.at)} x1={0} x2={W} stroke="#2f3d8f" strokeWidth={0.8} strokeDasharray="4 3" pointerEvents="none" />
+            ),
+          )}
+        </g>
+      )}
+    </svg>
+  );
+});
+
+function itemLabel(it: LayoutItem, p: Project) {
+  if (it.kind === "graph") return `Graph: ${p.graphs.find((g) => g.id === it.graphId)?.name ?? "deleted"}`;
+  if (it.kind === "text") return `Text: ${(it.text ?? "").split("\n")[0].slice(0, 30)}`;
+  return `Picture${it.alt ? `: ${it.alt}` : ""}`;
+}
+
+/** Reads a picture file as a data URL, scaled down to at most 2400 px across. */
+async function readPicture(file: File): Promise<{ src: string; w: number; h: number }> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k);
+    c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    const src = file.type === "image/jpeg" ? c.toDataURL("image/jpeg", 0.9) : c.toDataURL("image/png");
+    return { src, w: c.width, h: c.height };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+const ALIGN: { how: AlignHow; label: string; d: string }[] = [
+  { how: "left", label: "Align left edges", d: "M3 2v12M5 5h8M5 10h5" },
+  { how: "hcenter", label: "Align centres across", d: "M8 2v12M4 5h8M5.5 10h5" },
+  { how: "right", label: "Align right edges", d: "M13 2v12M3 5h8M6 10h5" },
+  { how: "top", label: "Align top edges", d: "M2 3h12M5 5v8M10 5v5" },
+  { how: "vcenter", label: "Align middles", d: "M2 8h12M5 4v8M10 5.5v5" },
+  { how: "bottom", label: "Align bottom edges", d: "M2 13h12M5 3v8M10 6v5" },
+];
+
+/** Canvas and format panel for a free-form layout. `common` holds the page and letter fields. */
+export function FreeLayoutEditor({
+  layout: l,
+  svgRef,
+  canvas,
+  common,
+}: {
+  layout: Layout;
+  svgRef: React.Ref<SVGSVGElement>;
+  canvas: { deskProps: object; control: ReactNode };
+  common: ReactNode;
+}) {
+  const { project, updateLayout, select, updateGraph } = useStore();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const items = l.items ?? [];
+  const sel = selected.filter((id) => items.some((it) => it.id === id));
+  const cur = sel.length === 1 ? items.find((it) => it.id === sel[0]) : undefined;
+  const toast = useUI.getState().toast;
+
+  const setItems = (next: LayoutItem[], key?: string) => updateLayout(l.id, { items: next }, key);
+  const patchItem = (id: string, patch: Partial<LayoutItem>, key?: string) => setItems(items.map((it) => (it.id === id ? clampItem(l, { ...it, ...patch }) : it)), key);
+
+  const toMm = (clientX: number, clientY: number) => {
+    const svg = pageRef.current?.querySelector("svg");
+    const m = svg?.getScreenCTM();
+    if (!m) return null;
+    const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
+    return { x: p.x / PX_PER_MM, y: p.y / PX_PER_MM };
+  };
+
+  function drag(e: React.PointerEvent, onMove: (d: { x: number; y: number }, ev: PointerEvent) => void) {
+    const start = toMm(e.clientX, e.clientY);
+    if (!start) return;
+    pageRef.current?.focus();
+    const move = (ev: PointerEvent) => {
+      const p = toMm(ev.clientX, ev.clientY);
+      if (p) onMove({ x: p.x - start.x, y: p.y - start.y }, ev);
+    };
+    const up = () => {
+      setGuides([]);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  function onItemDown(e: React.PointerEvent, id: string) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    let ids = sel;
+    if (e.shiftKey || e.ctrlKey || e.metaKey) ids = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
+    else if (!sel.includes(id)) ids = [id];
+    setSelected(ids);
+    if (!ids.includes(id)) return;
+    const from = new Map(items.filter((it) => ids.includes(it.id)).map((it) => [it.id, { x: it.x, y: it.y }]));
+    const lead = items.find((it) => it.id === id)!;
+    const others = items.filter((it) => !ids.includes(it.id));
+    const key = `free-move-${l.id}-${uid("d")}`;
+    let moved = false;
+    drag(e, (d) => {
+      if (!moved && Math.hypot(d.x, d.y) < 0.6) return;
+      moved = true;
+      const s = snapMove(l, { ...lead, x: lead.x + d.x, y: lead.y + d.y }, others);
+      const dx = s.x - lead.x;
+      const dy = s.y - lead.y;
+      setGuides(s.guides);
+      setItems(
+        useStore.getState().project.layouts!.find((x) => x.id === l.id)!.items!.map((it) => {
+          const f = from.get(it.id);
+          return f ? clampItem(l, { ...it, x: f.x + dx, y: f.y + dy }) : it;
+        }),
+        key,
+      );
+    });
+  }
+
+  function onHandleDown(e: React.PointerEvent, id: string) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const it0 = items.find((it) => it.id === id)!;
+    const others = items.filter((it) => it.id !== id);
+    const key = `free-size-${l.id}-${uid("d")}`;
+    drag(e, (d, ev) => {
+      let w = Math.max(5, it0.w + d.x);
+      let h = Math.max(5, it0.h + d.y);
+      let gs: Guide[] = [];
+      if (ev.shiftKey) {
+        const k = Math.max(w / it0.w, h / it0.h);
+        w = it0.w * k;
+        h = it0.h * k;
+      } else {
+        const s = snapSize(l, { x: it0.x, y: it0.y, w, h }, others);
+        w = s.w;
+        h = s.h;
+        gs = s.guides;
+      }
+      setGuides(gs);
+      const latest = useStore.getState().project.layouts!.find((x) => x.id === l.id)!.items!;
+      setItems(latest.map((it) => (it.id === id ? clampItem(l, { ...it, w, h }) : it)), key);
+    });
+  }
+
+  function add(it: Omit<LayoutItem, "id" | "x" | "y"> & { x?: number; y?: number }) {
+    const spot = it.x !== undefined && it.y !== undefined ? { x: it.x, y: it.y } : freeSpot(l, it.w, it.h);
+    const n = clampItem(l, { ...it, ...spot, id: uid("it") } as LayoutItem);
+    setItems([...items, n]);
+    setSelected([n.id]);
+    return n;
+  }
+  const addGraph = (graphId: string, at?: { x: number; y: number }) => {
+    const g = project.graphs.find((x) => x.id === graphId);
+    if (!g) return;
+    const k = Math.min(1, (l.widthMm * 0.6) / (g.options.widthMm + LETTER_GUTTER_MM), (l.heightMm * 0.6) / g.options.heightMm);
+    add({ kind: "graph", graphId, w: Math.round((g.options.widthMm + LETTER_GUTTER_MM) * k), h: Math.round(g.options.heightMm * k), ...at });
+  };
+  const addText = (at?: { x: number; y: number }) => {
+    const n = add({ kind: "text", text: "Text", fontSize: 9, w: 30, h: 6, ...at });
+    requestAnimationFrame(() => document.getElementById(`free-text-${n.id}`)?.focus());
+  };
+  async function addPicture(file: File, at?: { x: number; y: number }) {
+    if (!/^image\/(png|jpeg)$/.test(file.type)) return toast("Pictures can be PNG or JPEG files.");
+    try {
+      const pic = await readPicture(file);
+      const w = Math.min(60, l.widthMm / 2);
+      add({ kind: "picture", src: pic.src, alt: file.name.replace(/\.[^.]+$/, ""), w, h: Math.max(5, Math.round((w * pic.h) / pic.w)), ...at });
+    } catch {
+      toast(`Couldn't read ${file.name} as a picture.`);
+    }
+  }
+  const pictureAt = useRef<{ x: number; y: number } | undefined>(undefined);
+  const pickPicture = (at?: { x: number; y: number }) => {
+    pictureAt.current = at;
+    fileRef.current?.click();
+  };
+
+  const removeSel = (ids: string[] = sel) => {
+    setItems(items.filter((it) => !ids.includes(it.id)));
+    setSelected([]);
+  };
+  const duplicateSel = (ids: string[] = sel) => {
+    const copies = items.filter((it) => ids.includes(it.id)).map((it) => clampItem(l, { ...it, id: uid("it"), x: it.x + 4, y: it.y + 4 }));
+    setItems([...items, ...copies]);
+    setSelected(copies.map((c) => c.id));
+  };
+
+  function onKey(e: React.KeyboardEvent) {
+    if ((e.target as Element).closest("input, textarea, select")) return;
+    if (!sel.length) return;
+    const step = e.shiftKey ? 5 : 1;
+    const nudge: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (nudge[e.key]) {
+      e.preventDefault();
+      const [dx, dy] = nudge[e.key];
+      setItems(items.map((it) => (sel.includes(it.id) ? clampItem(l, { ...it, x: it.x + dx, y: it.y + dy }) : it)), `free-nudge-${l.id}`);
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      removeSel();
+    } else if (e.key === "Escape") {
+      setSelected([]);
+    } else if ((e.key === "d" || e.key === "D") && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      duplicateSel();
+    }
+  }
+
+  const arrangeItems = (ids: string[]): MenuSource => [
+    ids.length > 1 && {
+      kind: "sub",
+      label: "Align",
+      items: ALIGN.map((a) => ({ label: a.label, run: () => setItems(alignItems(items, ids, a.how)) })),
+    },
+    ids.length > 2 && {
+      kind: "sub",
+      label: "Space evenly",
+      items: [
+        { label: "Across", run: () => setItems(distributeItems(items, ids, "x")) },
+        { label: "Down", run: () => setItems(distributeItems(items, ids, "y")) },
+      ],
+    },
+    ids.length > 1 && { label: "Make the same size as the first chosen", run: () => setItems(matchSize(items, ids)) },
+    { label: "Bring to front", run: () => setItems(restack(items, ids, "front")) },
+    { label: "Send to back", run: () => setItems(restack(items, ids, "back")) },
+  ];
+
+  const onItemMenu = (id: string) =>
+    menuHandler("Layout item", () => {
+      const ids = sel.includes(id) ? sel : [id];
+      if (!sel.includes(id)) setSelected([id]);
+      const it = items.find((x) => x.id === id)!;
+      const g = it.graphId ? project.graphs.find((x) => x.id === it.graphId) : undefined;
+      return [
+        g && ids.length === 1 && { label: "Open this graph", primary: true, run: () => select({ kind: "graph", id: g.id }) },
+        it.kind === "text" && ids.length === 1 && { label: "Edit text", primary: true, run: () => document.getElementById(`free-text-${it.id}`)?.focus() },
+        g &&
+          ids.length === 1 && {
+            label: "Resize the graph to fill this box",
+            run: () => updateGraph(g.id, { widthMm: Math.round(it.w - (l.letters === "none" ? 0 : LETTER_GUTTER_MM)), heightMm: Math.round(it.h) }),
+          },
+        SEP,
+        ...arrangeItems(ids),
+        SEP,
+        { label: ids.length > 1 ? `Duplicate ${ids.length} items` : "Duplicate", shortcut: "Mod+D", run: () => duplicateSel(ids) },
+        { label: ids.length > 1 ? `Remove ${ids.length} items` : "Remove from the layout", shortcut: "Del", run: () => removeSel(ids) },
+      ];
+    });
+
+  const pageMenu = menuHandler(l.name, (e) => {
+    const at = toMm(e.clientX, e.clientY) ?? undefined;
+    return [
+      { kind: "sub", label: "Place a graph here", disabled: project.graphs.length ? false : "Make a graph first", items: project.graphs.map((g) => ({ label: g.name, run: () => addGraph(g.id, at) })) },
+      { label: "Add text here", run: () => addText(at) },
+      { label: "Add a picture here…", run: () => pickPicture(at) },
+      SEP,
+      ...sheetMenu({ kind: "layout", id: l.id }, { open: false }),
+    ];
+  });
+
+  const edit: Edit = { selected: sel, guides, onItemDown, onHandleDown, onItemMenu };
+  const num = (label: string, v: number, onSet: (n: number) => void, key: string) => (
+    <label className="field">
+      <span>{label}</span>
+      <input type="number" step={0.5} value={Math.round(v * 10) / 10} onChange={(e) => Number.isFinite(+e.target.value) && e.target.value !== "" && onSet(+e.target.value)} data-key={key} />
+    </label>
+  );
+
+  return (
+    <div className="graph-view">
+      <div className="canvas-wrap">
+        <div className="desk" {...canvas.deskProps} onContextMenu={pageMenu} onPointerDown={(e) => {
+          (canvas.deskProps as { onPointerDown?: (e: React.PointerEvent) => void }).onPointerDown?.(e);
+          if (e.button === 0 && !(e.target as Element).closest(".free-item, .free-handle")) setSelected([]);
+        }}>
+          <div className="paper">
+            <div
+              className="graph-zoom layout-zoom free-page"
+              data-canvas-content=""
+              ref={pageRef}
+              tabIndex={0}
+              aria-label={`${l.name}: free-form page. Arrow keys move the chosen items, Delete removes them.`}
+              onKeyDown={onKey}
+              onDragOver={(e) => e.dataTransfer.types.includes("Files") && (e.preventDefault(), e.stopPropagation())}
+              onDrop={(e) => {
+                const f = e.dataTransfer.files[0];
+                if (!f || !f.type.startsWith("image/")) return;
+                e.preventDefault();
+                e.stopPropagation();
+                void addPicture(f, toMm(e.clientX, e.clientY) ?? undefined);
+              }}
+            >
+              <FreeLayoutSVG ref={svgRef} layout={l} project={project} edit={edit} />
+            </div>
+            <div className="paper-size">
+              {l.widthMm} × {l.heightMm} mm
+            </div>
+          </div>
+        </div>
+        {canvas.control}
+      </div>
+
+      <aside className="format" aria-label="Format layout">
+        <h3>Arrange the figure</h3>
+        {common}
+
+        <fieldset>
+          <legend>Add to the page</legend>
+          <label className="field">
+            <span>Graph</span>
+            <select value="" onChange={(e) => e.target.value && addGraph(e.target.value)} disabled={!project.graphs.length}>
+              <option value="">{project.graphs.length ? "Choose a graph…" : "Make a graph first"}</option>
+              {project.graphs.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="free-add">
+            <button className="btn ghost small" onClick={() => addText()}>
+              Add text
+            </button>
+            <button className="btn ghost small" onClick={() => pickPicture()}>
+              Add a picture…
+            </button>
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void addPicture(f, pictureAt.current);
+            }}
+          />
+          <p className="hint">Drag items to move them; they snap to the page, to each other and to whole millimetres. Drag the corner square to resize. Shift-click to choose several.</p>
+        </fieldset>
+
+        {sel.length > 1 && (
+          <fieldset>
+            <legend>{sel.length} items chosen</legend>
+            <div className="align-row" role="group" aria-label="Align">
+              {ALIGN.map((a) => (
+                <button key={a.how} className="icon-btn" title={a.label} aria-label={a.label} onClick={() => setItems(alignItems(items, sel, a.how))}>
+                  <svg viewBox="0 0 16 16" aria-hidden>
+                    <path d={a.d} />
+                  </svg>
+                </button>
+              ))}
+            </div>
+            <div className="free-add">
+              <button className="btn ghost small" disabled={sel.length < 3} onClick={() => setItems(distributeItems(items, sel, "x"))}>
+                Space evenly across
+              </button>
+              <button className="btn ghost small" disabled={sel.length < 3} onClick={() => setItems(distributeItems(items, sel, "y"))}>
+                Space evenly down
+              </button>
+              <button className="btn ghost small" onClick={() => setItems(matchSize(items, sel))}>
+                Same size
+              </button>
+            </div>
+          </fieldset>
+        )}
+
+        {cur && (
+          <fieldset>
+            <legend>{cur.kind === "graph" ? "Graph" : cur.kind === "text" ? "Text" : "Picture"}</legend>
+            {cur.kind === "graph" && (
+              <label className="field">
+                <span>Shows</span>
+                <select value={cur.graphId ?? ""} onChange={(e) => patchItem(cur.id, { graphId: e.target.value })}>
+                  {project.graphs.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {cur.kind === "text" && (
+              <>
+                <label className="field">
+                  <span>Text</span>
+                  <textarea
+                    id={`free-text-${cur.id}`}
+                    rows={3}
+                    value={cur.text ?? ""}
+                    onFocus={(e) => e.target.value === "Text" && e.target.select()}
+                    onChange={(e) => {
+                      const next = { ...cur, text: e.target.value };
+                      patchItem(cur.id, { text: next.text, w: Math.max(cur.w, textWidthMm(next)), h: Math.max(cur.h, textHeightMm(next)) }, `free-text-${cur.id}`);
+                    }}
+                  />
+                </label>
+                <div className="size-row">
+                  <label className="field">
+                    <span>Size (pt)</span>
+                    <input
+                      type="number"
+                      min={5}
+                      max={36}
+                      value={cur.fontSize ?? 9}
+                      onChange={(e) => {
+                        const fontSize = Math.max(5, Math.min(36, +e.target.value || 9));
+                        patchItem(cur.id, { fontSize, w: Math.max(cur.w, textWidthMm({ ...cur, fontSize })), h: textHeightMm({ ...cur, fontSize }) }, `free-fs-${cur.id}`);
+                      }}
+                    />
+                  </label>
+                  <label className="check">
+                    <input type="checkbox" checked={!!cur.bold} onChange={(e) => patchItem(cur.id, { bold: e.target.checked })} />
+                    Bold
+                  </label>
+                </div>
+              </>
+            )}
+            {cur.kind === "picture" && (
+              <label className="field">
+                <span>Description, for screen readers</span>
+                <input value={cur.alt ?? ""} onChange={(e) => patchItem(cur.id, { alt: e.target.value }, `free-alt-${cur.id}`)} />
+              </label>
+            )}
+            <div className="size-row">
+              {num("Left", cur.x, (v) => patchItem(cur.id, { x: v }, `free-x-${cur.id}`), "x")}
+              {num("Top", cur.y, (v) => patchItem(cur.id, { y: v }, `free-y-${cur.id}`), "y")}
+            </div>
+            <div className="size-row">
+              {num("Width", cur.w, (v) => patchItem(cur.id, { w: v }, `free-w-${cur.id}`), "w")}
+              {num("Height", cur.h, (v) => patchItem(cur.id, { h: v }, `free-h-${cur.id}`), "h")}
+            </div>
+            <button className="btn ghost small" onClick={() => removeSel()}>
+              Remove from the layout
+            </button>
+          </fieldset>
+        )}
+
+        <p className="hint">Export the whole figure from Picture in the toolbar. Graphs stay linked: edit the data and the figure updates.</p>
+      </aside>
+    </div>
+  );
+}

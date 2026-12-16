@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.24.0',
+    date: '2026-12-16',
+    notes: [
+      'Big tables are quick: a table with 60,000 rows opens in a fraction of a second instead of about ten, and typing in it no longer pauses.',
+      'Move around big tables from the keyboard: Ctrl+Down and Ctrl+Up jump to the end or start of the values in a column, Page Down and Page Up move a screenful, and Ctrl+End goes to the last value.',
+      'Free-form layouts: choose Free-form under Arrangement to place graphs anywhere on the page and resize them, add text and pictures (PNG or JPEG), and align or space items evenly. Items snap to the page, to each other and to whole millimetres, and panel letters follow reading order. Your grid stays as it was if you switch back.',
+    ],
+  },
+  {
     version: '0.23.0',
     date: '2026-12-16',
     notes: [

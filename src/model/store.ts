@@ -264,7 +264,7 @@ export const useStore = create<State>((set, get) => ({
         return {
           ...p,
           graphs: p.graphs.filter((g) => g.id !== ref.id),
-          layouts: p.layouts?.map((l) => ({ ...l, panels: l.panels.map((id) => (id === ref.id ? null : id)) })),
+          layouts: p.layouts?.map((l) => ({ ...l, panels: l.panels.map((id) => (id === ref.id ? null : id)), items: l.items?.filter((it) => it.graphId !== ref.id) })),
         };
       if (ref.kind === 'layout') return { ...p, layouts: (p.layouts ?? []).filter((l) => l.id !== ref.id) };
       return p;

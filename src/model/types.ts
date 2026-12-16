@@ -246,6 +246,29 @@ export interface Layout {
   /** Panel letters (A, B, C…) at the top left of each graph. */
   letters: 'upper' | 'lower' | 'none';
   gapMm: number;
+  /** Grid (rows × columns) or free-form, where items sit anywhere on the page. Default grid. */
+  mode?: 'grid' | 'free';
+  /** Free-form items, back to front. Kept when switching to the grid and back. */
+  items?: LayoutItem[];
+}
+
+/** One thing on a free-form layout page. Positions and sizes are in mm from the top left. */
+export interface LayoutItem {
+  id: string;
+  kind: 'graph' | 'text' | 'picture';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  graphId?: string;
+  text?: string;
+  /** Text size in points. */
+  fontSize?: number;
+  bold?: boolean;
+  /** Picture as a data: URL (PNG or JPEG), so the project stays one self-contained file. */
+  src?: string;
+  /** Description of the picture, for screen readers and exports. */
+  alt?: string;
 }
 
 export interface ProjectInfo {

@@ -206,7 +206,7 @@ export default function App() {
     const l = (project.layouts ?? []).find((x) => x.id === current.id);
     if (l) {
       title = l.name;
-      kindLabel = `Layout, ${l.rows * l.cols} panel${l.rows * l.cols > 1 ? 's' : ''}`;
+      kindLabel = l.mode === 'free' ? `Free-form layout, ${l.items?.length ?? 0} item${l.items?.length === 1 ? '' : 's'}` : `Layout, ${l.rows * l.cols} panel${l.rows * l.cols > 1 ? 's' : ''}`;
       body = <LayoutView ref={svgRef} layout={l} />;
     }
   } else {
