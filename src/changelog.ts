@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.48.0',
+    date: '2026-12-16',
+    notes: [
+      'Tables on figure layouts: in a free-form layout, Add to the page, Table puts any results sheet or data table on the page as a clean journal-style table. It stays linked, so it updates when the data or analysis changes. Right-click the page to place one exactly where you want it.',
+      'New page sizes for layouts: A4 and US Letter sheets (with 15 mm margins) alongside the journal column widths.',
+      'Every layout as one PDF: Picture, or the button under Page in a layout, saves all of a project\'s figures as a single PDF with one page each, text kept as text.',
+      'A table added to a full layout goes under what is already there, and the page grows to make room, instead of landing on top.',
+    ],
+  },
+  {
     version: '0.47.0',
     date: '2026-12-16',
     notes: [
