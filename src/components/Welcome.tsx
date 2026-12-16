@@ -340,7 +340,7 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
               <p>{entries.length ? 'Pick up where you left off, or start something new.' : 'Free graphing and statistics for scientists. Start with your own data or open an example.'}</p>
             </div>
             <div className="drop-hint">
-              <span>Drop an {APP_NAME} project or a CSV file anywhere</span>
+              <span>Drop an {APP_NAME} project, a CSV or an Excel file anywhere</span>
               <button className="btn ghost" onClick={pick}>
                 Open file
               </button>

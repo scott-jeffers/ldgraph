@@ -53,7 +53,12 @@ function num(s: string | undefined): Cell {
 
 /** A data table from delimited text, named after the file. */
 export function tableFromDelimited(text: string, name: string): DataTable | null {
-  const rows = parseDelimited(text);
+  return tableFromRows(parseDelimited(text), name);
+}
+
+/** A data table from rows of text fields (a CSV file or a spreadsheet sheet). */
+export function tableFromRows(rows: string[][], name: string): DataTable | null {
+  rows = rows.filter((r) => r.some((f) => f.trim() !== ''));
   if (rows.length < 1) return null;
   const width = Math.max(...rows.map((r) => r.length));
   const headerIsText = rows[0].some((f) => f.trim() !== '' && num(f) === null);
