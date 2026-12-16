@@ -24,6 +24,7 @@ import { openAndReport } from './io/projectFile';
 import { NewGraphDialog } from './components/NewGraphDialog';
 import { IconAnalyze } from './components/icons';
 import { Modal } from './components/Modal';
+import { ShortcutSheet } from './components/ShortcutSheet';
 import { useUI } from './model/ui';
 import { installHelp, VERSION } from './pwa';
 import { RELEASES } from './changelog';
@@ -34,7 +35,7 @@ import { kindLabel as kindLabelFor } from './model/kinds';
 import { isSummary, Y_FORMATS } from './model/summary';
 import type { YFormat } from './model/types';
 
-type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | null;
+type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | null;
 
 export default function App() {
   const s = useStore();
@@ -56,6 +57,7 @@ export default function App() {
           .catch((e) => toast(e instanceof Error && e.name !== 'NotAllowedError' ? e.message : "The picture couldn't be copied. Use Export PNG instead."));
     }
     setAppActions({
+      shortcuts: () => setDialog({ kind: 'shortcuts' }),
       analyze(tableId) {
         const st = useStore.getState();
         if (familyTableId(st.project, st.current) !== tableId) st.select({ kind: 'table', id: tableId });
@@ -128,6 +130,9 @@ export default function App() {
           e.preventDefault();
           app.picture(cur, 'copy');
         }
+      } else if ((mod && (e.key === '/' || e.key === '?')) || (!mod && !e.altKey && e.key === '?' && !inField && !(e.target as HTMLElement).closest('.grid'))) {
+        e.preventDefault();
+        setDialog({ kind: 'shortcuts' });
       } else if (mod && !inField && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         useStore.getState().redo();
@@ -283,14 +288,20 @@ export default function App() {
         <div className="sheet-body">{body}</div>
       </main>
 
+      {dialog?.kind === 'shortcuts' && <ShortcutSheet onClose={() => setDialog(null)} />}
       {dialog?.kind === 'whatsNew' && (
         <Modal
           title={`About ${APP_NAME} and what's new`}
           onClose={() => setDialog(null)}
           footer={
-            <button className="btn primary" onClick={() => setDialog(null)}>
-              Close
-            </button>
+            <>
+              <button className="btn" onClick={() => setDialog({ kind: 'shortcuts' })}>
+                Keyboard shortcuts
+              </button>
+              <button className="btn primary" onClick={() => setDialog(null)}>
+                Close
+              </button>
+            </>
           }
         >
           <div className="prose">
