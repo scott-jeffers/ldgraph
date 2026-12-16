@@ -40,6 +40,12 @@ interface State {
   renameSheet: (ref: SheetRef, name: string) => void;
   setInfo: (patch: Partial<ProjectInfo>) => void;
   addLayout: () => string;
+  addFolder: (name?: string, tableIds?: string[]) => string;
+  renameFolder: (id: string, name: string) => void;
+  /** Removes the folder; its tables stay, outside any folder. */
+  removeFolder: (id: string) => void;
+  /** Puts a table in a folder (or none), optionally before another table there. */
+  moveTable: (tableId: string, folderId: string | null, beforeTableId?: string) => void;
   updateLayout: (id: string, patch: Partial<Layout>, coalesceKey?: string) => void;
 }
 
@@ -362,6 +368,45 @@ export const useStore = create<State>((set, get) => ({
   },
   setInfo(patch) {
     get().update((p) => ({ ...p, info: { ...p.info, ...patch } }), `info-${Object.keys(patch).join()}`);
+  },
+  addFolder(name, tableIds = []) {
+    const id = uid('fld');
+    const n = (get().project.folders ?? []).length;
+    get().update((p) => ({
+      ...p,
+      folders: [
+        ...(p.folders ?? []).map((f) => ({ ...f, tableIds: f.tableIds.filter((t) => !tableIds.includes(t)) })),
+        { id, name: name ?? `Folder ${n + 1}`, tableIds },
+      ],
+    }));
+    return id;
+  },
+  renameFolder(id, name) {
+    get().update((p) => ({ ...p, folders: (p.folders ?? []).map((f) => (f.id === id ? { ...f, name } : f)) }));
+  },
+  removeFolder(id) {
+    get().update((p) => ({ ...p, folders: (p.folders ?? []).filter((f) => f.id !== id) }));
+  },
+  moveTable(tableId, folderId, beforeTableId) {
+    get().update((p) => {
+      const folders = (p.folders ?? []).map((f) => ({ ...f, tableIds: f.tableIds.filter((t) => t !== tableId) }));
+      let tables = p.tables;
+      if (beforeTableId && beforeTableId !== tableId) {
+        // Reorder the table list too, so the order holds in every view.
+        const t = tables.find((x) => x.id === tableId)!;
+        tables = tables.filter((x) => x.id !== tableId);
+        const at = tables.findIndex((x) => x.id === beforeTableId);
+        tables = at < 0 ? [...tables, t] : [...tables.slice(0, at), t, ...tables.slice(at)];
+      }
+      if (folderId) {
+        const f = folders.find((x) => x.id === folderId);
+        if (f) {
+          const at = beforeTableId ? f.tableIds.indexOf(beforeTableId) : -1;
+          f.tableIds = at < 0 ? [...f.tableIds, tableId] : [...f.tableIds.slice(0, at), tableId, ...f.tableIds.slice(at)];
+        }
+      }
+      return { ...p, tables, folders };
+    });
   },
   addLayout() {
     const p = get().project;

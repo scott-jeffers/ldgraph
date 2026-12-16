@@ -47,6 +47,27 @@ export const IconLayout = (p: P) => (
     <path d="M8 2.5v11M2.5 8H8" />
   </svg>
 );
+export const IconFolder = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2 4V12.5h12V5.5H7.5L6 4z" />
+  </svg>
+);
+export const IconFolderPlus = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2 4V12.5h12V5.5H7.5L6 4z" />
+    <path d="M8 7.5v3.5M6.25 9.25h3.5" />
+  </svg>
+);
+export const IconTree = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3 3h5M5 3v10h6M5 8h6" />
+  </svg>
+);
+export const IconList = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3 4h10M3 8h10M3 12h10" />
+  </svg>
+);
 export const IconPlus = (p: P) => (
   <svg {...base(p)}>
     <path d="M8 3v10M3 8h10" />

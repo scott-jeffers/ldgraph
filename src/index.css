@@ -96,7 +96,7 @@ button:disabled {
 /* ---------- App frame ---------- */
 .app {
   display: grid;
-  grid-template-columns: 232px 1fr;
+  grid-template-columns: var(--nav-w, 232px) 1fr;
   grid-template-rows: auto 1fr;
   height: 100%;
   min-height: 0;
@@ -115,7 +115,7 @@ button:disabled {
   overflow-x: auto;
 }
 .brand {
-  width: 232px;
+  width: var(--nav-w, 232px);
   flex: none;
   display: flex;
   align-items: center;
@@ -180,13 +180,170 @@ button:disabled {
   min-height: 0;
 }
 .nav-project {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--nav-strong);
   font-weight: 600;
   font-size: 14px;
-  padding: 0 8px;
+  padding: 0 0 0 8px;
+}
+.nav-project > span:first-child {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Tree or flat: a two-button switch, quiet until used. */
+.nav-view {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--nav-rule);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+.nav-view button {
+  border: none;
+  background: none;
+  color: var(--nav-muted);
+  width: 24px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+}
+.nav-view button svg {
+  width: 13px;
+  height: 13px;
+}
+.nav-view button:hover {
+  color: var(--nav-strong);
+}
+.nav-view button.on {
+  background: var(--nav-rule);
+  color: var(--nav-strong);
+}
+.nav-adds {
+  display: flex;
+  gap: 2px;
+}
+.nav-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.nav-row > .nav-item {
+  flex: 1;
+  min-width: 0;
+}
+/* The disclosure triangle sits in the gutter, so table icons stay aligned with the flat list. */
+.nav-twist {
+  flex: none;
+  width: 16px;
+  height: 22px;
+  margin-left: -6px;
+  margin-right: -2px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--nav-muted);
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-s);
+}
+.nav-twist svg {
+  width: 11px;
+  height: 11px;
+  transition: transform 120ms ease;
+}
+.nav-twist.open svg {
+  transform: rotate(90deg);
+}
+.nav-twist:not(:disabled):hover {
+  color: var(--nav-strong);
+}
+.nav-twist:disabled {
+  cursor: default;
+}
+.navigator ul.nav-kids {
+  margin-left: 17px;
+  padding-left: 6px;
+  border-left: 1px solid var(--nav-rule);
+}
+.navigator ul.nav-folder-kids {
+  margin-left: 10px;
+  padding-left: 8px;
+}
+.nav-count {
+  margin-left: auto;
+  flex: none;
+  font-size: 11px;
+  color: var(--nav-muted);
+  font-variant-numeric: tabular-nums;
+}
+.nav-item.active .nav-count {
+  color: var(--nav-active-fg);
+}
+.nav-row[draggable='true'] {
+  cursor: default;
+}
+.nav-node.drop-before > .nav-row {
+  box-shadow: inset 0 2px 0 var(--kin);
+}
+.nav-folder.drop-in,
+.navigator h2.drop-in {
+  background: var(--nav-hover);
+  border-radius: var(--radius-s);
+  box-shadow: inset 0 0 0 1px var(--kin);
+}
+.nav-tree-adds {
+  display: flex;
+  gap: 6px;
+  padding: 0 4px;
+}
+.nav-tree-adds button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border: 1px dashed var(--nav-rule);
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--nav-muted);
+  font-size: 12px;
+}
+.nav-tree-adds button:not(:disabled):hover {
+  color: var(--nav-strong);
+  border-color: var(--nav-muted);
+}
+.nav-tree-adds button:disabled {
+  opacity: 0.5;
+}
+.nav-tree-adds svg {
+  width: 13px;
+  height: 13px;
+}
+.nav-resize {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--nav-w, 232px) - 3px);
+  width: 6px;
+  cursor: col-resize;
+  z-index: 5;
+}
+.nav-resize:hover,
+.nav-resize:focus-visible,
+.nav-resize:active {
+  outline: none;
+  background: linear-gradient(to right, transparent 2px, var(--kin) 2px, var(--kin) 4px, transparent 4px);
+}
+@media (max-width: 900px) {
+  .nav-resize {
+    display: none;
+  }
 }
 .navigator h2 {
   display: flex;
@@ -1636,6 +1793,10 @@ input.sheet-name:focus {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.35;
+}
+/* In the tree, the link mark sits just inside the row so it never covers the disclosure triangle. */
+.nav-row > .nav-item.kin::before {
+  left: 0;
 }
 
 /* Excluded values: still in the table, left out of analyses and graphs. */
