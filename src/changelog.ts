@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.11.1',
+    date: '2026-12-16',
+    notes: [
+      'New graph opens a dialog: pick the data table, then a graph type, each previewed with your own data. Change the style later in Format graph.',
+    ],
+  },
+  {
     version: '0.11.0',
     date: '2026-12-16',
     notes: [
