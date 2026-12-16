@@ -18,7 +18,7 @@ suite('distributions vs SciPy', () => {
   it('F upper tail', () => ref.dist.f_upper.forEach(([f, a, b, p]) => close(fUpper(f, a, b), p, 1e-10)));
   it('chi-square upper tail', () => ref.dist.chisq_upper.forEach(([x, df, p]) => close(chiSqUpper(x, df), p, 1e-10)));
   it('normal CDF', () => ref.dist.pnorm.forEach(([z, p]) => close(pnorm(z), p, 1e-12, 1e-15)));
-  // R's ptukey algorithm is accurate to about 1e-8 (the same algorithm R and Prism-class tools use).
+  // R's ptukey algorithm is accurate to about 1e-8 (Copenhaver and Holland 1988).
   it('studentized range CDF', () => ref.dist.ptukey.forEach(([q, k, df, p]) => close(ptukey(q, k, df), p, 1e-7)));
   it('studentized range quantile', () => ref.dist.qtukey.forEach(([p, k, df, q]) => close(qtukey(p, k, df), q, 1e-6)));
 });

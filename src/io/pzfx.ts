@@ -1,9 +1,8 @@
 /**
- * Read and write GraphPad Prism XML project files (.pzfx), data tables only.
+ * Read and write .pzfx XML files, data tables only.
  *
  * The layout follows the public, MIT-licensed `pzfx` R package (Yue Jiang), which
- * documents the format from files users exported themselves. No Prism code was used.
- * GraphPad Prism is a trademark of GraphPad Software, LLC. LDGraph is not affiliated.
+ * documents the format from openly shared files.
  */
 import type { Cell, DataTable, Project, YFormat } from '../model/types';
 import { isSummary, SUMMARY_KINDS, summaryWidth } from '../model/summary';
@@ -29,7 +28,7 @@ function decimals(values: Cell[]): number {
   return Math.min(d, 9);
 }
 
-/** Prism's XML name for each table type LDGraph can write. Multiple-variable and nested tables have no XML form. */
+/** The XML name for each table type LDGraph can write. Multiple-variable and nested tables have no XML form. */
 const XML_TYPE: Partial<Record<DataTable['kind'], string>> = {
   xy: 'XY',
   column: 'OneWay',
@@ -39,7 +38,7 @@ const XML_TYPE: Partial<Record<DataTable['kind'], string>> = {
   parts: 'PartsOfWhole',
 };
 
-/** Prism's XML names for the summary entry formats, both ways. */
+/** The XML names for the summary entry formats, both ways. */
 const XML_YFORMAT: Record<Exclude<YFormat, 'replicates'>, string> = {
   sdn: 'SDN',
   semn: 'SEN',

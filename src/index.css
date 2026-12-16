@@ -251,7 +251,7 @@ button:disabled {
   color: var(--nav-active-icon);
   opacity: 1;
 }
-/* Sheets linked to the selected table carry an eosin mark: the live link Prism users rely on. */
+/* Sheets linked to the selected table carry an eosin mark: the live link between a table and its results and graphs. */
 .nav-item.kin::before {
   content: '';
   position: absolute;
@@ -1105,8 +1105,27 @@ input.sheet-name:focus {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.nav-version:hover {
+.nav-version:hover,
+.nav-link:hover {
   color: var(--nav-strong);
+}
+.nav-link {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+.prose .about {
+  margin-bottom: 18px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 13px;
+}
+.prose .about a {
+  color: var(--select);
+  text-underline-offset: 2px;
+}
+.prose .about a:hover {
+  color: var(--select-strong);
 }
 .toasts {
   position: fixed;

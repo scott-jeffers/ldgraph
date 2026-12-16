@@ -1,6 +1,5 @@
-// Reads the data tables out of a Prism 10 project file (.prism). The file is a zip
-// archive of JSON descriptions plus one plain CSV file per data table, so this only
-// reads documented-by-inspection data files; it never runs or decodes Prism itself.
+// Reads the data tables out of a .prism file: a zip archive of JSON descriptions plus
+// one plain CSV file per data table. Learned from openly licensed examples only.
 // LDGraph reads .prism files but never writes them.
 import { unzipSync, strFromU8 } from 'fflate';
 import type { Cell, DataTable, TableKind, YFormat } from '../model/types';
@@ -94,7 +93,7 @@ interface SheetJson {
   };
 }
 
-/** Parse a .prism file's bytes. Throws when the bytes aren't a Prism 10 project. */
+/** Parse a .prism file's bytes. Throws when the bytes aren't a readable .prism file. */
 export function importPrism(bytes: Uint8Array): PzfxImport {
   let files: Record<string, Uint8Array>;
   try {
@@ -137,7 +136,7 @@ export function importPrism(bytes: Uint8Array): PzfxImport {
     const rt = tj.rowTitlesDataSet ? 1 : 0;
     const xWidth = !tj.xDataSet ? 0 : tj.xDataSetFormat === 'series' ? 0 : tj.xDataSetFormat === 'y_single' || !tj.xDataSetFormat ? 1 : 2;
     const setIds = tj.dataSets ?? [];
-    // Prism can store replicates for kinds where LDGraph keeps one value per cell (e.g. Column);
+    // The file can store replicates for kinds where LDGraph keeps one value per cell (e.g. Column);
     // those spread across rows instead, so no value is lost.
     const reps = info.allowReps || summary ? per : 1;
     const spread = info.allowReps || summary ? 1 : per;

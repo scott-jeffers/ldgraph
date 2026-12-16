@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { familyTableId, useStore } from '../model/store';
 import type { SheetRef } from '../model/types';
 import { VERSION } from '../pwa';
+import { SOURCE_URL } from '../brand';
 import { THEMES, applyTheme, initialTheme, type ThemeKey } from '../theme';
 import { IconGraph, IconInfo, IconLayout, IconPlus, IconResults, IconTable } from './icons';
 
@@ -161,8 +162,14 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew }: Props) {
         </label>
         <p>Saved in this browser. Your data never leaves this computer.</p>
         <button className="nav-version" onClick={onWhatsNew}>
-          Version {VERSION}: what's new
+          Version {VERSION}: about and what's new
         </button>
+        <p>
+          Free software under the AGPL.{' '}
+          <a className="nav-link" href={SOURCE_URL} target="_blank" rel="noreferrer">
+            Source code
+          </a>
+        </p>
       </div>
     </nav>
   );

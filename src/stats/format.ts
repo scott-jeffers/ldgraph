@@ -7,7 +7,7 @@ export function formatP(p: number): string {
   return p.toFixed(4);
 }
 
-/** Asterisk summary, GraphPad-style thresholds: ns, *, **, ***, ****. */
+/** Asterisk summary, with the thresholds common in biology journals: ns, *, **, ***, ****. */
 export function pStars(p: number): string {
   if (!Number.isFinite(p)) return '';
   if (p < 0.0001) return '****';

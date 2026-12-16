@@ -1,7 +1,7 @@
 /**
  * Ordinary two-way ANOVA for a Grouped table: rows are one factor, columns the other,
- * subcolumns replicates. Unbalanced designs use Type III sums of squares (effect coding),
- * as Prism does. With a single value per cell the interaction can't be tested and is
+ * subcolumns replicates. Unbalanced designs use Type III sums of squares (effect coding).
+ * With a single value per cell the interaction can't be tested and is
  * left out of the model.
  */
 import { fUpper, ptukey, tTwoTailed, qt } from './distributions';
