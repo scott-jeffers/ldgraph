@@ -1,11 +1,22 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
-    version: '0.38.0',
+    version: '0.39.0',
     date: '2026-12-16',
     notes: [
       'Free-form layouts snap to even spacing: drag an item between two others, or one usual space away from a neighbour, and the equal spaces show with their size in mm.',
       'Millimetre rulers along the top and left of a free-form page, with the chosen items shaded on them. Turn them off under Rulers and spacing.',
+    ],
+  },
+  {
+    version: '0.38.0',
+    date: '2026-12-16',
+    notes: [
+      'The toolbar always fits: when the window is too narrow for every button, Export and Install app move into a More menu instead of running off the edge.',
+      'If a screen ever fails to draw, you now see a calm message with Reload LDGraph instead of a blank page. Your project is already saved in this browser, so reloading brings it back.',
+      'Updates download less: LDGraph\'s own code is now separate from the libraries it uses, so after an update your browser fetches only what changed.',
+      'Clearer for screen readers: the data table is announced as a grid, and the selected choice in Format graph has stronger contrast.',
+      'Behind the scenes, every change is now tested in a real browser before it ships: every example and sample table is opened, every analysis is run, every graph style is drawn and exported, and the main screens pass an accessibility audit.',
     ],
   },
   {

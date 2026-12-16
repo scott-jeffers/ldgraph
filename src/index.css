@@ -147,6 +147,9 @@ button:disabled {
   padding: 6px 12px 4px;
   border-right: 1px solid var(--rule);
 }
+.tb-group[hidden] {
+  display: none;
+}
 .tb-buttons {
   display: flex;
   gap: 2px;
@@ -1003,7 +1006,8 @@ input.sheet-name:focus {
   border-left: none;
 }
 .seg button.on {
-  background: var(--select-wash);
+  /* The wash is translucent: lay it over paper so the grid's hairline color never shows through. */
+  background: linear-gradient(var(--select-wash), var(--select-wash)) var(--paper);
   color: var(--select);
   font-weight: 600;
 }

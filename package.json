@@ -1,7 +1,7 @@
 {
   "name": "ldgraph",
   "private": true,
-  "version": "0.38.0",
+  "version": "0.39.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "validate:reference": "python3 validation/reference.py > tests/fixtures/reference.json",
-    "prebuild": "node scripts/third-party-notices.mjs"
+    "prebuild": "node scripts/third-party-notices.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
@@ -39,7 +40,9 @@
     "typescript": "~7.0.2",
     "vite": "^8.4.3",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.63.0"
   },
   "description": "Free, open-source scientific graphing and statistics that runs in your browser.",
   "license": "AGPL-3.0-or-later",

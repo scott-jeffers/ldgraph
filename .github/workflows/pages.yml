@@ -25,6 +25,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Lint
+        run: npx oxlint
       - name: Statistics validation suite
         run: npm test
       - name: Type check and build
@@ -32,6 +34,10 @@ jobs:
         env:
           # The site is served at the root of ldgraph.com (custom domain set in Pages settings).
           BASE_PATH: /
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests (every example, sample table, analysis and graph style; accessibility audit)
+        run: npx playwright test
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
