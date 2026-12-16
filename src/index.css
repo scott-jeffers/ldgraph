@@ -946,6 +946,30 @@ input.sheet-name:focus {
   border-radius: var(--radius-m);
   max-width: 70ch;
 }
+.paused-banner {
+  margin: 22px;
+  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  background: var(--warn-wash);
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius-m);
+  max-width: 80ch;
+}
+.paused-banner p {
+  margin: 0;
+  flex: 1 1 320px;
+}
+.paused-banner b {
+  color: var(--warn);
+}
+.paused-banner span {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .results-sheet {
   margin: 16px 22px 40px;
   background: var(--paper);
@@ -4066,4 +4090,198 @@ input.sheet-name:focus {
 .shared-banner .btn:focus-visible {
   outline: none;
   box-shadow: var(--focus);
+}
+
+/* Change table type */
+.ct {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 20px 4px;
+}
+.ct > p {
+  margin: 0;
+}
+.ct-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ct-kinds button {
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--text);
+  border-radius: var(--cta-radius);
+  padding: 6px 13px;
+  min-height: 34px;
+  cursor: pointer;
+}
+.ct-kinds button:hover:not(:disabled) {
+  border-color: var(--rule-strong);
+}
+.ct-kinds button.on {
+  background: var(--nav-bg);
+  border-color: var(--nav-bg);
+  color: var(--nav-strong);
+  font-weight: 600;
+}
+.ct-kinds button:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+.ct-kinds button.now {
+  border-style: dashed;
+  opacity: 0.8;
+}
+.ct-kinds small {
+  margin-left: 6px;
+  font-size: 11px;
+}
+.ct-kinds button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.ct-why summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.ct-why ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ct-questions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px 16px;
+}
+.ct-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.ct-preview h4,
+.ct-h {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ct-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+}
+.ct-preview table {
+  border-collapse: collapse;
+  font-size: 12px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.ct-preview th,
+.ct-preview td {
+  border: 1px solid var(--cell-rule);
+  padding: 3px 7px;
+  text-align: right;
+  white-space: nowrap;
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ct-preview th {
+  background: var(--surface-2);
+  font-weight: 600;
+  color: var(--muted);
+}
+.ct-preview .lab {
+  text-align: left;
+  background: var(--x-tint);
+}
+.ct-size {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.ct-notes {
+  margin: 0;
+  padding: 8px 12px 8px 28px;
+  background: var(--warn-wash);
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius-m);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.ct-clean {
+  margin: 0;
+  color: var(--ok);
+  font-size: 12.5px;
+}
+.ct-linked {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+}
+.ct-linked li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border-top: 1px solid var(--cell-rule);
+}
+.ct-linked li:first-child {
+  border-top: 0;
+}
+.ct-linked b {
+  display: block;
+  font-weight: 600;
+}
+.ct-linked small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ct-linked em {
+  font-style: normal;
+  font-size: 11.5px;
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+  border: 1px solid;
+}
+.ct-linked em.kept {
+  color: var(--ok);
+  background: var(--ok-wash);
+  border-color: var(--ok-line);
+}
+.ct-linked em.redrawn {
+  color: var(--info);
+  background: var(--info-wash);
+  border-color: var(--info-line);
+}
+.ct-linked em.paused {
+  color: var(--warn);
+  background: var(--warn-wash);
+  border-color: var(--warn-line);
+}
+.ct-keep {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sheet-kind-change {
+  font-size: 12.5px;
+  margin-left: 8px;
+}
+@media (max-width: 700px) {
+  .ct-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
