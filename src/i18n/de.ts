@@ -229,4 +229,13 @@ export const de: Record<string, string> = {
   "{n} table": "{n} Tabelle",
   "{n} tables": "{n} Tabellen",
   "{used} used of about {quota}": "{used} von etwa {quota} belegt",
+  "Share a copy": "Kopie teilen",
+  "Nothing to redo": "Nichts zum Wiederholen",
+  "Go to a sheet…": "Zu einem Blatt…",
+  "Untitled project": "Unbenanntes Projekt",
+  "Open a table and tap Analyze": "Tabelle öffnen und auf Analysieren tippen",
+  "Analyze a table": "Eine Tabelle analysieren",
+  "No graphs yet": "Noch keine Diagramme",
+  "No layouts yet": "Noch keine Layouts",
+  "Data": "Daten",
 };

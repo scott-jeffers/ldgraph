@@ -24,6 +24,7 @@ import '@fontsource/public-sans/600.css';
 import '@fontsource/public-sans/700.css';
 import './index.css';
 import './themes.css';
+import './mobile.css';
 import { applyTheme, initialTheme } from './theme';
 import { startApp } from './pwa';
 import { loadLibrary } from './io/library';

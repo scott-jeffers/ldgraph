@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.57.0',
+    date: '2026-12-16',
+    notes: [
+      'Works on phones. Under 600 px wide the app has its own frame: the project name, save status, Undo and a More menu along the top, and Data, Results, Graphs, Layouts and Info along the bottom. Each section opens as a list over the sheet, and Analyze sits beside the sheet name.',
+      'On a phone, menus and dialogs slide up from the bottom, and the table, its results and graphs show as chips under the sheet name.',
+      'On tablets the toolbar shows icons with Analyze always on screen, and every button, tab and menu row is finger-sized on a touch screen.',
+      'The page never zooms or scrolls sideways on a phone or tablet. On a touch screen without a Save-to-file option, Save offers the share sheet, so a copy can go to Files, Drive or mail.',
+    ],
+  },
+  {
     version: '0.56.1',
     date: '2026-12-16',
     notes: ['The Look and Language menus at the bottom of the navigator are drawn by the app, so they read clearly in every browser instead of showing pale text on white in some.'],

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useStore } from '../model/store';
 import { seen, useTour } from './tourState';
+import { formFactor } from '../ui/formFactor';
 import './Tour.css';
 import { msg, t, useT } from '../i18n';
 import { APP_NAME } from '../brand';
@@ -32,7 +33,8 @@ export function Tour() {
 
   // Offer the tour once, the first time a table is on screen.
   useEffect(() => {
-    if (hasTable && !seen() && step === null && !offer) {
+    // Not offered on phones: the steps point at desktop controls, and the card would cover the table.
+    if (hasTable && !seen() && step === null && !offer && formFactor() !== 'phone') {
       const t = setTimeout(() => useTour.setState({ offer: true }), 600);
       return () => clearTimeout(t);
     }

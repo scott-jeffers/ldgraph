@@ -52,9 +52,42 @@ async function writeTo(handle: FileSystemFileHandle): Promise<void> {
   useStore.getState().setFile({ name: handle.name, handle }, project);
 }
 
+/**
+ * Phones and tablets have no Downloads folder people look in, so there a copy goes
+ * through the share sheet (Files, Drive, mail) when the browser can share files.
+ * https://developer.mozilla.org/docs/Web/API/Navigator/canShare
+ */
+function shareable(name: string): File | null {
+  if (typeof matchMedia === 'undefined' || !matchMedia('(pointer: coarse)').matches || typeof navigator === 'undefined' || !navigator.canShare) return null;
+  const f = new File([projectBlob()], name, { type: 'application/json' });
+  try {
+    return navigator.canShare({ files: [f] }) ? f : null;
+  } catch {
+    return null;
+  }
+}
+
 function downloadCopy(): void {
   const project = useStore.getState().project;
   const name = suggestedName();
+  const f = shareable(name);
+  if (f) {
+    navigator
+      .share({ files: [f], title: project.info.title || name })
+      .then(() => {
+        useStore.getState().setFile({ name }, project);
+        toast(`Shared ${name}.`);
+      })
+      .catch((e) => {
+        // Cancelled: nothing to do. Refused (no gesture, no target): download instead.
+        if (!isAbort(e)) {
+          download(name, f);
+          useStore.getState().setFile({ name }, project);
+          toast(`Downloaded ${name}.`);
+        }
+      });
+    return;
+  }
   download(name, projectBlob());
   useStore.getState().setFile({ name }, project);
   toast(`Downloaded ${name}.`);
