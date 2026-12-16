@@ -61,7 +61,12 @@ export type AnalysisType =
   | 'survival'
   | 'contingency'
   | 'fraction'
-  | 'nested';
+  | 'nested'
+  | 'onesample'
+  | 'frequency'
+  /** Data processing: these make a new data table instead of a results sheet. */
+  | 'transform'
+  | 'normalize';
 
 export interface AnalysisOptions {
   tKind?: 'unpaired' | 'welch' | 'paired';
@@ -91,6 +96,16 @@ export interface AnalysisOptions {
   rm2?: 'none' | 'rows' | 'cols' | 'both';
   family2?: 'withinRows' | 'withinCols' | 'mainCols' | 'mainRows' | 'allCells';
   vsControl?: boolean;
+  /** One-way ANOVA: don't assume equal SDs (Welch and Brown-Forsythe tests). */
+  unequalVar?: boolean;
+  /** One-sample tests: the hypothetical value, and which tests to run. */
+  mu?: number;
+  oneTest?: 't' | 'wilcoxon' | 'both';
+  /** Frequency distribution: bin width (absent for automatic), first bin start, what to tabulate. */
+  binWidth?: number;
+  binStart?: number;
+  freqAs?: 'count' | 'percent' | 'fraction';
+  cumulative?: boolean;
 }
 
 export interface Analysis {

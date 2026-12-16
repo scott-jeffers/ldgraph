@@ -3,6 +3,7 @@ import { flatValues } from "../model/factory";
 import { expandSummary, isSummary, Y_FORMATS } from "../model/summary";
 import { analysisDef } from "./registry";
 import { twoWay } from "./twoway";
+import { frequency, oneSample } from "./column2";
 import { contingency, fraction, multiT, nested, survival } from "./tables";
 import {
   auc,
@@ -32,7 +33,8 @@ import {
   type PairInput,
   type PostHocMethod,
 } from "../stats/posthoc";
-import { ss } from "../stats/descriptive";
+import { clean, ss } from "../stats/descriptive";
+import { brownForsytheAnova, welchAnova, welchPair } from "../stats/moreTests";
 import {
   linearRegression,
   type LinearRegressionResult,
@@ -80,6 +82,12 @@ function runIncluded(
     return {
       tabs: [],
       error: `${def.name} needs the individual values. This table holds ${fi.label.toLowerCase()}.`,
+    };
+  if (a.options.unequalVar && a.type === "anova1")
+    return {
+      tabs: [],
+      error:
+        "Welch's ANOVA needs the individual values. This table holds summary data, so assume equal SDs.",
     };
   if (a.options.paired && a.type === "anova1")
     return {
@@ -143,6 +151,13 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
         return nonlin(a, t, idx);
       case "interpolate":
         return interpolate(a, t, idx);
+      case "onesample":
+        return oneSample(a, t, idx);
+      case "frequency":
+        return frequency(a, t, idx);
+      case "transform":
+      case "normalize":
+        return { tabs: [], error: "This makes a new data table rather than results." };
       case "anova2":
         return twoWay(a, t, idx);
       case "multit":
@@ -393,6 +408,41 @@ function anova(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
       };
     });
     lambdas = pairs.map(() => Math.SQRT1_2);
+  } else if (o.unequalVar) {
+    // Welch's ANOVA headlines; the Brown-Forsythe means test is shown beside it. Comparisons
+    // use each pair's own Welch SE and df: Games-Howell for all pairs, Dunnett's T3 otherwise.
+    const groups = idx.map((i) => clean(flatValues(t.datasets[i])));
+    const ord = oneWayAnova(groups);
+    const w = welchAnova(groups);
+    const bf = brownForsytheAnova(groups);
+    means = ord.groups.map((g) => g.mean);
+    ns = ord.groups.map((g) => g.n);
+    pMain = w.p;
+    test = "Welch's ANOVA";
+    if (method === "tukey") method = "games-howell";
+    if (method === "dunnett") method = "dunnett-t3";
+    const testRows = (name: string, r: { F: number; dfn: number; dfd: number; p: number }): KVRow[] => [
+      { label: name, section: true },
+      { label: "F*", value: fmt(r.F) },
+      { label: "DFn, DFd", value: `${fmtDf(r.dfn)}, ${fmtDf(r.dfd)}` },
+      { label: "P value", value: formatP(r.p) },
+      { label: "P value summary", value: pStars(r.p) },
+      { label: "Significant diff. among means (P < 0.05)?", value: sig(r.p) },
+    ];
+    main.push(
+      { label: "Assume equal SDs?", value: "No" },
+      ...testRows("Welch's ANOVA test", w),
+      ...testRows("Brown-Forsythe ANOVA test", bf),
+      { label: "Brown-Forsythe test for equal SDs", section: true },
+      { label: "F (DFn, DFd)", value: `${fmt(ord.brownForsythe.F)} (${ord.brownForsythe.dfn}, ${ord.brownForsythe.dfd})` },
+      { label: "P value", value: formatP(ord.brownForsythe.p) },
+      { label: "Are SDs significantly different (P < 0.05)?", value: sig(ord.brownForsythe.p) },
+      { label: "Data summary", section: true },
+      { label: "Number of treatments (columns)", value: String(k) },
+      { label: "Number of values (total)", value: String(ns.reduce((a, b) => a + b, 0)) },
+    );
+    inputs = pairs.map(([i, j]) => ({ a: i, b: j, ...welchPair(groups[i], groups[j]) }));
+    lambdas = pairs.map(() => 0);
   } else {
     const r = oneWayAnova(idx.map((i) => flatValues(t.datasets[i])));
     means = r.groups.map((g) => g.mean);

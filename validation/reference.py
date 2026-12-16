@@ -514,6 +514,43 @@ out["bothrm"] = {"data": BOTH,
                  "AB": {"F": gv("A:B", "F Value"), "p": gv("A:B", "Pr > F"), "dfd": gv("A:B", "Den DF")},
                  "withinRows": {"diff": b_d, "raw": b_p, "bonferroni": list(multipletests(b_p, method="bonferroni")[1])}}
 
+# One-sample tests, ANOVA without equal variances, Games-Howell, Dunnett T3, histogram counts.
+from statsmodels.stats.oneway import anova_oneway
+ONE = [98.2, 101.5, 97.1, 103.8, 99.4, 104.2, 100.9, 96.7, 102.3, 105.1, 99.8]
+t1 = stats.ttest_1samp(ONE, 100)
+ci1 = t1.confidence_interval(0.95)
+w1 = stats.wilcoxon(np.array(ONE) - 100, method="exact")
+xs_ = np.array(ONE) - 100
+out["onesample"] = {"x": ONE, "mu": 100, "t": float(t1.statistic), "df": float(t1.df), "p": float(t1.pvalue),
+                    "ciLow": float(ci1.low) - 100, "ciHigh": float(ci1.high) - 100,
+                    "wilcoxonP": float(w1.pvalue), "Tplus": float(stats.rankdata(np.abs(xs_))[xs_ > 0].sum())}
+HET = [[12.1, 13.4, 11.8, 12.9, 14.2],
+       [15.3, 19.1, 11.8, 21.9, 17.2, 9.4, 15.0],
+       [13.0, 12.6, 13.9, 12.7],
+       [18.4, 27.1, 13.0, 22.2, 10.7, 25.9]]
+wa = anova_oneway(HET, use_var="unequal")
+bf = anova_oneway(HET, use_var="bf")
+k_ = len(HET); pairs_ = [(i, j) for i in range(k_) for j in range(i + 1, k_)]
+gh = {"diff": [], "se": [], "df": [], "p": [], "t3p": []}
+for i, j in pairs_:
+    a, b = np.array(HET[i]), np.array(HET[j])
+    va, vb = a.var(ddof=1) / len(a), b.var(ddof=1) / len(b)
+    se = np.sqrt(va + vb); df = (va + vb) ** 2 / (va ** 2 / (len(a) - 1) + vb ** 2 / (len(b) - 1))
+    t = abs(a.mean() - b.mean()) / se
+    gh["diff"].append(a.mean() - b.mean()); gh["se"].append(se); gh["df"].append(df)
+    gh["p"].append(float(stats.studentized_range.sf(t * np.sqrt(2), k_, df)))
+    # Dunnett T3: studentized maximum modulus for m independent comparisons.
+    from scipy import integrate
+    m_ = len(pairs_)
+    dens = lambda s_: stats.chi.pdf(s_ * np.sqrt(df), df) * np.sqrt(df)
+    gh["t3p"].append(integrate.quad(lambda s_: dens(s_) * (1 - (2 * stats.norm.cdf(t * s_) - 1) ** m_), 0, 10, epsabs=1e-14, limit=200)[0])
+out["unequalvar"] = {"groups": HET, "welch": {"F": float(wa.statistic), "dfn": float(wa.df[0]), "dfd": float(wa.df[1]), "p": float(wa.pvalue)},
+                     # statsmodels' "bf" uses Mehrotra's (1997) numerator df; Brown and Forsythe (1974) used k - 1.
+                     "bf": {"F": float(bf.statistic), "dfn": k_ - 1, "dfd": float(bf.df[1]), "p": float(stats.f.sf(bf.statistic, k_ - 1, bf.df[1]))},
+                     "gamesHowell": gh}
+HIST = [2.3, 4.1, 4.4, 5.0, 5.5, 5.9, 6.0, 6.1, 7.4, 7.5, 8.8, 9.9, 10.0, 12.6]
+out["histogram"] = {"x": HIST, "edges": [2, 4, 6, 8, 10, 12, 14], "counts": [int(c) for c in np.histogram(HIST, bins=[2, 4, 6, 8, 10, 12, 14])[0]]}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

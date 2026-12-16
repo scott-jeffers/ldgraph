@@ -13,7 +13,9 @@ export type PostHocMethod =
   | "sidak"
   | "holm-sidak"
   | "lsd"
-  | "dunnett";
+  | "dunnett"
+  | "games-howell"
+  | "dunnett-t3";
 export type CompareFamily = "all" | "control";
 
 export const POSTHOC_NAMES: Record<PostHocMethod, string> = {
@@ -23,6 +25,8 @@ export const POSTHOC_NAMES: Record<PostHocMethod, string> = {
   "holm-sidak": "Holm-Šídák",
   lsd: "Fisher's LSD",
   dunnett: "Dunnett's",
+  "games-howell": "Games-Howell's",
+  "dunnett-t3": "Dunnett's T3",
 };
 
 export interface PairInput {
@@ -69,7 +73,19 @@ export function postHoc(
 ): PostHocRow[] {
   const m = pairs.length;
   const alpha = 1 - confidence;
-  if (method === "tukey") {
+  if (method === "dunnett-t3") {
+    // Dunnett (1980) T3: Welch t for each pair, referred to the studentized maximum
+    // modulus distribution for m comparisons, which is the Dunnett distribution with
+    // uncorrelated comparisons (every λ = 0).
+    const zeros = pairs.map(() => 0);
+    return pairs.map((c) => {
+      const t = Math.abs(c.diff) / c.se;
+      const crit = dunnettCritical(confidence, zeros, c.df);
+      return { ...c, stat: t, statName: "t" as const, p: clamp(dunnettUpper(t, zeros, c.df)), ciLow: c.diff - crit * c.se, ciHigh: c.diff + crit * c.se };
+    });
+  }
+  if (method === "tukey" || method === "games-howell") {
+    // Games-Howell (1976) is Tukey-Kramer with each pair's own Welch standard error and df.
     return pairs.map((c) => {
       // Tukey-Kramer: q = |diff| / (SE/√2).
       const q = Math.abs(c.diff) / (c.se / Math.SQRT2);

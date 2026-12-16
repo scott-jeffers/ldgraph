@@ -12,6 +12,8 @@ export interface AnalysisDef {
   draws?: 'comparisons' | 'curve';
   /** Needs the individual values, so it can't run on tables entered as mean, SD and n. */
   rawOnly?: boolean;
+  /** Makes a new data table (data processing) instead of a results sheet. */
+  makesTable?: boolean;
 }
 
 export const ANALYSES: AnalysisDef[] = [
@@ -38,10 +40,19 @@ export const ANALYSES: AnalysisDef[] = [
     type: 'anova1',
     name: 'One-way ANOVA',
     group: 'Column analyses',
-    blurb: 'Compare three or more means, ordinary or repeated measures, with Tukey, Dunnett, Bonferroni, Šídák, Holm-Šídák or Fisher LSD comparisons.',
+    blurb: 'Compare three or more means: ordinary, Welch and Brown-Forsythe (unequal SDs) or repeated measures, with Tukey, Dunnett, Games-Howell, Dunnett T3, Bonferroni, Šídák, Holm-Šídák or Fisher LSD comparisons.',
     tables: ['column'],
     minSets: 2,
     draws: 'comparisons',
+  },
+  {
+    type: 'onesample',
+    name: 'One sample t and Wilcoxon test',
+    group: 'Column analyses',
+    blurb: 'Compare the mean (t test) or median (Wilcoxon signed-rank test) of each data set with a hypothetical value, such as 100%.',
+    tables: ['column'],
+    minSets: 1,
+    rawOnly: true,
   },
   {
     type: 'nonparam',
@@ -52,6 +63,15 @@ export const ANALYSES: AnalysisDef[] = [
     minSets: 2,
     rawOnly: true,
     draws: 'comparisons',
+  },
+  {
+    type: 'frequency',
+    name: 'Frequency distribution',
+    group: 'Column analyses',
+    blurb: 'Count how many values fall in each bin, as counts, percents or fractions, optionally cumulative. Graph it as a histogram.',
+    tables: ['column'],
+    minSets: 1,
+    rawOnly: true,
   },
   {
     type: 'normality',
@@ -201,6 +221,26 @@ export const ANALYSES: AnalysisDef[] = [
     tables: ['multi'],
     minSets: 1,
     rawOnly: true,
+  },
+  {
+    type: 'transform',
+    name: 'Transform',
+    group: 'Data processing',
+    blurb: 'Make a new data table with every Y value transformed (log, square root, reciprocal and more), and X too on XY tables.',
+    tables: ['xy', 'column', 'grouped'],
+    minSets: 1,
+    rawOnly: true,
+    makesTable: true,
+  },
+  {
+    type: 'normalize',
+    name: 'Normalize',
+    group: 'Data processing',
+    blurb: 'Make a new data table with each data set rescaled so its baseline is 0% and its top is 100%.',
+    tables: ['xy', 'column', 'grouped'],
+    minSets: 1,
+    rawOnly: true,
+    makesTable: true,
   },
 ];
 

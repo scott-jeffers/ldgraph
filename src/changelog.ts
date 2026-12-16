@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.15.0',
+    date: '2026-12-16',
+    notes: [
+      'One sample t test and Wilcoxon signed-rank test: compare each data set with a hypothetical value, such as 100%.',
+      "One-way ANOVA without assuming equal SDs: Welch's and the Brown-Forsythe ANOVA, with Games-Howell or Dunnett's T3 comparisons.",
+      'Frequency distribution: counts, percents or fractions in each bin, optionally cumulative, with an automatic or chosen bin width.',
+      'Transform and Normalize (under Data processing in Analyze) make a new data table: log, square root, reciprocal and more, or each data set rescaled from 0% to 100%.',
+    ],
+  },
+  {
     version: '0.14.0',
     date: '2026-12-16',
     notes: [

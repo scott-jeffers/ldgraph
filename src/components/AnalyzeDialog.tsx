@@ -5,6 +5,14 @@ import { ANALYSES, PLANNED, analysisDef } from "../analysis/registry";
 import { isSummary } from "../model/summary";
 import type { CompareFamily, PostHocMethod } from "../stats/posthoc";
 import { FAMILY_NAMES, type TwoWayFamily } from "../analysis/twoway";
+import {
+  X_TRANSFORMS,
+  Y_TRANSFORMS,
+  normalizeTable,
+  transformTable,
+  type XTransform,
+  type YTransform,
+} from "../model/transform";
 import { MODELS, model as getModel, type ModelId } from "../stats/nonlinear";
 import type {
   Analysis,
@@ -81,10 +89,13 @@ const CONTROL_TESTS: [PostHocMethod, string][] = [
 ];
 
 export function AnalyzeDialog({ table, existing, onClose }: Props) {
-  const { addAnalysis, updateAnalysis } = useStore();
+  const { addAnalysis, updateAnalysis, addTable } = useStore();
   // Tables entered as mean and error can't run analyses that need every value.
   const available = ANALYSES.filter(
-    (a) => a.tables.includes(table.kind) && !(a.rawOnly && isSummary(table)),
+    (a) =>
+      a.tables.includes(table.kind) &&
+      !(a.rawOnly && isSummary(table)) &&
+      !(a.makesTable && existing),
   );
   const defaultType: AnalysisType = {
     xy: "linreg",
@@ -133,6 +144,27 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     existing?.datasetIds[o0.control ?? 0] ?? table.datasets[0]?.id ?? "",
   );
   const [sphericity, setSphericity] = useState(!!o0.sphericity);
+  const [unequalVar, setUnequalVar] = useState(!!o0.unequalVar);
+  const [mu, setMu] = useState(String(o0.mu ?? 0));
+  const [oneTest, setOneTest] = useState<"t" | "wilcoxon" | "both">(
+    o0.oneTest ?? "t",
+  );
+  const [binAuto, setBinAuto] = useState(o0.binWidth === undefined);
+  const [binWidth, setBinWidth] = useState(String(o0.binWidth ?? ""));
+  const [binStart, setBinStart] = useState(String(o0.binStart ?? ""));
+  const [freqAs, setFreqAs] = useState<"count" | "percent" | "fraction">(
+    o0.freqAs ?? "count",
+  );
+  const [cumulative, setCumulative] = useState(!!o0.cumulative);
+  const [yOp, setYOp] = useState<YTransform>("log10");
+  const [yK, setYK] = useState("1");
+  const [xOp, setXOp] = useState<XTransform>("none");
+  const [xK, setXK] = useState("1");
+  const [normZero, setNormZero] = useState<"min" | "zero" | "value">("min");
+  const [normZeroVal, setNormZeroVal] = useState("0");
+  const [normTop, setNormTop] = useState<"max" | "value">("max");
+  const [normTopVal, setNormTopVal] = useState("100");
+  const [normAs, setNormAs] = useState<"percent" | "fraction">("percent");
   const [rm2, setRm2] = useState<NonNullable<AnalysisOptions["rm2"]>>(
     o0.rm2 ?? "none",
   );
@@ -168,8 +200,47 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const ctlWhat =
     fam2 === "withinCols" || fam2 === "mainRows" ? "row" : "column";
 
+  // One-way ANOVA without equal SDs: Welch's test, compared by Games-Howell or Dunnett's T3.
+  const uneq = unequalVar && !paired && !isSummary(table);
+  const uneqTests: [PostHocMethod, string][] =
+    family === "control"
+      ? [["dunnett-t3", "Dunnett's T3 (recommended)"]]
+      : [
+          [
+            "games-howell",
+            "Games-Howell (recommended with 50 or more values per column)",
+          ],
+          ["dunnett-t3", "Dunnett's T3 (recommended with fewer values)"],
+        ];
+  const [uneqPick, setUneqPick] = useState<PostHocMethod>(
+    o0.unequalVar && o0.postHoc ? o0.postHoc : "games-howell",
+  );
+  const uneqTest: PostHocMethod = uneqTests.some(([v]) => v === uneqPick)
+    ? uneqPick
+    : uneqTests[0][0];
+
   function run() {
     if (tooFew || tooMany) return;
+    if (def.makesTable) {
+      const made =
+        type === "transform"
+          ? transformTable(
+              table,
+              picked,
+              yOp,
+              Number(yK) || 0,
+              xOp,
+              Number(xK) || 1,
+            )
+          : normalizeTable(table, picked, {
+              zero: normZero === "value" ? Number(normZeroVal) || 0 : normZero,
+              hundred: normTop === "value" ? Number(normTopVal) || 0 : "max",
+              as: normAs,
+            });
+      addTable(made.kind, made.name, made);
+      onClose();
+      return;
+    }
     const options: AnalysisOptions =
       type === "ttest"
         ? { tKind }
@@ -195,15 +266,34 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                             postHoc:
                               family === "control" ? postHocCtl : postHocAll,
                             control: Math.max(0, picked.indexOf(controlId)),
+                            unequalVar: uneq,
+                            ...(uneq ? { postHoc: uneqTest } : {}),
                           }
-                        : type === "anova2"
-                          ? {
-                              rm2: isSummary(table) ? "none" : rm2,
-                              family2: fam2,
-                              vsControl: ctl2,
-                              postHoc: post2 || undefined,
-                            }
-                          : {};
+                        : type === "onesample"
+                          ? { mu: Number(mu) || 0, oneTest }
+                          : type === "frequency"
+                            ? {
+                                binWidth:
+                                  !binAuto && Number(binWidth) > 0
+                                    ? Number(binWidth)
+                                    : undefined,
+                                binStart:
+                                  !binAuto &&
+                                  binStart.trim() !== "" &&
+                                  Number.isFinite(Number(binStart))
+                                    ? Number(binStart)
+                                    : undefined,
+                                freqAs,
+                                cumulative,
+                              }
+                            : type === "anova2"
+                              ? {
+                                  rm2: isSummary(table) ? "none" : rm2,
+                                  family2: fam2,
+                                  vsControl: ctl2,
+                                  postHoc: post2 || undefined,
+                                }
+                              : {};
     if (existing) {
       updateAnalysis(existing.id, { type, datasetIds: picked, options });
     } else {
@@ -237,11 +327,19 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                         ? "Contingency analysis"
                         : type === "anova1" && paired && !isSummary(table)
                           ? "RM one-way ANOVA"
-                          : type === "anova2" &&
-                              rm2 !== "none" &&
-                              !isSummary(table)
-                            ? "RM two-way ANOVA"
-                            : base;
+                          : type === "anova1" && uneq
+                            ? "Welch's ANOVA"
+                            : type === "onesample"
+                              ? oneTest === "wilcoxon"
+                                ? "Wilcoxon signed-rank test"
+                                : oneTest === "both"
+                                  ? "One sample t and Wilcoxon tests"
+                                  : "One sample t test"
+                              : type === "anova2" &&
+                                  rm2 !== "none" &&
+                                  !isSummary(table)
+                                ? "RM two-way ANOVA"
+                                : base;
       addAnalysis({
         type,
         tableId: table.id,
@@ -282,7 +380,11 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
             disabled={tooFew || tooMany}
             onClick={run}
           >
-            {existing ? "Update results" : "Run analysis"}
+            {existing
+              ? "Update results"
+              : def.makesTable
+                ? "Make the new table"
+                : "Run analysis"}
           </button>
         </>
       }
@@ -381,6 +483,22 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     <small>Each column holds different subjects.</small>
                   </span>
                 </label>
+                {!paired && !isSummary(table) && (
+                  <label className="check sub">
+                    <input
+                      type="checkbox"
+                      checked={!unequalVar}
+                      onChange={(e) => setUnequalVar(!e.target.checked)}
+                    />
+                    Assume equal SDs (ordinary ANOVA)
+                  </label>
+                )}
+                {uneq && (
+                  <p className="hint">
+                    Welch's and the Brown-Forsythe ANOVA test the means without
+                    assuming equal SDs.
+                  </p>
+                )}
                 {!isSummary(table) && (
                   <label className="radio">
                     <input
@@ -456,20 +574,31 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 <label className="field inline">
                   <span>Test</span>
                   <select
-                    value={family === "control" ? postHocCtl : postHocAll}
+                    value={
+                      uneq
+                        ? uneqTest
+                        : family === "control"
+                          ? postHocCtl
+                          : postHocAll
+                    }
                     onChange={(e) =>
-                      (family === "control" ? setPostHocCtl : setPostHocAll)(
-                        e.target.value as PostHocMethod,
-                      )
+                      (uneq
+                        ? setUneqPick
+                        : family === "control"
+                          ? setPostHocCtl
+                          : setPostHocAll)(e.target.value as PostHocMethod)
                     }
                   >
-                    {(family === "control" ? CONTROL_TESTS : ALL_TESTS).map(
-                      ([v, label]) => (
-                        <option key={v} value={v}>
-                          {label}
-                        </option>
-                      ),
-                    )}
+                    {(uneq
+                      ? uneqTests
+                      : family === "control"
+                        ? CONTROL_TESTS
+                        : ALL_TESTS
+                    ).map(([v, label]) => (
+                      <option key={v} value={v}>
+                        {label}
+                      </option>
+                    ))}
                   </select>
                 </label>
               </fieldset>
@@ -573,6 +702,276 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 </span>
               </label>
             </fieldset>
+          )}
+          {type === "transform" && (
+            <>
+              <fieldset>
+                <legend>Transform Y values</legend>
+                <label className="field">
+                  <select
+                    value={yOp}
+                    onChange={(e) => setYOp(e.target.value as YTransform)}
+                  >
+                    {Y_TRANSFORMS.map((o) => (
+                      <option key={o.v} value={o.v}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {Y_TRANSFORMS.find((o) => o.v === yOp)?.needsK && (
+                  <label className="field inline">
+                    <span>K =</span>
+                    <input
+                      type="number"
+                      value={yK}
+                      onChange={(e) => setYK(e.target.value)}
+                    />
+                  </label>
+                )}
+              </fieldset>
+              {table.kind === "xy" && (
+                <fieldset>
+                  <legend>Transform X values</legend>
+                  <label className="field">
+                    <select
+                      value={xOp}
+                      onChange={(e) => setXOp(e.target.value as XTransform)}
+                    >
+                      {X_TRANSFORMS.map((o) => (
+                        <option key={o.v} value={o.v}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {X_TRANSFORMS.find((o) => o.v === xOp)?.needsK && (
+                    <label className="field inline">
+                      <span>K =</span>
+                      <input
+                        type="number"
+                        value={xK}
+                        onChange={(e) => setXK(e.target.value)}
+                      />
+                    </label>
+                  )}
+                </fieldset>
+              )}
+              <p className="hint">
+                Makes a new data table. Values a function can't take, such as
+                the log of zero, are left blank. The new table doesn't change
+                when you edit {table.name}.
+              </p>
+            </>
+          )}
+          {type === "normalize" && (
+            <>
+              <fieldset>
+                <legend>0% is</legend>
+                {(
+                  [
+                    ["min", "The smallest value in each data set"],
+                    ["zero", "Zero"],
+                    ["value", "A value you type"],
+                  ] as const
+                ).map(([v, name]) => (
+                  <label className="radio" key={v}>
+                    <input
+                      type="radio"
+                      name="nzero"
+                      checked={normZero === v}
+                      onChange={() => setNormZero(v)}
+                    />
+                    <span>{name}</span>
+                  </label>
+                ))}
+                {normZero === "value" && (
+                  <label className="field inline">
+                    <span>Y =</span>
+                    <input
+                      type="number"
+                      value={normZeroVal}
+                      onChange={(e) => setNormZeroVal(e.target.value)}
+                    />
+                  </label>
+                )}
+              </fieldset>
+              <fieldset>
+                <legend>100% is</legend>
+                {(
+                  [
+                    ["max", "The largest value in each data set"],
+                    ["value", "A value you type"],
+                  ] as const
+                ).map(([v, name]) => (
+                  <label className="radio" key={v}>
+                    <input
+                      type="radio"
+                      name="ntop"
+                      checked={normTop === v}
+                      onChange={() => setNormTop(v)}
+                    />
+                    <span>{name}</span>
+                  </label>
+                ))}
+                {normTop === "value" && (
+                  <label className="field inline">
+                    <span>Y =</span>
+                    <input
+                      type="number"
+                      value={normTopVal}
+                      onChange={(e) => setNormTopVal(e.target.value)}
+                    />
+                  </label>
+                )}
+              </fieldset>
+              <fieldset>
+                <legend>Present results as</legend>
+                {(
+                  [
+                    ["percent", "Percent (0 to 100)"],
+                    ["fraction", "Fraction (0 to 1)"],
+                  ] as const
+                ).map(([v, name]) => (
+                  <label className="radio" key={v}>
+                    <input
+                      type="radio"
+                      name="nas"
+                      checked={normAs === v}
+                      onChange={() => setNormAs(v)}
+                    />
+                    <span>{name}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <p className="hint">
+                With replicates, the smallest and largest are of the row means.
+                Makes a new data table that doesn't change when you edit{" "}
+                {table.name}.
+              </p>
+            </>
+          )}
+          {type === "onesample" && (
+            <fieldset>
+              <legend>Hypothetical value</legend>
+              <label className="field inline">
+                <span>Compare with</span>
+                <input
+                  type="number"
+                  value={mu}
+                  onChange={(e) => setMu(e.target.value)}
+                  data-autofocus
+                />
+              </label>
+              {(
+                [
+                  [
+                    "t",
+                    "One sample t test",
+                    "Compares the mean. Assumes the values come from a Gaussian distribution.",
+                  ],
+                  [
+                    "wilcoxon",
+                    "Wilcoxon signed-rank test",
+                    "Compares the median, with no assumption about the distribution.",
+                  ],
+                  ["both", "Both tests", ""],
+                ] as const
+              ).map(([v, name, note]) => (
+                <label className="radio" key={v}>
+                  <input
+                    type="radio"
+                    name="onetest"
+                    checked={oneTest === v}
+                    onChange={() => setOneTest(v)}
+                  />
+                  <span>
+                    {name}
+                    {note && <small>{note}</small>}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {type === "frequency" && (
+            <>
+              <fieldset>
+                <legend>Bins</legend>
+                <label className="radio">
+                  <input
+                    type="radio"
+                    name="bins"
+                    checked={binAuto}
+                    onChange={() => setBinAuto(true)}
+                  />
+                  <span>
+                    Automatic
+                    <small>
+                      A round width near the Freedman-Diaconis rule.
+                    </small>
+                  </span>
+                </label>
+                <label className="radio">
+                  <input
+                    type="radio"
+                    name="bins"
+                    checked={!binAuto}
+                    onChange={() => setBinAuto(false)}
+                  />
+                  <span>Set the bin width</span>
+                </label>
+                {!binAuto && (
+                  <div className="size-row">
+                    <label className="field">
+                      <span>Bin width</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={binWidth}
+                        onChange={(e) => setBinWidth(e.target.value)}
+                      />
+                    </label>
+                    <label className="field">
+                      <span>First bin starts at</span>
+                      <input
+                        type="number"
+                        placeholder="Auto"
+                        value={binStart}
+                        onChange={(e) => setBinStart(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                )}
+              </fieldset>
+              <fieldset>
+                <legend>Tabulate</legend>
+                {(
+                  [
+                    ["count", "Number of values"],
+                    ["percent", "Percent of values"],
+                    ["fraction", "Fraction of values"],
+                  ] as const
+                ).map(([v, name]) => (
+                  <label className="radio" key={v}>
+                    <input
+                      type="radio"
+                      name="freqas"
+                      checked={freqAs === v}
+                      onChange={() => setFreqAs(v)}
+                    />
+                    <span>{name}</span>
+                  </label>
+                ))}
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={cumulative}
+                    onChange={(e) => setCumulative(e.target.checked)}
+                  />
+                  Cumulative
+                </label>
+              </fieldset>
+            </>
           )}
           {type === "auc" && (
             <fieldset>
@@ -802,9 +1201,11 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               </fieldset>
             </>
           )}
-          <p className="defaults">
-            All P values are two-tailed. Confidence intervals are 95%.
-          </p>
+          {!def.makesTable && (
+            <p className="defaults">
+              All P values are two-tailed. Confidence intervals are 95%.
+            </p>
+          )}
         </div>
       </div>
     </Modal>
