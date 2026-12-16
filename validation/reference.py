@@ -809,6 +809,22 @@ cells3 = [[[[r["y"] for r in rows3 if r["a"] == a and r["b"] == b and r["c"] == 
 order3 = ["C(a, Sum)", "C(b, Sum)", "C(c, Sum)", "C(a, Sum):C(b, Sum)", "C(a, Sum):C(c, Sum)", "C(b, Sum):C(c, Sum)", "C(a, Sum):C(b, Sum):C(c, Sum)", "Residual"]
 out["anova3"] = {"cells": cells3, "ss": [float(t3.loc[k, "sum_sq"]) for k in order3], "F": [float(t3.loc[k, "F"]) for k in order3[:-1]], "p": [float(t3.loc[k, "PR(>F)"]) for k in order3[:-1]]}
 
+
+# ---- mixed-effects one-way repeated measures with missing values (statsmodels MixedLM, REML)
+MXR = [[12.1, 14.3, 15.0, 17.2], [10.4, None, 13.1, 14.9], [11.8, 13.0, 14.4, None], [13.5, 15.9, None, 18.8],
+       [9.9, 12.2, 12.6, 14.1], [12.7, None, 15.3, 17.0], [11.2, 12.9, 14.0, 15.5], [10.8, 13.4, 13.9, 16.2]]
+recs = [{"s": i, "t": j, "y": v} for i, r in enumerate(MXR) for j, v in enumerate(r) if v is not None]
+dm = pd.DataFrame(recs)
+Xm = pd.get_dummies(dm["t"]).astype(float).values
+mm = sm.MixedLM(dm["y"].values, Xm, groups=dm["s"].values).fit(reml=True, method="lbfgs")
+kk = Xm.shape[1]; b = np.asarray(mm.fe_params); C = np.asarray(mm.cov_params())[:kk, :kk]
+L = np.zeros((kk - 1, kk)); L[:, 0] = -1
+for i in range(kk - 1): L[i, i + 1] = 1
+W = float((L @ b) @ np.linalg.inv(L @ C @ L.T) @ (L @ b))
+Nm = len(recs); Sm = len(MXR); dfdm = Nm - Sm - (kk - 1)
+out["mixedrm"] = {"rows": MXR, "means": b.tolist(), "sigma2": float(mm.scale), "sigma2Subject": float(np.asarray(mm.cov_re)[0, 0]),
+                  "F": W / (kk - 1), "dfd": dfdm, "p": float(stats.f.sf(W / (kk - 1), kk - 1, dfdm)), "reml": float(mm.llf)}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

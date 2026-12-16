@@ -1,6 +1,7 @@
 import { anova3Analysis, blandAltmanAnalysis, gofAnalysis, outliers, rocAnalysis, rowStats } from "./column3";
 import { coxAnalysis, demingAnalysis, logisticAnalysis, multiRegAnalysis, pcaAnalysis } from "./regress";
 import { runsTest } from "../stats/runs";
+import { mixedRM } from "../stats/mixedRM";
 import { compareRegressions } from "../stats/regressionCompare";
 import type { Analysis, DataTable, YFormat } from "../model/types";
 import { flatValues } from "../model/factory";
@@ -348,10 +349,44 @@ function anova(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
   let ns: number[];
   let pMain: number;
   let test: string;
-  if (o.paired) {
-    const rows = t.datasets[idx[0]].values.map((_, r) =>
-      idx.map((i) => flatCell(t, i, r)),
+  const rmRows = o.paired
+    ? Array.from({ length: Math.max(...idx.map((i) => t.datasets[i].values.length)) }, (_, r) => idx.map((i) => flatCell(t, i, r)))
+    : [];
+  const hasGaps = rmRows.some((row) => row.some((v) => v == null) && row.some((v) => v != null));
+  if (o.paired && hasGaps) {
+    // Missing values: fit a mixed-effects model instead of dropping incomplete subjects.
+    const r = mixedRM(rmRows);
+    means = r.means;
+    ns = idx.map((_, j) => rmRows.filter((row) => row[j] != null).length);
+    pMain = r.p;
+    test = "mixed-effects model";
+    main.push(
+      { label: "Mixed-effects model (REML)", section: true },
+      { label: "Why a mixed model?", value: "Some subjects have missing values, so none are left out" },
+      { label: "Fixed effect (treatment)", section: true },
+      { label: "F (DFn, DFd)", value: `${fmt(r.F)} (${r.dfn}, ${r.dfd})` },
+      { label: "P value", value: formatP(r.p) },
+      { label: "P value summary", value: pStars(r.p) },
+      { label: "Statistically significant (P < 0.05)?", value: sig(r.p) },
+      { label: "Random effects", section: true, values: ["SD", "Variance"] },
+      { label: "Subject", values: [fmt(Math.sqrt(r.sigma2Subject)), fmt(r.sigma2Subject)] },
+      { label: "Residual", values: [fmt(Math.sqrt(r.sigma2)), fmt(r.sigma2)] },
+      { label: "Data summary", section: true },
+      { label: "Number of treatments (columns)", value: String(k) },
+      { label: "Number of subjects (rows)", value: String(r.subjects) },
+      { label: "Number of missing values", value: String(rmRows.filter((row) => row.some((v) => v != null)).reduce((a, row) => a + row.filter((v) => v == null).length, 0)) },
+      { label: "Method", value: "REML; Wald F with between-within denominator df" },
     );
+    inputs = pairs.map(([i, j]) => ({
+      a: i,
+      b: j,
+      diff: r.means[i] - r.means[j],
+      se: Math.sqrt(r.cov[i][i] + r.cov[j][j] - 2 * r.cov[i][j]),
+      df: r.dfd,
+    }));
+    lambdas = pairs.map(() => Math.SQRT1_2);
+  } else if (o.paired) {
+    const rows = rmRows;
     const r = rmAnova(rows, !!o.sphericity);
     means = r.means;
     ns = means.map(() => r.subjects);

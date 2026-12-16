@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.34.0',
+    date: '2026-12-16',
+    notes: [
+      'Repeated-measures one-way ANOVA with missing values now fits a mixed-effects model (REML) instead of leaving out subjects with a blank, and its multiple comparisons use the model.',
+    ],
+  },
+  {
     version: '0.33.0',
     date: '2026-12-16',
     notes: [
