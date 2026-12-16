@@ -36,8 +36,9 @@ import type { DataTable } from './model/types';
 import { kindLabel as kindLabelFor } from './model/kinds';
 import { isSummary, Y_FORMATS } from './model/summary';
 import type { YFormat } from './model/types';
+import { QuickSwitch } from './components/QuickSwitch';
 
-type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | null;
+type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | { kind: 'goto' } | null;
 
 export default function App() {
   const s = useStore();
@@ -62,6 +63,7 @@ export default function App() {
     }
     setAppActions({
       shortcuts: () => setDialog({ kind: 'shortcuts' }),
+      goTo: () => setDialog({ kind: 'goto' }),
       analyze(tableId) {
         const st = useStore.getState();
         if (familyTableId(st.project, st.current) !== tableId) st.select({ kind: 'table', id: tableId });
@@ -158,6 +160,9 @@ export default function App() {
           e.preventDefault();
           app.picture(cur, 'copy');
         }
+      } else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (useStore.getState().projectId && !useUI.getState().home) setDialog((d) => (d?.kind === 'goto' ? null : { kind: 'goto' }));
       } else if ((mod && (e.key === '/' || e.key === '?')) || (!mod && !e.altKey && e.key === '?' && !inField && !(e.target as HTMLElement).closest('.grid'))) {
         e.preventDefault();
         setDialog({ kind: 'shortcuts' });
@@ -318,6 +323,18 @@ export default function App() {
       </main>
 
       {dialog?.kind === 'shortcuts' && <ShortcutSheet onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'goto' && (
+        <QuickSwitch
+          onClose={() => setDialog(null)}
+          actions={{
+            newTable: () => setDialog({ kind: 'newTable' }),
+            newGraph: () => setDialog({ kind: 'newGraph' }),
+            examples: () => setDialog({ kind: 'examples' }),
+            shortcuts: () => setDialog({ kind: 'shortcuts' }),
+            whatsNew: () => setDialog({ kind: 'whatsNew' }),
+          }}
+        />
+      )}
       {dialog?.kind === 'whatsNew' && (
         <Modal
           title={`About ${APP_NAME} and what's new`}
