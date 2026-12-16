@@ -9,6 +9,8 @@ import { SEP } from '../menu/model';
 import { sheetMenu } from '../menu/sheets';
 import { resultTabTSV } from '../io/resultsText';
 import { useUI } from '../model/ui';
+import { tableFromResults } from '../model/reuse';
+import { useStore } from '../model/store';
 
 export function ResultsView({ analysis, table, onChangeParams }: { analysis: Analysis; table: DataTable | undefined; onChangeParams: () => void }) {
   const out = useMemo(() => runAnalysis(analysis, table), [analysis, table]);
@@ -48,6 +50,17 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
       target && !out.error && { label: tabIndex >= 0 || out.tabs.length > 1 ? `Copy the ${target.name} table` : 'Copy this table', run: () => copy(resultTabTSV(target, corner), 'the table. It pastes cell by cell into a spreadsheet') },
       out.summary && { label: 'Copy the summary sentence', run: () => copy(out.summary!, 'the summary') },
       SEP,
+      target && !out.error && {
+        label: `Make a data table from “${target.name}”`,
+        run: () => {
+          const t = tableFromResults(target, `${analysis.name}: ${target.name}`);
+          if (!t) return useUI.getState().toast('These results have no plain numbers to put in a table.');
+          const s = useStore.getState();
+          s.importTables([t]);
+          s.select({ kind: 'table', id: t.id });
+          useUI.getState().toast(`Made a Grouped data table from ${target.name}. It doesn't update when the results change.`);
+        },
+      },
       !out.error && {
         kind: 'sub',
         label: 'Export results',

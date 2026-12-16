@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.23.0',
+    date: '2026-12-16',
+    notes: [
+      'Run an analysis on other tables: right-click it and choose Run on other tables, then pick one table or every table of the same kind. Each copy keeps the same settings and shows up under its own table.',
+      'Turn results into data: right-click a results table and choose Make a data table, to graph or analyze the numbers further. The new table is a copy and doesn\'t change when the results do.',
+      'Export every graph at once: Picture, Every graph in one zip, in PNG, SVG, PDF or TIFF.',
+    ],
+  },
+  {
     version: '0.22.0',
     date: '2026-12-16',
     notes: [
