@@ -1462,4 +1462,8 @@ export const ja: Record<string, string> = {
   "Make a link that holds the whole project, for anyone to view": "プロジェクト全体を含むリンクを作り、誰でも見られるようにします",
   "Share": "共有",
   "Share a link…": "リンクを共有…",
+  "Drag to move": "ドラッグで移動",
+  "Drag to move, double-click to edit": "ドラッグで移動、ダブルクリックで編集",
+  "Double-click to edit": "ダブルクリックで編集",
+  "Click, then drag a handle to resize": "クリックしてからハンドルをドラッグするとサイズを変更",
 };

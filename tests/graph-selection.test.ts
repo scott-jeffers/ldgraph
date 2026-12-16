@@ -102,3 +102,39 @@ describe('graph types', () => {
     expect(currentChoice(s, { ...o, atRisk: false })?.id).toBe('km');
   });
 });
+
+describe('visual cues match what a part can do', () => {
+  it('only the graph and plot area resize', async () => {
+    const { partCaps } = await import('../src/graph/selection');
+    for (const el of ['graph', 'plot']) expect(partCaps({ el }).resize).toBe(true);
+    for (const el of ['title', 'legend', 'y-title', 'axis-x', 'axis-y', 'series', 'point', 'note', 'bracket', 'legend-item', 'equation'])
+      expect(partCaps({ el }).resize).toBe(false);
+  });
+
+  it('labels that drag are the only ones that say so', async () => {
+    const { partCaps } = await import('../src/graph/selection');
+    for (const s of [{ el: 'title' }, { el: 'legend' }, { el: 'legend-item', i: 0 }, { el: 'y-title' }, { el: 'axis-x', label: true }, { el: 'bracket', a: 0, b: 1 }, { el: 'note', id: 'n' }])
+      expect(partCaps(s).move).toBe(true);
+    for (const s of [{ el: 'axis-x' }, { el: 'axis-y' }, { el: 'axis-y2' }, { el: 'series', i: 0 }, { el: 'point', i: 0, v: 1 }, { el: 'curve', i: 0 }, { el: 'graph' }, { el: 'plot' }, { el: 'equation' }, { el: 'ref-line' }, { el: 'axis-x', tick: 'ds' as const, i: 0 }])
+      expect(partCaps(s).move).toBe(false);
+  });
+
+  it('double-click types in titles, notes, legend entries and category names', async () => {
+    const { partCaps } = await import('../src/graph/selection');
+    for (const s of [{ el: 'title' }, { el: 'y-title' }, { el: 'axis-x', label: true }, { el: 'note', id: 'n' }, { el: 'legend-item', i: 1 }, { el: 'axis-x', tick: 'ds' as const, i: 0 }, { el: 'axis-x', tick: 'row' as const, row: 2 }])
+      expect(partCaps(s).edit).toBe(true);
+    for (const s of [{ el: 'axis-x' }, { el: 'axis-y' }, { el: 'series', i: 0 }, { el: 'legend' }, { el: 'bracket' }])
+      expect(partCaps(s).edit).toBe(false);
+  });
+
+  it('a category label is found, named and edited through its data set', async () => {
+    const { selSelector, formatSpot, selName, sameSel } = await import('../src/graph/selection');
+    const ds = { el: 'axis-x', tick: 'ds' as const, i: 0 };
+    expect(selSelector(ds)).toBe('[data-tick="ds"][data-i="0"]');
+    expect(selSelector({ el: 'axis-x', tick: 'row', row: 3 })).toBe('[data-tick="row"][data-row="3"]');
+    expect(formatSpot(ds, col)).toEqual({ section: 'datasets', field: 'ds-0' });
+    expect(selName(ds, col)).toBe('Control');
+    expect(sameSel(ds, { el: 'axis-x' })).toBe(false);
+    expect(sameSel({ el: 'axis-x', tick: 'row', row: 1 }, { el: 'axis-x', tick: 'row', row: 2 })).toBe(false);
+  });
+});

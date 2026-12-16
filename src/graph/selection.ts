@@ -10,6 +10,7 @@
 import type { DataTable } from '../model/types';
 import { letter } from '../model/factory';
 import { t } from '../i18n';
+import { movablePart } from './moved';
 
 export interface GraphSel {
   el: string;
@@ -25,6 +26,9 @@ export interface GraphSel {
   id?: string;
   /** The axis title rather than the axis line and ticks. */
   label?: boolean;
+  /** One category label under the X axis: a data set's name (with `i`) or a row title (with `row`). */
+  tick?: 'ds' | 'row';
+  row?: number;
 }
 
 /** Parts that can be selected. Container groups (all notes, pair lines) are not. */
@@ -51,6 +55,38 @@ export function hitTarget(target: EventTarget | null): GraphSel | null {
   if (d.id) out.id = d.id;
   if (el === 'axis-x' && node.tagName.toLowerCase() === 'text') out.label = true;
   return out;
+}
+
+/**
+ * A category label under the X axis (a data set's name or a row title), for double-click to
+ * rename. A single click still chooses the whole axis.
+ */
+export function tickTarget(target: EventTarget | null): GraphSel | null {
+  const node = target instanceof Element ? target.closest<SVGElement>('[data-tick]') : null;
+  if (!node) return null;
+  const d = node.dataset;
+  if (d.tick === 'ds' && d.i !== undefined && d.i !== '') return { el: 'axis-x', tick: 'ds', i: Number(d.i) };
+  if (d.tick === 'row' && d.row !== undefined && d.row !== '') return { el: 'axis-x', tick: 'row', row: Number(d.row) };
+  return null;
+}
+
+/**
+ * What a person can do to a selected part, so the screen only shows the cues that work:
+ * resize handles where dragging a handle resizes, a move cursor where dragging moves, and
+ * "double-click to edit" where double-click types in place.
+ */
+export interface PartCaps {
+  resize: boolean;
+  move: boolean;
+  edit: boolean;
+}
+
+export function partCaps(s: GraphSel): PartCaps {
+  if (s.tick) return { resize: false, move: false, edit: true };
+  const resize = s.el === 'graph' || s.el === 'plot';
+  const move = s.el === 'note' || s.el === 'legend-item' || movablePart(s.el, s.label) !== null;
+  const edit = s.el === 'title' || s.el === 'y-title' || s.el === 'note' || s.el === 'legend-item' || (s.el === 'axis-x' && !!s.label);
+  return { resize, move, edit };
 }
 
 /** Ring of probe points used to find a small part near a fingertip, nearest first. */
@@ -83,7 +119,7 @@ export function plotAt(x: number, y: number, root: Element): boolean {
 
 export function sameSel(a: GraphSel | null, b: GraphSel | null): boolean {
   if (!a || !b) return a === b;
-  return a.el === b.el && a.i === b.i && a.a === b.a && a.b === b.b && a.v === b.v && a.x === b.x && a.id === b.id && !!a.label === !!b.label;
+  return a.el === b.el && a.i === b.i && a.a === b.a && a.b === b.b && a.v === b.v && a.x === b.x && a.id === b.id && !!a.label === !!b.label && a.tick === b.tick && a.row === b.row;
 }
 
 /**
@@ -114,6 +150,8 @@ function CSS_escape(s: string) {
 
 /** A CSS selector for the drawn elements of a selection, inside the graph's svg. */
 export function selSelector(s: GraphSel): string {
+  if (s.tick === 'ds') return `[data-tick="ds"]${attr('i', s.i)}`;
+  if (s.tick === 'row') return `[data-tick="row"]${attr('row', s.row)}`;
   switch (s.el) {
     case 'series':
     case 'curve':
@@ -140,6 +178,8 @@ function setName(tb: DataTable, i: number | undefined) {
 
 /** A short name for the selection, as the Format panel's breadcrumb and screen readers say it. */
 export function selName(s: GraphSel, tb: DataTable): string {
+  if (s.tick === 'ds') return setName(tb, s.i);
+  if (s.tick === 'row') return tb.rowTitles?.[s.row ?? -1] || t('Row {row}', { row: (s.row ?? 0) + 1 });
   switch (s.el) {
     case 'graph': return t('Size');
     case 'plot': return t('Plot area');
@@ -173,6 +213,8 @@ export function selGroup(s: GraphSel): string | null {
 /** The Format panel section (and field) that edits a selection. */
 export function formatSpot(s: GraphSel, t: DataTable): { section?: string; field?: string } {
   const isXY = t.kind === 'xy';
+  if (s.tick === 'ds') return { section: 'datasets', field: s.i !== undefined ? `ds-${s.i}` : undefined };
+  if (s.tick === 'row') return {};
   switch (s.el) {
     case 'series':
     case 'point':

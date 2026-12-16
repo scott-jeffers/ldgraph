@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.70.0',
+    date: '2026-12-16',
+    notes: [
+      'Graph selections now show only what works. The whole graph and its plot area get resize handles; the title, legend, axis titles, brackets and text labels get a move badge and the move cursor; everything else gets a plain outline.',
+      'Double-click a category name under the X axis to rename it in place, which renames the data set (or the row, on grouped graphs). Hovering a part says what dragging and double-clicking do.',
+      'A click on a text label no longer nudges it, so double-click reliably types in it. Text boxes on free-form layouts fit their text and no longer show a resize handle that did nothing.',
+    ],
+  },
+  {
     version: '0.69.0',
     date: '2026-12-16',
     notes: [

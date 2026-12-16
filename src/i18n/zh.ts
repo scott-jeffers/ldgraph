@@ -1462,4 +1462,8 @@ export const zh: Record<string, string> = {
   "Make a link that holds the whole project, for anyone to view": "创建包含整个项目的链接，供任何人查看",
   "Share": "共享",
   "Share a link…": "共享链接…",
+  "Drag to move": "拖动以移动",
+  "Drag to move, double-click to edit": "拖动以移动，双击以编辑",
+  "Double-click to edit": "双击以编辑",
+  "Click, then drag a handle to resize": "单击，然后拖动控点以调整大小",
 };
