@@ -2,10 +2,11 @@ import { useRef } from 'react';
 import { useStore } from '../model/store';
 import { APP_NAME, FILE_EXTENSION } from '../brand';
 import { download, safeName } from '../graph/exportGraph';
-import type { Project } from '../model/types';
 import { exportPzfx, pzfxUnsupported } from '../io/pzfx';
-import { openFile } from '../io/openFile';
+import { canSaveInPlace, confirmReplace, openAndReport, openWithPicker, saveProject } from '../io/projectFile';
+import { SaveStatus } from './SaveStatus';
 import { useUI } from '../model/ui';
+import { useMenu } from '../menu/menu';
 import { canDeleteSheet, deleteSheet } from '../menu/sheets';
 import { install, isInstalled, updateNow } from '../pwa';
 import { IconExamples, IconInstall, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
@@ -18,10 +19,6 @@ interface Props {
   canExport: boolean;
   onInstallHelp: () => void;
   onExamples: () => void;
-}
-
-export function saveProject(p: Project) {
-  download(`${safeName(p.info.title)}${FILE_EXTENSION}`, new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }));
 }
 
 export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canExport, onInstallHelp, onExamples }: Props) {
@@ -40,15 +37,6 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
           ? s.project.graphs.find((g) => g.id === cur.id)?.tableId
           : undefined;
 
-  async function open(f: File) {
-    try {
-      const msg = await openFile(f);
-      if (msg) toast(msg);
-    } catch (e) {
-      toast(e instanceof Error ? e.message : String(e));
-    }
-  }
-
   return (
     <header className="toolbar">
       <div className="brand" title={APP_NAME}>
@@ -59,22 +47,35 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
           <circle cx="12.5" cy="9.5" r="1.5" fill="#fff" />
           <circle cx="15.5" cy="7" r="1.5" fill="#D23F74" />
         </svg>
-        <span>{APP_NAME}</span>
+        <div className="brand-text">
+          <span>{APP_NAME}</span>
+          <SaveStatus />
+        </div>
       </div>
 
       <div className="tb-group" aria-label="File">
         <div className="tb-buttons">
-          <button className="tb" onClick={() => confirm('Start a new project? Unsaved changes in this one will be replaced.') && s.newProject()}>
+          <button className="tb" onClick={() => confirmReplace('Start a new project?') && s.newProject()} title="Start an empty project">
             <IconNew /> New
           </button>
-          <button className="tb" onClick={() => fileRef.current?.click()} title={`Open an ${APP_NAME} project, or import data tables`}>
+          <button className="tb" onClick={() => void openWithPicker(() => fileRef.current?.click())} title={`Open an ${APP_NAME} project, or add data tables from a file (Ctrl+O)`}>
             <IconOpen /> Open
           </button>
           <button className="tb" onClick={onExamples} title="Open real, openly licensed data sets to try">
             <IconExamples /> Examples
           </button>
-          <button className="tb" onClick={() => saveProject(s.project)} title="Save a copy of the project to your computer (Ctrl+S)">
-            <IconSave /> Save
+          <button
+            className="tb"
+            onClick={() => void saveProject()}
+            title={
+              canSaveInPlace
+                ? s.file?.handle
+                  ? `Save to ${s.file.name} (Ctrl+S). Save as a new file: Ctrl+Shift+S`
+                  : 'Save the project to a file on your computer (Ctrl+S)'
+                : 'Download a copy of the project to your computer (Ctrl+S)'
+            }
+          >
+            <IconSave /> {canSaveInPlace ? 'Save' : 'Download'}
           </button>
           <input
             ref={fileRef}
@@ -83,7 +84,7 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) open(f);
+              if (f) void openAndReport(f);
               e.target.value = '';
             }}
           />
@@ -152,6 +153,30 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
             title="Save the data tables as a .pzfx file"
           >
             <IconExport /> .pzfx
+          </button>
+          <button
+            className="tb"
+            disabled={!s.project.tables.length}
+            aria-haspopup="menu"
+            title="Every table, graph and result in one document"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const p = s.project;
+              const report = () => import('../io/projectReport');
+              useMenu.getState().show(
+                r.left,
+                r.bottom + 4,
+                [
+                  { label: 'Print report or save as PDF…', primary: true, run: () => void report().then((m) => m.printProjectReport(p)) },
+                  { label: 'Report as a web page (.html)', run: () => void report().then((m) => m.downloadProjectReport(p)) },
+                  { label: 'All results in one Excel workbook', disabled: !p.analyses.length && 'This project has no analyses yet', run: () => void report().then((m) => m.downloadAllResults(p)) },
+                ],
+                'Project report',
+                e.currentTarget,
+              );
+            }}
+          >
+            <IconExport /> Report
           </button>
         </div>
         <span className="tb-label">Export</span>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { familyTableId, useStore } from './model/store';
-import { Toolbar, saveProject } from './components/Toolbar';
+import { Toolbar } from './components/Toolbar';
+import { openWithPicker, saveProject, saveProjectAs } from './io/projectFile';
 import { Navigator } from './components/Navigator';
 import { DataGrid } from './components/DataGrid';
 import { ResultsView } from './components/ResultsView';
@@ -78,7 +79,10 @@ export default function App() {
       const inField = (e.target as HTMLElement).closest('input, textarea, select');
       if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        saveProject(useStore.getState().project);
+        void (e.shiftKey ? saveProjectAs() : saveProject());
+      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        void openWithPicker(() => document.querySelector<HTMLInputElement>('.toolbar input[type=file]')?.click());
       } else if (mod && !inField && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) useStore.getState().redo();

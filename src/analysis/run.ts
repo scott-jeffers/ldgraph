@@ -1,3 +1,4 @@
+import { compareRegressions } from "../stats/regressionCompare";
 import type { Analysis, DataTable, YFormat } from "../model/types";
 import { flatValues } from "../model/factory";
 import { expandSummary, isSummary, Y_FORMATS } from "../model/summary";
@@ -612,8 +613,33 @@ function flatCell(t: DataTable, i: number, r: number): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
+/** With two or more lines, test whether slopes, then intercepts, differ (Zar 2010, ch. 18). */
+function compareLinesTab(sets: [number, number][][]): AnalysisOutput["tabs"] {
+  if (sets.length < 2 || sets.some((s) => s.length < 3)) return [];
+  const c = compareRegressions(sets);
+  const rows: KVRow[] = [
+    { label: "Are the slopes equal?", section: true },
+    { label: "F (DFn, DFd)", value: `${fmt(c.slopes.F)} (${c.slopes.dfn}, ${c.slopes.dfd})` },
+    { label: "P value", value: formatP(c.slopes.p) },
+    { label: "Slopes significantly different?", value: c.slopes.p < 0.05 ? "Yes" : "No" },
+  ];
+  if (c.intercepts) {
+    rows.push(
+      { label: "Pooled slope", value: fmt(c.pooledSlope) },
+      { label: "Are the elevations or intercepts equal?", section: true },
+      { label: "F (DFn, DFd)", value: `${fmt(c.intercepts.F)} (${c.intercepts.dfn}, ${c.intercepts.dfd})` },
+      { label: "P value", value: formatP(c.intercepts.p) },
+      { label: "Intercepts significantly different?", value: c.intercepts.p < 0.05 ? "Yes" : "No" },
+    );
+  } else {
+    rows.push({ label: "Intercepts", value: "Not compared, because the slopes differ" });
+  }
+  return [{ name: "Compare lines", rows }];
+}
+
 function linreg(t: DataTable, idx: number[]): AnalysisOutput {
   const fits: NonNullable<AnalysisOutput["fits"]> = [];
+  const allPts: [number, number][][] = [];
   const results = idx.map((i) => {
     const pts: [number, number][] = [];
     t.datasets[i].values.forEach((row, r) => {
@@ -623,6 +649,7 @@ function linreg(t: DataTable, idx: number[]): AnalysisOutput {
         if (y !== null && Number.isFinite(y)) pts.push([x, y]);
     });
     const fit = linearRegression(pts);
+    allPts.push(pts);
     fits.push({ datasetIndex: i, fit });
     return fit;
   });
@@ -673,6 +700,7 @@ function linreg(t: DataTable, idx: number[]): AnalysisOutput {
           row("Total number of values", (r) => String(r.n)),
         ],
       },
+      ...compareLinesTab(allPts),
     ],
     fits,
     curves: fits.map((f) => ({

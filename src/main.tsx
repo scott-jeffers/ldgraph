@@ -18,17 +18,21 @@ import './index.css';
 import './themes.css';
 import { applyTheme, initialTheme } from './theme';
 import { startApp } from './pwa';
+import { loadSavedProject } from './model/store';
 import { installContextMenus } from './menu/menu';
 import { installZoom } from './ui/zoom';
 
-applyTheme(initialTheme());
-startApp();
-installContextMenus();
-installZoom();
 import App from './App';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+applyTheme(initialTheme());
+installContextMenus();
+installZoom();
+// The kept project loads from IndexedDB before the first render, so the app opens on it.
+void loadSavedProject().then(async () => {
+  await startApp();
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});

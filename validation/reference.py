@@ -551,6 +551,71 @@ out["unequalvar"] = {"groups": HET, "welch": {"F": float(wa.statistic), "dfn": f
 HIST = [2.3, 4.1, 4.4, 5.0, 5.5, 5.9, 6.0, 6.1, 7.4, 7.5, 8.8, 9.9, 10.0, 12.6]
 out["histogram"] = {"x": HIST, "edges": [2, 4, 6, 8, 10, 12, 14], "counts": [int(c) for c in np.histogram(HIST, bins=[2, 4, 6, 8, 10, 12, 14])[0]]}
 
+# Global fits with shared parameters (scipy.optimize.least_squares), extra sum-of-squares
+# F test and AICc, for two dose-response curves.
+from scipy.optimize import least_squares
+GX = [-9, -8.5, -8, -7.5, -7, -6.5, -6, -5.5, -5]
+GA = [2.1, 4.8, 11.5, 27.9, 52.3, 75.6, 90.2, 96.1, 99.4]
+GB = [1.2, 2.9, 6.1, 14.8, 31.6, 55.9, 77.3, 91.8, 97.5]
+def ag4(x, p): return p[0] + (p[1] - p[0]) / (1 + 10 ** ((p[2] - np.asarray(x)) * p[3]))
+def gfit(shared):
+    # theta layout: shared params once, others per data set.
+    idx = [[0] * 4, [0] * 4]; k = 0
+    for j in range(4):
+        if shared[j]: idx[0][j] = idx[1][j] = k; k += 1
+        else: idx[0][j] = k; idx[1][j] = k + 1; k += 2
+    th0 = np.zeros(k)
+    init = [[0, 100, -7, 1], [0, 100, -6.6, 1]]
+    for d in (0, 1):
+        for j in range(4): th0[idx[d][j]] = init[d][j]
+    def res(th):
+        pa = [th[i] for i in idx[0]]; pb = [th[i] for i in idx[1]]
+        return np.concatenate([np.array(GA) - ag4(GX, pa), np.array(GB) - ag4(GX, pb)])
+    r = least_squares(res, th0, xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=20000)
+    return float((r.fun ** 2).sum()), 2 * len(GX) - k, k
+def cmp(simple, cx):
+    s1, d1, k1 = simple; s2, d2, k2 = cx
+    F = ((s1 - s2) / (d1 - d2)) / (s2 / d2)
+    n = 2 * len(GX)
+    a = lambda ss, k: n * np.log(ss / n) + 2 * (k + 1) + 2 * (k + 1) * (k + 2) / (n - k - 2)
+    return {"ssSimple": s1, "ssComplex": s2, "dfn": d1 - d2, "dfd": d2, "F": F, "p": float(stats.f.sf(F, d1 - d2, d2)),
+            "aiccSimple": a(s1, k1), "aiccComplex": a(s2, k2)}
+sep = gfit([False] * 4)
+out["globalfit"] = {"x": GX, "a": GA, "b": GB,
+                    "sharedLogEC50": cmp(gfit([False, False, True, False]), sep),
+                    "oneCurve": cmp(gfit([True] * 4), sep)}
+
+# Comparing regression lines (ANCOVA) with statsmodels: equal slopes, then equal intercepts.
+RX = [1, 2, 3, 4, 5, 6, 7, 8]
+RA = [2.1, 3.9, 6.2, 7.8, 10.1, 12.2, 13.8, 16.1]
+RB = [3.0, 4.6, 6.9, 8.3, 10.8, 12.5, 14.9, 16.6]
+RC = [1.0, 3.4, 4.6, 7.1, 8.4, 10.9, 12.6, 14.2]
+dfr = pd.DataFrame([{"x": x, "y": v, "g": g} for g, ys in enumerate([RA, RB, RC]) for x, v in zip(RX, ys)])
+m_sep = smf.ols("y ~ x * C(g)", dfr).fit(); m_par = smf.ols("y ~ x + C(g)", dfr).fit(); m_one = smf.ols("y ~ x", dfr).fit()
+cs = anova_lm(m_par, m_sep); ci_ = anova_lm(m_one, m_par)
+out["regcompare"] = {"x": RX, "sets": [RA, RB, RC],
+                     "slopesF": float(cs["F"].iloc[1]), "slopesP": float(cs["Pr(>F)"].iloc[1]),
+                     "interceptsF": float(ci_["F"].iloc[1]), "interceptsP": float(ci_["Pr(>F)"].iloc[1]),
+                     "pooledSlope": float(m_par.params["x"])}
+
+# Hazard ratio: log-rank observed/expected and the Mantel-Haenszel (O−E)/V estimate,
+# computed from scratch at each distinct event time.
+SA = [(6, 1), (6, 1), (6, 1), (7, 1), (10, 1), (13, 1), (16, 1), (22, 1), (23, 1), (6, 0), (9, 0), (10, 0), (11, 0), (17, 0), (19, 0), (20, 0), (25, 0), (32, 0), (32, 0), (34, 0), (35, 0)]
+SB = [(1, 1), (1, 1), (2, 1), (2, 1), (3, 1), (4, 1), (4, 1), (5, 1), (5, 1), (8, 1), (8, 1), (8, 1), (8, 1), (11, 1), (11, 1), (12, 1), (12, 1), (15, 1), (17, 1), (22, 1), (23, 1)]
+times = sorted({t for t, e in SA + SB if e})
+O = [0.0, 0.0]; E = [0.0, 0.0]; V = 0.0
+for t in times:
+    n1 = sum(1 for tt, _ in SA if tt >= t); n2 = sum(1 for tt, _ in SB if tt >= t)
+    d1 = sum(1 for tt, e in SA if tt == t and e); d2 = sum(1 for tt, e in SB if tt == t and e)
+    N = n1 + n2; D = d1 + d2
+    O[0] += d1; O[1] += d2; E[0] += D * n1 / N; E[1] += D * n2 / N
+    if N > 1: V += D * (N - D) * n1 * n2 / (N * N * (N - 1))
+L = (O[0] - E[0]) / V
+z = stats.norm.ppf(0.975)
+lr = (O[0] / E[0]) / (O[1] / E[1])
+out["hazard"] = {"a": SA, "b": SB, "mh": float(np.exp(L)), "mhLow": float(np.exp(L - z / np.sqrt(V))), "mhHigh": float(np.exp(L + z / np.sqrt(V))),
+                 "logrank": lr, "lrLow": float(np.exp(np.log(lr) - z * np.sqrt(1 / E[0] + 1 / E[1]))), "lrHigh": float(np.exp(np.log(lr) + z * np.sqrt(1 / E[0] + 1 / E[1])))}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

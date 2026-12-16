@@ -1,4 +1,5 @@
 /** Rank tests, normality, correlation, area under curve, curve fitting and interpolation. */
+import { compareModels, fitGlobal } from '../stats/globalFit';
 import type { Analysis, DataTable } from '../model/types';
 import { flatValues } from '../model/factory';
 import { describe } from '../stats/descriptive';
@@ -8,7 +9,7 @@ import { andersonDarling, dagostinoPearson, kolmogorovSmirnov, shapiroWilk, type
 import { pearson, spearman, type CorrelationResult } from '../stats/correlation';
 import { areaUnderCurve } from '../stats/auc';
 import { fitModel, interpolateX, model, type FitResult } from '../stats/nonlinear';
-import { label, pIs, sig, type AnalysisOutput, type Curve, type KVRow } from './output';
+import { label, pEq, pIs, sig, type AnalysisOutput, type Curve, type KVRow } from './output';
 
 // ---------- Normality ----------
 
@@ -331,11 +332,56 @@ export function nonlin(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput
   const { m, logX, fits } = fitsFor(a, t, idx);
   const curves: Curve[] = fits.filter((f) => f.fit).map((f) => ({ datasetIndex: f.i, f: (x: number) => m.f(x, f.fit!.params), logX }));
   const first = fits.find((f) => f.fit)?.fit;
+  const tabs: AnalysisOutput['tabs'] = [{ name: 'Table of results', columns: idx.map((i) => label(t, i)), rows: curveRows(m, fits, logX) }];
+  const cmp = a.options.compareFit;
+  let cmpSummary = '';
+  if (cmp && cmp !== 'none') {
+    const ok = fits.filter((f) => f.fit);
+    if (ok.length < 2) throw new Error('Comparing fits needs at least two data sets that can each be fitted.');
+    const sets = ok.map((f) => ({ x: f.pts.map((p) => p[0]), y: f.pts.map((p) => p[1]) }));
+    const init = ok.map((f) => f.fit!.params);
+    const j = m.params.indexOf(cmp);
+    if (cmp !== 'oneCurve' && j < 0) throw new Error(`${m.name} has no parameter called ${cmp}.`);
+    const shared = m.params.map((_, k) => cmp === 'oneCurve' || k === j);
+    const complex = fitGlobal(m.id, sets, m.params.map(() => false), init);
+    const simple = fitGlobal(m.id, sets, shared, init);
+    const c = compareModels(simple, complex);
+    const nullH = cmp === 'oneCurve' ? 'One curve for all data sets' : `${cmp} is the same for all data sets`;
+    const altH = cmp === 'oneCurve' ? 'A different curve for each data set' : `${cmp} differs between data sets`;
+    const prefer = c.p < 0.05 ? altH : nullH;
+    tabs.push({
+      name: 'Comparison',
+      columns: ['', ''],
+      rows: [
+        { label: 'Data sets compared', value: ok.map((f) => label(t, f.i)).join(', ') },
+        { label: 'Null hypothesis', value: nullH },
+        { label: 'Alternative hypothesis', value: altH },
+        { label: 'Extra sum-of-squares F test', section: true },
+        { label: 'F (DFn, DFd)', value: `${fmt(c.F)} (${c.dfn}, ${c.dfd})` },
+        { label: 'P value', value: formatP(c.p) },
+        { label: 'Conclusion (alpha = 0.05)', value: c.p < 0.05 ? 'Reject the null hypothesis' : 'Do not reject the null hypothesis' },
+        { label: 'Preferred model', value: prefer },
+        { label: "Akaike's information criterion (AICc)", section: true },
+        { label: 'AICc, null hypothesis', value: fmt(c.aiccSimple) },
+        { label: 'AICc, alternative hypothesis', value: fmt(c.aiccComplex) },
+        { label: 'Difference (null − alternative)', value: fmt(c.deltaAicc) },
+        { label: 'Probability the null hypothesis model is correct', value: `${fmt(100 * c.probSimple)}%` },
+        { label: 'Probability the alternative model is correct', value: `${fmt(100 * (1 - c.probSimple))}%` },
+        { label: 'Fits', section: true, values: ['Null hypothesis', 'Alternative hypothesis'] },
+        { label: 'Sum of squares', values: [fmt(c.simpler.ss), fmt(c.complex.ss)] },
+        { label: 'Degrees of freedom', values: [String(c.simpler.df), String(c.complex.df)] },
+        { label: 'Parameters fitted', values: [String(c.simpler.k), String(c.complex.k)] },
+        ...(cmp !== 'oneCurve' ? [{ label: `Shared ${cmp}`, values: [fmt(c.simpler.params[0][j]), ''] }] : []),
+        { label: 'Method', value: 'Extra sum-of-squares F test and AICc (Motulsky and Christopoulos 2004)' },
+      ],
+    });
+    cmpSummary = ` Comparison: ${c.p < 0.05 ? altH : `${cmp === 'oneCurve' ? 'one curve for all data sets' : nullH} is adequate`} (extra sum-of-squares F test, ${pEq(c.p)}).`;
+  }
   return {
-    tabs: [{ name: 'Table of results', columns: idx.map((i) => label(t, i)), rows: curveRows(m, fits, logX) }],
+    tabs,
     curves,
     summary: first
-      ? `Fitted ${m.name}: ${m.equation}.${first.derived[0] ? ` ${first.derived[0].name} of ${label(t, fits.find((f) => f.fit)!.i)} = ${fmt(first.derived[0].value)}.` : ''}`
+      ? `Fitted ${m.name}: ${m.equation}.${first.derived[0] ? ` ${first.derived[0].name} of ${label(t, fits.find((f) => f.fit)!.i)} = ${fmt(first.derived[0].value)}.` : ''}${cmpSummary}`
       : undefined,
   };
 }

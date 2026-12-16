@@ -1,11 +1,15 @@
 import { useStore } from '../model/store';
+import { confirmReplace } from './projectFile';
 import type { Project } from '../model/types';
 import { importPzfx, type PzfxImport } from './pzfx';
 import { importPrism } from './prismFile';
 import { APP_NAME } from '../brand';
 
-/** Open an LDGraph project, or add the data tables from a .pzfx or .prism file. Returns a message for the person. */
-export async function openFile(f: File): Promise<string | null> {
+/**
+ * Open an LDGraph project, or add the data tables from a .pzfx or .prism file. Returns a message for the person.
+ * With a file handle (Chromium), Save later writes back to the same file.
+ */
+export async function openFile(f: File, handle?: FileSystemFileHandle): Promise<string | null> {
   const s = useStore.getState();
   const lower = f.name.toLowerCase();
   if (lower.endsWith('.pzfx') || lower.endsWith('.prism')) {
@@ -26,6 +30,7 @@ export async function openFile(f: File): Promise<string | null> {
     throw new Error(`${f.name} isn't an ${APP_NAME} project.`);
   }
   if (p.format !== 'ldgraph-project') throw new Error(`${f.name} isn't an ${APP_NAME} project.`);
-  s.loadProject(p);
+  if (!confirmReplace(`Open ${f.name}?`)) return null;
+  s.loadProject(p, { name: f.name, handle });
   return `Opened ${f.name}.`;
 }

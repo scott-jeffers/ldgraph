@@ -121,6 +121,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     o0.corrKind ?? "pearson",
   );
   const [baseline, setBaseline] = useState(String(o0.baseline ?? 0));
+  const [compareFit, setCompareFit] = useState<string>(
+    o0.compareFit ?? "none",
+  );
   const [modelId, setModelId] = useState<ModelId>(
     o0.model ?? (spans ? "agonist4" : "decay1"),
   );
@@ -253,7 +256,19 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               : type === "auc"
                 ? { baseline: Number(baseline) || 0 }
                 : type === "nonlin" || type === "interpolate"
-                  ? { model: modelId, logX: logX && !!getModel(modelId).logX }
+                  ? {
+                      model: modelId,
+                      logX: logX && !!getModel(modelId).logX,
+                      ...(type === "nonlin" && compareFit !== "none"
+                        ? {
+                            compareFit:
+                              compareFit === "oneCurve" ||
+                              getModel(modelId).params.includes(compareFit)
+                                ? compareFit
+                                : getModel(modelId).params[0],
+                          }
+                        : {}),
+                    }
                   : type === "multit"
                     ? { correction, tKind: welch ? "welch" : "unpaired" }
                     : type === "contingency"
@@ -1024,6 +1039,73 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 <p className="hint">
                   Enter standards with their X values, then unknowns as Y values
                   on rows with an empty X.
+                </p>
+              )}
+            </fieldset>
+          )}
+          {type === "nonlin" && (
+            <fieldset>
+              <legend>Compare data sets</legend>
+              <label className="radio">
+                <input
+                  type="radio"
+                  name="cmpfit"
+                  checked={compareFit === "none"}
+                  onChange={() => setCompareFit("none")}
+                />
+                <span>No comparison</span>
+              </label>
+              <label className="radio">
+                <input
+                  type="radio"
+                  name="cmpfit"
+                  checked={compareFit === "oneCurve"}
+                  onChange={() => setCompareFit("oneCurve")}
+                />
+                <span>
+                  Does one curve fit all the data sets?
+                  <small>
+                    Compares one shared curve with a separate curve for each.
+                  </small>
+                </span>
+              </label>
+              <label className="radio">
+                <input
+                  type="radio"
+                  name="cmpfit"
+                  checked={compareFit !== "none" && compareFit !== "oneCurve"}
+                  onChange={() =>
+                    setCompareFit(
+                      getModel(modelId).params.find((p) => /log/i.test(p)) ??
+                        getModel(modelId).params[0],
+                    )
+                  }
+                />
+                <span>Is one parameter different between data sets?</span>
+              </label>
+              {compareFit !== "none" && compareFit !== "oneCurve" && (
+                <label className="field inline">
+                  <span>Parameter</span>
+                  <select
+                    value={
+                      getModel(modelId).params.includes(compareFit)
+                        ? compareFit
+                        : getModel(modelId).params[0]
+                    }
+                    onChange={(e) => setCompareFit(e.target.value)}
+                  >
+                    {getModel(modelId).params.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {compareFit !== "none" && (
+                <p className="hint">
+                  Extra sum-of-squares F test, with AICc alongside. Needs at
+                  least two data sets.
                 </p>
               )}
             </fieldset>
