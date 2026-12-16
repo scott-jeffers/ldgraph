@@ -1,0 +1,35 @@
+.storage-note p {
+  margin: 0 0 8px;
+}
+.sn-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0 0 10px;
+}
+.sn-meter i {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--nav-rule);
+  overflow: hidden;
+}
+.sn-meter b {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--nav-fg);
+}
+.sn-backup.stale {
+  color: #f0c27a;
+}
+.sn-backup.stale::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 6px;
+  vertical-align: 1px;
+}

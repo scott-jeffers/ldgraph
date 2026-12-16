@@ -9,6 +9,8 @@ import { strToU8, zipSync } from "fflate";
 import type { AnalysisOutput, ResultTab } from "../analysis/output";
 import { download, safeName } from "../graph/exportGraph";
 import { APP_NAME } from "../brand";
+import type { DataTable } from "../model/types";
+import { tableRows } from "./tableCSV";
 const VERSION = __APP_VERSION__;
 
 /** A results tab as rows of cells, with the heading row first when the tab has column headings. */
@@ -82,19 +84,21 @@ function asNumber(v: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function sheetXml(g: Grid, title: string, summary?: string): string {
-  const all: { cells: string[]; style: number }[] = [
-    { cells: [title], style: 2 },
-  ];
-  if (summary) all.push({ cells: [summary], style: 0 });
-  all.push({ cells: [], style: 0 });
+/** A worksheet. Without a title the grid starts in A1 and every column may hold numbers (data tables). */
+function sheetXml(g: Grid, title: string | null, summary?: string): string {
+  const all: { cells: string[]; style: number }[] = [];
+  if (title !== null) {
+    all.push({ cells: [title], style: 2 });
+    if (summary) all.push({ cells: [summary], style: 0 });
+    all.push({ cells: [], style: 0 });
+  }
   for (const r of g.rows)
     all.push({ cells: r.cells, style: r.heading ? 1 : 0 });
   const widths = new Array(Math.max(...all.map((r) => r.cells.length), 1)).fill(
     10,
   );
   all
-    .slice(summary ? 3 : 2)
+    .slice(title === null ? 0 : summary ? 3 : 2)
     .forEach((r) =>
       r.cells.forEach(
         (c, i) => (widths[i] = Math.min(60, Math.max(widths[i], c.length + 2))),
@@ -107,7 +111,7 @@ function sheetXml(g: Grid, title: string, summary?: string): string {
           if (v === "") return "";
           const ref = `${colName(ci)}${ri + 1}`;
           const s = r.style ? ` s="${r.style}"` : "";
-          const n = r.style === 0 && ci > 0 ? asNumber(v) : null;
+          const n = r.style === 0 && (ci > 0 || title === null) ? asNumber(v) : null;
           return n !== null
             ? `<c r="${ref}"${s}><v>${n}</v></c>`
             : `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
@@ -170,6 +174,11 @@ export function resultsToXlsx(
       });
     }
   }
+  return workbookXlsx(sheets);
+}
+
+/** An .xlsx file from finished worksheets. */
+function workbookXlsx(sheets: { name: string; body: string }[]): Uint8Array {
   const names = sheetNames(sheets.map((s) => s.name));
   const files: Record<string, Uint8Array> = {
     "[Content_Types].xml": strToU8(
@@ -215,6 +224,16 @@ export function resultsToXlsx(
     (s, i) => (files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(s.body)),
   );
   return zipSync(files, { level: 6 });
+}
+
+/** Data tables as a workbook, one sheet per table, laid out as in CSV export. */
+export function tablesToXlsx(tables: DataTable[]): Uint8Array {
+  return workbookXlsx(
+    tables.map((t) => ({
+      name: t.name,
+      body: sheetXml({ name: t.name, rows: tableRows(t).map((cells, i) => ({ cells, heading: i === 0 })) }, null),
+    })),
+  );
 }
 
 // ------------------------------------------------------------------ Downloads

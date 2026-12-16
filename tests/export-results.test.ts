@@ -105,3 +105,28 @@ suite("results export", () => {
     expect(html).toContain("<h2>Multiple comparisons</h2>");
   });
 });
+
+import { tablesToXlsx } from '../src/io/exportResults';
+import { tablesFromXlsx } from '../src/io/xlsx';
+import { newTable as makeTable } from '../src/model/factory';
+
+suite('data tables to Excel', () => {
+  it('round-trips through the Excel reader, one sheet per table', () => {
+    const a = makeTable('xy', 'Growth', { datasets: 2, rows: 3 });
+    a.xTitle = 'Time';
+    a.x = [0, 1, 2];
+    a.datasets[0].title = 'Control';
+    a.datasets[1].title = 'Drug';
+    [[1, 2, 4], [1, 1.5, 2.25]].forEach((c, i) => c.forEach((v, r) => (a.datasets[i].values[r][0] = v)));
+    const b = makeTable('column', 'Weights', { datasets: 1, rows: 2 });
+    b.datasets[0].title = 'Mice';
+    b.datasets[0].values[0][0] = 21.5;
+    b.datasets[0].values[1][0] = 23;
+    const back = tablesFromXlsx(tablesToXlsx([a, b])).tables;
+    expect(back.map((t) => t.name)).toEqual(['Growth', 'Weights']);
+    expect(back[0].kind).toBe('xy');
+    expect(back[0].x).toEqual([0, 1, 2]);
+    expect(back[0].datasets[1].values.map((r) => r[0])).toEqual([1, 1.5, 2.25]);
+    expect(back[1].datasets[0].values.map((r) => r[0])).toEqual([21.5, 23]);
+  });
+});

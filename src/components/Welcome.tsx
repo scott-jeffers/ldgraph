@@ -4,7 +4,7 @@ import { Brand } from './Brand';
 import { SaveStatus } from './SaveStatus';
 import { EXAMPLES, exampleFileUrl, type Example } from '../examples';
 import { importPzfx } from '../io/pzfx';
-import { backUpAllProjects, deleteLibraryProject, duplicateLibraryProject, openLibraryProject, tablePreview, useLibrary, type LibraryEntry } from '../io/library';
+import { deleteLibraryProject, duplicateLibraryProject, openLibraryProject, tablePreview, useLibrary, type LibraryEntry } from '../io/library';
 import { openAndReport, openWithPicker } from '../io/projectFile';
 import { OPEN_ACCEPT } from '../io/openFile';
 import { openExample } from '../io/openExample';
@@ -15,6 +15,7 @@ import { menuHandler, useMenu } from '../menu/menu';
 import { SEP, tidy, type MenuSource } from '../menu/model';
 import { install, isInstalled } from '../pwa';
 import { IconInstall, IconOpen } from './icons';
+import { StorageNote } from './StorageNote';
 
 /** The table types, in the order scientists meet them, with a one-line use. */
 const KINDS: { k: TableKind; name: string; use: string }[] = [
@@ -301,17 +302,9 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
               </li>
             ))}
           </ul>
-          <p className="welcome-foot">
-            Projects stay in this browser and are saved as you work. Nothing is uploaded.
-            {entries.length > 0 && (
-              <>
-                {' '}
-                <button className="linkish" onClick={() => void backUpAllProjects().then((n) => toast(`Downloaded ${plural(n, 'project')} in one zip file.`))}>
-                  Back up all projects
-                </button>
-              </>
-            )}
-          </p>
+          <div className="welcome-foot">
+            <StorageNote />
+          </div>
         </aside>
 
         <main className="welcome-main">

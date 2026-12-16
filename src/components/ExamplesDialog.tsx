@@ -6,7 +6,7 @@ import { newGraph } from '../model/factory';
 import { useStore } from '../model/store';
 import { useUI } from '../model/ui';
 import { GraphSVG } from '../graph/GraphSVG';
-import { openExample } from '../io/openExample';
+import { exampleTables, openExample } from '../io/openExample';
 import type { DataTable } from '../model/types';
 
 type Loaded = { xml: string; tables: DataTable[] } | { error: string };
@@ -77,10 +77,7 @@ export function ExamplesDialog({ onClose }: { onClose: () => void }) {
       return;
     }
     // Parse again so every table gets fresh ids, and the same example can be added twice.
-    const tables = importPzfx(got.xml).tables.map((t) => ({
-      ...t,
-      credit: { example: ex.title, author: ex.author, license: ex.license, licenseFile: ex.licenseFile, sourceUrl: ex.sourceUrl },
-    }));
+    const tables = exampleTables(ex, got.xml);
     importTables(tables);
     toast(`Added ${ex.title}: ${tables.length} data table${tables.length > 1 ? 's' : ''}. Data by ${ex.author}, ${ex.license} license.`);
     onClose();

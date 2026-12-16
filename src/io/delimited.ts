@@ -6,6 +6,7 @@ import { newTable } from '../model/factory';
 import { uid } from '../model/ids';
 import type { Cell, DataTable } from '../model/types';
 import { looksLikeDates, parseDate } from '../model/dates';
+import { parseNumber } from '../model/numbers';
 
 /** Split delimited text into rows of fields, honoring quoted fields (RFC 4180). */
 export function parseDelimited(text: string): string[][] {
@@ -46,10 +47,8 @@ const X_TITLE = /^(x|date|datetime|timestamp|time|t|dose|conc|concentration|day|
 
 function num(s: string | undefined): Cell {
   if (s === undefined) return null;
-  const t = s.trim().replace(/,(?=\d{3}\b)/g, '');
-  if (t === '') return null;
-  const v = Number(t);
-  return Number.isFinite(v) ? v : null;
+  const v = parseNumber(s);
+  return v !== null && Number.isFinite(v) ? v : null;
 }
 
 /** A data table from delimited text, named after the file. */

@@ -8,11 +8,11 @@ function field(v: string): string {
 }
 
 /**
- * A data table as CSV (RFC 4180): one header row, then one row per table row.
+ * A data table as rows of text: one header row, then one row per table row.
  * Replicate and summary subcolumns get their own columns ("Control: Y1",
  * "Control: SD"). Values are written as entered, excluded ones included.
  */
-export function tableCSV(t: DataTable): string {
+export function tableRows(t: DataTable): string[][] {
   const info = KINDS[t.kind];
   const fmt = isSummary(t) ? Y_FORMATS[t.yFormat as Exclude<typeof t.yFormat, 'replicates' | undefined>] : null;
   const head: string[] = [];
@@ -25,13 +25,18 @@ export function tableCSV(t: DataTable): string {
       head.push(sub ? `${name}: ${sub}` : name);
     }
   });
-  const lines = [head.map(field).join(',')];
+  const lines = [head];
   for (let r = 0; r < usedRows(t); r++) {
     const row: string[] = [];
     if (info.hasRowTitles) row.push(t.rowTitles?.[r] ?? '');
     if (info.hasX) row.push(t.x[r] == null ? '' : String(t.x[r]));
     for (const d of t.datasets) for (let k = 0; k < t.replicates; k++) row.push(d.values[r]?.[k] == null ? '' : String(d.values[r][k]));
-    lines.push(row.map(field).join(','));
+    lines.push(row);
   }
-  return lines.join('\r\n') + '\r\n';
+  return lines;
+}
+
+/** A data table as CSV (RFC 4180), laid out as tableRows describes. */
+export function tableCSV(t: DataTable): string {
+  return tableRows(t).map((r) => r.map(field).join(',')).join('\r\n') + '\r\n';
 }

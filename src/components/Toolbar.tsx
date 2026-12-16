@@ -4,6 +4,7 @@ import { useStore } from '../model/store';
 import { APP_NAME } from '../brand';
 import { download, safeName } from '../graph/exportGraph';
 import { exportPzfx, pzfxUnsupported } from '../io/pzfx';
+import { tablesToXlsx } from '../io/exportResults';
 import { canSaveInPlace, downloadProjectCopy, importWithPicker, openAndReport, openWithPicker, saveProject, saveProjectAs } from '../io/projectFile';
 import { backUpAllProjects, closeProject } from '../io/library';
 import { OPEN_ACCEPT } from '../io/openFile';
@@ -24,6 +25,18 @@ interface Props {
   canExport: boolean;
   onInstallHelp: () => void;
   onExamples: () => void;
+}
+
+/** Ask for one file of the given type. */
+function pickFile(accept: string, then: (f: File) => void) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = accept;
+  input.onchange = () => {
+    const f = input.files?.[0];
+    if (f) then(f);
+  };
+  input.click();
 }
 
 /** Room the More button takes, in pixels. */
@@ -151,6 +164,14 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
                   canSaveInPlace && { label: 'Download a copy', run: downloadProjectCopy },
                   SEP,
                   { label: 'Back up all projects (.zip)', run: () => void backUpAllProjects().then((n) => toast(`Downloaded ${n} project${n === 1 ? '' : 's'} in one zip file.`)) },
+                  { label: 'Restore projects from a backup…', run: () => pickFile('.zip', (f) => void openAndReport(f)) },
+                  SEP,
+                  {
+                    label: 'Export data tables as an Excel workbook',
+                    disabled: !s.project.tables.length && 'This project has no data tables yet',
+                    run: () =>
+                      download(`${safeName(s.project.info.title)} data.xlsx`, new Blob([tablesToXlsx(s.project.tables) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })),
+                  },
                   { label: 'Close project', run: () => void closeProject() },
                 ]),
                 'File',
