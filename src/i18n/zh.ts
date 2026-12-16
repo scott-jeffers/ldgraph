@@ -238,4 +238,9 @@ export const zh: Record<string, string> = {
   "No graphs yet": "还没有图表",
   "No layouts yet": "还没有版面",
   "Data": "数据",
+  "Row title": "行标题",
+  "Cell entry": "单元格输入",
+  "row {n}": "第 {n} 行",
+  "Next row": "下一行",
+  "Next column": "下一列",
 };

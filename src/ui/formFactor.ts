@@ -35,3 +35,23 @@ export function useFormFactor(): FormFactor {
 export function isTouch(): boolean {
   return typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 }
+
+/**
+ * Keep the app the height of what's visible. When a phone's on-screen keyboard opens,
+ * iOS shrinks only the visual viewport, so without this the entry bar and the field
+ * being typed in would sit under the keyboard. `kb-open` on <html> lets CSS hide the
+ * navigator bar while typing.
+ */
+export function installViewportHeight() {
+  const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+  if (!vv) return;
+  const root = document.documentElement;
+  const update = () => {
+    root.style.setProperty('--app-h', `${Math.round(vv.height)}px`);
+    root.classList.toggle('kb-open', vv.height < window.innerHeight * 0.8 && matchMedia('(pointer: coarse)').matches);
+    if (vv.offsetTop && matchMedia(PHONE).matches) window.scrollTo(0, 0);
+  };
+  vv.addEventListener('resize', update);
+  vv.addEventListener('scroll', update);
+  update();
+}

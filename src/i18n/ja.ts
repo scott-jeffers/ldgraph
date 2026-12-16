@@ -238,4 +238,9 @@ export const ja: Record<string, string> = {
   "No graphs yet": "まだグラフはありません",
   "No layouts yet": "まだレイアウトはありません",
   "Data": "データ",
+  "Row title": "行タイトル",
+  "Cell entry": "セル入力",
+  "row {n}": "{n} 行目",
+  "Next row": "次の行",
+  "Next column": "次の列",
 };

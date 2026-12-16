@@ -238,4 +238,9 @@ export const es: Record<string, string> = {
   "No graphs yet": "Aún no hay gráficos",
   "No layouts yet": "Aún no hay diseños",
   "Data": "Datos",
+  "Row title": "Título de fila",
+  "Cell entry": "Entrada de celda",
+  "row {n}": "fila {n}",
+  "Next row": "Fila siguiente",
+  "Next column": "Columna siguiente",
 };

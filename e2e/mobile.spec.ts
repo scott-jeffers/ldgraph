@@ -59,6 +59,64 @@ test.describe('phone', () => {
   });
 });
 
+test.describe('phone data entry', () => {
+  test.use(phone);
+
+  test('tap twice to type, the entry bar moves on, long-press opens the cell menu', async ({ page, context }) => {
+    const errors = watchErrors(page);
+    await openExample(page, 'Body temperature by sex');
+    const cell = (r: number, c: number) => page.locator(`.grid td[data-r="${r}"][data-c="${c}"]`);
+    await cell(2, 0).tap();
+    await expect(page.locator('.cell-edit')).toHaveCount(0);
+    await cell(2, 0).tap();
+    const input = page.locator('.cell-edit');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAttribute('inputmode', 'decimal');
+    await input.fill('99.5');
+    await page.getByRole('button', { name: 'Next row' }).tap();
+    // Still typing, now one row down.
+    await expect(page.locator('.cell-edit')).toBeFocused();
+    await expect(page.locator('.entry-where')).toContainText('row 4');
+    await expect(cell(2, 0)).toHaveText('99.5');
+    await page.getByRole('button', { name: 'Done' }).tap();
+    await expect(page.locator('.cell-edit')).toHaveCount(0);
+
+    // Long-press: the same menu as right-click, as a sheet.
+    const box = (await cell(5, 1).boundingBox())!;
+    const cdp = await context.newCDPSession(page);
+    const pt = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] });
+    await page.waitForTimeout(700);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Copy' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('phone analyze', () => {
+  test.use(phone);
+
+  test('Analyze is two steps and the results open as a sheet', async ({ page }) => {
+    await openExample(page, 'Body temperature by sex');
+    await page.locator('.phone-analyze').tap();
+    const dialog = page.getByRole('dialog', { name: /Analyze/ });
+    await dialog.getByRole('button', { name: 't test', exact: true }).tap();
+    // Step two: options, Back, and the Analyze-coloured run button, all on screen.
+    await expect(dialog.getByText('Data sets to analyze')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Back' })).toBeInViewport();
+    const run = dialog.locator('.analyze-run');
+    await expect(run).toBeInViewport();
+    await dialog.getByRole('button', { name: 'Back' }).tap();
+    await expect(dialog.getByRole('button', { name: 'Next: options' })).toBeInViewport();
+    await dialog.getByRole('button', { name: 'Next: options' }).tap();
+    await run.tap();
+    await expect(page.locator('.results-summary')).toContainText('P = 0.0239');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+});
+
 test.describe('tablet portrait', () => {
   test.use(tablet);
 

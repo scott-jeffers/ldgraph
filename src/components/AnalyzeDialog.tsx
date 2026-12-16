@@ -1,6 +1,7 @@
 import { goalsFor, type Goal } from "../analysis/guide";
 import { Fragment, useState } from "react";
 import { Modal } from "./Modal";
+import { useFormFactor } from "../ui/formFactor";
 import { useStore } from "../model/store";
 import { ANALYSES, PLANNED, analysisDef } from "../analysis/registry";
 import { isSummary } from "../model/summary";
@@ -117,8 +118,12 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const def = analysisDef(type, table.kind);
   // Single-data-set analyses start with just the first data set ticked; switching back to
   // an analysis that needs more ticks them all again.
+  // On a phone the dialog is two steps: pick the analysis, then its options.
+  const phone = useFormFactor() === "phone";
+  const [step, setStep] = useState<"pick" | "set">(existing ? "set" : "pick");
   const pickType = (next: AnalysisType) => {
     setType(next);
+    setStep("set");
     if (existing) return;
     const d = analysisDef(next, table.kind);
     if (d.maxSets === 1 && chosen.length > 1) setChosen(chosen.slice(0, 1));
@@ -475,11 +480,22 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   ? "Fix the equation first."
                   : ""}
           </span>
-          <button className="btn ghost" onClick={onClose}>
-            Cancel
-          </button>
+          {phone && step === "set" && !existing ? (
+            <button className="btn ghost" onClick={() => setStep("pick")}>
+              Back
+            </button>
+          ) : (
+            <button className="btn ghost" onClick={onClose}>
+              Cancel
+            </button>
+          )}
+          {phone && step === "pick" ? (
+            <button className="btn primary" onClick={() => setStep("set")}>
+              Next: options
+            </button>
+          ) : (
           <button
-            className="btn primary"
+            className={`btn primary${phone ? " analyze-run" : ""}`}
             disabled={tooFew || tooMany || badEq}
             onClick={run}
           >
@@ -489,10 +505,11 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 ? "Make the new table"
                 : "Run analysis"}
           </button>
+          )}
         </>
       }
     >
-      <div className="an">
+      <div className="an" data-step={phone ? step : undefined}>
         <div className="an-list">
           {!existing && goals.length > 0 && (
             <button className={`an-guide-btn${guiding ? " on" : ""}`} aria-expanded={guiding} onClick={() => setGuiding(!guiding)}>
