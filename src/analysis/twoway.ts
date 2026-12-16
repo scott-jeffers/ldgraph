@@ -1,3 +1,4 @@
+import { partialEffects } from "../stats/effectSize";
 /**
  * Two-way ANOVA on a Grouped table: ordinary or repeated measures, with a choice of
  * which means to compare and which multiple comparisons test to use.
@@ -211,6 +212,22 @@ export function twoWayCompute(a: Analysis, t: DataTable, idx: number[]) {
           "",
         ],
       },
+      {
+        label: "Effect sizes",
+        section: true,
+        values: ["Partial eta squared", "Partial omega squared"],
+      },
+      ...(() => {
+        const resid = res.terms.find((x) => x.name === "Residual");
+        if (!resid) return [];
+        const N = res.terms.reduce((s, x) => s + x.df, 0) + 1;
+        return res.terms
+          .filter((x) => x.name !== "Residual")
+          .map((x) => {
+            const e = partialEffects(x.ss, x.df, resid.ss, resid.df, N);
+            return { label: x.name, values: [fmt(e.eta2), fmt(e.omega2)] };
+          });
+      })(),
       { label: "Data summary", section: true },
       { label: "Number of columns (Column Factor)", value: String(C) },
       { label: "Number of rows (Row Factor)", value: String(R) },

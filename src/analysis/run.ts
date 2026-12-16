@@ -1,3 +1,4 @@
+import { anovaEffects, cohenDPaired, cohenDUnpaired, cohenDWelch, rmEffects, type DEffect } from "../stats/effectSize";
 import { anova3Analysis, blandAltmanAnalysis, gofAnalysis, outliers, rocAnalysis, rowStats } from "./column3";
 import { coxAnalysis, demingAnalysis, logisticAnalysis, multiRegAnalysis, pcaAnalysis } from "./regress";
 import { runsTest } from "../stats/runs";
@@ -38,7 +39,7 @@ import {
   type PairInput,
   type PostHocMethod,
 } from "../stats/posthoc";
-import { clean, ss } from "../stats/descriptive";
+import { clean, ss, variance } from "../stats/descriptive";
 import { brownForsytheAnova, welchAnova, welchPair } from "../stats/moreTests";
 import {
   linearRegression,
@@ -241,6 +242,16 @@ function descriptive(t: DataTable, idx: number[]): AnalysisOutput {
   };
 }
 
+/** Rows for a standardized mean difference and its bias-corrected form. */
+function dRows(e: DEffect, ciNote: string): KVRow[] {
+  return [
+    { label: "Effect size", section: true, values: ["Value", "95% CI"] },
+    { label: e.name, values: [fmt(e.d), `${fmt(e.dCI[0])} to ${fmt(e.dCI[1])}`] },
+    { label: "Hedges' g (small-sample corrected)", values: [fmt(e.g), `${fmt(e.gCI[0])} to ${fmt(e.gCI[1])}`] },
+    { label: "How it was computed", value: ciNote },
+  ];
+}
+
 function ttest(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
   if (idx.length !== 2)
     throw new Error("Choose exactly two data sets to compare.");
@@ -290,6 +301,7 @@ function ttest(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
         label: "Was the pairing significantly effective?",
         value: sig(r.pairing!.p),
       },
+      ...dRows(cohenDPaired(r.t, r.pairing!.nPairs), "Mean difference / SD of differences; CI from the noncentral t"),
     );
   } else {
     rows.push(
@@ -305,6 +317,12 @@ function ttest(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
         value: `${fmt(r.ciLow)} to ${fmt(r.ciHigh)}`,
       },
       { label: "R squared (eta squared)", value: fmt(r.rSquared) },
+      ...(kind === "welch"
+        ? dRows(
+            cohenDWelch(r.diff, variance(clean(flatValues(t.datasets[ia]))), variance(clean(flatValues(t.datasets[ib]))), r.nA, r.nB),
+            "Difference / root mean of the two variances; Bonett (2008) CI",
+          )
+        : dRows(cohenDUnpaired(r.t, r.nA, r.nB), "Difference / pooled SD; CI from the noncentral t")),
       { label: "F test to compare variances", section: true },
       {
         label: "F, DFn, Dfd",
@@ -404,6 +422,13 @@ function anova(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
       { label: "Statistically significant (P < 0.05)?", value: sig(r.p) },
       { label: "Geisser-Greenhouse's epsilon", value: fmt(r.epsilon) },
       { label: "R squared", value: fmt(r.rSquared) },
+      ...(() => {
+        const e = rmEffects(r.treatment.ss, r.subjectsRow.ss, r.residual.ss);
+        return [
+          { label: "Partial eta squared", value: fmt(e.partialEta2) },
+          { label: "Generalized eta squared", value: fmt(e.generalizedEta2) },
+        ];
+      })(),
       { label: "Was the matching effective?", section: true },
       { label: "F", value: fmt(r.subjectF) },
       { label: "P value", value: formatP(r.subjectP) },
@@ -518,6 +543,13 @@ function anova(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
       { label: "P value summary", value: pStars(r.p) },
       { label: "Significant diff. among means (P < 0.05)?", value: sig(r.p) },
       { label: "R squared", value: fmt(r.rSquared) },
+      ...(() => {
+        const e = anovaEffects(r.between.ss, r.between.df, r.within.ss, r.within.df);
+        return [
+          { label: "Omega squared (less biased than R squared)", value: fmt(e.omega2) },
+          { label: "Cohen's f", value: fmt(e.f) },
+        ];
+      })(),
       { label: "Brown-Forsythe test", section: true },
       {
         label: "F (DFn, DFd)",
