@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
-// BASE_PATH is set by the GitHub Pages workflow (the site lives at /ldgraph/ until
-// ldgraph.com points at it). Local builds and a custom domain use '/'.
+// The site is served from the root of its custom domain, so every build uses '/'.
+// BASE_PATH can still override it, e.g. to preview under a subpath.
 const base = process.env.BASE_PATH ?? '/'
 
 export default defineConfig({
