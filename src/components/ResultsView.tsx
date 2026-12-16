@@ -6,16 +6,19 @@ import { analysisDef } from '../analysis/registry';
 import { menuHandler, useMenu } from '../menu/menu';
 import { downloadCSV, downloadXlsx, printResults } from '../io/exportResults';
 import { IconExport } from './icons';
-import { SEP } from '../menu/model';
+import { SEP, tidy } from '../menu/model';
 import { app, sheetMenu } from '../menu/sheets';
 import { analysisFits } from '../model/changeKind';
 import { KINDS } from '../model/kinds';
 import { resultTabTSV } from '../io/resultsText';
 import { useUI } from '../model/ui';
 import { tableFromResults } from '../model/reuse';
-import { graphableRow, graphResultRows, pickFor } from '../analysis/resultsGraph';
+import { graphableRow, graphResultRows, pickFor, resultsSuggestions } from '../analysis/resultsGraph';
+import { draws } from '../analysis/registry';
+import type { MenuSource } from '../menu/model';
 import { IconGraph } from './icons';
 import { useStore } from '../model/store';
+import { makePresentationTable } from '../model/presentTable';
 import { openHelp } from '../help/state';
 import { topicForAnalysis } from '../help/topics';
 import { t as tr } from '../i18n';
@@ -85,6 +88,21 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
     graphResultRows(analysis, st.out, rows.filter(canGraph).map((i) => pickFor(analysis.id, rawTab, i)));
   };
   const toast = useUI((u) => u.toast);
+  // The Graph button's menu, and the same list on right-click: suggestions first, then the picked rows.
+  const graphItems = (): MenuSource => {
+    const sug = resultsSuggestions(analysis, st.out, tabAt, draws(analysis.type));
+    const anyRow = !!rawTab?.rows.some((_, i) => canGraph(i));
+    return [
+      { kind: 'heading', label: tr('Suggested for {name}', { name: corner }) },
+      ...sug.map((x, k) => ({ label: x.label, primary: k === 0, badge: k === 0 && sug.length > 1 ? tr('suggested') : undefined, run: x.run })),
+      anyRow && SEP,
+      anyRow && {
+        label: picked.length > 1 ? tr('Graph the {n} picked rows', { n: picked.length }) : picked.length === 1 ? tr('Graph the picked row') : tr('Graph the picked rows'),
+        disabled: picked.length ? false : tr('Click rows with the graph icon to pick them; Ctrl+click picks more.'),
+        run: () => graphRows(picked),
+      },
+    ];
+  };
   const corner = translateLabel(analysisDef(analysis.type, table?.kind).name.replace(/ \(.*\)$/, ''), translator);
   const subtitle = table ? tr('Data table: {name}', { name: table.name }) : undefined;
 
@@ -118,6 +136,7 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
     const bestFit = rawTab ? rawTab.rows.map((_, i) => i).filter((i) => canGraph(i) && /^Best-fit values/.test(pickFor(analysis.id, rawTab, i).section)) : [];
     const textPicked = window.getSelection()?.toString().trim();
     return [
+      !out.error && !waiting && { kind: 'sub', label: tr('Graph'), items: graphItems() },
       rows.length > 0 && {
         label: rows.length > 1 ? tr('Graph these {n} values', { n: rows.length }) : tr('Graph “{name}”', { name: rawTab!.rows[rows[0]].label }),
         primary: !textPicked,
@@ -141,6 +160,7 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
           useUI.getState().toast(tr("Made a Grouped data table from {name}. It doesn't update when the results change.", { name: target.name }));
         },
       },
+      target && !out.error && { label: tr('Make a presentation table'), run: () => makePresentationTable({ analysisId: analysis.id, tab: tabIndex >= 0 ? tabIndex : tabAt }) },
       !out.error && {
         kind: 'sub',
         label: tr('Export results'),
@@ -172,6 +192,19 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
             </button>
           )}
           <button
+            className={picked.length ? 'btn ghost' : 'btn primary'}
+            disabled={!!out.error || waiting || paused}
+            aria-haspopup="menu"
+            data-graph-results=""
+            title={tr('Graphs that suit these results')}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              useMenu.getState().show(r.left, r.bottom + 4, tidy(graphItems()), tr('Graph'), e.currentTarget);
+            }}
+          >
+            <IconGraph /> {tr('Graph')} <span aria-hidden>▾</span>
+          </button>
+          <button
             className="btn ghost"
             disabled={!!out.error || waiting}
             aria-haspopup="menu"
@@ -185,6 +218,8 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
                   { label: tr('Excel workbook (.xlsx)'), primary: true, run: () => downloadXlsx([items], analysis.name) },
                   { label: tr('CSV file'), run: () => downloadCSV(out, analysis.name, corner) },
                   { label: tr('Print or save as PDF…'), shortcut: 'Mod+P', run: () => printResults([items], analysis.name) },
+                  SEP,
+                  { label: tr('Make a presentation table'), run: () => makePresentationTable({ analysisId: analysis.id, tab: tabAt }) },
                 ],
                 tr('Export results'),
                 e.currentTarget,

@@ -18,8 +18,11 @@ import { quickTest, runQuickTest } from "../graph/quickFit";
 import { menuHandler } from "../menu/menu";
 import { SEP, type MenuSource } from "../menu/model";
 import { app, pictureItems, sheetMenu } from "../menu/sheets";
-import { colorsMenu, fitCurveMenu, fitItems, graphElementMenu, graphTarget, graphTypeMenu, seriesStyle, sizeMenu } from "../menu/graphMenus";
-import { NAMED_COLORS, SHAPE_NAMES, SHAPES, colorFor } from "../graph/palette";
+import { colorsMenu, fitCurveMenu, fitItems, graphElementMenu, graphTarget, graphTypeMenu, seriesStyle, sizeMenu, textMenus } from "../menu/graphMenus";
+import { SHAPES, colorFor } from "../graph/palette";
+import { ColorSwatches, ShapeButtons } from "./SeriesPick";
+import { AxisDialog } from "./AxisDialog";
+import { FontFields } from "./FontFields";
 import type { GraphNote, SeriesStyle } from "../model/types";
 import { uid } from "../model/ids";
 import { lookFrom } from "../graph/template";
@@ -37,9 +40,6 @@ import { usePref } from "../ui/usePref";
 import { useUI } from "../model/ui";
 import { useFormFactor } from "../ui/formFactor";
 import { msg, t, useT } from "../i18n";
-
-/** Shown when a data set keeps a palette color that has no name. */
-const DEFAULT_COLOR = msg("default");
 
 function Seg<T extends string>({
   value,
@@ -203,6 +203,7 @@ export const GraphView = forwardRef<
   }, [phone, sel]);
   const [hover, setHover] = useState<GraphSel | null>(null);
   const [editing, setEditing] = useState<{ sel: GraphSel; value: string } | null>(null);
+  const [axisDlg, setAxisDlg] = useState<"x" | "y" | null>(null);
   useEffect(() => {
     setSel(null);
     setHover(null);
@@ -452,7 +453,7 @@ export const GraphView = forwardRef<
     const canFit = isXY && !viewed && !fromResults;
     if (tgt) {
       const items = graphElementMenu(
-        { graph, table, set: (p) => set(p), openFormat, viewed: viewed || fromResults },
+        { graph, table, set: (p) => set(p), openFormat, viewed: viewed || fromResults, openAxis: setAxisDlg },
         tgt,
         zoomRef.current?.querySelector("svg") ?? null,
       );
@@ -496,6 +497,7 @@ export const GraphView = forwardRef<
       SEP,
       graphTypeMenu(graph, source, (p) => set(p)),
       colorsMenu(graph, (p) => set(p), () => openFormat("colors", "palette")),
+      ...textMenus(o, (p) => set(p), () => openFormat("axes", "text-size")),
       sizeMenu(graph, source, resizeTo, makeSquare),
       (isColumn || isXY || isGrouped) && {
         label: msg("Start the Y axis at zero"),
@@ -533,6 +535,7 @@ export const GraphView = forwardRef<
 
   return (
     <div className="graph-view">
+      {axisDlg && <AxisDialog axis={axisDlg} graph={graph} table={table} set={set} onClose={() => setAxisDlg(null)} />}
       <div className="canvas-wrap">
       <div
         className="desk"
@@ -1072,19 +1075,20 @@ export const GraphView = forwardRef<
               )}
             </div>
           )}
-          <label className="field">
-            <span>{t("Text size")}</span>
-            <select
-              value={o.fontPt ?? 8}
-              onChange={(e) => set({ fontPt: +e.target.value })}
-            >
-              <option value={6}>{t("6 pt, for small panels")}</option>
-              <option value={7}>{t("7 pt")}</option>
-              <option value={8}>{t("8 pt (default)")}</option>
-              <option value={10}>{t("10 pt")}</option>
-              <option value={12}>{t("12 pt, for slides")}</option>
-            </select>
-          </label>
+          {k !== "parts" && k !== "survival" && (
+            <div className="axis-custom">
+              <button type="button" className="btn ghost small" onClick={() => setAxisDlg("y")}>
+                {t("Custom Y axis…")}
+              </button>
+              {(isXY ? !table.xDate : isColumn && !["histogram", "forest", "hbar", "heatmap", "bubble", "volcano"].includes(o.style)) && (
+                <button type="button" className="btn ghost small" onClick={() => setAxisDlg("x")}>
+                  {isXY ? t("Custom X axis…") : t("X axis labels…")}
+                </button>
+              )}
+              {(o.yTicks?.length || o.xTicks?.length || o.xLabels) && <span className="hint">{t("Custom ticks or labels are on.")}</span>}
+            </div>
+          )}
+          <FontFields o={o} set={set} graphId={graph.id} />
           {k !== "parts" && (
             <label className="field">
               <span>{t("Axis numbers")}</span>
@@ -1151,31 +1155,23 @@ export const GraphView = forwardRef<
                 <div className="ds-row" key={ds.id}>
                   <span className="ds-swatch" style={{ background: st.color }} aria-hidden />
                   <span className="ds-name" title={ds.title}>{ds.title || t("Data set {n}", { n: i + 1 })}</span>
-                  <select
-                    data-field={`ds-${i}`}
-                    aria-label={t("Color of {name}", { name: ds.title })}
-                    value={NAMED_COLORS.some((c) => c.color.toUpperCase() === (o.series?.[ds.id]?.color ?? "").toUpperCase()) ? o.series![ds.id]!.color : ""}
-                    onChange={(e) => setSeries(i, { color: e.target.value || undefined })}
-                  >
-                    <option value="">{t("Palette ({name})", { name: t(NAMED_COLORS.find((c) => c.color.toUpperCase() === colorFor(o.palette, i).toUpperCase())?.name ?? DEFAULT_COLOR) })}</option>
-                    {NAMED_COLORS.map((c) => (
-                      <option key={c.color} value={c.color}>
-                        {t(c.name)}
-                      </option>
-                    ))}
-                  </select>
+                  <ColorSwatches
+                    field={`ds-${i}`}
+                    label={t("Color of {name}", { name: ds.title })}
+                    current={st.color}
+                    own={!!o.series?.[ds.id]?.color}
+                    palette={colorFor(o.palette, i)}
+                    onPick={(c) => setSeries(i, { color: c })}
+                  />
                   {markers && (
-                    <select
-                      aria-label={t("Marker shape of {name}", { name: ds.title })}
-                      value={st.shape}
-                      onChange={(e) => setSeries(i, { shape: e.target.value === SHAPES[i % SHAPES.length] ? undefined : (e.target.value as SeriesStyle["shape"]) })}
-                    >
-                      {SHAPES.map((sh) => (
-                        <option key={sh} value={sh} disabled={usedShapes.includes(sh) && st.shape !== sh}>
-                          {t(SHAPE_NAMES[sh])}
-                        </option>
-                      ))}
-                    </select>
+                    <ShapeButtons
+                      label={t("Marker shape of {name}", { name: ds.title })}
+                      current={st.shape}
+                      color={st.color}
+                      open={st.open}
+                      used={usedShapes}
+                      onPick={(sh) => setSeries(i, { shape: sh === SHAPES[i % SHAPES.length] ? undefined : sh })}
+                    />
                   )}
                   {markers && (
                     <label className="check mini" title={t("Open (outlined) markers")}>

@@ -1,6 +1,19 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.79.0',
+    date: '2026-12-16',
+    notes: [
+      'Every results page has a Graph button with graphs that suit the analysis. For a t test the first is Difference with its 95% CI: a forest plot of the difference between the groups, named by the groups (such as "After − Before"), with a dashed line at zero. Others draw the data with the test\'s bracket or fitted curve, or every best-fit value.',
+      'Results laid out as one list, like a t test\'s, can now be graphed row by row too; a value pairs with the 95% confidence interval under it.',
+      'Make a presentation table: right-click any results page or data table (or use Export on a results page). A new layout page holds the table, sized to fit and live-linked. Pick a style (Journal, Grid, Banded or Plain), font, text size, decimals, header color and title, and leave out rows you don\'t need. Export the page as PNG, SVG, PDF or TIFF for slides and papers.',
+      'Seven fonts for graphs, layout text and tables: Arial, Helvetica, Calibri, Times New Roman, Georgia, Cambria and Courier New, each shown in its own face. PDFs embed a free font with the same letter widths, so they look the same everywhere. Text sizes run from 4 to 72 pt, and the graph title has its own size.',
+      'Font and Text size are on the right-click menus of the graph, its title, axes and legend, and of layout text and tables, with Larger and Smaller.',
+      'Color and marker shape menus show the color and the shape, on right-click and in the Format panel, where they are now a row of swatches and a row of shape buttons.',
+      'Custom axes: right-click an axis › Custom range and ticks…, or Custom Y axis… in the Format panel. Type the range, a tick spacing or the exact ticks you want, label them with any text (such as "100 °F" or "none"), and add minor ticks. On column graphs the X axis labels can be renamed without changing the data table.',
+    ],
+  },
+  {
     version: '0.78.0',
     date: '2026-12-16',
     notes: [

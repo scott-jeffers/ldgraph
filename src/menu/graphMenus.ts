@@ -14,6 +14,7 @@ import { MAX_MM, MIN_MM, WIDTH_SNAPS } from '../graph/resize';
 import { pairKey } from '../graph/GraphSVG';
 import { isExcluded, setExcluded } from '../model/edit';
 import { SEP, type MenuSource, type MenuSub } from './model';
+import { clampPt, DEFAULT_FONT, fontInfo, FONTS, MAX_PT, MIN_PT, stepSize, TEXT_SIZES } from '../graph/fonts';
 import { currentType, typeStates, type TypeState } from '../graph/graphTypes';
 import { msg, t as tr } from '../i18n';
 
@@ -25,6 +26,37 @@ export interface GraphMenuContext {
   openFormat: (section?: string, field?: string) => void;
   /** The graph reads its table through a step, so its points are not the table's cells. */
   viewed?: boolean;
+  /** Open the custom range and ticks dialog for an axis. */
+  openAxis?: (axis: 'x' | 'y') => void;
+}
+
+/**
+ * "Font" and "Text size" for a graph, each item drawn in its own face or showing its size.
+ * `which` picks the size it changes: the labels and ticks, or the graph title.
+ */
+export function textMenus(o: GraphOptions, set: (patch: Partial<GraphOptions>) => void, other: () => void, which: 'text' | 'title' = 'text'): MenuSource {
+  const cur = which === 'title' ? (o.titlePt ?? +(((o.fontPt ?? 8) + 1) * 1.1).toFixed(1)) : (o.fontPt ?? 8);
+  const apply = (pt: number) => set(which === 'title' ? { titlePt: clampPt(pt) } : { fontPt: clampPt(pt) });
+  return [
+    {
+      kind: 'sub',
+      label: msg('Font'),
+      value: fontInfo(o.fontFamily).name,
+      items: FONTS.map((f) => ({ label: f.name, font: f.css, role: 'radio' as const, checked: fontInfo(o.fontFamily).id === f.id, run: () => set({ fontFamily: f.id === DEFAULT_FONT ? undefined : f.id }) })),
+    },
+    {
+      kind: 'sub',
+      label: which === 'title' ? msg('Title size') : msg('Text size'),
+      value: `${cur} pt`,
+      items: [
+        ...TEXT_SIZES.map((pt) => ({ label: `${pt} pt`, role: 'radio' as const, checked: cur === pt, run: () => apply(pt) })),
+        SEP,
+        { label: msg('Larger'), disabled: cur >= MAX_PT && msg('This is the largest size'), run: () => apply(stepSize(cur, 1)) },
+        { label: msg('Smaller'), disabled: cur <= MIN_PT && msg('This is the smallest size'), run: () => apply(stepSize(cur, -1)) },
+        { label: msg('Other size…'), run: other },
+      ],
+    },
+  ];
 }
 
 export interface GraphTarget {
@@ -92,25 +124,29 @@ function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
     {
       kind: 'sub',
       label: msg('Color'),
+      swatch: cur.color,
       items: [
         ...NAMED_COLORS.map((c) => ({
           label: c.name,
+          swatch: c.color,
           role: 'radio' as const,
           checked: cur.color.toUpperCase() === c.color.toUpperCase(),
           run: () => set(patchSeries(ctx, i, { color: c.color.toUpperCase() === colorFor(g.options.palette, i).toUpperCase() ? undefined : c.color })),
         })),
         SEP,
-        { label: msg('Palette color'), run: () => set(patchSeries(ctx, i, { color: undefined })) },
+        { label: msg('Palette color'), swatch: colorFor(g.options.palette, i), run: () => set(patchSeries(ctx, i, { color: undefined })) },
         { label: msg('Your own color…'), run: () => ctx.openFormat('colors', 'palette') },
       ],
     },
     hasMarkers(g, t) && {
       kind: 'sub',
       label: msg('Marker shape'),
+      marker: { shape: cur.shape, color: cur.color, open: cur.open },
       items: SHAPES.map((sh) => {
         const owner = shapeOwner(sh);
         return {
           label: SHAPE_NAMES[sh],
+          marker: { shape: sh, color: owner !== undefined && cur.shape !== sh ? '#A9A6C6' : cur.color, open: cur.open },
           role: 'radio' as const,
           checked: cur.shape === sh,
           disabled: owner !== undefined && cur.shape !== sh ? `${setTitle(t, owner)} uses this shape. Every data set keeps its own.` : false,
@@ -181,6 +217,8 @@ function legendItems(ctx: GraphMenuContext): MenuSource {
     },
     { label: msg('Hide legend'), run: () => set({ legend: false }) },
     SEP,
+    ...textMenus(o, set, () => ctx.openFormat('axes', 'text-size')),
+    SEP,
     g.options.fromResults ? showData(g, t) : { label: msg('Edit labels in the data table'), run: () => s.select({ kind: 'table', id: t.id }) },
   ];
 }
@@ -235,11 +273,15 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
       const anyRange = o.yMin != null || o.yMax != null;
       return [
         { label: msg('Format Y axis…'), primary: true, run: () => ctx.openFormat('axes', 'y-min') },
+        ctx.openAxis && { label: msg('Custom range and ticks…'), run: () => ctx.openAxis!('y') },
         SEP,
         t.kind !== 'survival' && { label: msg('Logarithmic scale'), role: 'checkbox', checked: !!o.yLog, run: () => set({ yLog: !o.yLog }) },
         t.kind !== 'survival' && !o.yLog && { label: msg('Start at zero'), role: 'checkbox', checked: o.yFromZero, run: () => set({ yFromZero: !o.yFromZero }) },
         !o.yLog && { kind: 'sub', label: msg('Tick spacing'), items: axisStepItems(o.yStep, o.yStep || drawnStep(svg, 'y'), (v) => set({ yStep: v })) },
         anyRange && { label: msg('Automatic range'), run: () => set({ yMin: null, yMax: null }) },
+        o.yTicks?.length && { label: msg('Automatic ticks'), run: () => set({ yTicks: null, yTickLabels: null }) },
+        SEP,
+        ...textMenus(o, set, () => ctx.openFormat('axes', 'text-size')),
         SEP,
         { label: msg('Edit Y axis title'), run: () => ctx.openFormat('titles', 'y-title') },
       ];
@@ -248,10 +290,14 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
       const anyRange = o.xMin != null || o.xMax != null;
       return [
         { label: isXY ? msg('Format X axis…') : msg('Edit X axis title'), primary: true, run: () => ctx.openFormat(isXY ? 'axes' : 'titles', isXY ? 'x-min' : 'x-title') },
+        ctx.openAxis && !t.xDate && { label: isXY ? msg('Custom range and ticks…') : msg('Custom labels…'), run: () => ctx.openAxis!('x') },
         SEP,
         isXY && { label: msg('Logarithmic scale'), role: 'checkbox', checked: !!o.xLog, run: () => set({ xLog: !o.xLog }) },
         isXY && !o.xLog && { kind: 'sub', label: msg('Tick spacing'), items: axisStepItems(o.xStep, o.xStep || drawnStep(svg, 'x'), (v) => set({ xStep: v })) },
         isXY && anyRange && { label: msg('Automatic range'), run: () => set({ xMin: null, xMax: null }) },
+        isXY && o.xTicks?.length && { label: msg('Automatic ticks'), run: () => set({ xTicks: null, xTickLabels: null }) },
+        SEP,
+        ...textMenus(o, set, () => ctx.openFormat('axes', 'text-size')),
         isXY && SEP,
         isXY && { label: msg('Edit X axis title'), run: () => ctx.openFormat('titles', 'x-title') },
       ];
@@ -296,11 +342,8 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
       return [
         { label: msg('Edit graph title'), primary: true, run: () => ctx.openFormat('titles', 'graph-title') },
         { label: msg('Hide title'), run: () => set({ title: '' }) },
-        {
-          kind: 'sub',
-          label: msg('Text size'),
-          items: [6, 7, 8, 10, 12].map((pt) => ({ label: `${pt} pt`, role: 'radio' as const, checked: (o.fontPt ?? 8) === pt, run: () => set({ fontPt: pt }) })),
-        },
+        SEP,
+        ...textMenus(o, set, () => ctx.openFormat('axes', 'title-size'), 'title'),
       ];
   }
   return null;

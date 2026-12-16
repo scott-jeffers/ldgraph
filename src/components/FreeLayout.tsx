@@ -14,8 +14,18 @@ import { useStore } from "../model/store";
 import type { Layout, LayoutItem, Project } from "../model/types";
 import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
 import { graphOutputs, graphSource } from "../graph/outputs";
-import { layoutTableData, tableSourceKey, tableSources } from "../model/layoutTable";
-import { layoutTableSvg } from "../graph/layoutTableDraw";
+import { layoutTableData, layoutTableRows, tableSourceKey, tableSources } from "../model/layoutTable";
+import { HEADER_COLORS, layoutTableSvg, tableNaturalMm } from "../graph/layoutTableDraw";
+import { clampPt, DEFAULT_FONT, fontCss, fontInfo, FONTS, stepSize, TEXT_SIZES } from "../graph/fonts";
+import { PtInput } from "./FontFields";
+
+/** The four table looks, as the Format panel and the right-click menu name them. */
+const TABLE_STYLES: { v: NonNullable<LayoutItem["tableStyle"]>; label: string; hint: string }[] = [
+  { v: "journal", label: msg("Journal"), hint: msg("Three rules, no lines between rows") },
+  { v: "grid", label: msg("Grid"), hint: msg("Every cell ruled") },
+  { v: "banded", label: msg("Banded"), hint: msg("Colored header, shaded rows, for slides") },
+  { v: "plain", label: msg("Plain"), hint: msg("One rule under the header") },
+];
 import { uid } from "../model/ids";
 import { menuHandler } from "../menu/menu";
 import { SEP, type MenuSource } from "../menu/model";
@@ -148,7 +158,7 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
           if (edit?.editingId === it.id) return null;
           const fs = (it.fontSize ?? 9) * PT_PX;
           return (
-            <text key={it.id} x={x} y={y + fs} fontSize={fs} fontWeight={it.bold ? 700 : 400} fill="#000">
+            <text key={it.id} x={x} y={y + fs} fontSize={fs} fontWeight={it.bold ? 700 : 400} fill="#000" fontFamily={it.fontFamily ? fontCss(it.fontFamily) : undefined}>
               {(it.text ?? "").split("\n").map((line, i) => (
                 // Each line sits at its own height, so raised or lowered text never shifts the next line.
                 <tspan key={i} x={x} y={y + fs + i * fs * LINE}>
@@ -161,7 +171,7 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
         if (it.kind === "table") {
           const data = layoutTableData(project, it);
           return data ? (
-            <g key={it.id}>{layoutTableSvg(it.id, data, x, y, w, h, it.fontSize ?? 7)}</g>
+            <g key={it.id}>{layoutTableSvg(it.id, data, x, y, w, h, it.fontSize ?? 7, it)}</g>
           ) : edit ? (
             <text key={it.id} data-screen-only x={x + w / 2} y={y + h / 2} textAnchor="middle" fontSize={11} fill="#5e5b7a">
               {t("Table deleted")}
@@ -590,6 +600,43 @@ export function FreeLayoutEditor({
       : { label: ids.length > 1 ? msg("Lock these items") : msg("Lock in place"), run: () => setItems(lockItems(items, ids, true)) },
   ];
 
+  /** Font and text size for a text or table item, the same submenus graphs have. */
+  const itemTextMenus = (it: LayoutItem): MenuSource => {
+    const cur = it.fontSize ?? (it.kind === "table" ? 7 : 9);
+    const setPt = (pt: number) => {
+      const fontSize = clampPt(pt);
+      patchItem(it.id, it.kind === "text" ? { fontSize, w: textWidthMm({ ...it, fontSize }), h: textHeightMm({ ...it, fontSize }) } : { fontSize });
+    };
+    return [
+      {
+        kind: "sub",
+        label: msg("Font"),
+        value: fontInfo(it.fontFamily).name,
+        items: FONTS.map((f) => ({ label: f.name, font: f.css, role: "radio" as const, checked: fontInfo(it.fontFamily).id === f.id, run: () => patchItem(it.id, { fontFamily: f.id === DEFAULT_FONT ? undefined : f.id }) })),
+      },
+      {
+        kind: "sub",
+        label: msg("Text size"),
+        value: `${cur} pt`,
+        items: [
+          ...TEXT_SIZES.map((pt) => ({ label: `${pt} pt`, role: "radio" as const, checked: cur === pt, run: () => setPt(pt) })),
+          SEP,
+          { label: msg("Larger"), run: () => setPt(stepSize(cur, 1)) },
+          { label: msg("Smaller"), run: () => setPt(stepSize(cur, -1)) },
+        ],
+      },
+    ];
+  };
+  /** Size a table item's box to show every row at its text size. */
+  const fitTableBox = (it: LayoutItem) => {
+    const d = layoutTableData(project, it);
+    if (!d) return;
+    const nat = tableNaturalMm(d, it.fontSize ?? 7, it);
+    const w = Math.min(nat.w, Math.max(20, l.widthMm - it.x));
+    const grow = it.y + nat.h > l.heightMm ? { heightMm: Math.ceil(it.y + nat.h + 4) } : {};
+    updateLayout(l.id, { ...grow, items: items.map((x) => (x.id === it.id ? { ...x, w, h: nat.h } : x)) });
+  };
+
   const onItemMenu = (id: string) =>
     menuHandler(t("Layout item"), () => {
       const ids = sel.includes(id) ? sel : expandGroups(items, [id]);
@@ -604,6 +651,14 @@ export function FreeLayoutEditor({
             label: msg("Resize the graph to fill this box"),
             run: () => updateGraph(g.id, { widthMm: Math.round(it.w - (l.letters === "none" ? 0 : LETTER_GUTTER_MM)), heightMm: Math.round(it.h) }),
           },
+        it.kind === "table" && ids.length === 1 && {
+          kind: "sub",
+          label: msg("Table style"),
+          items: TABLE_STYLES.map((st) => ({ label: st.label, role: "radio" as const, checked: (it.tableStyle ?? "journal") === st.v, run: () => patchItem(it.id, { tableStyle: st.v }) })),
+        },
+        it.kind === "table" && ids.length === 1 && { label: msg("Fit the box to the table"), run: () => fitTableBox(it) },
+        (it.kind === "text" || it.kind === "table") && ids.length === 1 && SEP,
+        ...((it.kind === "text" || it.kind === "table") && ids.length === 1 ? itemTextMenus(it) : []),
         SEP,
         ...arrangeItems(ids),
         SEP,
@@ -844,11 +899,79 @@ export function FreeLayoutEditor({
                     ))}
                   </select>
                 </label>
+                <div className="field">
+                  <span>{t("Style")}</span>
+                  <div className="table-styles" role="radiogroup" aria-label={t("Style")}>
+                    {TABLE_STYLES.map((st) => (
+                      <button key={st.v} type="button" role="radio" aria-checked={(cur.tableStyle ?? "journal") === st.v} className={(cur.tableStyle ?? "journal") === st.v ? "on" : undefined} title={t(st.hint)} onClick={() => patchItem(cur.id, { tableStyle: st.v })}>
+                        <TableStyleIcon v={st.v} />
+                        {t(st.label)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <label className="field">
-                  <span>{t("Text size (pt)")}</span>
-                  <input type="number" min={5} max={14} value={cur.fontSize ?? 7} onChange={(e) => patchItem(cur.id, { fontSize: Math.max(5, Math.min(14, +e.target.value || 7)) }, `free-tfs-${cur.id}`)} />
+                  <span>{t("Font")}</span>
+                  <select value={fontInfo(cur.fontFamily).id} style={{ fontFamily: fontCss(cur.fontFamily) }} onChange={(e) => patchItem(cur.id, { fontFamily: e.target.value === DEFAULT_FONT ? undefined : (e.target.value as LayoutItem["fontFamily"]) })}>
+                    {FONTS.map((f) => (
+                      <option key={f.id} value={f.id} style={{ fontFamily: f.css }}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-                <p className="hint">{t("The table follows its data and results. Text shrinks to fit the width; make the box taller to show more rows.")}</p>
+                <div className="size-row">
+                  <label className="field">
+                    <span>{t("Text size")}</span>
+                    <PtInput label={t("Text size")} value={cur.fontSize ?? 7} onChange={(pt) => patchItem(cur.id, { fontSize: pt ?? 7 }, `free-tfs-${cur.id}`)} />
+                  </label>
+                  <label className="field">
+                    <span>{t("Decimals")}</span>
+                    <select value={cur.decimals ?? ""} onChange={(e) => patchItem(cur.id, { decimals: e.target.value === "" ? null : +e.target.value })}>
+                      <option value="">{t("As in the results")}</option>
+                      {[0, 1, 2, 3, 4].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label className="field">
+                  <span>{t("Title")}</span>
+                  <input type="text" value={cur.title ?? layoutTableData(project, { ...cur, title: undefined })?.title ?? ""} placeholder={t("No title")} onChange={(e) => patchItem(cur.id, { title: e.target.value }, `free-ttl-${cur.id}`)} />
+                </label>
+                <div className="field">
+                  <span>{t("Header color")}</span>
+                  <div className="swatch-pick header-colors" role="radiogroup" aria-label={t("Header color")}>
+                    {HEADER_COLORS.map((c) => {
+                      const on = (cur.headerColor ?? "") === c;
+                      return <button key={c || "none"} type="button" role="radio" aria-checked={on} className={`${on ? "on" : ""}${c ? "" : " none"}`} style={{ background: c || "#fff" }} title={c ? c : t("None")} aria-label={c ? c : t("None")} onClick={() => patchItem(cur.id, { headerColor: c || undefined })} />;
+                    })}
+                  </div>
+                </div>
+                <details className="table-rows">
+                  <summary>{t("Rows to show")}</summary>
+                  {layoutTableRows(project, cur).map((r) => (
+                    <label key={r.key} className={`check${r.section ? " section" : ""}`}>
+                      <input
+                        type="checkbox"
+                        checked={!(cur.hiddenRows ?? []).includes(r.key)}
+                        onChange={(e) => {
+                          const hidden = new Set(cur.hiddenRows ?? []);
+                          if (e.target.checked) hidden.delete(r.key);
+                          else hidden.add(r.key);
+                          patchItem(cur.id, { hiddenRows: hidden.size ? [...hidden] : undefined });
+                        }}
+                      />
+                      {r.label}
+                    </label>
+                  ))}
+                </details>
+                <button type="button" className="btn ghost small" onClick={() => fitTableBox(cur)}>
+                  {t("Fit the box to the table")}
+                </button>
+                <p className="hint">{t("The table follows its data and results. Text shrinks to fit the width; make the box taller to show more rows. Export the layout as a picture or PDF for slides and papers.")}</p>
               </>
             )}
             {cur.kind === "graph" && (
@@ -898,6 +1021,16 @@ export function FreeLayoutEditor({
                     {t("Bold")}
                   </label>
                 </div>
+                <label className="field">
+                  <span>{t("Font")}</span>
+                  <select value={fontInfo(cur.fontFamily).id} style={{ fontFamily: fontCss(cur.fontFamily) }} onChange={(e) => patchItem(cur.id, { fontFamily: e.target.value === DEFAULT_FONT ? undefined : (e.target.value as LayoutItem["fontFamily"]) })}>
+                    {FONTS.map((f) => (
+                      <option key={f.id} value={f.id} style={{ fontFamily: f.css }}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </>
             )}
             {cur.kind === "picture" && (
@@ -1006,5 +1139,20 @@ function FreeInlineText({
       }}
       onBlur={() => finish(true)}
     />
+  );
+}
+
+/** A small picture of each table look, for the style buttons. */
+function TableStyleIcon({ v }: { v: NonNullable<LayoutItem["tableStyle"]> }) {
+  return (
+    <svg viewBox="0 0 30 20" aria-hidden>
+      {v === "banded" && <rect x="1" y="1" width="28" height="5" fill="currentColor" />}
+      {v === "banded" && <rect x="1" y="11" width="28" height="4" fill="currentColor" opacity="0.18" />}
+      {v === "grid" && <rect x="1" y="1" width="28" height="18" fill="none" stroke="currentColor" />}
+      {v === "grid" && <path d="M1 6.5H29M1 11H29M1 15H29M11 1V19M20 1V19" stroke="currentColor" strokeWidth="0.7" />}
+      {v === "journal" && <path d="M1 1.5H29M1 6.5H29M1 18.5H29" stroke="currentColor" strokeWidth="1.1" />}
+      {v === "plain" && <path d="M1 6.5H29" stroke="currentColor" strokeWidth="1" />}
+      <path d="M4 9H9M14 9H18M23 9H26M4 13H9M14 13H18M23 13H26M4 17H9M14 17H18M23 17H26" stroke="currentColor" strokeWidth="0.9" opacity={v === "banded" ? 0.8 : 0.6} />
+    </svg>
   );
 }

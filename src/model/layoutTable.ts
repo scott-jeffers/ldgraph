@@ -33,8 +33,39 @@ export function tableSourceKey(it: LayoutItem): string {
 
 const fmt = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '' : String(+v.toPrecision(6)).replace('-', '−'));
 
-/** The rows a table item shows, or null when its results or table were deleted. */
+/** Round every plain number in a cell ("12.3456", "−0.5", "1.2 to 3.4", "5.1 ± 0.23") to `dp` decimals. P values written with "<" keep their form. */
+export function roundCell(s: string, dp: number): string {
+  if (/^\s*[<>]/.test(s)) return s;
+  return s.replace(/(^|[^\w.])([−-]?)(\d+\.\d+)(?![\d.]|e[−+-]?\d)/gi, (_m, pre: string, sign: string, num: string) => pre + sign + (+num).toFixed(dp));
+}
+
+/** The rows a table item shows, after its own choices: rows left out, rounding and title. */
 export function layoutTableData(p: Project, it: LayoutItem): LayoutTableData | null {
+  const d = layoutTableRaw(p, it);
+  if (!d) return null;
+  const hide = new Set(it.hiddenRows ?? []);
+  const dp = it.decimals;
+  let rows = d.rows.filter((r) => !hide.has(rowKey(r)));
+  // A heading whose rows are all left out goes too.
+  rows = rows.filter((r, k) => !r.section || (k + 1 < rows.length && !rows[k + 1].section));
+  if (dp != null && dp >= 0) rows = rows.map((r) => (r.section ? r : { ...r, cells: r.cells.map((c, j) => (j === 0 ? c : roundCell(c, dp))) }));
+  return { title: it.title ?? d.title, columns: d.columns, rows };
+}
+
+/** The key a row is left out by: its label (first cell), with sections marked. */
+export const rowKey = (r: LayoutTableData['rows'][number]) => (r.section ? '§' : '') + (r.cells[0] ?? '');
+
+/** Every row a table item could show, for choosing which to leave out. */
+export function layoutTableRows(p: Project, it: LayoutItem): { key: string; label: string; section: boolean }[] {
+  const d = layoutTableRaw(p, it);
+  const seen = new Set<string>();
+  return (d?.rows ?? [])
+    .map((r) => ({ key: rowKey(r), label: r.cells[0] ?? '', section: !!r.section }))
+    .filter((r) => r.label && !seen.has(r.key) && !!seen.add(r.key));
+}
+
+/** The rows a table item's source holds, or null when its results or table were deleted. */
+function layoutTableRaw(p: Project, it: LayoutItem): LayoutTableData | null {
   if (it.analysisId) {
     const a = p.analyses.find((x) => x.id === it.analysisId);
     const t = a && p.tables.find((x) => x.id === a.tableId);

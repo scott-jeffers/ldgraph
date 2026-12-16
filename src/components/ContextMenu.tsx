@@ -1,3 +1,4 @@
+import { shapePath, type Shape } from '../graph/palette';
 import { t } from '../i18n';
 import { uiScale } from '../ui/zoom';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
@@ -192,13 +193,30 @@ function Panel({
             >
               {hasChecks && <span className="cm-check" aria-hidden>{!isSub && a.checked ? (a.role === 'radio' ? '●' : '✓') : ''}</span>}
               {!isSub && a.icon && <span className="cm-icon" aria-hidden>{typeIcon(a.icon)}</span>}
-              <span className="cm-label">{t(e.label)}</span>
+              {!isSub && a.swatch && <span className="cm-swatch" aria-hidden style={{ background: a.swatch }} />}
+              {!isSub && a.marker && (
+                <svg className="cm-marker" viewBox="-7 -7 14 14" aria-hidden>
+                  <path d={shapePath(a.marker.shape as Shape, 4.6)} fill={a.marker.open ? '#fff' : a.marker.color} stroke={a.marker.color} strokeWidth={a.marker.open ? 1.4 : 0} />
+                </svg>
+              )}
+              <span className="cm-label" style={!isSub && a.font ? { fontFamily: a.font } : undefined}>{t(e.label)}</span>
               {!isSub && a.badge && <span className="cm-badge">{t(a.badge)}</span>}
               {!isSub && a.swatches && (
                 <span className="cm-swatches" aria-hidden>
                   {a.swatches.map((c, k) => (
                     <i key={k} style={{ background: c }} />
                   ))}
+                </span>
+              )}
+              {isSub && (e.swatch || e.marker || e.value) && (
+                <span className="cm-current" aria-hidden>
+                  {e.value}
+                  {e.swatch && <i className="cm-swatch" style={{ background: e.swatch }} />}
+                  {e.marker && (
+                    <svg className="cm-marker" viewBox="-7 -7 14 14">
+                      <path d={shapePath(e.marker.shape as Shape, 4.6)} fill={e.marker.open ? '#fff' : e.marker.color} stroke={e.marker.color} strokeWidth={e.marker.open ? 1.4 : 0} />
+                    </svg>
+                  )}
                 </span>
               )}
               {isSub ? (

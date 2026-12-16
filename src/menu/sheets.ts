@@ -1,3 +1,4 @@
+import { makePresentationTable } from '../model/presentTable';
 import { PICTURE_FORMATS, type PictureFormat } from '../graph/exportGraph';
 /**
  * Actions and menus for whole sheets (tables, results, graphs, layouts). Shared by
@@ -139,6 +140,11 @@ export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boo
     ref.kind === 'analysis' && runOnOthersItem(p, ref.id),
     !!tableId && ref.kind !== 'analysis' && { label: msg('New graph of this table'), run: () => { s.addGraph(tableId!); } },
     ref.kind === 'analysis' && analysisGraphItem(p, ref.id),
+    // A results page's own menu has this item for the tab on screen.
+    (ref.kind === 'table' || (ref.kind === 'analysis' && opts.open !== false)) && {
+      label: msg('Make a presentation table'),
+      run: () => makePresentationTable(ref.kind === 'analysis' ? { analysisId: ref.id } : { tableId: ref.id }),
+    },
     ref.kind === 'graph' && opts.open !== false && graphTypeItem(ref.id),
     SEP,
     ...(opts.pictures !== false && (ref.kind === 'graph' || ref.kind === 'layout') ? pictureItems(ref) : []),

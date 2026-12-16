@@ -8,6 +8,7 @@ try {
 } catch {
   /* no stored width */
 }
+import { fontFaceCss } from './graph/fonts';
 import '@fontsource/instrument-sans/400.css';
 import '@fontsource/instrument-sans/500.css';
 import '@fontsource/instrument-sans/600.css';
@@ -37,6 +38,14 @@ import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HelpPanel } from './help/HelpPanel';
 import { Tour } from './components/Tour';
+
+// Free twins of the graph fonts (see graph/fonts.ts), fetched only when a graph uses one.
+{
+  const st = document.createElement('style');
+  st.dataset.graphFonts = '';
+  st.textContent = fontFaceCss(import.meta.env.BASE_URL);
+  document.head.appendChild(st);
+}
 
 applyTheme(initialTheme());
 installContextMenus();

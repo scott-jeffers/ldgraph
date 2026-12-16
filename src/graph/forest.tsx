@@ -8,7 +8,7 @@ import { scaleLinear, scaleLog } from 'd3-scale';
 import { ratioRows } from './ratios';
 import type { DataTable, Graph } from '../model/types';
 import { columnCellStats } from '../model/summary';
-import { AXIS, PlotMark, EmptyNote, LABEL_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand } from './GraphSVG';
+import { AXIS, PlotMark, EmptyNote, LABEL_PT, TITLE_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand } from './GraphSVG';
 import { shapePath } from './palette';
 import { rich } from './richText';
 
@@ -75,8 +75,8 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
     <g>
       <PlotMark left={left} top={titleH} right={right} bottom={bottom} />
       {o.title && (
-        <text x={W / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {rich(o.title, LABEL_PT * PT * 1.1)}
+        <text x={W / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+          {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       {ref >= d0 && ref <= d1 && <line x1={x(ref)} x2={x(ref)} y1={titleH} y2={bottom} stroke="#000" strokeWidth={0.8} strokeDasharray="3 2" data-el="ref-line" />}

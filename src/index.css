@@ -2291,6 +2291,33 @@ input.sheet-name:focus {
   height: 9px;
   border-radius: 50%;
 }
+/* One color or one marker shape before an item's label, so the choice shows itself. */
+.cm-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14);
+  margin-right: 8px;
+}
+.cm-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  color: var(--muted);
+  font-size: 0.88em;
+}
+.cm-current .cm-swatch,
+.cm-current .cm-marker {
+  margin-right: 0;
+}
+.cm-marker {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+}
 @media (pointer: coarse) {
   .cm {
     min-width: 240px;
@@ -2455,6 +2482,72 @@ input.sheet-name:focus {
   outline: none;
   border-color: var(--select);
   box-shadow: 0 0 0 3px var(--select-wash);
+}
+/* A data set's color and shape, picked from what they look like. */
+.swatch-pick,
+.shape-pick {
+  grid-column: 2 / 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.swatch-pick button,
+.swatch-own {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  padding: 0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.16);
+  cursor: pointer;
+}
+.swatch-pick button.palette {
+  margin-right: 6px;
+}
+.swatch-pick button.on,
+.swatch-own {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.swatch-pick button:focus-visible,
+.shape-pick button:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 2px;
+}
+.shape-pick button {
+  width: 28px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  padding: 0;
+  cursor: pointer;
+}
+.shape-pick button svg {
+  width: 14px;
+  height: 14px;
+}
+.shape-pick button.on {
+  border-color: var(--select);
+  background: var(--select-wash);
+  box-shadow: inset 0 0 0 1px var(--select);
+}
+.shape-pick button:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+@media (pointer: coarse) {
+  .swatch-pick button,
+  .swatch-own {
+    width: 26px;
+    height: 26px;
+  }
+  .shape-pick button {
+    width: 36px;
+    height: 34px;
+  }
 }
 /* Text placed on a graph: the words, then Bold, Arrow and Delete in a row beneath. */
 .note-row {
@@ -4830,4 +4923,151 @@ input.sheet-name:focus {
   .ct-pair {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- Custom axes and fonts ---------- */
+.axis-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 4px 0 10px;
+}
+.axis-dialog {
+  display: grid;
+  gap: 10px;
+  padding: 4px 22px 10px;
+  min-width: min(440px, 80vw);
+}
+.axis-dialog .lead {
+  margin: 0;
+}
+.axis-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.axis-range input {
+  width: 9em;
+}
+.axis-lab {
+  min-width: 7em;
+  color: var(--muted);
+  font-size: 12px;
+}
+.axis-ticks {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  padding: 6px 12px 10px;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.axis-ticks legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.axis-dialog .radio-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.axis-dialog .radio-row.top {
+  align-items: flex-start;
+}
+.axis-dialog .radio-row.top > input {
+  margin-top: 3px;
+}
+.axis-dialog .radio-row .grow {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.axis-dialog .inline-num {
+  width: 7em;
+}
+.axis-dialog input[type='text'],
+.axis-dialog input[type='number'],
+.axis-dialog select {
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  padding: 6px 8px;
+  background: var(--paper);
+  font: inherit;
+  color: inherit;
+}
+.axis-dialog input:focus,
+.axis-dialog select:focus {
+  outline: none;
+  border-color: var(--select);
+  box-shadow: 0 0 0 3px var(--select-wash);
+}
+.axis-dialog input[aria-invalid='true'] {
+  border-color: var(--danger, #b4232f);
+}
+.axis-dialog .field-error {
+  color: var(--danger, #b4232f);
+  font-size: 12px;
+}
+.pt-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pt-input input {
+  width: 5.5em;
+}
+.pt-input span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.table-styles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.table-styles button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 5px 2px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.table-styles button svg {
+  width: 30px;
+  height: 20px;
+}
+.table-styles button.on {
+  border-color: var(--select);
+  background: var(--select-wash);
+  color: var(--select);
+  font-weight: 600;
+}
+.header-colors button.none {
+  background: linear-gradient(135deg, #fff 45%, #b4232f 45% 55%, #fff 55%) !important;
+}
+.table-rows {
+  margin: 6px 0 10px;
+}
+.table-rows summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.table-rows .check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12.5px;
+  padding: 1px 0;
+}
+.table-rows .check.section {
+  font-weight: 600;
+  margin-top: 4px;
 }

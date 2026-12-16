@@ -24,11 +24,22 @@ export interface MenuAction {
   badge?: string;
   /** Color dots after the label, for palettes. */
   swatches?: string[];
+  /** A color square before the label, for picking one color. */
+  swatch?: string;
+  /** A marker before the label, drawn in its color, for picking a marker shape. */
+  marker?: { shape: string; color: string; open?: boolean };
+  /** The label drawn in this CSS font family, for picking a font. */
+  font?: string;
 }
 
 export interface MenuSub {
   kind: 'sub';
   label: string;
+  /** The current choice, shown on the submenu's own row. */
+  swatch?: string;
+  marker?: { shape: string; color: string; open?: boolean };
+  /** The current value, written small at the right, such as "Arial" or "8 pt". */
+  value?: string;
   /** Falsy entries are dropped when the menu opens (see tidy). */
   items: MenuSource;
   disabled?: string | false;
