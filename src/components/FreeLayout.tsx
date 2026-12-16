@@ -14,12 +14,15 @@ import { useStore } from "../model/store";
 import type { Layout, LayoutItem, Project } from "../model/types";
 import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
 import { graphOutputs } from "../graph/outputs";
+import { layoutTableData, tableSourceKey, tableSources } from "../model/layoutTable";
+import { layoutTableSvg } from "../graph/layoutTableDraw";
 import { uid } from "../model/ids";
 import { menuHandler } from "../menu/menu";
 import { SEP, type MenuSource } from "../menu/model";
 import { sheetMenu } from "../menu/sheets";
 import { useUI } from "../model/ui";
 import {
+  spotOrGrow,
   alignItems,
   clampItem,
   distributeItems,
@@ -152,6 +155,16 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
             </text>
           );
         }
+        if (it.kind === "table") {
+          const data = layoutTableData(project, it);
+          return data ? (
+            <g key={it.id}>{layoutTableSvg(it.id, data, x, y, w, h, it.fontSize ?? 7)}</g>
+          ) : edit ? (
+            <text key={it.id} data-screen-only x={x + w / 2} y={y + h / 2} textAnchor="middle" fontSize={11} fill="#5e5b7a">
+              Table deleted
+            </text>
+          ) : null;
+        }
         return it.src ? (
           <image key={it.id} href={it.src} x={x} y={y} width={w} height={h} preserveAspectRatio="xMidYMid meet">
             {it.alt && <title>{it.alt}</title>}
@@ -266,6 +279,7 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
 function itemLabel(it: LayoutItem, p: Project) {
   if (it.kind === "graph") return `Graph: ${p.graphs.find((g) => g.id === it.graphId)?.name ?? "deleted"}`;
   if (it.kind === "text") return `Text: ${plainText(it.text).split("\n")[0].slice(0, 30)}`;
+  if (it.kind === "table") return `Table: ${(it.analysisId ? p.analyses.find((a) => a.id === it.analysisId)?.name : p.tables.find((t) => t.id === it.tableId)?.name) ?? "deleted"}`;
   return `Picture${it.alt ? `: ${it.alt}` : ""}`;
 }
 
@@ -310,6 +324,7 @@ export function FreeLayoutEditor({
   common: ReactNode;
 }) {
   const { project, updateLayout, select, updateGraph } = useStore();
+  const tables = useMemo(() => tableSources(project), [project]);
   const [selected, setSelected] = useState<string[]>([]);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [gaps, setGaps] = useState<Gap[]>([]);
@@ -454,6 +469,18 @@ export function FreeLayoutEditor({
     const n = add({ kind: "text", text: "Text", fontSize: 9, w: 30, h: 6, ...at });
     requestAnimationFrame(() => document.getElementById(`free-text-${n.id}`)?.focus());
   };
+  const addTable = (key: string, at?: { x: number; y: number }) => {
+    const src = tableSources(project).find((t) => t.key === key);
+    if (!src) return;
+    const w = Math.min(90, l.widthMm);
+    const h = 55;
+    if (at) return add({ kind: "table", ...src.patch, fontSize: 7, w, h: Math.min(h, l.heightMm), ...at });
+    // Never on top of what is already there: a full page grows taller to make room.
+    const spot = spotOrGrow(l, w, h);
+    const n = { id: uid("it"), kind: "table" as const, ...src.patch, fontSize: 7, w, h, x: spot.x, y: spot.y };
+    updateLayout(l.id, { ...(spot.heightMm ? { heightMm: spot.heightMm } : {}), items: [...items, n] });
+    setSelected([n.id]);
+  };
   async function addPicture(file: File, at?: { x: number; y: number }) {
     if (!/^image\/(png|jpeg)$/.test(file.type)) return toast("Pictures can be PNG or JPEG files.");
     try {
@@ -584,6 +611,7 @@ export function FreeLayoutEditor({
       { kind: "sub", label: "Place a graph here", disabled: project.graphs.length ? false : "Make a graph first", items: project.graphs.map((g) => ({ label: g.name, run: () => addGraph(g.id, at) })) },
       { label: "Add text here", run: () => addText(at) },
       { label: "Add a picture here…", run: () => pickPicture(at) },
+      { kind: "sub", label: "Place a table here", disabled: tables.length ? false : "Make a table first", items: tables.map((t) => ({ label: t.label, run: () => addTable(t.key, at) })) },
       SEP,
       ...sheetMenu({ kind: "layout", id: l.id }, { open: false }),
     ];
@@ -724,6 +752,17 @@ export function FreeLayoutEditor({
               ))}
             </select>
           </label>
+          <label className="field">
+            <span>Table</span>
+            <select value="" onChange={(e) => e.target.value && addTable(e.target.value)} disabled={!tables.length}>
+              <option value="">{tables.length ? "Choose results or data…" : "Make a table first"}</option>
+              {tables.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="free-add">
             <button className="btn ghost small" onClick={() => addText()}>
               Add text
@@ -783,7 +822,27 @@ export function FreeLayoutEditor({
 
         {cur && (
           <fieldset>
-            <legend>{cur.kind === "graph" ? "Graph" : cur.kind === "text" ? "Text" : "Picture"}</legend>
+            <legend>{cur.kind === "graph" ? "Graph" : cur.kind === "text" ? "Text" : cur.kind === "table" ? "Table" : "Picture"}</legend>
+            {cur.kind === "table" && (
+              <>
+                <label className="field">
+                  <span>Shows</span>
+                  <select value={tableSourceKey(cur)} onChange={(e) => { const src = tables.find((t) => t.key === e.target.value); if (src) patchItem(cur.id, src.patch); }}>
+                    {!tables.some((t) => t.key === tableSourceKey(cur)) && <option value={tableSourceKey(cur)}>Deleted</option>}
+                    {tables.map((t) => (
+                      <option key={t.key} value={t.key}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Text size (pt)</span>
+                  <input type="number" min={5} max={14} value={cur.fontSize ?? 7} onChange={(e) => patchItem(cur.id, { fontSize: Math.max(5, Math.min(14, +e.target.value || 7)) }, `free-tfs-${cur.id}`)} />
+                </label>
+                <p className="hint">The table follows its data and results. Text shrinks to fit the width; make the box taller to show more rows.</p>
+              </>
+            )}
             {cur.kind === "graph" && (
               <label className="field">
                 <span>Shows</span>
