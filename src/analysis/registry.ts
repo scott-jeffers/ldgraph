@@ -38,7 +38,7 @@ export const ANALYSES: AnalysisDef[] = [
     type: 'anova1',
     name: 'One-way ANOVA',
     group: 'Column analyses',
-    blurb: 'Compare three or more means, with Tukey multiple comparisons and tests for equal variances.',
+    blurb: 'Compare three or more means, ordinary or repeated measures, with Tukey, Dunnett, Bonferroni, Šídák, Holm-Šídák or Fisher LSD comparisons.',
     tables: ['column'],
     minSets: 2,
     draws: 'comparisons',

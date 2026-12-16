@@ -152,6 +152,20 @@ suite('nonlinear regression vs SciPy curve_fit', () => {
     M.mm.p.forEach((v, i) => close(r.params[i], v, 1e-6));
     M.mm.se.forEach((v, i) => close(r.se[i], v, 1e-4));
   });
+  it('the wider equation library matches curve_fit', () => {
+    const C = M.curves as Record<string, { x: number[]; y: number[]; p: number[]; se: number[]; ss: number }>;
+    for (const id of ['fivePL', 'hill', 'totalbind', 'decay2', 'assoc2', 'boltzmann', 'power', 'poly3'] as const) {
+      const c = C[id];
+      const r = fitModel(id, c.x, c.y);
+      try {
+        close(r.ss, c.ss, 1e-7);
+        c.p.forEach((v, i) => close(r.params[i], v, 1e-5, 1e-9));
+        c.se.forEach((v, i) => close(r.se[i], v, 2e-3, 1e-9));
+      } catch (e) {
+        throw new Error(`${id}: ${(e as Error).message}`);
+      }
+    }
+  });
   it('interpolates X from Y on the fitted curve', () => {
     const r = fitModel('agonist4', M.fit4.x, M.fit4.y);
     const x = interpolateX(r, 50, -10, -5);

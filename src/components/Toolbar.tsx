@@ -65,7 +65,7 @@ export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onIns
           <button className="tb" onClick={() => confirm('Start a new project? Unsaved changes in this one will be replaced.') && s.newProject()}>
             <IconNew /> New
           </button>
-          <button className="tb" onClick={() => fileRef.current?.click()} title={`Open an ${APP_NAME} project, or import data tables from a Prism file (.pzfx or .prism)`}>
+          <button className="tb" onClick={() => fileRef.current?.click()} title={`Open an ${APP_NAME} project, or import data tables`}>
             <IconOpen /> Open
           </button>
           <button className="tb" onClick={onExamples} title="Open real, openly licensed data sets to try">
@@ -150,7 +150,7 @@ export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onIns
               const left = pzfxUnsupported(s.project);
               if (left.length) toast(`Left out of the .pzfx file: ${left.map((t) => t.name).join(', ')}. Multiple-variable and nested tables have no .pzfx form; save an ${APP_NAME} project to keep them.`);
             }}
-            title="Save the data tables as a .pzfx file that GraphPad Prism can open"
+            title="Save the data tables as a .pzfx file"
           >
             <IconExport /> .pzfx
           </button>

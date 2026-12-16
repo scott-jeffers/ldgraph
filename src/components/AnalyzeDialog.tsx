@@ -3,6 +3,7 @@ import { Modal } from './Modal';
 import { useStore } from '../model/store';
 import { ANALYSES, PLANNED, analysisDef } from '../analysis/registry';
 import { isSummary } from '../model/summary';
+import type { CompareFamily, PostHocMethod } from '../stats/posthoc';
 import { MODELS, model as getModel, type ModelId } from '../stats/nonlinear';
 import type { Analysis, AnalysisOptions, AnalysisType, DataTable } from '../model/types';
 import { letter } from '../model/factory';
@@ -18,6 +19,21 @@ const T_KINDS = [
   { v: 'welch', name: "Unpaired t test with Welch's correction", note: "Different subjects, and you don't assume equal SDs." },
   { v: 'paired', name: 'Paired t test', note: 'Each row is one subject measured twice, or matched pairs.' },
 ] as const;
+
+const ALL_TESTS: [PostHocMethod, string][] = [
+  ['tukey', 'Tukey (recommended)'],
+  ['bonferroni', 'Bonferroni'],
+  ['sidak', 'Šídák'],
+  ['holm-sidak', 'Holm-Šídák (more power, no confidence intervals)'],
+  ['lsd', "Fisher's LSD (no correction for multiple comparisons)"],
+];
+const CONTROL_TESTS: [PostHocMethod, string][] = [
+  ['dunnett', 'Dunnett (recommended)'],
+  ['bonferroni', 'Bonferroni'],
+  ['sidak', 'Šídák'],
+  ['holm-sidak', 'Holm-Šídák (more power, no confidence intervals)'],
+  ['lsd', "Fisher's LSD (no correction for multiple comparisons)"],
+];
 
 export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const { addAnalysis, updateAnalysis } = useStore();
@@ -49,6 +65,11 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const [welch, setWelch] = useState(o0.tKind === 'welch');
   const [contTest, setContTest] = useState<'fisher' | 'chisq'>(o0.contTest ?? 'fisher');
   const [yates, setYates] = useState(!!o0.yates);
+  const [family, setFamily] = useState<CompareFamily>(o0.family ?? 'all');
+  const [postHocAll, setPostHocAll] = useState<PostHocMethod>(o0.family !== 'control' && o0.postHoc ? o0.postHoc : 'tukey');
+  const [postHocCtl, setPostHocCtl] = useState<PostHocMethod>(o0.family === 'control' && o0.postHoc ? o0.postHoc : 'dunnett');
+  const [controlId, setControlId] = useState<string>(existing?.datasetIds[o0.control ?? 0] ?? table.datasets[0]?.id ?? '');
+  const [sphericity, setSphericity] = useState(!!o0.sphericity);
   const [chosen, setChosen] = useState<string[]>(existing?.datasetIds ?? table.datasets.map((d) => d.id));
   const [tKind, setTKind] = useState<'unpaired' | 'welch' | 'paired'>(existing?.options.tKind ?? 'unpaired');
 
@@ -75,7 +96,15 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     ? { correction, tKind: welch ? 'welch' : 'unpaired' }
                     : type === 'contingency'
                       ? { contTest, yates }
-                      : {};
+                      : type === 'anova1'
+                        ? {
+                            paired: paired && !isSummary(table),
+                            sphericity,
+                            family,
+                            postHoc: family === 'control' ? postHocCtl : postHocAll,
+                            control: Math.max(0, picked.indexOf(controlId)),
+                          }
+                        : {};
     if (existing) {
       updateAnalysis(existing.id, { type, datasetIds: picked, options });
     } else {
@@ -107,7 +136,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       ? 'Survival analysis'
                       : type === 'contingency'
                         ? 'Contingency analysis'
-                        : base;
+                        : type === 'anova1' && paired && !isSummary(table)
+                          ? 'RM one-way ANOVA'
+                          : base;
       addAnalysis({ type, tableId: table.id, datasetIds: picked, options, name: `${nm} of ${table.name}` });
     }
     onClose();
@@ -192,6 +223,76 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 </label>
               ))}
             </fieldset>
+          )}
+          {type === 'anova1' && (
+            <>
+              <fieldset>
+                <legend>Experimental design</legend>
+                <label className="radio">
+                  <input type="radio" name="a1" checked={!paired || isSummary(table)} onChange={() => setPaired(false)} />
+                  <span>
+                    No matching
+                    <small>Each column holds different subjects.</small>
+                  </span>
+                </label>
+                {!isSummary(table) && (
+                  <label className="radio">
+                    <input type="radio" name="a1" checked={paired} onChange={() => setPaired(true)} />
+                    <span>
+                      Repeated measures: each row is one subject
+                      <small>Rows with a blank cell are left out.</small>
+                    </span>
+                  </label>
+                )}
+                {paired && !isSummary(table) && (
+                  <label className="check sub">
+                    <input type="checkbox" checked={sphericity} onChange={(e) => setSphericity(e.target.checked)} />
+                    Assume sphericity (equal variability of differences)
+                  </label>
+                )}
+                {paired && !isSummary(table) && !sphericity && (
+                  <p className="hint">The Geisser-Greenhouse correction is applied, and each comparison uses only its own two columns.</p>
+                )}
+              </fieldset>
+              <fieldset>
+                <legend>Multiple comparisons</legend>
+                <label className="radio">
+                  <input type="radio" name="fam" checked={family === 'all'} onChange={() => setFamily('all')} />
+                  <span>Compare the mean of each column with every other mean</span>
+                </label>
+                <label className="radio">
+                  <input type="radio" name="fam" checked={family === 'control'} onChange={() => setFamily('control')} />
+                  <span>Compare the mean of each column with a control column</span>
+                </label>
+                {family === 'control' && (
+                  <label className="field inline">
+                    <span>Control</span>
+                    <select value={picked.includes(controlId) ? controlId : picked[0]} onChange={(e) => setControlId(e.target.value)}>
+                      {table.datasets
+                        .filter((d) => picked.includes(d.id))
+                        .map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.title}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
+                <label className="field inline">
+                  <span>Test</span>
+                  <select
+                    value={family === 'control' ? postHocCtl : postHocAll}
+                    onChange={(e) => (family === 'control' ? setPostHocCtl : setPostHocAll)(e.target.value as PostHocMethod)}
+                  >
+                    {(family === 'control' ? CONTROL_TESTS : ALL_TESTS).map(([v, label]) => (
+                      <option key={v} value={v}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </fieldset>
+            </>
           )}
           {type === 'nonparam' && (
             <fieldset>
