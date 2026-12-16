@@ -16,6 +16,17 @@ interface UI {
   /** The start screen is showing over the open project (Home). */
   home: boolean;
   setHome: (v: boolean) => void;
+  /** A cell for the data grid to select when it next shows this table ("Show in table" on a graph point). */
+  gotoCell: GotoCell | null;
+  setGotoCell: (c: GotoCell | null) => void;
+}
+
+export interface GotoCell {
+  tableId: string;
+  /** Data set, row and replicate (subcolumn). */
+  ds: number;
+  row: number;
+  rep: number;
 }
 
 let n = 0;
@@ -35,4 +46,6 @@ export const useUI = create<UI>((set) => ({
   setUpdateReady: (v) => set({ updateReady: v }),
   home: false,
   setHome: (v) => set({ home: v }),
+  gotoCell: null,
+  setGotoCell: (c) => set({ gotoCell: c }),
 }));

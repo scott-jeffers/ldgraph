@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as RKe
 import { createPortal } from 'react-dom';
 import { useMenu } from '../menu/menu';
 import { findByPrefix, first, formatShortcut, last, placeAtPoint, placeBeside, step, type MenuAction, type MenuEntry, type Rect } from '../menu/model';
+import { typeIcon } from '../graph/typeIcons';
 
 type Place = (w: number, h: number) => { left: number; top: number };
 
@@ -177,6 +178,7 @@ function Panel({
               onClick={() => run(i)}
             >
               {hasChecks && <span className="cm-check" aria-hidden>{!isSub && a.checked ? (a.role === 'radio' ? '●' : '✓') : ''}</span>}
+              {!isSub && a.icon && <span className="cm-icon" aria-hidden>{typeIcon(a.icon)}</span>}
               <span className="cm-label">{e.label}</span>
               {isSub ? (
                 <span className="cm-more" aria-hidden>

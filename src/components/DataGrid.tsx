@@ -1,3 +1,4 @@
+import { useUI } from '../model/ui';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from '../model/store';
 import type { Cell, DataTable, YFormat } from '../model/types';
@@ -121,6 +122,16 @@ export function DataGrid({ table }: { table: DataTable }) {
       g.scrollTop = Math.max(0, focus.r * rowH - g.clientHeight / 2);
     }
   }, [focus, rowH]);
+
+  // "Show in table" from a graph point: select that cell once the grid shows this table.
+  const gotoCell = useUI((u) => u.gotoCell);
+  useEffect(() => {
+    if (!gotoCell || gotoCell.tableId !== table.id) return;
+    const c = cols.findIndex((g) => g.col === gotoCell.ds && g.rep === gotoCell.rep);
+    if (c >= 0) jumpTo({ r: gotoCell.row, c });
+    useUI.getState().setGotoCell(null);
+    requestAnimationFrame(() => gridRef.current?.focus({ preventScroll: true }));
+  }, [gotoCell, table.id, cols]);
 
   const get = (r: number, g: GCol): Cell | string | undefined =>
     g.col === -2 ? table.rowTitles?.[r] || undefined : g.col < 0 ? table.x[r] : table.datasets[g.col]?.values[r]?.[g.rep];

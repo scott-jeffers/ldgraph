@@ -1,17 +1,14 @@
 import { formatDate, parseDate } from "../model/dates";
 import { useCanvasZoom } from "../ui/CanvasZoom";
-import { forwardRef, useMemo, useRef, type ReactNode } from "react";
+import { forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isSummary, Y_FORMATS } from "../model/summary";
 import { useStore } from "../model/store";
 import type {
-  ColumnGraphStyle,
   DataTable,
   ErrorBarKind,
   Graph,
   YFormat,
   PaletteName,
-  PartsGraphStyle,
-  XYGraphStyle,
 } from "../model/types";
 import { GraphSVG } from "../graph/GraphSVG";
 import { runAnalysis } from "../analysis/run";
@@ -20,11 +17,17 @@ import { PALETTES } from "../graph/palette";
 import { menuHandler } from "../menu/menu";
 import { SEP, type MenuSource } from "../menu/model";
 import { pictureItems, sheetMenu } from "../menu/sheets";
-import { graphElementMenu, graphTarget, seriesStyle } from "../menu/graphMenus";
+import { graphElementMenu, graphTarget, graphTypeMenu, seriesStyle } from "../menu/graphMenus";
 import { NAMED_COLORS, SHAPE_NAMES, SHAPES, colorFor } from "../graph/palette";
 import type { GraphNote, SeriesStyle } from "../model/types";
 import { uid } from "../model/ids";
 import { lookFrom } from "../graph/template";
+import { choicePatch, choicesFor, currentChoice } from "../graph/graphTypes";
+import { typeIcon } from "../graph/typeIcons";
+import { drill, formatSpot, hitTarget, parentSel, partsInOrder, sameSel, selGroup, selName, type GraphSel } from "../graph/selection";
+import { SelectionFrames, useSelectionLayer } from "./GraphSelection";
+import { pairKey } from "../graph/GraphSVG";
+import { useUI } from "../model/ui";
 
 function Seg<T extends string>({
   value,
@@ -55,114 +58,6 @@ function Seg<T extends string>({
   );
 }
 
-const pict = {
-  scatter: (
-    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
-      <g fill="currentColor">
-        <circle cx="8" cy="9" r="1.4" />
-        <circle cx="6" cy="12" r="1.4" />
-        <circle cx="10" cy="13" r="1.4" />
-        <circle cx="20" cy="6" r="1.4" />
-        <circle cx="18" cy="9" r="1.4" />
-        <circle cx="22" cy="10" r="1.4" />
-      </g>
-      <path d="M4 11h8M16 8h8" stroke="currentColor" strokeWidth="1.4" />
-    </svg>
-  ),
-  bar: (
-    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
-      <path
-        d="M4 19V10h7v9M16 19V6h7v13"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-      />
-      <path d="M7.5 10V7M19.5 6V3" stroke="currentColor" strokeWidth="1.4" />
-    </svg>
-  ),
-  histogram: (
-    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
-      <path d="M3 19V13h5V7h5V3h5v8h5v8" fill="none" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M8 19v-6M13 19V7M18 19v-8" stroke="currentColor" strokeWidth="1" />
-    </svg>
-  ),
-  box: (
-    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
-      <g fill="none" stroke="currentColor" strokeWidth="1.4">
-        <path d="M7.5 3v4M7.5 13v5M19.5 2v3M19.5 11v5" />
-        <rect x="4.5" y="7" width="6" height="6" />
-        <rect x="16.5" y="5" width="6" height="6" />
-      </g>
-    </svg>
-  ),
-  points: (
-    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
-      <g fill="currentColor">
-        <circle cx="5" cy="16" r="1.6" />
-        <circle cx="11" cy="12" r="1.6" />
-        <circle cx="17" cy="8" r="1.6" />
-        <circle cx="23" cy="5" r="1.6" />
-      </g>
-    </svg>
-  ),
-  violin: (
-    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
-      <g fill="none" stroke="currentColor" strokeWidth="1.3">
-        <path d="M8 2C9 6 11.5 8 11 11.5S8.5 17 8 18.5C7.5 17 5.5 15 5 11.5S7 6 8 2Z" />
-        <path d="M20 3C21 5 23.5 9 23 12S20.5 16 20 18C19.5 16 17.5 15 17 12S19 5 20 3Z" />
-        <path d="M5.6 11h4.8M17.4 11.5h5.2" />
-      </g>
-    </svg>
-  ),
-  "before-after": (
-    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
-      <path d="M7 14L21 7M7 10L21 9M7 16L21 12" stroke="currentColor" strokeWidth="1" opacity="0.7" />
-      <g fill="currentColor">
-        <circle cx="7" cy="14" r="1.6" />
-        <circle cx="7" cy="10" r="1.6" />
-        <circle cx="7" cy="16" r="1.6" />
-        <circle cx="21" cy="7" r="1.6" />
-        <circle cx="21" cy="9" r="1.6" />
-        <circle cx="21" cy="12" r="1.6" />
-      </g>
-    </svg>
-  ),
-  forest: (
-    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
-      <path d="M12 1v18" stroke="currentColor" strokeWidth="1" strokeDasharray="2 1.5" />
-      <path d="M5 5h12M9 10h14M3 15h11" stroke="currentColor" strokeWidth="1.3" />
-      <g fill="currentColor">
-        <rect x="9.5" y="3.5" width="3" height="3" />
-        <rect x="14.5" y="8.5" width="3" height="3" />
-        <rect x="7" y="13.5" width="3" height="3" />
-      </g>
-    </svg>
-  ),
-  stacked: (
-    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
-      <g stroke="currentColor" strokeWidth="1.3">
-        <path d="M5 19V12h7v7M16 19V9h7v10" fill="none" />
-        <path d="M5 12V6h7v6M16 9V3h7v6" fill="currentColor" fillOpacity="0.35" />
-      </g>
-    </svg>
-  ),
-  "points-line": (
-    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
-      <path
-        d="M5 16L11 12 17 8 23 5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.2"
-      />
-      <g fill="currentColor">
-        <circle cx="5" cy="16" r="1.6" />
-        <circle cx="11" cy="12" r="1.6" />
-        <circle cx="17" cy="8" r="1.6" />
-        <circle cx="23" cy="5" r="1.6" />
-      </g>
-    </svg>
-  ),
-};
 
 /**
  * A first guess at a Y axis break: the widest empty stretch between the table's values,
@@ -184,8 +79,7 @@ function suggestBreak(t: DataTable): { from: number; to: number; lowerShare: num
 /** The graph whose look "Copy format" took, for "Paste format" on another graph. */
 let copiedLook: { graph: Graph; table: DataTable } | null = null;
 
-/** Styles that draw no individual values, and styles that have no error bars. */
-const NO_POINTS = new Set<string>(["box", "histogram", "before-after", "stacked", "forest"]);
+/** Styles that have no error bars. */
 const NO_ERROR_BARS = new Set<string>(["box", "histogram", "violin", "before-after", "stacked"]);
 
 export const GraphView = forwardRef<
@@ -215,56 +109,31 @@ export const GraphView = forwardRef<
   const isXY = k === "xy";
   const hasErrorBars = isColumn || isXY || k === "grouped";
 
-  const styleChoices: { v: string; label: string }[] =
-    k === "parts"
-      ? [
-          { v: "donut", label: "Donut" },
-          { v: "pie", label: "Pie" },
-        ]
-      : k === "survival"
-        ? []
-        : isGrouped
-          ? [
-              { v: "bar", label: "Bars" },
-              { v: "stacked", label: "Stacked bars" },
-              { v: "scatter", label: "Dot plot" },
-            ]
-          : isColumn
-            ? [
-                { v: "scatter", label: "Dot plot" },
-                { v: "bar", label: "Bars" },
-                { v: "box", label: "Box and whiskers" },
-                { v: "forest", label: "Forest plot" },
-                ...(isSummary(table)
-                  ? []
-                  : [
-                      { v: "violin", label: "Violin" },
-                      { v: "before-after", label: "Before-after" },
-                      { v: "histogram", label: "Histogram" },
-                    ]),
-              ]
-            : [
-                { v: "points", label: "Points" },
-                { v: "points-line", label: "Connected points" },
-              ];
+  const typeChoices = choicesFor(table);
+  const curType = currentChoice(table, o);
 
   const formatPanel = useRef<HTMLElement>(null);
   const zoomRef = useRef<HTMLDivElement>(null);
   const canvas = useCanvasZoom(`graph:${graph.id}`);
   /** Bring a Format panel section into view and focus one of its fields. */
-  const openFormat = (section?: string, field?: string) => {
+  const flashSection = (sec: HTMLElement | null | undefined) => {
+    sec?.classList.remove("flash");
+    void sec?.offsetWidth;
+    sec?.classList.add("flash");
+  };
+  /** Bring a Format panel section into view and, unless `focus` is false, focus one of its fields. */
+  const openFormat = (section?: string, field?: string, focus = true) => {
     const panel = formatPanel.current;
     if (!panel) return;
     const sec = section ? panel.querySelector<HTMLElement>(`[data-section="${section}"]`) : panel;
     const target =
       (field && panel.querySelector<HTMLElement>(`[data-field="${field}"]`)) ||
       sec?.querySelector<HTMLElement>("input, select, button");
-    (sec ?? panel).scrollIntoView({ block: "nearest", behavior: "smooth" });
+    (sec ?? panel).scrollIntoView({ block: focus ? "nearest" : "start", behavior: "smooth" });
+    if (!focus) return void flashSection(sec);
     target?.focus({ preventScroll: true });
     if (target instanceof HTMLInputElement) target.select();
-    sec?.classList.remove("flash");
-    void sec?.offsetWidth;
-    sec?.classList.add("flash");
+    flashSection(sec);
   };
 
   const setSeries = (i: number, patch: Partial<SeriesStyle>) => {
@@ -301,9 +170,80 @@ export const GraphView = forwardRef<
     set({ notes: [...notes, n] });
     requestAnimationFrame(() => openFormat("notes", `note-${n.id}`));
   };
+  // ---------- Selection: click a part to select it, the Format panel follows ----------
+  const [sel, setSel] = useState<GraphSel | null>(null);
+  const [hover, setHover] = useState<GraphSel | null>(null);
+  useEffect(() => {
+    setSel(null);
+    setHover(null);
+  }, [graph.id]);
+  /** Select a part (or nothing) and bring its Format panel section into view without taking focus. */
+  const choose = (next: GraphSel | null) => {
+    if (sameSel(next, sel)) return;
+    setSel(next);
+    if (next) {
+      const spot = formatSpot(next, table);
+      if (spot.section) openFormat(spot.section, spot.field, false);
+    }
+  };
+  /** Delete on a selection hides it on this graph; data is never removed. */
+  const hideSelected = (s: GraphSel): boolean => {
+    if ((s.el === "series" || s.el === "legend-item") && s.i !== undefined) {
+      const visible = table.datasets.filter((_, i) => !seriesStyle(graph, table, i).hidden).length;
+      if (visible <= 1) return false;
+      setSeries(s.i, { hidden: true });
+      return true;
+    }
+    if (s.el === "legend") return set({ legend: false }), true;
+    if (s.el === "title") return set({ title: "" }), true;
+    if (s.el === "note" && s.id) return setNote(s.id, null), true;
+    if (s.el === "bracket" && s.a !== undefined && s.b !== undefined)
+      return set({ hiddenPairs: [...(o.hiddenPairs ?? []), pairKey(s.a, s.b)] }), true;
+    if (s.el === "curve") return set({ fitFrom: null }), true;
+    return false;
+  };
+  const stepPart = (dir: 1 | -1): boolean => {
+    const svg = zoomRef.current?.querySelector("svg");
+    if (!svg) return false;
+    const parts = partsInOrder(svg);
+    const base = sel && (parentSel(sel) ?? sel);
+    const at = parts.findIndex((p) => sameSel(p, base));
+    const next = at < 0 ? (dir > 0 ? 0 : parts.length - 1) : at + dir;
+    if (next < 0 || next >= parts.length) return false;
+    choose(parts[next]);
+    return true;
+  };
+  const onCanvasKey = (e: React.KeyboardEvent) => {
+    if ((e.target as Element).closest("input, textarea, select, .sel-card")) return;
+    if (e.key === "Escape" && sel) {
+      e.preventDefault();
+      e.stopPropagation();
+      return choose(parentSel(sel));
+    }
+    if ((e.key === "Delete" || e.key === "Backspace") && sel) {
+      e.preventDefault();
+      if (hideSelected(sel)) choose(null);
+      return;
+    }
+    if (e.key === "Tab" && sel && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (stepPart(e.shiftKey ? -1 : 1)) e.preventDefault();
+      else choose(null);
+      return;
+    }
+    if (e.key === "Enter" && sel) {
+      e.preventDefault();
+      const spot = formatSpot(sel, table);
+      openFormat(spot.section, spot.field);
+    }
+  };
+  const selLayer = useSelectionLayer(zoomRef, sel, hover, [graph, table, canvas.zoom, cmpOut, fitOut]);
+
   /** Drag a note, or the tip of its arrow, to move it. */
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || (e.target as Element).closest('[data-pan]')?.getAttribute("data-pan")) return;
+    if ((e.target as Element).closest(".sel-card")) return;
+    const hit = hitTarget(e.target);
+    choose(hit ? drill(sel, hit) : null);
     const el = (e.target as Element).closest<SVGElement>('[data-el="note"], [data-el="note-arrow"]');
     const id = el?.dataset.id;
     const note = notes.find((n) => n.id === id);
@@ -363,20 +303,7 @@ export const GraphView = forwardRef<
       SEP,
       ...pictureItems(ref),
       SEP,
-      styleChoices.length > 0 && {
-        kind: "sub",
-        label: "Graph type",
-        items: styleChoices.map((c) => ({
-          label: c.label,
-          role: "radio" as const,
-          checked: o.style === c.v,
-          run: () =>
-            set({
-              style: c.v as Graph["options"]["style"],
-              ...(NO_POINTS.has(c.v) ? { showPoints: false } : {}),
-            }),
-        })),
-      },
+      graphTypeMenu(graph, table, (p) => set(p)),
       !NO_ERROR_BARS.has(o.style) &&
         hasErrorBars && {
           kind: "sub",
@@ -429,9 +356,30 @@ export const GraphView = forwardRef<
             data-canvas-content=""
             ref={zoomRef}
             onPointerDown={onPointerDown}
+            onPointerMove={(e) => {
+              if (e.buttons) return;
+              const hit = hitTarget(e.target);
+              const next = hit ? drill(sel, hit) : null;
+              if (!sameSel(next, hover)) setHover(next);
+            }}
+            onPointerLeave={() => setHover(null)}
+            onDoubleClick={(e) => {
+              const hit = hitTarget(e.target);
+              if (!hit) return openFormat();
+              const spot = formatSpot(drill(sel, hit), table);
+              openFormat(spot.section, spot.field);
+            }}
+            onFocus={(e) => {
+              // Arrow keys move focus between parts; the focused part is the selection.
+              if (e.target === e.currentTarget || !(e.target as Element).matches(":focus-visible")) return;
+              const hit = hitTarget(e.target);
+              if (hit) choose(hit);
+            }}
             tabIndex={0}
             aria-label="Graph. Use the arrow keys to move between its parts and Shift+F10 for a part's menu."
             onKeyDown={(e) => {
+              onCanvasKey(e);
+              if (e.defaultPrevented) return;
               // Arrow keys step through the graph's parts (title, axes, data sets, legend, brackets).
               if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
               const parts = [...(zoomRef.current?.querySelectorAll<SVGElement>("svg [data-el][tabindex]") ?? [])];
@@ -452,6 +400,18 @@ export const GraphView = forwardRef<
               comparisons={cmpOut}
               fit={fitOut}
             />
+            {selLayer.style}
+            <SelectionFrames
+              layer={selLayer}
+              sel={sel}
+              hover={hover}
+              table={table}
+              graph={graph}
+              onShowInTable={(cell) => {
+                useUI.getState().setGotoCell({ tableId: table.id, ...cell });
+                useStore.getState().select({ kind: "table", id: table.id });
+              }}
+            />
           </div>
           <div className="paper-size">
             {o.widthMm} × {o.heightMm} mm
@@ -463,6 +423,23 @@ export const GraphView = forwardRef<
 
       <aside className="format" aria-label="Format graph" ref={formatPanel}>
         <h3>Format graph</h3>
+        <nav className="sel-crumb" aria-label="Selection" aria-live="polite">
+          <button type="button" className={sel ? "" : "on"} onClick={() => choose(null)}>
+            Whole graph
+          </button>
+          {sel && selGroup(sel) && (
+            <>
+              <span aria-hidden>›</span>
+              <span className="grp">{selGroup(sel)}</span>
+            </>
+          )}
+          {sel && (
+            <>
+              <span aria-hidden>›</span>
+              <b title={selName(sel, table)}>{selName(sel, table)}</b>
+            </>
+          )}
+        </nav>
         {project.graphs.length > 1 && (
           <label className="field match-look">
             <span>Match the look of</span>
@@ -485,82 +462,24 @@ export const GraphView = forwardRef<
           </label>
         )}
 
-        <fieldset>
-          <legend>Style</legend>
-          {k === "parts" ? (
-            <Seg<PartsGraphStyle>
-              label="Graph style"
-              value={o.style as PartsGraphStyle}
-              onChange={(v) => set({ style: v })}
-              options={[
-                { v: "donut", label: "Donut" },
-                { v: "pie", label: "Pie" },
-              ]}
-            />
-          ) : k === "survival" ? (
-            <>
-              <p className="hint">
-                Kaplan-Meier staircase. Censored subjects show as tick marks.
-              </p>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={!!o.atRisk}
-                  onChange={(e) => set({ atRisk: e.target.checked })}
-                />
-                Show the number at risk under the X axis
-              </label>
-            </>
-          ) : isGrouped ? (
-            <Seg<ColumnGraphStyle>
-              label="Graph style"
-              value={o.style as ColumnGraphStyle}
-              onChange={(v) => set({ style: v })}
-              options={[
-                { v: "bar", label: "Bars", pict: pict.bar },
-                { v: "stacked", label: "Stacked", pict: pict.stacked },
-                { v: "scatter", label: "Dot plot", pict: pict.scatter },
-              ]}
-            />
-          ) : isColumn ? (
-            <Seg<ColumnGraphStyle>
-              label="Graph style"
-              value={o.style as ColumnGraphStyle}
-              onChange={(v) =>
-                set({
-                  style: v,
-                  showPoints: NO_POINTS.has(v) ? false : o.showPoints,
-                })
-              }
-              options={[
-                { v: "scatter", label: "Dot plot", pict: pict.scatter },
-                { v: "bar", label: "Bars", pict: pict.bar },
-                { v: "box", label: "Box", pict: pict.box },
-                { v: "forest" as const, label: "Forest", pict: pict.forest },
-                ...(isSummary(table)
-                  ? []
-                  : [
-                      { v: "violin" as const, label: "Violin", pict: pict.violin },
-                      { v: "before-after" as const, label: "Before-after", pict: pict["before-after"] },
-                      { v: "histogram" as const, label: "Histogram", pict: pict.histogram },
-                    ]),
-              ]}
-            />
-          ) : (
-            <Seg<XYGraphStyle>
-              label="Graph style"
-              value={o.style as XYGraphStyle}
-              onChange={(v) => set({ style: v })}
-              options={[
-                { v: "points", label: "Points", pict: pict.points },
-                {
-                  v: "points-line",
-                  label: "Connected",
-                  pict: pict["points-line"],
-                },
-              ]}
-            />
-          )}
+        <fieldset data-section="type">
+          <legend>Graph type</legend>
+          <div className="type-grid" role="radiogroup" aria-label="Graph type">
+            {typeChoices.map((c) => (
+              <button
+                key={c.id}
+                role="radio"
+                aria-checked={curType?.id === c.id}
+                className={curType?.id === c.id ? "on" : ""}
+                title={c.note}
+                onClick={() => set(choicePatch(c))}
+              >
+                {typeIcon(c.icon)}
+                <span>{c.name}</span>
+              </button>
+            ))}
+          </div>
+          {k === "survival" && <p className="hint">Kaplan-Meier staircase. Censored subjects show as tick marks.</p>}
         </fieldset>
 
         {o.style === "forest" && (

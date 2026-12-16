@@ -3069,3 +3069,209 @@ input.sheet-name:focus {
     opacity: 0;
   }
 }
+
+/* ---------- Selecting graph parts ----------
+   A left click selects a part of the graph. The part gets a soft selection-blue halo drawn
+   by a stylesheet (the svg itself is untouched, so exports stay clean), and a screen-only
+   frame with corner marks, as in the direct-editing mockups. Hover shows a dashed frame and
+   the part's name, so small targets like tick labels are easy to find. */
+.graph-zoom {
+  position: relative;
+  --sel-halo: var(--select);
+  --sel-halo-soft: color-mix(in srgb, var(--select) 55%, transparent);
+}
+.sel-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sel-frame {
+  position: absolute;
+  border: 1.25px solid var(--select);
+  border-radius: 3px;
+}
+.sel-frame.hover {
+  border: 1px dashed color-mix(in srgb, var(--select) 70%, transparent);
+}
+.sel-frame i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: var(--paper);
+  border: 1.25px solid var(--select);
+  border-radius: 1px;
+}
+.sel-frame .nw { left: -4px; top: -4px; }
+.sel-frame .ne { right: -4px; top: -4px; }
+.sel-frame .sw { left: -4px; bottom: -4px; }
+.sel-frame .se { right: -4px; bottom: -4px; }
+.sel-tag {
+  position: absolute;
+  left: -1px;
+  bottom: calc(100% + 4px);
+  background: var(--select);
+  color: var(--on-select);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+.sel-card {
+  position: absolute;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 150px;
+  background: var(--nav-bg);
+  color: var(--nav-strong);
+  border-radius: 7px;
+  padding: 7px 11px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 8px 22px var(--shadow-strong);
+  white-space: nowrap;
+}
+.sel-card b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.sel-card b i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.sel-card b > span:not(.n) {
+  font-weight: 400;
+  color: var(--nav-fg);
+}
+.sel-card .v {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sel-card small {
+  color: var(--nav-muted);
+  font-size: 11.5px;
+}
+.sel-card button {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: #c9cff0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sel-card button:focus-visible {
+  outline: 2px solid #c9cff0;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* The Format panel says what is selected, one line, always present so nothing below moves. */
+.sel-crumb {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin: -4px -16px 12px;
+  padding: 6px 16px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--cell-rule);
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sel-crumb button {
+  border: 0;
+  background: none;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border-radius: var(--radius-s);
+  font: inherit;
+  color: var(--select);
+  cursor: pointer;
+}
+.sel-crumb button.on {
+  color: var(--text);
+  font-weight: 600;
+  cursor: default;
+}
+.sel-crumb button:not(.on):hover {
+  background: var(--select-wash);
+}
+.sel-crumb b {
+  color: var(--text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Graph type: every type that fits the table, each with its picture. */
+.type-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+.type-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 4px 7px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+.type-grid button:hover {
+  border-color: var(--rule-strong);
+  background: var(--surface-2);
+}
+.type-grid button.on {
+  border-color: var(--select);
+  background: var(--select-wash);
+  color: var(--select);
+  font-weight: 600;
+}
+.type-grid button:focus-visible {
+  box-shadow: var(--focus);
+  outline: none;
+}
+.cm-icon {
+  display: inline-flex;
+  width: 24px;
+  color: var(--muted);
+  margin-right: -2px;
+}
+.cm-icon svg {
+  width: 22px;
+  height: 16px;
+}
+.cm-item.on .cm-icon {
+  color: var(--select);
+}
+.format [data-section] {
+  scroll-margin-top: 44px;
+}
+.sel-card b .n span {
+  font-weight: 400;
+  color: var(--nav-fg);
+}

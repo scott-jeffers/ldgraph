@@ -1,0 +1,176 @@
+/**
+ * Selecting the parts of a drawn graph with a left click. GraphSVG tags each part with
+ * data-el (and data-i, data-a, data-b, data-v, data-x, data-id). These pure helpers turn a
+ * click into a selection, step from a data set down to one point, name the selection,
+ * find it again in the drawing and say which Format panel section edits it.
+ *
+ * Conventions follow common design-tool practice: the first click picks the whole group
+ * (a data set, the legend), a second click on the same group picks the one item inside.
+ */
+import type { DataTable } from '../model/types';
+import { letter } from '../model/factory';
+
+export interface GraphSel {
+  el: string;
+  /** Data set index. */
+  i?: number;
+  /** Bracket ends. */
+  a?: number;
+  b?: number;
+  /** A point's value and X. */
+  v?: number;
+  x?: number;
+  /** A text note's id. */
+  id?: string;
+  /** The axis title rather than the axis line and ticks. */
+  label?: boolean;
+}
+
+/** Parts that can be selected. Container groups (all notes, pair lines) are not. */
+const SELECTABLE = new Set([
+  'series', 'point', 'curve', 'axis-x', 'axis-y', 'axis-y2', 'axis-break', 'title', 'legend', 'legend-item',
+  'bracket', 'note', 'note-arrow', 'equation', 'at-risk', 'ref-line',
+]);
+
+/** What a pointer event landed on, or null for the empty background. */
+export function hitTarget(target: EventTarget | null): GraphSel | null {
+  let node = target instanceof Element ? target.closest<SVGElement | HTMLElement>('[data-el]') : null;
+  while (node && !SELECTABLE.has(node.dataset.el!)) node = node.parentElement?.closest<SVGElement | HTMLElement>('[data-el]') ?? null;
+  if (!node) return null;
+  const d = node.dataset;
+  const n = (k: string) => (d[k] !== undefined && d[k] !== '' ? Number(d[k]) : undefined);
+  let el = d.el!;
+  if (el === 'note-arrow') el = 'note';
+  if (el === 'axis-break') el = 'axis-y';
+  const out: GraphSel = { el };
+  for (const k of ['i', 'a', 'b', 'v', 'x'] as const) {
+    const v = n(k);
+    if (v !== undefined && Number.isFinite(v)) out[k] = v;
+  }
+  if (d.id) out.id = d.id;
+  if (el === 'axis-x' && node.tagName.toLowerCase() === 'text') out.label = true;
+  return out;
+}
+
+export function sameSel(a: GraphSel | null, b: GraphSel | null): boolean {
+  if (!a || !b) return a === b;
+  return a.el === b.el && a.i === b.i && a.a === b.a && a.b === b.b && a.v === b.v && a.x === b.x && a.id === b.id && !!a.label === !!b.label;
+}
+
+/**
+ * The selection after a click on `hit`, given the current one. A point selects its data set
+ * first, and the point itself only once that data set is selected. A legend entry selects the
+ * legend first, then the entry.
+ */
+export function drill(prev: GraphSel | null, hit: GraphSel): GraphSel {
+  if (hit.el === 'point') {
+    const inSet = prev && (prev.el === 'series' || prev.el === 'point') && prev.i === hit.i;
+    return inSet ? hit : { el: 'series', i: hit.i };
+  }
+  if (hit.el === 'legend-item') return prev && (prev.el === 'legend' || prev.el === 'legend-item') ? hit : { el: 'legend' };
+  return hit;
+}
+
+/** One level up: a point to its data set, a legend entry to the legend, anything else to nothing. */
+export function parentSel(s: GraphSel): GraphSel | null {
+  if (s.el === 'point') return { el: 'series', i: s.i };
+  if (s.el === 'legend-item') return { el: 'legend' };
+  return null;
+}
+
+const attr = (k: string, v: number | string | undefined) => (v === undefined ? '' : `[data-${k}="${typeof v === 'string' ? CSS_escape(v) : v}"]`);
+function CSS_escape(s: string) {
+  return s.replace(/["\\]/g, '\\$&');
+}
+
+/** A CSS selector for the drawn elements of a selection, inside the graph's svg. */
+export function selSelector(s: GraphSel): string {
+  switch (s.el) {
+    case 'series':
+    case 'curve':
+    case 'legend-item':
+      return `[data-el="${s.el}"]${attr('i', s.i)}`;
+    case 'point':
+      return `[data-el="point"]${attr('i', s.i)}${attr('v', s.v)}${attr('x', s.x)}`;
+    case 'bracket':
+      return `[data-el="bracket"]${attr('a', s.a)}${attr('b', s.b)}`;
+    case 'note':
+      return `[data-el="note"]${attr('id', s.id)}, [data-el="note-arrow"]${attr('id', s.id)}`;
+    case 'axis-x':
+      return s.label ? 'text[data-el="axis-x"]' : 'g[data-el="axis-x"]';
+    default:
+      return `[data-el="${s.el}"]`;
+  }
+}
+
+function setName(t: DataTable, i: number | undefined) {
+  return i === undefined ? 'Data set' : t.datasets[i]?.title || `Data set ${letter(i)}`;
+}
+
+/** A short name for the selection, as the Format panel's breadcrumb and screen readers say it. */
+export function selName(s: GraphSel, t: DataTable): string {
+  switch (s.el) {
+    case 'series': return setName(t, s.i);
+    case 'point': return `${setName(t, s.i)} point`;
+    case 'curve': return `Fitted curve, ${setName(t, s.i)}`;
+    case 'axis-x': return s.label ? 'X axis title' : 'X axis';
+    case 'axis-y': return 'Y axis';
+    case 'axis-y2': return 'Right Y axis';
+    case 'title': return 'Title';
+    case 'legend': return 'Legend';
+    case 'legend-item': return `Legend entry, ${setName(t, s.i)}`;
+    case 'bracket': return `Comparison, ${setName(t, s.a)} vs ${setName(t, s.b)}`;
+    case 'note': return 'Text';
+    case 'equation': return 'Fit equation';
+    case 'at-risk': return 'Number at risk';
+    case 'ref-line': return 'Reference line';
+  }
+  return 'Graph';
+}
+
+/** The group a selection sits in, for the breadcrumb ("Data sets", "Axes"…). */
+export function selGroup(s: GraphSel): string | null {
+  if (s.el === 'series' || s.el === 'point' || s.el === 'curve') return 'Data sets';
+  if (s.el.startsWith('axis')) return 'Axes';
+  if (s.el === 'legend-item') return 'Legend';
+  return null;
+}
+
+/** The Format panel section (and field) that edits a selection. */
+export function formatSpot(s: GraphSel, t: DataTable): { section?: string; field?: string } {
+  const isXY = t.kind === 'xy';
+  switch (s.el) {
+    case 'series':
+    case 'point':
+    case 'curve':
+    case 'legend-item':
+      return { section: 'datasets', field: s.i !== undefined ? `ds-${s.i}` : undefined };
+    case 'axis-y':
+    case 'axis-y2':
+      return { section: 'axes', field: 'y-min' };
+    case 'axis-x':
+      return s.label || !isXY ? { section: 'titles', field: 'x-title' } : { section: 'axes', field: 'x-min' };
+    case 'title':
+      return { section: 'titles', field: 'graph-title' };
+    case 'legend':
+      return { section: 'legend' };
+    case 'bracket':
+      return { section: 'significance' };
+    case 'note':
+      return { section: 'notes', field: s.id ? `note-${s.id}` : undefined };
+    case 'ref-line':
+      return { section: 'type' };
+  }
+  return {};
+}
+
+/** Every selectable part of a drawing in reading order, for Tab and Shift+Tab. */
+export function partsInOrder(svg: SVGSVGElement): GraphSel[] {
+  const out: GraphSel[] = [];
+  for (const el of svg.querySelectorAll('[data-el]')) {
+    const s = hitTarget(el);
+    if (!s || s.el === 'point' || s.el === 'legend-item') continue;
+    if (!out.some((o) => sameSel(o, s))) out.push(s);
+  }
+  return out;
+}

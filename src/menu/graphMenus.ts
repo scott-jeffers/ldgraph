@@ -10,7 +10,8 @@ import { colorFor, NAMED_COLORS, SHAPE_NAMES, SHAPES, type Shape } from '../grap
 import { pairKey } from '../graph/GraphSVG';
 import { isExcluded, setExcluded } from '../model/edit';
 import { letter } from '../model/factory';
-import { SEP, type MenuSource } from './model';
+import { SEP, type MenuSource, type MenuSub } from './model';
+import { choicePatch, choicesFor, currentChoice } from '../graph/graphTypes';
 
 export interface GraphMenuContext {
   graph: Graph;
@@ -114,7 +115,7 @@ function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
 }
 
 /** Find the table cell a drawn point came from. */
-function pointCell(t: DataTable, i: number, v: number, x?: number): [number, number] | null {
+export function pointCell(t: DataTable, i: number, v: number, x?: number): [number, number] | null {
   const d = t.datasets[i];
   if (!d) return null;
   for (let r = 0; r < d.values.length; r++) {
@@ -268,4 +269,19 @@ export function graphElementMenu(ctx: GraphMenuContext, tgt: GraphTarget, svg: S
       ];
   }
   return null;
+}
+
+/**
+ * "Change graph type" with every type that fits the table, each with its picture. The same
+ * list as the Format panel and the new-graph dialog. Null when the table has only one type.
+ */
+export function graphTypeMenu(g: Graph, t: DataTable, set: (patch: Partial<GraphOptions>) => void): MenuSub | null {
+  const all = choicesFor(t);
+  if (all.length < 2) return null;
+  const cur = currentChoice(t, g.options);
+  return {
+    kind: 'sub',
+    label: 'Change graph type',
+    items: all.map((c) => ({ label: c.name, icon: c.icon, role: 'radio' as const, checked: cur?.id === c.id, run: () => set(choicePatch(c)) })),
+  };
 }

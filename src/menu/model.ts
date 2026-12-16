@@ -18,6 +18,8 @@ export interface MenuAction {
   /** Toggle (menuitemcheckbox) or one-of (menuitemradio). */
   checked?: boolean;
   role?: 'checkbox' | 'radio';
+  /** A small picture before the label, by name (see graph/typeIcons). */
+  icon?: string;
 }
 
 export interface MenuSub {

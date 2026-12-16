@@ -5,7 +5,8 @@ import { PICTURE_FORMATS, type PictureFormat } from '../graph/exportGraph';
  */
 import { familyTableId, useStore } from '../model/store';
 import type { Project, SheetRef } from '../model/types';
-import { SEP, type MenuAction, type MenuEntry, type MenuSource } from './model';
+import { SEP, type MenuAction, type MenuEntry, type MenuSource, type MenuSub } from './model';
+import { graphTypeMenu } from './graphMenus';
 import { draws } from '../analysis/registry';
 import { duplicateFamily, duplicateSheet, moveSheet } from '../model/sheetOps';
 import { runOnTables, similarTables } from '../model/reuse';
@@ -133,6 +134,7 @@ export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boo
     ref.kind === 'analysis' && runOnOthersItem(p, ref.id),
     !!tableId && ref.kind !== 'analysis' && { label: 'New graph of this table', run: () => { s.addGraph(tableId!); } },
     ref.kind === 'analysis' && analysisGraphItem(p, ref.id),
+    ref.kind === 'graph' && opts.open !== false && graphTypeItem(ref.id),
     SEP,
     ...(opts.pictures !== false && (ref.kind === 'graph' || ref.kind === 'layout') ? pictureItems(ref) : []),
     ref.kind === 'table' && { kind: 'sub', label: 'Export', items: [{ label: 'CSV, for R, Python or Excel', run: () => exportTableCSV(ref.id) }] },
@@ -222,4 +224,12 @@ export function sectionMenu(section: 'tables' | 'results' | 'graphs' | 'layouts'
   if (section === 'graphs')
     return [{ label: 'New graph of the selected table', primary: true, disabled: family ? false : 'Choose a data table first', run: () => family && s.addGraph(family) }, ...help];
   return [{ label: 'New layout', primary: true, disabled: s.project.graphs.length ? false : 'Make a graph first', run: () => s.addLayout() }, ...help];
+}
+
+/** "Change graph type" for a graph's navigator item, the same list as the Format panel. */
+function graphTypeItem(graphId: string): MenuSub | null {
+  const s = useStore.getState();
+  const g = s.project.graphs.find((x) => x.id === graphId);
+  const t = g && s.project.tables.find((x) => x.id === g.tableId);
+  return g && t ? graphTypeMenu(g, t, (patch) => useStore.getState().updateGraph(g.id, patch)) : null;
 }
