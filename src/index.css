@@ -433,6 +433,40 @@ button.save-chip:focus-visible {
   font-weight: 600;
   color: var(--nav-muted);
 }
+.nav-sec {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  margin-left: -4px;
+  padding: 2px 4px;
+  border: none;
+  border-radius: var(--radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-sec .nav-twist {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  overflow: visible;
+}
+.nav-sec:hover {
+  color: var(--nav-strong);
+}
+.nav-sec:focus-visible {
+  outline: 2px solid var(--nav-strong);
+  outline-offset: 1px;
+}
+.nav-sec .nav-count {
+  margin-left: 6px;
+}
 .nav-add {
   border: none;
   background: none;
