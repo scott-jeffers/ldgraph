@@ -6,6 +6,7 @@ import { KINDS as KIND_INFO } from "../model/kinds";
 import { GraphSVG } from "../graph/GraphSVG";
 import type { Graph } from "../model/types";
 import { choicesFor } from "../graph/graphTypes";
+import { t } from "../i18n";
 
 export function NewGraphDialog({
   initialTableId,
@@ -17,11 +18,11 @@ export function NewGraphDialog({
   const { project, addGraph } = useStore();
   const tables = project.tables;
   const [tableId, setTableId] = useState(
-    initialTableId && tables.some((t) => t.id === initialTableId)
+    initialTableId && tables.some((tb) => tb.id === initialTableId)
       ? initialTableId
       : (tables[0]?.id ?? ""),
   );
-  const table = tables.find((t) => t.id === tableId);
+  const table = tables.find((tb) => tb.id === tableId);
   const choices = useMemo(() => (table ? choicesFor(table) : []), [table]);
   const [picked, setPicked] = useState<string>("");
   const choice = choices.find((c) => c.id === picked) ?? choices[0];
@@ -57,20 +58,20 @@ export function NewGraphDialog({
 
   return (
     <Modal
-      title="New graph"
+      title={t("New graph")}
       wide
       onClose={onClose}
       footer={
         <>
           <button className="btn ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button
             className="btn primary"
             onClick={create}
             disabled={!table || !choice}
           >
-            Create graph
+            {t("Create graph")}
           </button>
         </>
       }
@@ -78,40 +79,39 @@ export function NewGraphDialog({
       <div className="an ng">
         <div className="an-list">
           <div className="an-group">
-            <h4>Graph the data in</h4>
-            {tables.map((t) => (
+            <h4>{t("Graph the data in")}</h4>
+            {tables.map((tb) => (
               <button
-                key={t.id}
-                className={`an-item${t.id === tableId ? " on" : ""}`}
+                key={tb.id}
+                className={`an-item${tb.id === tableId ? " on" : ""}`}
                 onClick={() => {
-                  setTableId(t.id);
+                  setTableId(tb.id);
                   setPicked("");
                 }}
-                title={t.name}
+                title={tb.name}
               >
                 <span className="ng-table">
-                  {t.name}
-                  <small>{KIND_INFO[t.kind].name} table</small>
+                  {tb.name}
+                  <small>{t("{kind} table", { kind: t(KIND_INFO[tb.kind].name) })}</small>
                 </span>
               </button>
             ))}
             {!tables.length && (
-              <p className="hint">Create a data table first.</p>
+              <p className="hint">{t("Create a data table first.")}</p>
             )}
           </div>
         </div>
         <div className="an-detail">
           {table && (
             <>
-              <h3>Choose a graph</h3>
+              <h3>{t("Choose a graph")}</h3>
               <p className="muted">
-                Drawn from {table.name}. You can switch the style, error bars
-                and everything else later in Format graph.
+                {t("Drawn from {name}. You can switch the style, error bars and everything else later in Format graph.", { name: table.name })}
               </p>
               <div
                 className="ng-grid"
                 role="radiogroup"
-                aria-label="Graph type"
+                aria-label={t("Graph type")}
               >
                 {choices.map((c, i) => (
                   <button
@@ -133,8 +133,8 @@ export function NewGraphDialog({
                         fit={null}
                       />
                     </span>
-                    <span className="ng-name">{c.name}</span>
-                    <small>{c.note}</small>
+                    <span className="ng-name">{t(c.name)}</span>
+                    <small>{t(c.note)}</small>
                   </button>
                 ))}
               </div>

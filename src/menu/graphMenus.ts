@@ -12,6 +12,7 @@ import { isExcluded, setExcluded } from '../model/edit';
 import { letter } from '../model/factory';
 import { SEP, type MenuSource, type MenuSub } from './model';
 import { choicePatch, choicesFor, currentChoice } from '../graph/graphTypes';
+import { msg, t as tr } from '../i18n';
 
 export interface GraphMenuContext {
   graph: Graph;
@@ -72,11 +73,11 @@ function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
   const shapeOwner = (sh: Shape) => others.find((k) => seriesStyle(g, t, k).shape === sh);
   const visible = t.datasets.filter((_, k) => !seriesStyle(g, t, k).hidden).length;
   return [
-    { label: `Format ${setTitle(t, i)}…`, primary: true, run: () => ctx.openFormat('datasets', `ds-${i}`) },
+    { label: tr('Format {name}…', { name: setTitle(t, i) }), primary: true, run: () => ctx.openFormat('datasets', `ds-${i}`) },
     SEP,
     {
       kind: 'sub',
-      label: 'Color',
+      label: msg('Color'),
       items: [
         ...NAMED_COLORS.map((c) => ({
           label: c.name,
@@ -85,12 +86,12 @@ function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
           run: () => set(patchSeries(ctx, i, { color: c.color.toUpperCase() === colorFor(g.options.palette, i).toUpperCase() ? undefined : c.color })),
         })),
         SEP,
-        { label: 'Palette color', run: () => set(patchSeries(ctx, i, { color: undefined })) },
+        { label: msg('Palette color'), run: () => set(patchSeries(ctx, i, { color: undefined })) },
       ],
     },
     hasMarkers(g, t) && {
       kind: 'sub',
-      label: 'Marker shape',
+      label: msg('Marker shape'),
       items: SHAPES.map((sh) => {
         const owner = shapeOwner(sh);
         return {
@@ -102,16 +103,16 @@ function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
         };
       }),
     },
-    hasMarkers(g, t) && { label: 'Open markers', role: 'checkbox', checked: cur.open, run: () => set(patchSeries(ctx, i, { open: !cur.open })) },
+    hasMarkers(g, t) && { label: msg('Open markers'), role: 'checkbox', checked: cur.open, run: () => set(patchSeries(ctx, i, { open: !cur.open })) },
     {
-      label: 'Hide on this graph',
+      label: msg('Hide on this graph'),
       role: 'checkbox',
       checked: cur.hidden,
-      disabled: !cur.hidden && visible <= 1 ? 'The graph needs at least one data set' : false,
+      disabled: !cur.hidden && visible <= 1 ? msg('The graph needs at least one data set') : false,
       run: () => set(patchSeries(ctx, i, { hidden: !cur.hidden })),
     },
     SEP,
-    { label: 'Show in the data table', run: () => useStore.getState().select({ kind: 'table', id: t.id }) },
+    { label: msg('Show in the data table'), run: () => useStore.getState().select({ kind: 'table', id: t.id }) },
   ];
 }
 
@@ -136,8 +137,8 @@ function niceSteps(t: number): number[] {
 
 function axisStepItems(current: number | null | undefined, autoStep: number, apply: (v: number | null) => void): MenuSource {
   return [
-    { label: 'Automatic', role: 'radio', checked: !current, run: () => apply(null) },
-    ...niceSteps(autoStep > 0 ? autoStep : 1).map((s) => ({ label: `Every ${s}`, role: 'radio' as const, checked: current === s, run: () => apply(s) })),
+    { label: msg('Automatic'), role: 'radio', checked: !current, run: () => apply(null) },
+    ...niceSteps(autoStep > 0 ? autoStep : 1).map((s) => ({ label: tr('Every {n}', { n: s }), role: 'radio' as const, checked: current === s, run: () => apply(s) })),
   ];
 }
 
@@ -157,15 +158,15 @@ function legendItems(ctx: GraphMenuContext): MenuSource {
   return [
     {
       kind: 'sub',
-      label: 'Legend position',
+      label: msg('Legend position'),
       items: [
-        { label: 'Right of the graph', role: 'radio', checked: o.legendPos !== 'top', run: () => set({ legendPos: 'right' }) },
-        { label: 'Above the graph', role: 'radio', checked: o.legendPos === 'top', run: () => set({ legendPos: 'top' }) },
+        { label: msg('Right of the graph'), role: 'radio', checked: o.legendPos !== 'top', run: () => set({ legendPos: 'right' }) },
+        { label: msg('Above the graph'), role: 'radio', checked: o.legendPos === 'top', run: () => set({ legendPos: 'top' }) },
       ],
     },
-    { label: 'Hide legend', run: () => set({ legend: false }) },
+    { label: msg('Hide legend'), run: () => set({ legend: false }) },
     SEP,
-    { label: 'Edit labels in the data table', run: () => s.select({ kind: 'table', id: t.id }) },
+    { label: msg('Edit labels in the data table'), run: () => s.select({ kind: 'table', id: t.id }) },
   ];
 }
 
@@ -177,8 +178,8 @@ export function graphElementMenu(ctx: GraphMenuContext, tgt: GraphTarget, svg: S
   if (!items || !moved) return items;
   const rest = { ...ctx.graph.options.moved };
   delete rest[part];
-  const names = { title: 'title', legend: 'legend', brackets: 'brackets', xTitle: 'X axis title', yTitle: 'Y axis title' };
-  return [...items, SEP, { label: `Put the ${names[part]} back in place`, run: () => ctx.set({ moved: rest }) }];
+  const names = { title: msg('Put the title back in place'), legend: msg('Put the legend back in place'), brackets: msg('Put the brackets back in place'), xTitle: msg('Put the X axis title back in place'), yTitle: msg('Put the Y axis title back in place') };
+  return [...items, SEP, { label: tr(names[part]), run: () => ctx.set({ moved: rest }) }];
 }
 
 function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElement | null): MenuSource | null {
@@ -201,8 +202,8 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
       const cell = pointCell(t, tgt.i, tgt.v, tgt.x);
       return [
         {
-          label: cell ? 'Exclude this value' : 'Exclude this value (it is a mean)',
-          disabled: cell ? false : 'This point is a mean. Exclude its values in the data table.',
+          label: cell ? msg('Exclude this value') : msg('Exclude this value (it is a mean)'),
+          disabled: cell ? false : msg('This point is a mean. Exclude its values in the data table.'),
           run: () => cell && s.editTable(t.id, (tt) => setExcluded(tt, [[tgt.i!, cell[0], cell[1]]], true)),
         },
         SEP,
@@ -212,26 +213,26 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
     case 'axis-y': {
       const anyRange = o.yMin != null || o.yMax != null;
       return [
-        { label: 'Format Y axis…', primary: true, run: () => ctx.openFormat('axes', 'y-min') },
+        { label: msg('Format Y axis…'), primary: true, run: () => ctx.openFormat('axes', 'y-min') },
         SEP,
-        t.kind !== 'survival' && { label: 'Logarithmic scale', role: 'checkbox', checked: !!o.yLog, run: () => set({ yLog: !o.yLog }) },
-        t.kind !== 'survival' && !o.yLog && { label: 'Start at zero', role: 'checkbox', checked: o.yFromZero, run: () => set({ yFromZero: !o.yFromZero }) },
-        !o.yLog && { kind: 'sub', label: 'Tick spacing', items: axisStepItems(o.yStep, o.yStep || drawnStep(svg, 'y'), (v) => set({ yStep: v })) },
-        anyRange && { label: 'Automatic range', run: () => set({ yMin: null, yMax: null }) },
+        t.kind !== 'survival' && { label: msg('Logarithmic scale'), role: 'checkbox', checked: !!o.yLog, run: () => set({ yLog: !o.yLog }) },
+        t.kind !== 'survival' && !o.yLog && { label: msg('Start at zero'), role: 'checkbox', checked: o.yFromZero, run: () => set({ yFromZero: !o.yFromZero }) },
+        !o.yLog && { kind: 'sub', label: msg('Tick spacing'), items: axisStepItems(o.yStep, o.yStep || drawnStep(svg, 'y'), (v) => set({ yStep: v })) },
+        anyRange && { label: msg('Automatic range'), run: () => set({ yMin: null, yMax: null }) },
         SEP,
-        { label: 'Edit Y axis title', run: () => ctx.openFormat('titles', 'y-title') },
+        { label: msg('Edit Y axis title'), run: () => ctx.openFormat('titles', 'y-title') },
       ];
     }
     case 'axis-x': {
       const anyRange = o.xMin != null || o.xMax != null;
       return [
-        { label: isXY ? 'Format X axis…' : 'Edit X axis title', primary: true, run: () => ctx.openFormat(isXY ? 'axes' : 'titles', isXY ? 'x-min' : 'x-title') },
+        { label: isXY ? msg('Format X axis…') : msg('Edit X axis title'), primary: true, run: () => ctx.openFormat(isXY ? 'axes' : 'titles', isXY ? 'x-min' : 'x-title') },
         SEP,
-        isXY && { label: 'Logarithmic scale', role: 'checkbox', checked: !!o.xLog, run: () => set({ xLog: !o.xLog }) },
-        isXY && !o.xLog && { kind: 'sub', label: 'Tick spacing', items: axisStepItems(o.xStep, o.xStep || drawnStep(svg, 'x'), (v) => set({ xStep: v })) },
-        isXY && anyRange && { label: 'Automatic range', run: () => set({ xMin: null, xMax: null }) },
+        isXY && { label: msg('Logarithmic scale'), role: 'checkbox', checked: !!o.xLog, run: () => set({ xLog: !o.xLog }) },
+        isXY && !o.xLog && { kind: 'sub', label: msg('Tick spacing'), items: axisStepItems(o.xStep, o.xStep || drawnStep(svg, 'x'), (v) => set({ xStep: v })) },
+        isXY && anyRange && { label: msg('Automatic range'), run: () => set({ xMin: null, xMax: null }) },
         isXY && SEP,
-        isXY && { label: 'Edit X axis title', run: () => ctx.openFormat('titles', 'x-title') },
+        isXY && { label: msg('Edit X axis title'), run: () => ctx.openFormat('titles', 'x-title') },
       ];
     }
     case 'legend':
@@ -241,42 +242,42 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
       const hidden = o.hiddenPairs ?? [];
       const cmp = related.filter((a) => draws(a.type) === 'comparisons');
       return [
-        { label: `Hide ${setTitle(t, tgt.a)} vs ${setTitle(t, tgt.b)}`, primary: true, run: () => set({ hiddenPairs: [...hidden, pairKey(tgt.a!, tgt.b!)] }) },
-        hidden.length > 0 && { label: `Show ${hidden.length} hidden comparison${hidden.length > 1 ? 's' : ''}`, run: () => set({ hiddenPairs: [] }) },
+        { label: tr('Hide {a} vs {b}', { a: setTitle(t, tgt.a), b: setTitle(t, tgt.b) }), primary: true, run: () => set({ hiddenPairs: [...hidden, pairKey(tgt.a!, tgt.b!)] }) },
+        hidden.length > 0 && { label: hidden.length > 1 ? tr('Show {n} hidden comparisons', { n: hidden.length }) : tr('Show 1 hidden comparison'), run: () => set({ hiddenPairs: [] }) },
         SEP,
         {
           kind: 'sub',
-          label: 'Label',
+          label: msg('Label'),
           items: [
-            { label: 'Stars (*, **, ***)', role: 'radio', checked: o.pLabel !== 'p', run: () => set({ pLabel: 'stars' }) },
-            { label: 'P values', role: 'radio', checked: o.pLabel === 'p', run: () => set({ pLabel: 'p' }) },
+            { label: msg('Stars (*, **, ***)'), role: 'radio', checked: o.pLabel !== 'p', run: () => set({ pLabel: 'stars' }) },
+            { label: msg('P values'), role: 'radio', checked: o.pLabel === 'p', run: () => set({ pLabel: 'p' }) },
           ],
         },
-        { label: 'Also mark non-significant pairs (ns)', role: 'checkbox', checked: o.showNs, run: () => set({ showNs: !o.showNs }) },
+        { label: msg('Also mark non-significant pairs (ns)'), role: 'checkbox', checked: o.showNs, run: () => set({ showNs: !o.showNs }) },
         cmp.length > 1 && {
           kind: 'sub',
-          label: 'Comparisons from',
+          label: msg('Comparisons from'),
           items: cmp.map((a) => ({ label: a.name, role: 'radio' as const, checked: o.comparisonsFrom === a.id, run: () => set({ comparisonsFrom: a.id }) })),
         },
         SEP,
-        o.comparisonsFrom && { label: 'Go to the results', run: () => s.select({ kind: 'analysis', id: o.comparisonsFrom! }) },
-        { label: 'Remove all brackets', run: () => set({ comparisonsFrom: null }) },
+        o.comparisonsFrom && { label: msg('Go to the results'), run: () => s.select({ kind: 'analysis', id: o.comparisonsFrom! }) },
+        { label: msg('Remove all brackets'), run: () => set({ comparisonsFrom: null }) },
       ];
     }
     case 'curve':
       return [
-        o.fitFrom && { label: 'Go to the fit results', primary: true, run: () => s.select({ kind: 'analysis', id: o.fitFrom! }) },
-        { label: 'Hide fitted curves', run: () => set({ fitFrom: null }) },
+        o.fitFrom && { label: msg('Go to the fit results'), primary: true, run: () => s.select({ kind: 'analysis', id: o.fitFrom! }) },
+        { label: msg('Hide fitted curves'), run: () => set({ fitFrom: null }) },
         SEP,
         ...(tgt.i !== undefined ? seriesItems(ctx, tgt.i) : []),
       ];
     case 'title':
       return [
-        { label: 'Edit graph title', primary: true, run: () => ctx.openFormat('titles', 'graph-title') },
-        { label: 'Hide title', run: () => set({ title: '' }) },
+        { label: msg('Edit graph title'), primary: true, run: () => ctx.openFormat('titles', 'graph-title') },
+        { label: msg('Hide title'), run: () => set({ title: '' }) },
         {
           kind: 'sub',
-          label: 'Text size',
+          label: msg('Text size'),
           items: [6, 7, 8, 10, 12].map((pt) => ({ label: `${pt} pt`, role: 'radio' as const, checked: (o.fontPt ?? 8) === pt, run: () => set({ fontPt: pt }) })),
         },
       ];
@@ -294,7 +295,7 @@ export function graphTypeMenu(g: Graph, t: DataTable, set: (patch: Partial<Graph
   const cur = currentChoice(t, g.options);
   return {
     kind: 'sub',
-    label: 'Change graph type',
+    label: msg('Change graph type'),
     items: all.map((c) => ({ label: c.name, icon: c.icon, role: 'radio' as const, checked: cur?.id === c.id, run: () => set(choicePatch(c)) })),
   };
 }

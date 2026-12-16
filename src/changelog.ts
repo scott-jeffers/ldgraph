@@ -1,11 +1,20 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
-    version: '0.64.0',
+    version: '0.65.0',
     date: '2026-12-16',
     notes: [
       'Share a whole project as a link. The project is packed into the link itself, so nothing is uploaded and there is no server to keep it. Whoever opens it sees every table, result, graph and layout, view only, and can save their own copy to edit.',
       'The Share window shows how long the link is and where it will travel: anywhere, email and chat, or only email and a browser. When a project is too big for a link, Send the file shares the .ldgraph file through the share sheet or downloads it to attach.',
+    ],
+  },
+  {
+    version: '0.64.0',
+    date: '2026-12-16',
+    notes: [
+      'Right-click menus, the keyboard shortcuts sheet and the Go to box (Ctrl+K) now follow the chosen language.',
+      'The data table, the New data table, New graph and Examples dialogs are translated too, including table type descriptions, sample data and example notes.',
+      'Graph type names, color and marker names and picture formats show in Spanish, French, German, Chinese and Japanese.',
     ],
   },
   {

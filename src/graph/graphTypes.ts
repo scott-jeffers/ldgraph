@@ -4,6 +4,7 @@
  */
 import { isSummary } from "../model/summary";
 import type { DataTable, GraphOptions } from "../model/types";
+import { msg } from '../i18n';
 
 /** A graph type offered for a table: a style plus the options that make it distinct. */
 export interface GraphTypeChoice {
@@ -25,29 +26,29 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
       out.push({
         id: "dots",
         icon: "scatter",
-        name: "Every value",
-        note: "Each value as a point, with the mean and error bar.",
+        name: msg("Every value"),
+        note: msg("Each value as a point, with the mean and error bar."),
         patch: { style: "scatter", showPoints: true },
       });
     out.push({
       id: "bars",
         icon: "bar",
-      name: "Bars",
-      note: "Mean as a bar, with an error bar.",
+      name: msg("Bars"),
+      note: msg("Mean as a bar, with an error bar."),
       patch: { style: "bar", showPoints: false },
     });
     out.push({
       id: "hbars",
       icon: "hbar",
-      name: "Horizontal bars",
-      note: "Mean as a bar running across, for long names or many columns.",
+      name: msg("Horizontal bars"),
+      note: msg("Mean as a bar running across, for long names or many columns."),
       patch: { style: "hbar", showPoints: false },
     });
     out.push({
       id: "forest",
         icon: "forest",
-      name: "Forest plot",
-      note: "Each column's mean and 95% CI on one line, against a line of no effect.",
+      name: msg("Forest plot"),
+      note: msg("Each column's mean and 95% CI on one line, against a line of no effect."),
       patch: { style: "forest", showPoints: false, errorBar: "ci95" },
     });
     if (!summary)
@@ -55,36 +56,36 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
         {
           id: "bars-points",
         icon: "bars-points",
-          name: "Bars and points",
-          note: "Mean as a bar, with every value on top.",
+          name: msg("Bars and points"),
+          note: msg("Mean as a bar, with every value on top."),
           patch: { style: "bar", showPoints: true },
         },
         {
           id: "box",
         icon: "box",
-          name: "Box and whiskers",
-          note: "Median, quartiles and range.",
+          name: msg("Box and whiskers"),
+          note: msg("Median, quartiles and range."),
           patch: { style: "box", showPoints: false },
         },
         {
           id: "violin",
         icon: "violin",
-          name: "Violin",
-          note: "The shape of each column's distribution, with median and quartiles.",
+          name: msg("Violin"),
+          note: msg("The shape of each column's distribution, with median and quartiles."),
           patch: { style: "violin", showPoints: false },
         },
         {
           id: "before-after",
         icon: "before-after",
-          name: "Before-after",
-          note: "Each row's values joined by a line, for paired data.",
+          name: msg("Before-after"),
+          note: msg("Each row's values joined by a line, for paired data."),
           patch: { style: "before-after", showPoints: false },
         },
         {
           id: "histogram",
         icon: "histogram",
-          name: "Histogram",
-          note: "How many values fall in each bin.",
+          name: msg("Histogram"),
+          note: msg("How many values fall in each bin."),
           patch: { style: "histogram", showPoints: false, yFromZero: true },
         },
       );
@@ -93,15 +94,15 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
         {
           id: "bubble",
           icon: "bubble",
-          name: "Bubble plot",
-          note: "Two variables place each row; a third sets the bubble's area.",
+          name: msg("Bubble plot"),
+          note: msg("Two variables place each row; a third sets the bubble's area."),
           patch: { style: "bubble", showPoints: false },
         },
         {
           id: "volcano",
           icon: "volcano",
-          name: "Volcano plot",
-          note: "Change across, −log10 P up, with the notable changes marked.",
+          name: msg("Volcano plot"),
+          note: msg("Change across, −log10 P up, with the notable changes marked."),
           patch: { style: "volcano", showPoints: false },
         },
       );
@@ -112,8 +113,8 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
       {
         id: "bars",
         icon: "bar",
-        name: "Clustered bars",
-        note: "One cluster per row, one bar per column.",
+        name: msg("Clustered bars"),
+        note: msg("One cluster per row, one bar per column."),
         patch: { style: "bar", showPoints: false },
       },
     ];
@@ -121,29 +122,29 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
       out.push({
         id: "bars-points",
         icon: "bars-points",
-        name: "Clustered bars and points",
-        note: "Bars with every value on top.",
+        name: msg("Clustered bars and points"),
+        note: msg("Bars with every value on top."),
         patch: { style: "bar", showPoints: true },
       });
     out.push({
       id: "stacked",
         icon: "stacked",
-      name: "Stacked bars",
-      note: "One bar per row, with each column's mean stacked on the last.",
+      name: msg("Stacked bars"),
+      note: msg("One bar per row, with each column's mean stacked on the last."),
       patch: { style: "stacked", showPoints: false },
     });
     out.push({
       id: "heatmap",
       icon: "heatmap",
-      name: "Heatmap",
-      note: "Rows by columns, each cell shaded by its mean.",
+      name: msg("Heatmap"),
+      note: msg("Rows by columns, each cell shaded by its mean."),
       patch: { style: "heatmap", showPoints: false },
     });
     out.push({
       id: "dots",
         icon: "scatter",
-      name: "Clustered dot plot",
-      note: "Means and error bars, without bars.",
+      name: msg("Clustered dot plot"),
+      note: msg("Means and error bars, without bars."),
       patch: { style: "scatter", showPoints: !summary },
     });
     return out;
@@ -153,8 +154,8 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
       {
         id: "bars",
         icon: "bar",
-        name: "Clustered bars",
-        note: "The count in each cell.",
+        name: msg("Clustered bars"),
+        note: msg("The count in each cell."),
         patch: { style: "bar" },
       },
     ];
@@ -163,15 +164,15 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
       {
         id: "donut",
         icon: "donut",
-        name: "Donut",
-        note: "Each part as a slice of a ring.",
+        name: msg("Donut"),
+        note: msg("Each part as a slice of a ring."),
         patch: { style: "donut" },
       },
       {
         id: "pie",
         icon: "pie",
-        name: "Pie",
-        note: "Each part as a slice.",
+        name: msg("Pie"),
+        note: msg("Each part as a slice."),
         patch: { style: "pie" },
       },
     ];
@@ -180,15 +181,15 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
       {
         id: "km",
         icon: "km",
-        name: "Survival curve",
-        note: "Kaplan-Meier staircase, censored subjects as ticks.",
+        name: msg("Survival curve"),
+        note: msg("Kaplan-Meier staircase, censored subjects as ticks."),
         patch: { atRisk: false },
       },
       {
         id: "km-risk",
         icon: "km-risk",
-        name: "Survival curve and number at risk",
-        note: "The same curve, with how many subjects remain at each time below it.",
+        name: msg("Survival curve and number at risk"),
+        note: msg("The same curve, with how many subjects remain at each time below it."),
         patch: { atRisk: true },
       },
     ];
@@ -196,22 +197,22 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
     {
       id: "connected",
         icon: "points-line",
-      name: "Points and connecting line",
-      note: "Mean of each X, joined in order.",
+      name: msg("Points and connecting line"),
+      note: msg("Mean of each X, joined in order."),
       patch: { style: "points-line" },
     },
     {
       id: "points",
         icon: "points",
-      name: "Points only",
-      note: "Mean of each X, for a curve fit or a scatter.",
+      name: msg("Points only"),
+      note: msg("Mean of each X, for a curve fit or a scatter."),
       patch: { style: "points" },
     },
     {
       id: "area",
       icon: "area",
-      name: "Area",
-      note: "Mean of each X joined in order, with the area below it shaded.",
+      name: msg("Area"),
+      note: msg("Mean of each X joined in order, with the area below it shaded."),
       patch: { style: "area" },
     },
   ];

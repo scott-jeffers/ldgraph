@@ -6,18 +6,23 @@ import { newTable } from '../model/factory';
 import { KINDS as KIND_INFO } from '../model/kinds';
 import type { TableKind, YFormat } from '../model/types';
 import { SUMMARY_KINDS, Y_FORMATS } from '../model/summary';
+import { msg, t } from '../i18n';
+
+/** Y_FORMATS labels live in a worker module, so their keys are listed here. */
+const FORMAT_WORDS: string[] = [msg('Mean, SD and n'), msg('Mean, SEM and n'), msg('Mean, %CV and n'), msg('Mean and SD'), msg('Mean and SEM'), msg('Mean and %CV'), msg('Mean with + and − error'), msg('Mean with upper and lower limits')];
+const fmtLabel = (l: string) => (FORMAT_WORDS.includes(l) ? t(l) : l);
 
 type Kind = TableKind;
 
 const KINDS: { k: Kind; name: string; ready: boolean; what: string; example: string }[] = [
-  { k: 'xy', name: 'XY', ready: true, what: 'Each row has an X value and one or more Y values.', example: 'Dose-response, time courses, standard curves.' },
-  { k: 'column', name: 'Column', ready: true, what: 'Each column is a group. Each row is one replicate.', example: 'Control vs. treated, several treatments, before and after.' },
-  { k: 'grouped', name: 'Grouped', ready: true, what: 'Two grouping variables: one in rows, one in columns.', example: 'Genotype × treatment, for two-way ANOVA or multiple t tests.' },
-  { k: 'contingency', name: 'Contingency', ready: true, what: 'Counts of subjects in each combination of group and outcome.', example: "Chi-square and Fisher's exact test, relative risk, odds ratio." },
-  { k: 'survival', name: 'Survival', ready: true, what: 'Time to an event for each subject, with censoring.', example: 'Kaplan-Meier curves and log-rank tests.' },
-  { k: 'parts', name: 'Parts of whole', ready: true, what: 'Values that add up to a total.', example: 'Fraction of total, pie charts.' },
-  { k: 'multi', name: 'Multiple variables', ready: true, what: 'Each row is a case, and each column a variable.', example: 'Correlation matrices.' },
-  { k: 'nested', name: 'Nested', ready: true, what: 'Replicate values nested within subjects, within groups.', example: 'Several cells measured from each of several animals, for a nested t test.' },
+  { k: 'xy', name: msg('XY'), ready: true, what: msg('Each row has an X value and one or more Y values.'), example: msg('Dose-response, time courses, standard curves.') },
+  { k: 'column', name: msg('Column'), ready: true, what: msg('Each column is a group. Each row is one replicate.'), example: msg('Control vs. treated, several treatments, before and after.') },
+  { k: 'grouped', name: msg('Grouped'), ready: true, what: msg('Two grouping variables: one in rows, one in columns.'), example: msg('Genotype × treatment, for two-way ANOVA or multiple t tests.') },
+  { k: 'contingency', name: msg('Contingency'), ready: true, what: msg('Counts of subjects in each combination of group and outcome.'), example: msg("Chi-square and Fisher's exact test, relative risk, odds ratio.") },
+  { k: 'survival', name: msg('Survival'), ready: true, what: msg('Time to an event for each subject, with censoring.'), example: msg('Kaplan-Meier curves and log-rank tests.') },
+  { k: 'parts', name: msg('Parts of whole'), ready: true, what: msg('Values that add up to a total.'), example: msg('Fraction of total, pie charts.') },
+  { k: 'multi', name: msg('Multiple variables'), ready: true, what: msg('Each row is a case, and each column a variable.'), example: msg('Correlation matrices.') },
+  { k: 'nested', name: msg('Nested'), ready: true, what: msg('Replicate values nested within subjects, within groups.'), example: msg('Several cells measured from each of several animals, for a nested t test.') },
 ];
 
 function Diagram({ k }: { k: Kind }) {
@@ -29,7 +34,7 @@ function Diagram({ k }: { k: Kind }) {
     return (
       <svg viewBox="0 0 150 80" className="diagram" aria-hidden>
         <text x="13" y="10" fontSize="8" textAnchor="middle" style={{ fill: 'var(--muted)' }}>X</text>
-        <text x="66" y="10" fontSize="8" textAnchor="middle" style={{ fill: 'var(--muted)' }}>Y replicates</text>
+        <text x="66" y="10" fontSize="8" textAnchor="middle" style={{ fill: 'var(--muted)' }}>{t('Y replicates')}</text>
         {[0, 1, 2, 3, 4].map((r) => [cell(0, 14 + r * 12, 'var(--x-tint)', `x${r}`), cell(30, 14 + r * 12, undefined, `a${r}`), cell(56, 14 + r * 12, undefined, `b${r}`), cell(82, 14 + r * 12, undefined, `c${r}`)])}
         <path d="M118 74L146 18" stroke="#D23F74" strokeWidth="1.5" />
         <g fill="#3B4BA8"><circle cx="122" cy="66" r="2" /><circle cx="130" cy="52" r="2" /><circle cx="138" cy="35" r="2" /><circle cx="144" cy="24" r="2" /></g>
@@ -72,7 +77,7 @@ function Diagram({ k }: { k: Kind }) {
   if (k === 'contingency')
     return (
       <svg viewBox="0 0 150 80" className="diagram" aria-hidden>
-        {head(['', 'Yes', 'No'])}
+        {head(['', t('Yes'), t('No')])}
         {grid(0, 3, 2, 0)}
         <text x="44" y="23" fontSize="8" textAnchor="middle" style={{ fill: 'var(--text)' }}>12</text>
         <text x="74" y="23" fontSize="8" textAnchor="middle" style={{ fill: 'var(--text)' }}>38</text>
@@ -143,8 +148,8 @@ export function NewTableDialog({ onClose, first, onExamples, initialKind = 'colu
       const s = SAMPLES.find((x) => x.key === start)!;
       addTable(s.kind, s.name, s.build());
     } else {
-      const t = newTable(kind, `Data ${count + 1}`, { replicates: reps, yFormat: canSummarize ? yFormat : 'replicates' });
-      addTable(t.kind, t.name, t);
+      const tb = newTable(kind, `Data ${count + 1}`, { replicates: reps, yFormat: canSummarize ? yFormat : 'replicates' });
+      addTable(tb.kind, tb.name, tb);
     }
     onClose();
   }
@@ -152,25 +157,25 @@ export function NewTableDialog({ onClose, first, onExamples, initialKind = 'colu
   return (
     <Modal
       wide
-      title={first ? 'Start with a data table' : 'New data table'}
+      title={first ? t('Start with a data table') : t('New data table')}
       onClose={onClose}
       footer={
         <>
           <button className="btn link ex-link" onClick={onExamples}>
-            Or open an example from published research
+            {t('Or open an example from published research')}
           </button>
           <button className="btn ghost" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button className="btn primary" onClick={create} disabled={!k.ready}>
-            Create table
+            {t('Create table')}
           </button>
         </>
       }
     >
       <div className="nt">
-        <div className="nt-kinds" role="listbox" aria-label="Table type">
-          <p className="nt-q">What kind of data do you have?</p>
+        <div className="nt-kinds" role="listbox" aria-label={t('Table type')}>
+          <p className="nt-q">{t('What kind of data do you have?')}</p>
           {KINDS.map((x) => (
             <button
               key={x.k}
@@ -182,33 +187,33 @@ export function NewTableDialog({ onClose, first, onExamples, initialKind = 'colu
                 setStart('empty');
               }}
             >
-              {x.name}
-              {!x.ready && <small>Planned</small>}
+              {t(x.name)}
+              {!x.ready && <small>{t('Planned')}</small>}
             </button>
           ))}
         </div>
         <div className="nt-detail">
           <Diagram k={kind} />
-          <h3>{k.name} table</h3>
-          <p>{k.what}</p>
-          <p className="muted">{k.example}</p>
+          <h3>{t('{kind} table', { kind: t(k.name) })}</h3>
+          <p>{t(k.what)}</p>
+          <p className="muted">{t(k.example)}</p>
           {k.ready ? (
             <>
               <fieldset>
-                <legend>Start with</legend>
+                <legend>{t('Start with')}</legend>
                 <label className="radio">
                   <input type="radio" name="start" checked={start === 'empty'} onChange={() => setStart('empty')} />
-                  An empty table to enter or paste data
+                  {t('An empty table to enter or paste data')}
                 </label>
                 {canSummarize && start === 'empty' && (
                   <label className="field inline">
-                    <span>Enter</span>
+                    <span>{t('Enter')}</span>
                     <select value={yFormat} onChange={(e) => setYFormat(e.target.value as YFormat)}>
-                      <option value="replicates">{kind === 'column' ? 'Individual values' : 'Individual replicate values'}</option>
-                      <optgroup label="Already summarized elsewhere">
+                      <option value="replicates">{kind === 'column' ? t('Individual values') : t('Individual replicate values')}</option>
+                      <optgroup label={t('Already summarized elsewhere')}>
                         {Object.entries(Y_FORMATS).map(([f, fi]) => (
                           <option key={f} value={f}>
-                            {fi.label}
+                            {fmtLabel(fi.label)}
                           </option>
                         ))}
                       </optgroup>
@@ -217,7 +222,7 @@ export function NewTableDialog({ onClose, first, onExamples, initialKind = 'colu
                 )}
                 {KIND_INFO[kind].allowReps && start === 'empty' && !(canSummarize && yFormat !== 'replicates') && (
                   <label className="field inline">
-                    <span>{kind === 'nested' ? 'Subcolumns (subjects) per group' : 'Y replicates per row'}</span>
+                    <span>{kind === 'nested' ? t('Subcolumns (subjects) per group') : t('Y replicates per row')}</span>
                     <input type="number" min={1} max={20} value={reps} onChange={(e) => setReps(Math.max(1, Math.min(20, +e.target.value || 1)))} />
                   </label>
                 )}
@@ -225,15 +230,15 @@ export function NewTableDialog({ onClose, first, onExamples, initialKind = 'colu
                   <label className="radio" key={s.key}>
                     <input type="radio" name="start" checked={start === s.key} onChange={() => setStart(s.key)} />
                     <span>
-                      Sample data: {s.name}
-                      <small>{s.description}</small>
+                      {t('Sample data: {name}', { name: s.name })}
+                      <small>{t(s.description)}</small>
                     </span>
                   </label>
                 ))}
               </fieldset>
             </>
           ) : (
-            <p className="later-note">This table type is on the roadmap. XY and Column tables are ready now.</p>
+            <p className="later-note">{t('This table type is on the roadmap. XY and Column tables are ready now.')}</p>
           )}
         </div>
       </div>

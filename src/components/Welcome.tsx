@@ -398,11 +398,11 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
                   <button
                     className="ex-card"
                     disabled={!xml}
-                    onClick={() => xml && void openExample(ex, xml).then((n) => toast(t('Opened {title}: {tables}. Data by {author}, {license} license.', { title: ex.title, tables: tn(n, '{n} data table', '{n} data tables'), author: ex.author, license: ex.license })))}
+                    onClick={() => xml && void openExample(ex, xml).then((n) => toast(t('Opened {title}: {tables}. Data by {author}, {license} license.', { title: t(ex.title), tables: tn(n, '{n} data table', '{n} data tables'), author: ex.author, license: ex.license })))}
                   >
                     {tables?.[0] ? <Thumb preview={tablePreview(tables[0], 14)} w={170} h={70} /> : <span className="thumb ex-loading" />}
-                    <b>{ex.title}</b>
-                    <small>{ex.tryThis.split('.')[0]}.</small>
+                    <b>{t(ex.title)}</b>
+                    <small>{t(ex.tryThis).split(/(?<=[.。])/)[0]}</small>
                   </button>
                 </li>
               ))}
