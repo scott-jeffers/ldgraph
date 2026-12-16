@@ -173,6 +173,10 @@ body {
   .toolbar .tb.analyze:disabled {
     opacity: 0.45;
   }
+  /* The toolbar has no room to spare at tablet widths: Share is in the File menu there. */
+  .toolbar .tb.share-btn {
+    display: none;
+  }
   .toolbar .tb.analyze:not(:disabled):hover {
     background: var(--accent-strong);
   }
