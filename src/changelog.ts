@@ -1,6 +1,17 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.47.0',
+    date: '2026-12-16',
+    notes: [
+      "New analysis: Correct a list of P values. Enter P values from separate tests and get Bonferroni, Holm, Šídák, Holm-Šídák and false discovery rate (Benjamini-Hochberg and two-stage) adjusted values side by side.",
+      "Descriptive statistics add the 95% CI of the median (with its exact confidence level), geometric mean with its SD factor and CI, harmonic mean, skewness and kurtosis.",
+      "Correlation offers Kendall's tau-b, with an exact P value for small samples without ties.",
+      "Survival analysis can report the percent surviving at times you choose, with standard errors and 95% confidence intervals.",
+      "Analyses that use one data set start with just the first one ticked.",
+    ],
+  },
+  {
     version: '0.46.0',
     date: '2026-12-16',
     notes: [

@@ -3,7 +3,7 @@ import type { Analysis, DataTable } from '../model/types';
 import { fmt, fmtDf, formatP, pStars } from '../stats/format';
 import { twoWayAnova } from '../stats/anova2';
 import { multipleTTests } from '../stats/multiple';
-import { compareSurvival, hazardRatio, kaplanMeier, logrankTrend, type Subject } from '../stats/survival';
+import { compareSurvival, hazardRatio, kaplanMeier, logrankTrend, survivalAt, type Subject } from '../stats/survival';
 import { chiSquare, diagnostic, fisherExact, mcnemar, riskMeasures, trendChi } from '../stats/contingency';
 import { clopperPearson } from '../stats/columnExtras';
 import { mannWhitney } from '../stats/nonparametric';
@@ -153,7 +153,7 @@ export function survivalGroups(t: DataTable, idx: number[]): Subject[][] {
   });
 }
 
-export function survival(t: DataTable, idx: number[]): AnalysisOutput {
+export function survival(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
   const groups = survivalGroups(t, idx);
   if (groups.some((g) => !g.length)) throw new Error('Every chosen group needs at least one subject.');
   const names = idx.map((i) => label(t, i));
@@ -211,10 +211,31 @@ export function survival(t: DataTable, idx: number[]): AnalysisOutput {
     c.steps.forEach((s) => prop.push({ label: fmt(s.time), values: [fmt(100 * s.survival), fmt(100 * s.se), String(s.atRisk), String(s.events), String(s.censored)] }));
   });
   const lr = groups.length >= 2 ? compareSurvival(groups) : null;
+  const times = (a.options.survTimes ?? '')
+    .split(/[,;\s]+/)
+    .map((v) => Number(v))
+    .filter((v, i, all) => Number.isFinite(v) && v >= 0 && all.indexOf(v) === i)
+    .sort((x, y) => x - y);
+  const atRows: KVRow[] = [];
+  if (times.length) {
+    curves.forEach((c, i) => {
+      atRows.push({ label: names[i], section: true, values: ['Percent survival', 'Std. error', 'Lower 95% CI', 'Upper 95% CI', 'Number at risk'] });
+      survivalAt(groups[i], c, times).forEach((r) =>
+        atRows.push({
+          label: fmt(r.time),
+          values: Number.isFinite(r.survival)
+            ? [fmt(100 * r.survival), fmt(100 * r.se), fmt(100 * r.ciLow), fmt(100 * r.ciHigh), String(r.atRisk)]
+            : ['Beyond the last follow-up', '', '', '', '0'],
+        }),
+      );
+    });
+    atRows.push({ label: 'Method', section: true }, { label: 'Confidence interval', value: 'Log-log transform of the Greenwood SE (stays within 0 to 100%)' });
+  }
   return {
     tabs: [
       { name: 'Curve comparison', rows },
       { name: 'Survival proportions', rows: prop, columns: ['', '', '', '', ''] },
+      ...(times.length ? [{ name: 'Survival at chosen times', rows: atRows, columns: ['', '', '', '', ''] }] : []),
     ],
     summary: lr
       ? `The survival curves ${lr.p < 0.05 ? 'differ significantly' : 'do not differ significantly'} (log-rank test, ${pIs(lr.p)}).`

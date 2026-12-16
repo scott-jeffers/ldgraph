@@ -1,3 +1,5 @@
+import { describeExtra, type DescriptiveExtra } from "../stats/descriptiveExtra";
+import { pAdjustAnalysis } from "./padjust";
 import { anovaEffects, cohenDPaired, cohenDUnpaired, cohenDWelch, rmEffects, type DEffect } from "../stats/effectSize";
 import { anova3Analysis, blandAltmanAnalysis, gofAnalysis, outliers, rocAnalysis, rowStats } from "./column3";
 import { coxAnalysis, demingAnalysis, logisticAnalysis, multiRegAnalysis, pcaAnalysis } from "./regress";
@@ -170,6 +172,8 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
         return blandAltmanAnalysis(a, t, idx);
       case "gof":
         return gofAnalysis(a, t, idx);
+      case "padjust":
+        return pAdjustAnalysis(a, t, idx);
       case "rowstats":
         return rowStats(a, t, idx);
       case "multireg":
@@ -192,7 +196,7 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
       case "multit":
         return multiT(a, t, idx);
       case "survival":
-        return survival(t, idx);
+        return survival(a, t, idx);
       case "contingency":
         return contingency(a, t, idx);
       case "fraction":
@@ -207,6 +211,15 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
 
 function descriptive(t: DataTable, idx: number[]): AnalysisOutput {
   const ds = idx.map((i) => describe(flatValues(t.datasets[i])));
+  const xs = idx.map((i) => describeExtra(flatValues(t.datasets[i])));
+  // A blank cell rather than NaN when a statistic needs positive values or more of them.
+  const rowX = (lbl: string, f: (e: DescriptiveExtra) => string): KVRow => ({
+    label: lbl,
+    values: xs.map((e) => {
+      const v = f(e);
+      return /NaN/.test(v) ? "—" : v;
+    }),
+  });
   const row = (lbl: string, f: (d: (typeof ds)[number]) => string): KVRow => ({
     label: lbl,
     values: ds.map(f),
@@ -236,6 +249,21 @@ function descriptive(t: DataTable, idx: number[]): AnalysisOutput {
             Number.isFinite(d.cv) ? `${fmt(d.cv)}%` : "—",
           ),
           row("Sum", (d) => fmt(d.sum)),
+          { label: "", section: true },
+          rowX("Lower 95% CI of median", (e) => fmt(e.medianCI[0])),
+          rowX("Upper 95% CI of median", (e) => fmt(e.medianCI[1])),
+          rowX("Actual confidence level of the median CI", (e) =>
+            Number.isFinite(e.medianCIConfidence) ? `${fmt(100 * e.medianCIConfidence)}%` : "—",
+          ),
+          { label: "", section: true },
+          rowX("Geometric mean", (e) => fmt(e.geoMean)),
+          rowX("Geometric SD factor", (e) => fmt(e.geoSDFactor)),
+          rowX("Lower 95% CI of geo. mean", (e) => fmt(e.geoCI[0])),
+          rowX("Upper 95% CI of geo. mean", (e) => fmt(e.geoCI[1])),
+          rowX("Harmonic mean", (e) => fmt(e.harmonicMean)),
+          { label: "", section: true },
+          rowX("Skewness", (e) => fmt(e.skewness)),
+          rowX("Kurtosis (excess)", (e) => fmt(e.kurtosis)),
         ],
       },
     ],

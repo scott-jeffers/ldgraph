@@ -114,6 +114,15 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const [guiding, setGuiding] = useState(false);
   const [goal, setGoal] = useState<Goal | null>(null);
   const def = analysisDef(type, table.kind);
+  // Single-data-set analyses start with just the first data set ticked; switching back to
+  // an analysis that needs more ticks them all again.
+  const pickType = (next: AnalysisType) => {
+    setType(next);
+    if (existing) return;
+    const d = analysisDef(next, table.kind);
+    if (d.maxSets === 1 && chosen.length > 1) setChosen(chosen.slice(0, 1));
+    else if (chosen.length < d.minSets) setChosen(table.datasets.map((x) => x.id));
+  };
   const o0 = existing?.options ?? {};
   const xsPos = table.x.filter((v): v is number => v !== null);
   const spans =
@@ -122,7 +131,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     Math.max(...xsPos) / Math.min(...xsPos) >= 1000;
   const [paired, setPaired] = useState(!!o0.paired);
   const [logValues, setLogValues] = useState(!!o0.logValues);
-  const [corrKind, setCorrKind] = useState<"pearson" | "spearman">(
+  const [corrKind, setCorrKind] = useState<"pearson" | "spearman" | "kendall">(
     o0.corrKind ?? "pearson",
   );
   const [baseline, setBaseline] = useState(String(o0.baseline ?? 0));
@@ -139,6 +148,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const [welch, setWelch] = useState(o0.tKind === "welch");
   const [multiMW, setMultiMW] = useState(!!o0.multiNonparam);
   const [demRatio, setDemRatio] = useState(String(o0.demingRatio ?? 1));
+  const [survTimes, setSurvTimes] = useState(o0.survTimes ?? "");
   const [levels3, setLevels3] = useState(String(o0.levels3 ?? 2));
   const [timeVar, setTimeVar] = useState<string>(o0.timeVar ?? "");
   const [eventVar, setEventVar] = useState<string>(o0.eventVar ?? "");
@@ -308,6 +318,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                               timeVar: picked.includes(timeVar) ? timeVar : picked[0],
                               eventVar: picked.includes(eventVar) && eventVar !== (picked.includes(timeVar) ? timeVar : picked[0]) ? eventVar : picked.find((p) => p !== (picked.includes(timeVar) ? timeVar : picked[0])),
                             }
+                        : type === "survival"
+                          ? { survTimes: survTimes.trim() || undefined }
                         : type === "deming"
                           ? { demingRatio: Number(demRatio) > 0 ? Number(demRatio) : 1 }
                         : type === "multireg" || type === "logistic"
@@ -456,7 +468,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   className={`an-goal${goal?.question === g.question ? " on" : ""}`}
                   onClick={() => {
                     setGoal(g);
-                    setType(g.type);
+                    pickType(g.type);
                   }}
                 >
                   <span>{g.question}</span>
@@ -476,7 +488,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   <button
                     key={a.type + a.group}
                     className={`an-item${type === a.type ? " on" : ""}`}
-                    onClick={() => setType(a.type)}
+                    onClick={() => pickType(a.type)}
                     aria-pressed={type === a.type}
                   >
                     {a.name}
@@ -780,6 +792,21 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   </small>
                 </span>
               </label>
+              <label className="radio">
+                <input
+                  type="radio"
+                  name="ck"
+                  checked={corrKind === "kendall"}
+                  onChange={() => setCorrKind("kendall")}
+                />
+                <span>
+                  Kendall&apos;s tau (nonparametric)
+                  <small>
+                    Counts pairs that agree or disagree in order. Handles ties
+                    and small samples well.
+                  </small>
+                </span>
+              </label>
             </fieldset>
           )}
           {type === "transform" && (
@@ -966,6 +993,16 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               </fieldset>
             );
           })()}
+          {type === "survival" && (
+            <fieldset>
+              <legend>Survival at chosen times</legend>
+              <label className="field inline">
+                <span>Times, separated by commas</span>
+                <input type="text" inputMode="decimal" placeholder="e.g. 12, 24, 60" value={survTimes} onChange={(e) => setSurvTimes(e.target.value)} />
+              </label>
+              <p className="hint">Adds a table of the percent surviving at each time, with its standard error and 95% CI. Leave blank to skip.</p>
+            </fieldset>
+          )}
           {type === "deming" && (
             <fieldset>
               <legend>Measurement error</legend>

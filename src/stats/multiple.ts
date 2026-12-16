@@ -77,3 +77,26 @@ export function multipleTTests(
   const adj = holmSidak(ps);
   return tests.map((t, i) => ({ ...t, adjusted: adj[i], significant: adj[i] < (opts.alpha ?? 0.05) }));
 }
+
+/** Bonferroni adjusted P values: P × m, capped at 1. */
+export function bonferroni(p: readonly number[]): number[] {
+  return p.map((v) => Math.min(1, v * p.length));
+}
+
+/** Šídák adjusted P values: 1 − (1 − P)^m. */
+export function sidak(p: readonly number[]): number[] {
+  return p.map((v) => Math.min(1, 1 - (1 - v) ** p.length));
+}
+
+/** Holm (1979) step-down Bonferroni adjusted P values. */
+export function holm(p: readonly number[]): number[] {
+  const m = p.length;
+  const order = p.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0]);
+  const adj = new Array<number>(m);
+  let running = 0;
+  order.forEach(([v, i], k) => {
+    running = Math.max(running, (m - k) * v);
+    adj[i] = Math.min(1, running);
+  });
+  return adj;
+}

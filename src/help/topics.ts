@@ -219,10 +219,19 @@ export const TOPICS: HelpTopic[] = [
   // ------------------------------------------------------------------ Analyses
   A('descriptive', {
     title: 'Descriptive statistics',
-    summary: 'Summarizes each data set: n, mean, SD, SEM, median, quartiles, range and the 95% confidence interval of the mean.',
+    summary: 'Summarizes each data set: n, mean, SD, SEM, median, quartiles, range, the 95% confidence intervals of the mean and median, the geometric and harmonic means, skewness and kurtosis.',
     checks: ['Look at the graph of the values before relying on the mean: skewed data are better described by the median.'],
-    defaults: '95% confidence interval; quartiles by the (n+1)p rule (Hyndman and Fan type 6), the usual convention in biostatistics.',
-    cite: ['Hyndman RJ, Fan Y (1996). Sample quantiles in statistical packages. Am Stat 50:361-365.'],
+    body: [
+      'The CI of the median comes from the ranked values themselves, so its actual confidence is usually a little above 95%; the results show the exact level.',
+      'The geometric mean and its CI are computed from the logarithms and back-transformed, so they need every value to be above zero. The geometric SD factor is how many times above or below the geometric mean a typical value lies.',
+      'Skewness is 0 for a symmetric distribution and kurtosis is 0 for a Gaussian one (excess kurtosis).',
+    ],
+    defaults: '95% confidence intervals; quartiles by the (n+1)p rule (Hyndman and Fan type 6), the usual convention in biostatistics; sample-adjusted skewness G1 and kurtosis G2.',
+    cite: [
+      'Hyndman RJ, Fan Y (1996). Sample quantiles in statistical packages. Am Stat 50:361-365.',
+      'Joanes DN, Gill CA (1998). Comparing measures of sample skewness and kurtosis. The Statistician 47:183-189.',
+      'Conover WJ (1999). Practical Nonparametric Statistics, 3rd ed. Wiley. Section 3.2.',
+    ],
     related: ['idea-sd-sem'],
     keywords: 'mean median sd sem quartiles summary',
   }),
@@ -317,6 +326,22 @@ export const TOPICS: HelpTopic[] = [
     checks: ['Values are counts, not percents.', 'Expected counts should mostly be 5 or more.'],
     keywords: 'goodness of fit chi square expected ratio',
   }),
+  A('padjust', {
+    title: 'Correct a list of P values',
+    summary: 'Adjusts P values that came from separate tests so that, taken together, they keep the error rate you expect. Enter one P value per row.',
+    body: [
+      'Bonferroni multiplies each P value by the number of tests. Holm does the same step by step from the smallest P value, and always finds at least as many significant results. Šídák and Holm-Šídák are slightly more powerful versions that assume the tests are independent.',
+      'False discovery rate (FDR) methods report q values instead. A q value below 0.05 means that, among the results called discoveries, about 5% or fewer are expected to be false. Benjamini-Hochberg is the standard method; the two-stage method of Benjamini, Krieger and Yekutieli estimates how many null hypotheses are true and so finds a few more discoveries.',
+    ],
+    checks: ['Enter every P value from the family of tests, not only the small ones, or the correction is too lenient.'],
+    defaults: 'Alpha and Q are 0.05.',
+    cite: [
+      'Holm S (1979). A simple sequentially rejective multiple test procedure. Scand J Stat 6:65-70.',
+      'Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate. J R Stat Soc B 57:289-300.',
+      'Benjamini Y, Krieger AM, Yekutieli D (2006). Adaptive linear step-up procedures that control the false discovery rate. Biometrika 93:491-507.',
+    ],
+    keywords: 'multiple comparisons p value adjust correction bonferroni holm sidak fdr false discovery rate q value',
+  }),
   A('normality', {
     title: 'Normality and lognormality tests',
     summary: 'Tests whether each data set looks Gaussian (or lognormal): Shapiro-Wilk, D\'Agostino-Pearson, Anderson-Darling and Kolmogorov-Smirnov.',
@@ -328,10 +353,11 @@ export const TOPICS: HelpTopic[] = [
   }),
   A('correlation', {
     title: 'Correlation',
-    summary: 'How closely two variables move together: Pearson r for straight-line relationships, Spearman for any steadily rising or falling one.',
+    summary: 'How closely two variables move together: Pearson r for straight-line relationships, Spearman or Kendall tau for any steadily rising or falling one.',
     checks: ['Pearson assumes both variables are roughly Gaussian and the relationship is a straight line.', 'Correlation says nothing about cause.'],
-    defaults: 'Two-tailed P, 95% CI of r.',
-    keywords: 'pearson spearman r correlation coefficient',
+    defaults: 'Two-tailed P, 95% CI of r. Kendall tau-b uses the exact P with no ties and up to 33 pairs, otherwise a normal approximation corrected for ties.',
+    cite: ['Kendall MG, Gibbons JD (1990). Rank Correlation Methods, 5th ed. Edward Arnold.'],
+    keywords: 'pearson spearman kendall tau r correlation coefficient',
   }),
   A('linreg', {
     title: 'Simple linear regression',
@@ -402,8 +428,9 @@ export const TOPICS: HelpTopic[] = [
     title: 'Kaplan-Meier survival and log-rank test',
     summary: 'Estimates the fraction surviving over time, allowing for subjects followed for different lengths of time, and compares groups with the log-rank test.',
     checks: ['Censoring (subjects lost or still alive at the end) is unrelated to their chance of the event.', 'For the hazard ratio, the hazards are roughly proportional: the curves don\'t cross.'],
-    defaults: 'Log-rank (Mantel-Cox) test; hazard ratio by the Mantel-Haenszel method; log-rank test for trend with three or more groups.',
-    cite: ['Kaplan EL, Meier P (1958). Nonparametric estimation from incomplete observations. J Am Stat Assoc 53:457-481.', 'Mantel N (1966). Evaluation of survival data and two new rank order statistics. Cancer Chemother Rep 50:163-170.'],
+    body: ['To read the percent surviving at particular times, such as 1, 2 and 5 years, enter the times under Survival at chosen times in the analysis parameters. Each gets its standard error and a 95% confidence interval.'],
+    defaults: 'Log-rank (Mantel-Cox) test; hazard ratio by the Mantel-Haenszel method; log-rank test for trend with three or more groups; survival CIs by the log-log transform.',
+    cite: ['Kaplan EL, Meier P (1958). Nonparametric estimation from incomplete observations. J Am Stat Assoc 53:457-481.', 'Kalbfleisch JD, Prentice RL (1980). The Statistical Analysis of Failure Time Data. Wiley.', 'Mantel N (1966). Evaluation of survival data and two new rank order statistics. Cancer Chemother Rep 50:163-170.'],
     related: ['analysis-cox'],
     keywords: 'survival kaplan meier log rank hazard ratio censored',
   }),

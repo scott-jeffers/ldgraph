@@ -113,6 +113,16 @@ export const ANALYSES: AnalysisDef[] = [
     rawOnly: true,
   },
   {
+    type: 'padjust',
+    name: 'Correct a list of P values',
+    group: 'Column analyses',
+    blurb: 'Enter P values from separate tests, one per row, and get Bonferroni, Holm, Šídák and false discovery rate (FDR) adjusted values side by side.',
+    tables: ['column'],
+    minSets: 1,
+    maxSets: 1,
+    rawOnly: true,
+  },
+  {
     type: 'normality',
     name: 'Normality and lognormality tests',
     group: 'Column analyses',
