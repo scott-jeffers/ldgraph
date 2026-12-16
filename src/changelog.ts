@@ -1,6 +1,18 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.21.0',
+    date: '2026-12-16',
+    notes: [
+      'XY graphs can draw any data set against a second Y axis on the right: tick Right axis next to it under Data sets.',
+      'Break the Y axis to leave out an empty stretch of values, so one tall column doesn\'t flatten the rest.',
+      'Forest plots for Column tables: each column\'s mean and 95% CI on its own line, with the numbers alongside and a line of no effect.',
+      'Put your own text on a graph, with an arrow if you like. Drag text or an arrow\'s tip to move it, or right-click the graph and choose Add text here.',
+      'Bars can be hatched, cross-hatched or dotted, so they still tell apart in black and white.',
+      'Reuse a look: Match the look of another graph at the top of Format graph, or Copy format and Paste format from the right-click menu.',
+    ],
+  },
+  {
     version: '0.20.0',
     date: '2026-12-16',
     notes: [

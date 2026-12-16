@@ -130,7 +130,7 @@ export interface Analysis {
   options: AnalysisOptions;
 }
 
-export type ColumnGraphStyle = 'scatter' | 'bar' | 'box' | 'histogram' | 'violin' | 'before-after' | 'stacked';
+export type ColumnGraphStyle = 'scatter' | 'bar' | 'box' | 'histogram' | 'violin' | 'before-after' | 'stacked' | 'forest';
 export type XYGraphStyle = 'points' | 'points-line';
 export type PartsGraphStyle = 'pie' | 'donut';
 export type ErrorBarKind = 'sd' | 'sem' | 'ci95' | 'none';
@@ -189,6 +189,25 @@ export interface GraphOptions {
   fitBand?: boolean;
   /** XY graphs with a fit: write the equation and R² on the graph. */
   fitEquation?: boolean;
+  /** Title of the right-hand Y axis, used when a data set is drawn against it (XY graphs). */
+  y2Title?: string;
+  /** A break in the Y axis: values between `from` and `to` are left out, and the lower part gets `lowerShare` of the height. */
+  yBreak?: { from: number; to: number; lowerShare?: number } | null;
+  /** Forest plots: where the vertical reference line sits (0 for differences, 1 for ratios). */
+  refLine?: number | null;
+  /** Free text placed on the graph, optionally with an arrow. Positions are fractions of the graph's width and height. */
+  notes?: GraphNote[];
+}
+
+/** A text label placed on a graph by the person. */
+export interface GraphNote {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  /** Where the arrow points, as fractions of the graph's width and height; no arrow when absent. */
+  arrow?: { x: number; y: number };
+  bold?: boolean;
 }
 
 /** How one data set is drawn, when it differs from the palette's defaults. */
@@ -201,6 +220,10 @@ export interface SeriesStyle {
   open?: boolean;
   /** Left off the graph (still analyzed). */
   hidden?: boolean;
+  /** XY graphs: drawn against the right-hand Y axis. */
+  rightAxis?: boolean;
+  /** Bar fill: hatching for black-and-white printing. */
+  pattern?: 'hatch' | 'crosshatch' | 'dots';
 }
 
 export interface Graph {

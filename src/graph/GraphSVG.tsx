@@ -11,9 +11,11 @@ import type { AnalysisOutput, Curve } from '../analysis/run';
 import { colorFor, shapePath, SHAPES, type Shape } from './palette';
 import { pEq } from '../analysis/output';
 import { histogramGraph } from './histogram';
+import { forestGraph } from './forest';
 import { kde } from '../stats/kde';
 import { formatTick, type NumFormat } from './numberFormat';
-import type { DataSet } from '../model/types';
+import { BREAK_GAP, breakScale, isBroken } from './axisBreak';
+import type { DataSet, SeriesStyle } from '../model/types';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
 export const PX_PER_MM = 96 / 25.4;
@@ -29,10 +31,87 @@ let Y_LOG = false;
 let Y_STEP = 0;
 let LEGEND_TOP = false;
 let NUM_FMT: NumFormat = 'auto';
-/** Per-data-set style by data set index, from the graph's series overrides. */
-let SERIES: ({ color?: string; shape?: Shape; open?: boolean } | undefined)[] = [];
+let Y_BREAK: Graph['options']['yBreak'] = null;
+let GRAPH_ID = '';
 
-function applyStyle(o: Graph['options'], datasets: DataSet[]) {
+/** Hatched, cross-hatched or dotted fills for bars, so they still tell apart in black and white. */
+function PatternDefs({ palette }: { palette: Graph['options']['palette'] }) {
+  const used = SERIES.map((st, i) => (st?.pattern ? { i, kind: st.pattern } : null)).filter((p): p is { i: number; kind: NonNullable<SeriesStyle['pattern']> } => !!p);
+  if (!used.length) return null;
+  return (
+    <defs>
+      {used.map(({ i, kind }) => {
+        const c = colorOf(palette, i);
+        return (
+          <pattern key={i} id={`pat-${GRAPH_ID}-${i}`} patternUnits="userSpaceOnUse" width={5} height={5} patternTransform={kind === 'dots' ? undefined : 'rotate(45)'}>
+            <rect width={5} height={5} fill="#fff" />
+            <rect width={5} height={5} fill={c} fillOpacity={0.12} />
+            {kind === 'dots' ? (
+              <circle cx={2.5} cy={2.5} r={0.95} fill={c} />
+            ) : (
+              <>
+                <line x1={0} y1={0} x2={0} y2={5} stroke={c} strokeWidth={1.3} />
+                {kind === 'crosshatch' && <line x1={0} y1={0} x2={5} y2={0} stroke={c} strokeWidth={1.3} />}
+              </>
+            )}
+          </pattern>
+        );
+      })}
+    </defs>
+  );
+}
+
+/** Text the person placed on the graph, each with an optional arrow. */
+function notesLayer(o: Graph['options'], W: number, H: number) {
+  if (!o.notes?.length) return null;
+  const fs = (TICK_PT + 1) * PT;
+  return (
+    <g data-el="notes">
+      {o.notes.map((n) => {
+        const tx = n.x * W;
+        const ty = n.y * H;
+        let arrow = null;
+        if (n.arrow) {
+          const ax = n.arrow.x * W;
+          const ay = n.arrow.y * H;
+          // Start the shaft at the edge of the text's box nearest the target.
+          const w = textWidth(n.text, TICK_PT + 1);
+          const sx = Math.max(tx, Math.min(tx + w, ax));
+          const sy = ay < ty - fs / 2 ? ty - fs * 0.6 : ay > ty + fs / 2 ? ty + fs * 0.45 : ty;
+          const ang = Math.atan2(ay - sy, ax - sx);
+          const hl = 5.5;
+          const head = [ang - 0.42, ang + 0.42].map((a) => `${(ax - hl * Math.cos(a)).toFixed(2)},${(ay - hl * Math.sin(a)).toFixed(2)}`);
+          arrow = (
+            <g data-el="note-arrow" data-id={n.id}>
+              <line x1={sx} y1={sy} x2={ax - 3 * Math.cos(ang)} y2={ay - 3 * Math.sin(ang)} stroke="#000" strokeWidth={0.9} />
+              <path d={`M${ax.toFixed(2)},${ay.toFixed(2)}L${head[0]}L${head[1]}Z`} fill="#000" />
+              <circle data-screen-only cx={ax} cy={ay} r={7} fill="transparent" style={{ cursor: 'move' }} />
+            </g>
+          );
+        }
+        return (
+          <g key={n.id}>
+            {arrow}
+            <text data-el="note" data-id={n.id} tabIndex={-1} x={tx} y={ty} dy="0.32em" fontSize={fs} fontWeight={n.bold ? 700 : 400} style={{ cursor: 'move' }}>
+              {n.text}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** A bar's fill: the data set's pattern if it has one, else its color washed to `opacity`. */
+function barFill(i: number, color: string, opacity: number) {
+  const pat = SERIES[i]?.pattern;
+  return pat ? { fill: `url(#pat-${GRAPH_ID}-${i})`, fillOpacity: 1 } : { fill: color, fillOpacity: opacity };
+}
+/** Per-data-set style by data set index, from the graph's series overrides. */
+let SERIES: (SeriesStyle | undefined)[] = [];
+
+function applyStyle(o: Graph['options'], datasets: DataSet[], graphId = '') {
+  GRAPH_ID = graphId;
   TICK_PT = o.fontPt ?? 8;
   LABEL_PT = TICK_PT + 1;
   MARK = o.markerScale ?? 1;
@@ -41,6 +120,7 @@ function applyStyle(o: Graph['options'], datasets: DataSet[]) {
   Y_STEP = o.yStep && o.yStep > 0 ? o.yStep : 0;
   LEGEND_TOP = o.legendPos === 'top';
   NUM_FMT = o.numFormat ?? 'auto';
+  Y_BREAK = o.yBreak ?? null;
   SERIES = datasets.map((d) => o.series?.[d.id]);
 }
 
@@ -153,7 +233,17 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
   const H = o.heightMm * PX_PER_MM;
 
   const content = useMemo(() => {
-    applyStyle(graph.options, table.datasets);
+    applyStyle(graph.options, table.datasets, graph.id);
+    return (
+      <>
+        {PatternDefs({ palette: graph.options.palette })}
+        {draw()}
+        {notesLayer(graph.options, W, H)}
+      </>
+    );
+  }, [table, graph, W, H, comparisons, fit]);
+
+  function draw() {
     switch (table.kind) {
       case 'xy':
         return xyGraph(table, graph, W, H, fit ?? null);
@@ -165,9 +255,10 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
       case 'parts':
         return partsGraph(table, graph, W, H);
       default:
+        if (graph.options.style === 'forest') return forestGraph(table, graph, W, H);
         return graph.options.style === 'histogram' ? histogramGraph(table, graph, W, H) : columnGraph(table, graph, W, H, comparisons ?? null);
     }
-  }, [table, graph, W, H, comparisons, fit]);
+  }
 
   return (
     <svg
@@ -239,6 +330,14 @@ function isLogScale(y: ReturnType<typeof scaleLinear<number, number>>) {
 function yTicks(y: ReturnType<typeof scaleLinear<number, number>>): number[] {
   const [a, b] = y.domain();
   if (isLogScale(y)) return decades([a, b], Infinity);
+  if (isBroken(y)) {
+    const [g0, g1] = y.gap;
+    // Labels either side of the break would touch; keep a line of text between kept ticks.
+    const kept: number[] = [];
+    for (const t of (stepTicks([a, b], Y_STEP) ?? y.ticks(6)).filter((t) => t <= g0 || t >= g1))
+      if (!kept.length || Math.abs(y(t) - y(kept[kept.length - 1])) >= TICK_PT * PT * 1.15) kept.push(t);
+    return kept;
+  }
   return stepTicks([a, b], Y_STEP) ?? y.ticks(6);
 }
 
@@ -258,7 +357,15 @@ function YAxis({ y, left, top, bottom, title }: { y: ReturnType<typeof scaleLine
     <g data-el="axis-y" tabIndex={-1}>
       {/* A wider invisible target so the thin axis is easy to right-click. */}
       <rect data-screen-only x={left - widest - TICK - (title ? 8 + LABEL_PT * PT : 0) - 6} y={top} width={widest + TICK + (title ? 8 + LABEL_PT * PT : 0) + 10} height={Math.max(1, bottom - top)} fill="transparent" />
-      <line x1={left} x2={left} y1={top} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      {isBroken(y) ? (
+        <>
+          <line x1={left} x2={left} y1={y.gapPx[0]} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+          <line x1={left} x2={left} y1={top} y2={y.gapPx[1]} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+          <path d={`M${left - 4},${y.gapPx[0] + 2}l8,-4M${left - 4},${y.gapPx[1] + 2}l8,-4`} stroke="#000" strokeWidth={AXIS} />
+        </>
+      ) : (
+        <line x1={left} x2={left} y1={top} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      )}
       {log &&
         minorLogTicks(y.domain()).map((t) => <line key={`m${t}`} x1={left - TICK * 0.55} x2={left} y1={y(t)} y2={y(t)} stroke="#000" strokeWidth={AXIS * 0.8} />)}
       {ticks.map((t) => (
@@ -288,6 +395,49 @@ function yAxisWidth(y: ReturnType<typeof scaleLinear<number, number>>, title: st
   const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
   const widest = Math.max(...ticks.map((t) => textWidth(yTickText(y, t, step), TICK_PT)));
   return TICK + 3 + widest + (title ? 8 + LABEL_PT * PT : 0) + 4;
+}
+
+/** Where the Y axis is broken, a white band across the plot cuts bars and lines, with slanted marks at its edges. */
+function BreakBand({ y, left, right }: { y: ReturnType<typeof scaleLinear<number, number>>; left: number; right: number }) {
+  if (!isBroken(y)) return null;
+  const [a, b] = y.gapPx;
+  return (
+    <g data-el="axis-break">
+      <rect x={left + AXIS} y={Math.min(a, b) + 1} width={Math.max(0, right - left - AXIS)} height={BREAK_GAP - 2} fill="#fff" />
+    </g>
+  );
+}
+
+/** A Y axis on the right of the plot, for data sets drawn against a second scale. */
+function RightYAxis({ y, right, top, bottom, title }: { y: ReturnType<typeof scaleLinear<number, number>>; right: number; top: number; bottom: number; title: string }) {
+  const ticks = y.ticks(6);
+  const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
+  const widest = Math.max(...ticks.map((t) => textWidth(fmtTick(t, step), TICK_PT)));
+  return (
+    <g data-el="axis-y2" tabIndex={-1}>
+      <rect data-screen-only x={right} y={top} width={widest + TICK + (title ? 8 + LABEL_PT * PT : 0) + 10} height={Math.max(1, bottom - top)} fill="transparent" />
+      <line x1={right} x2={right} y1={top} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      {ticks.map((t) => (
+        <g key={t} transform={`translate(${right},${y(t)})`}>
+          <line x1={0} x2={TICK} stroke="#000" strokeWidth={AXIS} />
+          <text x={TICK + 3} dy="0.32em" fontSize={TICK_PT * PT}>
+            {fmtTick(t, step)}
+          </text>
+        </g>
+      ))}
+      {title && (
+        <text transform={`translate(${right + TICK + 8 + widest},${(top + bottom) / 2}) rotate(90)`} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700}>
+          {title}
+        </text>
+      )}
+    </g>
+  );
+}
+
+function rightAxisWidth(y: ReturnType<typeof scaleLinear<number, number>>, title: string) {
+  const ticks = y.ticks(6);
+  const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
+  return TICK + 3 + Math.max(...ticks.map((t) => textWidth(fmtTick(t, step), TICK_PT))) + (title ? 8 + LABEL_PT * PT : 0) + 4;
 }
 
 // ---------------------------------------------------------------- Column graphs
@@ -360,7 +510,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
   const y0 = niceY(lo, hi, o.yFromZero, 0, dataLo);
   const left = yAxisWidth(y0, o.yTitle) + 2;
   const right = W - 6;
-  const y = y0.range([bottom, top]);
+  const y = breakScale(y0.range([bottom, top]), Y_BREAK);
   const x = scaleBand<number>()
     .domain(sets.map((_, k) => k))
     .range([left + 4, right])
@@ -409,7 +559,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
       const ym = y(d.mean);
       return (
         <g key={s.i} data-el="series" data-i={s.i} tabIndex={-1}>
-          <rect x={x(k)} width={bw} y={Math.min(yb, ym)} height={Math.abs(yb - ym)} fill={color} fillOpacity={0.18} stroke={color} strokeWidth={1.4}>
+          <rect x={x(k)} width={bw} y={Math.min(yb, ym)} height={Math.abs(yb - ym)} {...barFill(s.i, color, 0.18)} stroke={color} strokeWidth={1.4}>
             <title>{`${s.title}: mean ${d.mean.toPrecision(4)}, n=${d.n}`}</title>
           </rect>
           {pointMarks}
@@ -547,6 +697,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
       )}
       {pairLines.length > 0 && <g data-el="pairs">{pairLines}</g>}
       {body}
+      {BreakBand({ y, left, right })}
       {bracketMarks}
     </g>
   );
@@ -574,27 +725,47 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   }).filter((s) => s.pts.length);
   if (!series.length) return <EmptyNote W={W} H={H} text="Enter X and Y values to draw this graph" />;
 
-  let xlo = Infinity, xhi = -Infinity, ylo = Infinity, yhi = -Infinity, ydataLo = Infinity;
+  // Data sets marked for the right-hand axis get their own Y scale (only when some stay on the left).
+  const onRight = (i: number) => !!SERIES[i]?.rightAxis;
+  const hasRight = series.some((s) => onRight(s.i)) && series.some((s) => !onRight(s.i));
+  let xlo = Infinity, xhi = -Infinity;
+  const ext = [0, 1].map(() => ({ lo: Infinity, hi: -Infinity, dataLo: Infinity }));
   for (const s of series)
     for (const p of s.pts) {
       xlo = Math.min(xlo, p.x);
       xhi = Math.max(xhi, p.x);
+      const e = ext[hasRight && onRight(s.i) ? 1 : 0];
       const showReps = o.showPoints && o.errorBar === 'none';
-      ylo = Math.min(ylo, p.mean - p.errLow, ...(showReps ? p.reps : []));
-      ydataLo = Math.min(ydataLo, p.mean, ...(showReps ? p.reps : []));
-      yhi = Math.max(yhi, p.mean + p.err, ...(showReps ? p.reps : []));
+      e.lo = Math.min(e.lo, p.mean - p.errLow, ...(showReps ? p.reps : []));
+      e.dataLo = Math.min(e.dataLo, p.mean, ...(showReps ? p.reps : []));
+      e.hi = Math.max(e.hi, p.mean + p.err, ...(showReps ? p.reps : []));
     }
+  const { lo: ylo, hi: yhi, dataLo: ydataLo } = ext[0];
 
   const showLegend = series.length > 1 && graph.options.legend !== false;
-  const legendW = showLegend && !LEGEND_TOP ? Math.max(...series.map((s) => textWidth(s.title, TICK_PT))) + 26 : 0;
+  const legendTitle = (s: { i: number; title: string }) => (hasRight && onRight(s.i) ? `${s.title} (right axis)` : s.title);
+  const legendW = showLegend && !LEGEND_TOP ? Math.max(...series.map((s) => textWidth(legendTitle(s), TICK_PT))) + 26 : 0;
   const titleH0 = o.title ? LABEL_PT * PT * 1.25 + 8 : 6;
-  const topLegend = showLegend && LEGEND_TOP ? legendRows(series.map((s) => s.title), W - 16, 14) : null;
+  const topLegend = showLegend && LEGEND_TOP ? legendRows(series.map(legendTitle), W - 16, 14) : null;
   const titleH = titleH0 + (topLegend?.height ?? 0);
   const bottom = H - (TICK_PT * PT + 10) - (o.xTitle ? LABEL_PT * PT + 8 : 0) - 2;
   const y0 = niceY(ylo, yhi, o.yFromZero, 0, ydataLo);
   const left = yAxisWidth(y0, o.yTitle) + 2;
-  const right = W - 6 - legendW;
-  const y = y0.range([bottom, titleH]);
+  // The right axis is always automatic and linear; the typed range, step and log setting are the left axis's.
+  let y2: ReturnType<typeof scaleLinear<number, number>> | null = null;
+  if (hasRight) {
+    const saved = { Y_RANGE, Y_LOG, Y_STEP };
+    Y_RANGE = {};
+    Y_LOG = false;
+    Y_STEP = 0;
+    y2 = niceY(ext[1].lo, ext[1].hi, o.yFromZero, 0, ext[1].dataLo);
+    ({ Y_RANGE, Y_LOG, Y_STEP } = saved);
+  }
+  const rightW = y2 ? rightAxisWidth(y2, o.y2Title ?? '') : 0;
+  const right = W - 6 - legendW - rightW;
+  const y = breakScale(y0.range([bottom, titleH]), Y_BREAK);
+  y2?.range([bottom, titleH]);
+  const yFor = (i: number) => (y2 && onRight(i) ? y2 : y);
   // A log axis needs every X above zero; otherwise fall back to linear rather than drop points.
   const logX = !!o.xLog && xlo > 0;
   const x = logX
@@ -608,7 +779,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   const xstep = xticks.length > 1 ? xticks[1] - xticks[0] : 1;
   const r = 3 * MARK;
   // Fitted curves are sampled across the axis (a straight line is a curve on a log axis, and vice versa).
-  const curvePath = (c: Curve) => {
+  const curvePath = (c: Curve, y: (v: number) => number) => {
     const [d0, d1] = x.domain();
     const n = 160;
     const pts: string[] = [];
@@ -623,7 +794,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   };
   const curves = fitOut?.curves ?? [];
   // The fit's 95% confidence band, as a closed shape from the upper edge back along the lower.
-  const bandPath = (c: Curve) => {
+  const bandPath = (c: Curve, y: (v: number) => number) => {
     if (!c.band) return '';
     const [d0, d1] = x.domain();
     const n = 120;
@@ -651,6 +822,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} />
+      {y2 && RightYAxis({ y: y2, right, top: titleH, bottom, title: o.y2Title ?? '' })}
       <g data-el="axis-x" tabIndex={-1}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={TICK_PT * PT + 13} fill="transparent" />
       <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
@@ -677,17 +849,18 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
         </clipPath>
       </defs>
       {series.map((s) => {
+        const y = yFor(s.i);
         const color = colorOf(o.palette, s.i);
         const shape = shapeOf(s.i);
         const fit = curves.find((f) => f.datasetIndex === s.i);
         const showReps = o.showPoints && o.errorBar === 'none';
         return (
           <g key={s.i} data-el="series" data-i={s.i} tabIndex={-1} clipPath={xClip ? `url(#clip-${graph.id})` : undefined}>
-            {fit && o.fitBand && fit.band && <path d={bandPath(fit)} clipPath={`url(#clip-${graph.id})`} fill={color} fillOpacity={0.13} stroke="none" />}
+            {fit && o.fitBand && fit.band && <path d={bandPath(fit, y)} clipPath={`url(#clip-${graph.id})`} fill={color} fillOpacity={0.13} stroke="none" />}
             {fit && (
               <g data-el="curve" data-i={s.i}>
-                <polyline points={curvePath(fit)} fill="none" stroke="transparent" strokeWidth={8} data-screen-only />
-                <polyline clipPath={`url(#clip-${graph.id})`} points={curvePath(fit)} fill="none" stroke={color} strokeWidth={1.5} />
+                <polyline points={curvePath(fit, y)} fill="none" stroke="transparent" strokeWidth={8} data-screen-only />
+                <polyline clipPath={`url(#clip-${graph.id})`} points={curvePath(fit, y)} fill="none" stroke={color} strokeWidth={1.5} />
               </g>
             )}
             {o.style === 'points-line' && !fit && (
@@ -711,6 +884,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
           </g>
         );
       })}
+      {BreakBand({ y, left, right })}
       {equations.length > 0 && (
         <g data-el="equation" fontSize={TICK_PT * PT}>
           {equations.map((c, k) => (
@@ -721,13 +895,13 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
         </g>
       )}
       {showLegend && (
-        <g transform={topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 12},${titleH + 6})`} data-el="legend" tabIndex={-1}>
+        <g transform={topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + rightW + 12},${titleH + 6})`} data-el="legend" tabIndex={-1}>
           {series.map((s, k) => (
             <g key={s.i} transform={topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-i={s.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, s.i)} strokeWidth={1.5} />
               <path d={shapePath(shapeOf(s.i), r)} transform="translate(7,0)" fill={markFill(s.i, colorOf(o.palette, s.i))} stroke={colorOf(o.palette, s.i)} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0} />
               <text x={19} dy="0.32em" fontSize={TICK_PT * PT}>
-                {s.title}
+                {legendTitle(s)}
               </text>
             </g>
           ))}
@@ -839,7 +1013,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
   const y0 = niceY(lo, hi, o.yFromZero, 0, dataLo);
   const left = yAxisWidth(y0, o.yTitle) + 2;
   const right = W - 6 - legendW;
-  const y = y0.range([bottom, titleH]);
+  const y = breakScale(y0.range([bottom, titleH]), Y_BREAK);
   const outer = scaleBand<number>().domain(rows.map((_, k) => k)).range([left + 4, right]).paddingInner(0.25).paddingOuter(0.15);
   const inner = scaleBand<number>().domain(sets.map((_, k) => k)).range([0, outer.bandwidth()]).paddingInner(0.12);
   const bw = inner.bandwidth();
@@ -886,7 +1060,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
             const sx = outer(a)! + (outer.bandwidth() - stackW) / 2;
             return (
               <g key={`${a}-${b}`} data-el="series" data-i={s.i}>
-                <rect x={sx} width={stackW} y={Math.min(y(seg.from), y(seg.to))} height={Math.abs(y(seg.from) - y(seg.to))} fill={color} fillOpacity={0.55} stroke={color} strokeWidth={1}>
+                <rect x={sx} width={stackW} y={Math.min(y(seg.from), y(seg.to))} height={Math.abs(y(seg.from) - y(seg.to))} {...barFill(s.i, color, 0.55)} stroke={color} strokeWidth={1}>
                   <title>{`${labels[a]}, ${s.title}: mean ${+d.mean.toPrecision(4)}, n=${d.n}`}</title>
                 </rect>
               </g>
@@ -906,7 +1080,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
           return (
             <g key={`${a}-${b}`} data-el="series" data-i={s.i}>
               {isBar ? (
-                <rect x={x0} width={bw} y={Math.min(yb, ym)} height={Math.abs(yb - ym)} fill={color} fillOpacity={0.22} stroke={color} strokeWidth={1.2}>
+                <rect x={x0} width={bw} y={Math.min(yb, ym)} height={Math.abs(yb - ym)} {...barFill(s.i, color, 0.22)} stroke={color} strokeWidth={1.2}>
                   <title>{`${labels[a]}, ${s.title}: mean ${+d.mean.toPrecision(4)}, n=${d.n}`}</title>
                 </rect>
               ) : (
@@ -926,11 +1100,12 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
           );
         }),
       )}
+      {BreakBand({ y, left, right })}
       {showLegend && (
         <g transform={topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`} data-el="legend" tabIndex={-1}>
           {sets.map((s, k) => (
             <g key={s.i} transform={topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-i={s.i}>
-              <rect x={0} y={-4} width={9} height={8} fill={colorOf(o.palette, s.i)} fillOpacity={isStacked ? 0.55 : isBar ? 0.22 : 1} stroke={colorOf(o.palette, s.i)} />
+              <rect x={0} y={-4} width={9} height={8} {...(isBar ? barFill(s.i, colorOf(o.palette, s.i), isStacked ? 0.55 : 0.22) : { fill: colorOf(o.palette, s.i) })} stroke={colorOf(o.palette, s.i)} />
               <text x={14} dy="0.32em" fontSize={TICK_PT * PT}>
                 {s.title}
               </text>
@@ -1204,4 +1379,4 @@ function EmptyNote({ W, H, text }: { W: number; H: number; text: string }) {
 }
 
 /** Shared with graph renderers in their own files (histogram.tsx). */
-export { wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth };
+export { errorHalf, errorLow, markFill, shapeOf, wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth };
