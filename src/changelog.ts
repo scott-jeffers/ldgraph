@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.42.0',
+    date: '2026-12-16',
+    notes: [
+      "t tests now report Cohen's d and Hedges' g with 95% confidence intervals (dz for paired data, an average-variance d for Welch).",
+      'One-way ANOVA adds omega squared and Cohen\'s f; repeated-measures ANOVA adds partial and generalized eta squared; two-way ANOVA adds partial eta and omega squared for each effect.',
+      'Mann-Whitney and Wilcoxon results add the rank-biserial correlation.',
+    ],
+  },
+  {
     version: '0.41.0',
     date: '2026-12-16',
     notes: [
