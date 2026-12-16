@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.69.0',
+    date: '2026-12-16',
+    notes: [
+      'Right-click (or long-press) a graph for Fit axes to the data, which clears typed axis ranges and lets point, box and violin graphs start Y near the data, and Fit to the window.',
+      'Graph titles sit a little higher above the plot, so they no longer crowd the top Y axis label.',
+    ],
+  },
+  {
     version: '0.68.0',
     date: '2026-12-16',
     notes: [

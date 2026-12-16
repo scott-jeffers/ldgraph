@@ -17,7 +17,7 @@ import { PALETTES } from "../graph/palette";
 import { menuHandler } from "../menu/menu";
 import { SEP, type MenuSource } from "../menu/model";
 import { pictureItems, sheetMenu } from "../menu/sheets";
-import { graphElementMenu, graphTarget, graphTypeMenu, seriesStyle } from "../menu/graphMenus";
+import { fitItems, graphElementMenu, graphTarget, graphTypeMenu, seriesStyle } from "../menu/graphMenus";
 import { NAMED_COLORS, SHAPE_NAMES, SHAPES, colorFor } from "../graph/palette";
 import type { GraphNote, SeriesStyle } from "../model/types";
 import { uid } from "../model/ids";
@@ -430,6 +430,8 @@ export const GraphView = forwardRef<
         disabled: !copiedLook && msg("Copy the format of a graph first"),
         run: () => copiedLook && set(lookFrom(copiedLook.graph, copiedLook.table, table)),
       },
+      SEP,
+      ...fitItems(o, (p) => set(p), canvas.fit),
       SEP,
       ...pictureItems(ref),
       SEP,

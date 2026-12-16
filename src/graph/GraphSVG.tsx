@@ -180,6 +180,15 @@ function legendRows(titles: string[], width: number, swatch: number) {
 }
 const PT = 96 / 72;
 
+/**
+ * Height kept above the plot for the graph title: its baseline and descenders, then room
+ * for the top Y tick label (centred on the plot's top edge, so half of it rises above),
+ * and a clear gap so the title never crowds that label.
+ */
+export function titleBand(): number {
+  return LABEL_PT * PT * 1.1 + LABEL_PT * PT * 0.25 + (TICK_PT * PT) / 2 + 5;
+}
+
 interface Props {
   table: DataTable;
   graph: Graph;
@@ -514,7 +523,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
   });
   const nRows = rows.length;
 
-  const titleH = o.title ? LABEL_PT * PT * 1.25 + 6 : 4;
+  const titleH = o.title ? titleBand() : 4;
   const bracketBand = nRows * (TICK_PT * PT + 8);
   const labels = sets.map((s) => s.title);
   const plotGuessW = W * 0.75;
@@ -776,7 +785,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   const showLegend = series.length > 1 && graph.options.legend !== false;
   const legendTitle = (s: { i: number; title: string }) => (hasRight && onRight(s.i) ? `${s.title} (right axis)` : s.title);
   const legendW = showLegend && !LEGEND_TOP ? Math.max(...series.map((s) => textWidth(legendTitle(s), TICK_PT))) + 26 : 0;
-  const titleH0 = o.title ? LABEL_PT * PT * 1.25 + 8 : 6;
+  const titleH0 = o.title ? titleBand() : 6;
   const topLegend = showLegend && LEGEND_TOP ? legendRows(series.map(legendTitle), W - 16, 14) : null;
   const titleH = titleH0 + (topLegend?.height ?? 0);
   const bottom = H - (TICK_PT * PT + 10) - (o.xTitle ? LABEL_PT * PT + 8 : 0) - 2;
@@ -1071,7 +1080,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
   }
   const showLegend = sets.length > 1 && graph.options.legend !== false;
   const legendW = showLegend && !LEGEND_TOP ? Math.max(...sets.map((s) => textWidth(s.title, TICK_PT))) + 24 : 0;
-  const titleH0 = o.title ? LABEL_PT * PT * 1.25 + 6 : 4;
+  const titleH0 = o.title ? titleBand() : 4;
   const topLegend = showLegend && LEGEND_TOP ? legendRows(sets.map((s) => s.title), W - 16, 9) : null;
   const titleH = titleH0 + (topLegend?.height ?? 0);
   const labels = rows.map((r) => table.rowTitles?.[r] || `Row ${r + 1}`);
@@ -1205,7 +1214,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
   const tmax = Math.max(...curves.flatMap((c) => c.km!.steps.map((s) => s.time)));
   const showLegend = curves.length > 1 && graph.options.legend !== false;
   const legendW = showLegend && !LEGEND_TOP ? Math.max(...curves.map((c) => textWidth(c.title, TICK_PT))) + 26 : 0;
-  const titleH0 = o.title ? LABEL_PT * PT * 1.25 + 8 : 6;
+  const titleH0 = o.title ? titleBand() : 6;
   const topLegend = showLegend && LEGEND_TOP ? legendRows(curves.map((c) => c.title), W - 16, 14) : null;
   const titleH = titleH0 + (topLegend?.height ?? 0);
   // Number at risk: a header line and one line per curve under the X axis.

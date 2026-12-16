@@ -11,7 +11,7 @@ import { clean } from '../stats/descriptive';
 import { formatP } from '../stats/format';
 import { shapePath } from './palette';
 import { plainText, rich } from './richText';
-import { AXIS, EmptyNote, LABEL_PT, PT, PlotMark, TICK, TICK_PT, YAxis, colorOf, errorHalf, errorLow, fmtTick, markFill, niceY, shapeOf, textWidth, yAxisWidth } from './GraphSVG';
+import { AXIS, EmptyNote, LABEL_PT, PT, PlotMark, TICK, TICK_PT, YAxis, colorOf, errorHalf, errorLow, fmtTick, markFill, niceY, shapeOf, textWidth, yAxisWidth, titleBand } from './GraphSVG';
 import { HEAT_RAMP, VOLCANO_DEFAULT, bubbleKey, bubblePoints, bubbleRadius, heatColor, heatInk, volcanoPoints } from './moreGraphs';
 
 type Linear = ReturnType<typeof scaleLinear<number, number>>;
@@ -53,7 +53,7 @@ function xAxis({ x, left, right, bottom, H, title }: { x: Linear; left: number; 
 }
 
 const bottomFor = (H: number, xTitle: string) => H - (TICK_PT * PT + 10) - (xTitle ? LABEL_PT * PT + 8 : 0) - 2;
-const titleTop = (o: Graph['options']) => (o.title ? LABEL_PT * PT * 1.25 + 8 : 6);
+const titleTop = (o: Graph['options']) => (o.title ? titleBand() : 6);
 
 /** Same spread every time for the same values: points sit in a narrow band around the bar's middle. */
 function jitter(k: number, n: number, half: number) {
