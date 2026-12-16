@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.56.0',
+    date: '2026-12-16',
+    notes: [
+      'The interface speaks Spanish, French, German, Simplified Chinese and Japanese. Pick a language under Language on the start screen or at the bottom of the navigator; a first visit follows your browser.',
+      'Translated so far: the toolbar and its menus, the navigator, the start screen, find and replace, the storage note and the tour. Results, help pages and graph text stay in English for now.',
+    ],
+  },
+  {
     version: '0.55.0',
     date: '2026-12-16',
     notes: [

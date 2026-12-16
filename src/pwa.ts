@@ -2,6 +2,7 @@
 // project and undo history, opening files from the computer, and lasting storage.
 // Follows the same approach as ScottPDF.
 
+import { t } from './i18n';
 import { registerSW } from 'virtual:pwa-register';
 import { keepWorkForReload, restoreSession } from './model/store';
 import { useUI } from './model/ui';
@@ -10,7 +11,7 @@ import { APP_NAME } from './brand';
 
 export const VERSION = __APP_VERSION__;
 const VERSION_KEY = 'ldgraph.version';
-const toast = (t: string) => useUI.getState().toast(t);
+const toast = (text: string) => useUI.getState().toast(text);
 
 // ---- Install ---------------------------------------------------------------------
 
@@ -43,7 +44,7 @@ export async function install(): Promise<'installed' | 'dismissed' | 'help'> {
   installPrompt = null;
   await p.prompt();
   const { outcome } = await p.userChoice;
-  if (outcome === 'accepted') toast(`Installed. Open ${APP_NAME} from your Start menu, Dock or app list.`);
+  if (outcome === 'accepted') toast(t('Installed. Open {app} from your Start menu, Dock or app list.', { app: APP_NAME }));
   return outcome === 'accepted' ? 'installed' : 'dismissed';
 }
 
@@ -80,7 +81,7 @@ export function watchForUpdates(): void {
       else useUI.getState().setUpdateReady(true);
     },
     onOfflineReady() {
-      toast(`${APP_NAME} is ready to work offline.`);
+      toast(t('{app} is ready to work offline.', { app: APP_NAME }));
     },
     onRegisteredSW(_url, reg) {
       if (!reg) return;
@@ -104,7 +105,7 @@ export function watchForUpdates(): void {
 export async function updateNow(): Promise<void> {
   if (!applyUpdate) return;
   if (!(await keepWorkForReload())) {
-    toast("The update is waiting: this browser couldn't save your project. Use Save to keep a copy first.");
+    toast(t("The update is waiting: this browser couldn't save your project. Use Save to keep a copy first."));
     return;
   }
   updateWaiting = false;
@@ -126,7 +127,7 @@ export async function startApp(): Promise<void> {
     /* storage unavailable */
   }
   if (last && last !== VERSION) {
-    setTimeout(() => toast(`Updated to ${APP_NAME} ${VERSION}.${restored ? ' Your project is right where you left it.' : ''} See What's new.`), 300);
+    setTimeout(() => toast(restored ? t("Updated to {app} {v}. Your project is right where you left it. See What's new.", { app: APP_NAME, v: VERSION }) : t("Updated to {app} {v}. See What's new.", { app: APP_NAME, v: VERSION })), 300);
   }
   useUI.getState().setCanInstall(!isInstalled() && !!installPrompt);
   watchForUpdates();

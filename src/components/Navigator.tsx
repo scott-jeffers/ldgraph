@@ -9,6 +9,8 @@ import { VERSION } from "../pwa";
 import { SOURCE_URL } from "../brand";
 import { THEMES, applyTheme, initialTheme, type ThemeKey } from "../theme";
 import { menuHandler } from "../menu/menu";
+import { msg, t as tr, useT } from "../i18n";
+import { LanguagePicker } from "./LanguagePicker";
 import { app, deleteSheet, sectionMenu, sheetMenu } from "../menu/sheets";
 import {
   IconChevron,
@@ -158,6 +160,7 @@ export function Navigator({
   onWhatsNew,
   onNewGraph,
 }: Props) {
+  useT();
   const {
     project,
     current,
@@ -199,12 +202,12 @@ export function Navigator({
         className="nav-sec"
         aria-expanded={open}
         onClick={() => toggle(`sec:${name}`)}
-        title={open ? `Collapse ${name}` : `Expand ${name}`}
+        title={open ? tr("Collapse {name}", { name: tr(name) }) : tr("Expand {name}", { name: tr(name) })}
       >
         <span className={`nav-twist${open ? " open" : ""}`} aria-hidden>
           <IconChevron />
         </span>
-        {name}
+        {tr(name)}
         {!open && count > 0 && <span className="nav-count">{count}</span>}
       </button>
     );
@@ -246,7 +249,7 @@ export function Navigator({
 
   const moveMenu = (tableId: string): MenuEntry => ({
     kind: "sub",
-    label: "Move to folder",
+    label: tr("Move to folder"),
     items: [
       ...folders.map((f) => ({
         label: f.name,
@@ -257,7 +260,7 @@ export function Navigator({
       ...(folders.length
         ? [
             {
-              label: "No folder",
+              label: tr("No folder"),
               role: "radio" as const,
               checked: !inFolder.has(tableId),
               run: () => moveTable(tableId, null),
@@ -266,7 +269,7 @@ export function Navigator({
           ]
         : []),
       {
-        label: "New folder",
+        label: tr("New folder"),
         run: () => setEditing(`folder:${addFolder(undefined, [tableId])}`),
       },
     ],
@@ -404,18 +407,18 @@ export function Navigator({
               }}
               onContextMenu={menuHandler(f.name, () => [
                 {
-                  label: open ? "Close folder" : "Open folder",
+                  label: open ? tr("Close folder") : tr("Open folder"),
                   primary: true,
                   run: () => toggle(f.id),
                 },
                 {
-                  label: "Rename",
+                  label: tr("Rename"),
                   shortcut: "F2",
                   run: () => setEditing(editKey),
                 },
                 { kind: "sep" },
                 {
-                  label: "Remove folder (keeps its tables)",
+                  label: tr("Remove folder (keeps its tables)"),
                   shortcut: "Del",
                   run: () => removeFolder(f.id),
                 },
@@ -431,7 +434,7 @@ export function Navigator({
         {open && (
           <ul className="nav-kids nav-folder-kids">
             {tables.map((t) => tableNode(t, f.id))}
-            {!tables.length && <li className="nav-empty">Drag tables here</li>}
+            {!tables.length && <li className="nav-empty">{tr("Drag tables here")}</li>}
           </ul>
         )}
       </li>
@@ -439,27 +442,27 @@ export function Navigator({
   };
 
   return (
-    <nav className="navigator" aria-label="Project">
+    <nav className="navigator" aria-label={tr("Project")}>
       <div className="nav-project">
         <span title={project.info.title}>{project.info.title}</span>
-        <button className="nav-goto" onClick={() => app.goTo()} title={`Go to a sheet or command (${formatShortcut("Mod+K")})`} aria-label="Go to a sheet or command">
+        <button className="nav-goto" onClick={() => app.goTo()} title={`${tr("Go to a sheet or command")} (${formatShortcut("Mod+K")})`} aria-label={tr("Go to a sheet or command")}>
           <svg viewBox="0 0 16 16" aria-hidden>
             <circle cx="7" cy="7" r="4.5" />
             <path d="m10.5 10.5 3 3" />
           </svg>
         </button>
-        <button className="nav-goto" onClick={() => openHelp()} title="Help (F1)" aria-label="Help">
+        <button className="nav-goto" onClick={() => openHelp()} title={`${tr("Help")} (F1)`} aria-label={tr("Help")}>
           <svg viewBox="0 0 16 16" aria-hidden>
             <circle cx="8" cy="8" r="6" />
             <path d="M6.3 6.3a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.3v.1" />
           </svg>
         </button>
-        <span className="nav-view" role="group" aria-label="Navigator view">
+        <span className="nav-view" role="group" aria-label={tr("Navigator view")}>
           <button
             className={tree ? "on" : ""}
             aria-pressed={tree}
             onClick={() => savePrefs({ view: "tree" })}
-            title="Show results and graphs under their data table"
+            title={tr("Show results and graphs under their data table")}
           >
             <IconTree />
           </button>
@@ -467,7 +470,7 @@ export function Navigator({
             className={!tree ? "on" : ""}
             aria-pressed={!tree}
             onClick={() => savePrefs({ view: "flat" })}
-            title="List data tables, results and graphs separately"
+            title={tr("List data tables, results and graphs separately")}
           >
             <IconList />
           </button>
@@ -475,10 +478,10 @@ export function Navigator({
       </div>
 
       <section
-        onContextMenu={menuHandler("Data Tables", () => [
+        onContextMenu={menuHandler(tr("Data Tables"), () => [
           ...sectionMenu("tables"),
           {
-            label: "New folder",
+            label: tr("New folder"),
             run: () => setEditing(`folder:${addFolder()}`),
           },
         ])}
@@ -487,13 +490,13 @@ export function Navigator({
           className={dropOn === "root" ? "drop-in" : ""}
           {...dropProps("root", (id) => moveTable(id, null))}
         >
-          {secHead("Data Tables", project.tables.length)}
+          {secHead(msg("Data Tables"), project.tables.length)}
           <span className="nav-adds">
             <button
               className="nav-add"
               onClick={() => setEditing(`folder:${addFolder()}`)}
-              title="New folder for tables"
-              aria-label="New folder"
+              title={tr("New folder for tables")}
+              aria-label={tr("New folder")}
               disabled={!project.tables.length}
             >
               <IconFolderPlus />
@@ -501,8 +504,8 @@ export function Navigator({
             <button
               className="nav-add"
               onClick={onNewTable}
-              title="New data table"
-              aria-label="New data table"
+              title={tr("New data table")}
+              aria-label={tr("New data table")}
             >
               <IconPlus />
             </button>
@@ -513,20 +516,20 @@ export function Navigator({
             {folders.map(folderNode)}
             {loose.map((t) => tableNode(t, null))}
             {!project.tables.length && (
-              <li className="nav-empty">No tables yet</li>
+              <li className="nav-empty">{tr("No tables yet")}</li>
             )}
           </ul>
         )}
       </section>
 
       <section>
-        <h2>{secHead("Info", 0)}</h2>
+        <h2>{secHead(msg("Info"), 0)}</h2>
         {isOpen("sec:Info") && (
           <ul>
             <Item
               {...common}
               sheet={{ kind: "info" }}
-              name="Project info"
+              name={tr("Project info")}
               tableId={null}
               icon={<IconInfo />}
             />
@@ -536,15 +539,15 @@ export function Navigator({
 
       {!tree && (
         <section
-          onContextMenu={menuHandler("Results", () => sectionMenu("results"))}
+          onContextMenu={menuHandler(tr("Results"), () => sectionMenu("results"))}
         >
           <h2>
-            {secHead("Results", project.analyses.length)}
+            {secHead(msg("Results"), project.analyses.length)}
             <button
               className="nav-add"
               onClick={onAnalyze}
-              title="Analyze"
-              aria-label="New analysis"
+              title={tr("Analyze")}
+              aria-label={tr("New analysis")}
               disabled={!family}
             >
               <IconPlus />
@@ -563,7 +566,7 @@ export function Navigator({
                 />
               ))}
               {!project.analyses.length && (
-                <li className="nav-empty">Click Analyze on a table</li>
+                <li className="nav-empty">{tr("Click Analyze on a table")}</li>
               )}
             </ul>
           )}
@@ -572,15 +575,15 @@ export function Navigator({
 
       {!tree && (
         <section
-          onContextMenu={menuHandler("Graphs", () => sectionMenu("graphs"))}
+          onContextMenu={menuHandler(tr("Graphs"), () => sectionMenu("graphs"))}
         >
           <h2>
-            {secHead("Graphs", project.graphs.length)}
+            {secHead(msg("Graphs"), project.graphs.length)}
             <button
               className="nav-add"
               onClick={onNewGraph}
-              title="New graph"
-              aria-label="New graph"
+              title={tr("New graph")}
+              aria-label={tr("New graph")}
               disabled={!project.tables.length}
             >
               <IconPlus />
@@ -606,24 +609,24 @@ export function Navigator({
       {tree && (
         <div className="nav-tree-adds">
           <button onClick={onAnalyze} disabled={!family}>
-            <IconResults /> Analyze
+            <IconResults /> {tr("Analyze")}
           </button>
           <button onClick={onNewGraph} disabled={!project.tables.length}>
-            <IconGraph /> New graph
+            <IconGraph /> {tr("New graph")}
           </button>
         </div>
       )}
 
       <section
-        onContextMenu={menuHandler("Layouts", () => sectionMenu("layouts"))}
+        onContextMenu={menuHandler(tr("Layouts"), () => sectionMenu("layouts"))}
       >
         <h2>
-          {secHead("Layouts", project.layouts?.length ?? 0)}
+          {secHead(msg("Layouts"), project.layouts?.length ?? 0)}
           <button
             className="nav-add"
             onClick={() => addLayout()}
-            title="New layout"
-            aria-label="New layout"
+            title={tr("New layout")}
+            aria-label={tr("New layout")}
             disabled={!project.graphs.length}
           >
             <IconPlus />
@@ -645,7 +648,7 @@ export function Navigator({
               <Item
                 {...common}
                 sheet={{ kind: "layouts" }}
-                name="New figure layout"
+                name={tr("New figure layout")}
                 tableId={null}
                 icon={<IconLayout />}
               />
@@ -658,7 +661,7 @@ export function Navigator({
         className="nav-resize"
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize the navigator"
+        aria-label={tr("Resize the navigator")}
         aria-valuemin={MIN_W}
         aria-valuemax={MAX_W}
         aria-valuenow={prefs.width}
@@ -696,31 +699,32 @@ export function Navigator({
 
       <div className="nav-foot">
         <label className="nav-theme">
-          <span>Look</span>
+          <span>{tr("Look")}</span>
           <select
             defaultValue={initialTheme()}
             onChange={(e) => applyTheme(e.target.value as ThemeKey)}
           >
             {THEMES.map((t) => (
               <option key={t.key} value={t.key}>
-                {t.name}
+                {tr(t.name)}
               </option>
             ))}
           </select>
         </label>
-        <p>Saved in this browser. Your data never leaves this computer.</p>
+        <LanguagePicker />
+        <p>{tr("Saved in this browser. Your data never leaves this computer.")}</p>
         <button className="nav-version" onClick={onWhatsNew}>
-          Version {VERSION}: about and what's new
+          {tr("Version {v}: about and what's new", { v: VERSION })}
         </button>
         <p>
-          Free software under the AGPL.{" "}
+          {tr("Free software under the AGPL.")}{" "}
           <a
             className="nav-link"
             href={SOURCE_URL}
             target="_blank"
             rel="noreferrer"
           >
-            Source code
+            {tr("Source code")}
           </a>
         </p>
       </div>

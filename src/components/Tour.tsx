@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { useStore } from '../model/store';
 import { seen, useTour } from './tourState';
 import './Tour.css';
+import { msg, t, useT } from '../i18n';
+import { APP_NAME } from '../brand';
 
 /**
  * A short first-run walkthrough of the four moves that matter: the table, Analyze, graphs
@@ -16,16 +18,17 @@ interface Step {
 }
 
 const STEPS: Step[] = [
-  { target: '.grid', title: 'Your data', text: 'Each column is a data set. Type or paste values, right-click for more, and press Ctrl+F to find a value.' },
-  { target: '.family-tabs [title="Analyze this table"]', title: 'Ask a question of the data', text: 'Analyze lists the tests that fit this table. Not sure which? Choose Help me choose. Results update when the data change.' },
-  { target: '.family-tabs [title="Make another graph of this table"]', title: 'Graph it', text: 'Pick a style from the previews. Click any part of a graph to select and format it, or drag it to move it.' },
-  { target: '.navigator', title: 'Everything in one place', text: 'Each table keeps its results and graphs underneath it. Press Ctrl+K to jump anywhere, and F1 for help on any test.' },
+  { target: '.grid', title: msg('Your data'), text: msg('Each column is a data set. Type or paste values, right-click for more, and press Ctrl+F to find a value.') },
+  { target: '.family-tabs [title="Analyze this table"]', title: msg('Ask a question of the data'), text: msg('Analyze lists the tests that fit this table. Not sure which? Choose Help me choose. Results update when the data change.') },
+  { target: '.family-tabs [title="Make another graph of this table"]', title: msg('Graph it'), text: msg('Pick a style from the previews. Click any part of a graph to select and format it, or drag it to move it.') },
+  { target: '.navigator', title: msg('Everything in one place'), text: msg('Each table keeps its results and graphs underneath it. Press Ctrl+K to jump anywhere, and F1 for help on any test.') },
 ];
 
 export function Tour() {
   const { step, offer, set, dismiss } = useTour();
   const hasTable = useStore((s) => s.projectId !== null && s.current.kind === 'table');
   const [box, setBox] = useState<DOMRect | null>(null);
+  useT();
 
   // Offer the tour once, the first time a table is on screen.
   useEffect(() => {
@@ -62,15 +65,15 @@ export function Tour() {
 
   if (offer && step === null) {
     return (
-      <div className="tour-offer" role="dialog" aria-label="Take the tour">
-        <b>New to LDGraph?</b>
-        <p>A four-step tour of the table, Analyze, graphs and the navigator. Under a minute.</p>
+      <div className="tour-offer" role="dialog" aria-label={t('Take the tour')}>
+        <b>{t('New to {app}?', { app: APP_NAME })}</b>
+        <p>{t('A four-step tour of the table, Analyze, graphs and the navigator. Under a minute.')}</p>
         <div className="tour-actions">
           <button className="tour-btn" onClick={dismiss}>
-            Not now
+            {t('Not now')}
           </button>
           <button className="tour-btn pri" onClick={() => useTour.getState().start()} autoFocus>
-            Take the tour
+            {t('Take the tour')}
           </button>
         </div>
       </div>
@@ -98,14 +101,14 @@ export function Tour() {
   }
 
   return (
-    <div className="tour" role="dialog" aria-modal="false" aria-label={`Tour, step ${step! + 1} of ${STEPS.length}: ${s.title}`}>
+    <div className="tour" role="dialog" aria-modal="false" aria-label={t('Tour, step {i} of {n}: {title}', { i: step! + 1, n: STEPS.length, title: t(s.title) })}>
       {hole ? <div className="tour-hole" style={hole} /> : <div className="tour-dim" />}
       <div className="tour-card" style={{ left, top, width: cardW }}>
         <span className="tour-count">
-          Step {step! + 1} of {STEPS.length}
+          {t('Step {i} of {n}', { i: step! + 1, n: STEPS.length })}
         </span>
-        <h2>{s.title}</h2>
-        <p>{s.text}</p>
+        <h2>{t(s.title)}</h2>
+        <p>{t(s.text)}</p>
         <div className="tour-actions">
           <span className="tour-dots" aria-hidden>
             {STEPS.map((_, i) => (
@@ -113,20 +116,20 @@ export function Tour() {
             ))}
           </span>
           <button className="tour-btn" onClick={dismiss}>
-            {step === STEPS.length - 1 ? 'Close' : 'Skip'}
+            {step === STEPS.length - 1 ? t('Close') : t('Skip')}
           </button>
           {step! > 0 && (
             <button className="tour-btn" onClick={() => set(step! - 1)}>
-              Back
+              {t('Back')}
             </button>
           )}
           {step! < STEPS.length - 1 ? (
             <button className="tour-btn pri" onClick={() => set(step! + 1)} autoFocus>
-              Next
+              {t('Next')}
             </button>
           ) : (
             <button className="tour-btn pri" onClick={dismiss} autoFocus>
-              Done
+              {t('Done')}
             </button>
           )}
         </div>

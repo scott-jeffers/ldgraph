@@ -3740,3 +3740,9 @@ input.sheet-name:focus {
   margin: -22px 0 2px;
   transform: none;
 }
+.welcome-foot .nav-theme {
+  margin-top: 10px;
+}
+.nav-foot .nav-theme + .nav-theme {
+  margin-top: 8px;
+}

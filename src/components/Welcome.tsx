@@ -16,17 +16,19 @@ import { SEP, tidy, type MenuSource } from '../menu/model';
 import { install, isInstalled } from '../pwa';
 import { IconInstall, IconOpen } from './icons';
 import { StorageNote } from './StorageNote';
+import { LanguagePicker } from './LanguagePicker';
+import { msg, t, tn, useT } from '../i18n';
 
 /** The table types, in the order scientists meet them, with a one-line use. */
 const KINDS: { k: TableKind; name: string; use: string }[] = [
-  { k: 'xy', name: 'XY', use: 'Dose-response, time course' },
-  { k: 'column', name: 'Column', use: 'Groups side by side' },
-  { k: 'grouped', name: 'Grouped', use: 'Two grouping factors' },
-  { k: 'contingency', name: 'Contingency', use: 'Counts in categories' },
-  { k: 'survival', name: 'Survival', use: 'Time to an event' },
-  { k: 'parts', name: 'Parts of whole', use: 'Fractions of a total' },
-  { k: 'multi', name: 'Multiple variables', use: 'One row per subject' },
-  { k: 'nested', name: 'Nested', use: 'Replicates within subjects' },
+  { k: 'xy', name: msg('XY'), use: msg('Dose-response, time course') },
+  { k: 'column', name: msg('Column'), use: msg('Groups side by side') },
+  { k: 'grouped', name: msg('Grouped'), use: msg('Two grouping factors') },
+  { k: 'contingency', name: msg('Contingency'), use: msg('Counts in categories') },
+  { k: 'survival', name: msg('Survival'), use: msg('Time to an event') },
+  { k: 'parts', name: msg('Parts of whole'), use: msg('Fractions of a total') },
+  { k: 'multi', name: msg('Multiple variables'), use: msg('One row per subject') },
+  { k: 'nested', name: msg('Nested'), use: msg('Replicates within subjects') },
 ];
 
 /** The examples shown on the welcome screen; the rest are one click away. */
@@ -165,38 +167,35 @@ function KindGlyph({ k }: { k: TableKind }) {
   );
 }
 
-function when(t: number): string {
-  const mins = Math.round((Date.now() - t) / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins} min ago`;
-  const d = new Date(t);
+function when(time: number): string {
+  const mins = Math.round((Date.now() - time) / 60000);
+  if (mins < 1) return t('Just now');
+  if (mins < 60) return t('{n} min ago', { n: mins });
+  const d = new Date(time);
   const today = new Date();
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
   if (d.toDateString() === today.toDateString()) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  if (d.toDateString() === yesterday.toDateString()) return t('Yesterday');
   return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
 }
 
-function plural(n: number, one: string) {
-  return `${n} ${one}${n === 1 ? '' : 's'}`;
-}
 
 function EntryChip({ e }: { e: LibraryEntry }) {
   if (e.file && !e.file.dirty)
     return (
-      <span className="save-chip ok" title={e.file.handle ? `Every change is in ${e.file.name}` : `Same as ${e.file.name}`}>
-        {e.file.handle ? `Saved to ${e.file.name}` : `Matches ${e.file.name}`}
+      <span className="save-chip ok" title={e.file.handle ? t('Every change is in {file}', { file: e.file.name }) : t('Same as {file}', { file: e.file.name })}>
+        {e.file.handle ? t('Saved to {file}', { file: e.file.name }) : t('Matches {file}', { file: e.file.name })}
       </span>
     );
   if (e.file)
     return (
-      <span className="save-chip warn" title={`Changes since ${e.file.name} are kept in this browser`}>
-        Unsaved changes
+      <span className="save-chip warn" title={t('Changes since {file} are kept in this browser', { file: e.file.name })}>
+        {t('Unsaved changes')}
       </span>
     );
   return (
-    <span className="save-chip" title="Kept in this browser. Open it and use Save to keep a file too.">
-      In this browser only
+    <span className="save-chip" title={t('Kept in this browser. Open it and use Save to keep a file too.')}>
+      {t('In this browser only')}
     </span>
   );
 }
@@ -236,6 +235,7 @@ interface Props {
  */
 export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props) {
   const openId = useStore((s) => s.projectId);
+  useT();
   const back = () => useUI.getState().setHome(false);
   // Esc goes back to the open project, as long as no dialog or menu is taking the key.
   useEffect(() => {
@@ -257,14 +257,14 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
 
   function rowMenu(e: LibraryEntry): MenuSource {
     return [
-      { label: 'Open', primary: true, run: () => void openLibraryProject(e.id) },
-      { label: 'Duplicate', run: () => void duplicateLibraryProject(e.id) },
+      { label: t('Open'), primary: true, run: () => void openLibraryProject(e.id) },
+      { label: t('Duplicate'), run: () => void duplicateLibraryProject(e.id) },
       SEP,
       {
-        label: 'Delete from this browser…',
+        label: t('Delete from this browser…'),
         run: () => {
-          const file = e.file ? ` Your file ${e.file.name} on this computer is not affected.` : ' It has no file on this computer, so it will be gone.';
-          if (confirm(`Delete “${e.title}” from this browser?${file}`)) void deleteLibraryProject(e.id).then(() => toast(`Deleted ${e.title}.`));
+          const file = e.file ? t('Your file {file} on this computer is not affected.', { file: e.file.name }) : t('It has no file on this computer, so it will be gone.');
+          if (confirm(`${t('Delete “{name}” from this browser?', { name: e.title })} ${file}`)) void deleteLibraryProject(e.id).then(() => toast(t('Deleted {name}.', { name: e.title })));
         },
       },
     ];
@@ -273,30 +273,30 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
   return (
     <div className="welcome-app">
       <header className="welcome-bar">
-        <Brand status={resume ? <SaveStatus /> : <span className="save-chip idle">No project open</span>} />
+        <Brand status={resume ? <SaveStatus /> : <span className="save-chip idle">{t('No project open')}</span>} />
         <span className="spacer" />
         <button className="btn ghost" onClick={pick}>
-          <IconOpen /> Open file
+          <IconOpen /> {t('Open file')}
         </button>
         {!installed && (
           <button className="btn ghost" onClick={async () => (await install()) === 'help' && onInstallHelp()}>
-            <IconInstall /> Install app
+            <IconInstall /> {t('Install app')}
           </button>
         )}
       </header>
 
       <div className="welcome">
-        <aside className="welcome-kinds" aria-label="New project">
-          <h2>New project</h2>
-          <p>Pick the kind of data you have.</p>
+        <aside className="welcome-kinds" aria-label={t('New project')}>
+          <h2>{t('New project')}</h2>
+          <p>{t('Pick the kind of data you have.')}</p>
           <ul>
             {KINDS.map((k) => (
               <li key={k.k}>
                 <button className="kind-btn" onClick={() => onNewTable(k.k)}>
                   <KindGlyph k={k.k} />
                   <span>
-                    <b>{k.name}</b>
-                    <small>{k.use}</small>
+                    <b>{t(k.name)}</b>
+                    <small>{t(k.use)}</small>
                   </span>
                 </button>
               </li>
@@ -304,6 +304,7 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
           </ul>
           <div className="welcome-foot">
             <StorageNote />
+            <LanguagePicker />
           </div>
         </aside>
 
@@ -312,34 +313,34 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
             <div className="resume">
               <Thumb preview={resume.preview ? tablePreview(resume.preview, 14) : null} />
               <span className="resume-name">
-                <b>Continue {resume.title}</b>
-                <small>{resume.sheet ? `You were on ${resume.sheet}` : 'Still open'}</small>
+                <b>{t('Continue {name}', { name: resume.title })}</b>
+                <small>{resume.sheet ? t('You were on {sheet}', { sheet: resume.sheet }) : t('Still open')}</small>
               </span>
               <button className="btn primary" onClick={back} autoFocus>
-                Back to the project
+                {t('Back to the project')}
               </button>
             </div>
           )}
           <div className="welcome-head">
             <div>
-              <h1>{entries.length ? 'Welcome back' : `Welcome to ${APP_NAME}`}</h1>
-              <p>{entries.length ? 'Pick up where you left off, or start something new.' : 'Free graphing and statistics for scientists. Start with your own data or open an example.'}</p>
+              <h1>{entries.length ? t('Welcome back') : t('Welcome to {app}', { app: APP_NAME })}</h1>
+              <p>{entries.length ? t('Pick up where you left off, or start something new.') : t('Free graphing and statistics for scientists. Start with your own data or open an example.')}</p>
             </div>
             <div className="drop-hint">
-              <span>Drop an {APP_NAME} project, a CSV or an Excel file anywhere</span>
+              <span>{t('Drop an {app} project, a CSV or an Excel file anywhere', { app: APP_NAME })}</span>
               <button className="btn ghost" onClick={pick}>
-                Open file
+                {t('Open file')}
               </button>
             </div>
           </div>
 
           <section aria-labelledby="recent-h">
             <div className="welcome-sec">
-              <h2 id="recent-h">Recent projects</h2>
-              {entries.length > 0 && <span>{plural(entries.length, 'project')} in this browser</span>}
+              <h2 id="recent-h">{t('Recent projects')}</h2>
+              {entries.length > 0 && <span>{tn(entries.length, '{n} project in this browser', '{n} projects in this browser')}</span>}
               {entries.length > 6 && (
                 <button className="linkish" onClick={() => setShowAll((v) => !v)}>
-                  {showAll ? 'Show fewer' : 'Show all'}
+                  {showAll ? t('Show fewer') : t('Show all')}
                 </button>
               )}
             </div>
@@ -352,7 +353,7 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
                       <span className="recent-name">
                         <b>{e.title}</b>
                         <small>
-                          {[plural(e.tables, 'table'), e.graphs ? plural(e.graphs, 'graph') : '', e.layouts ? plural(e.layouts, 'layout') : ''].filter(Boolean).join(', ')}
+                          {[tn(e.tables, '{n} table', '{n} tables'), e.graphs ? tn(e.graphs, '{n} graph', '{n} graphs') : '', e.layouts ? tn(e.layouts, '{n} layout', '{n} layouts') : ''].filter(Boolean).join(t(', '))}
                         </small>
                       </span>
                       <EntryChip e={e} />
@@ -360,7 +361,7 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
                     </button>
                     <button
                       className="recent-more"
-                      aria-label={`More for ${e.title}`}
+                      aria-label={t('More for {name}', { name: e.title })}
                       aria-haspopup="menu"
                       onClick={(ev) => {
                         const r = ev.currentTarget.getBoundingClientRect();
@@ -373,16 +374,16 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
                 ))}
               </ul>
             ) : (
-              <p className="recent-empty">Your projects will show up here.</p>
+              <p className="recent-empty">{t('Your projects will show up here.')}</p>
             )}
           </section>
 
           <section aria-labelledby="ex-h">
             <div className="welcome-sec">
-              <h2 id="ex-h">Try an example</h2>
-              <span>Real data shared openly by researchers</span>
+              <h2 id="ex-h">{t('Try an example')}</h2>
+              <span>{t('Real data shared openly by researchers')}</span>
               <button className="linkish" onClick={onExamples}>
-                All {EXAMPLES.length} examples
+                {t('All {n} examples', { n: EXAMPLES.length })}
               </button>
             </div>
             <ul className="ex-cards">
@@ -391,7 +392,7 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
                   <button
                     className="ex-card"
                     disabled={!xml}
-                    onClick={() => xml && void openExample(ex, xml).then((n) => toast(`Opened ${ex.title}: ${plural(n, 'data table')}. Data by ${ex.author}, ${ex.license} license.`))}
+                    onClick={() => xml && void openExample(ex, xml).then((n) => toast(t('Opened {title}: {tables}. Data by {author}, {license} license.', { title: ex.title, tables: tn(n, '{n} data table', '{n} data tables'), author: ex.author, license: ex.license })))}
                   >
                     {tables?.[0] ? <Thumb preview={tablePreview(tables[0], 14)} w={170} h={70} /> : <span className="thumb ex-loading" />}
                     <b>{ex.title}</b>
