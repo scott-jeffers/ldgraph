@@ -11,6 +11,14 @@ export const RELEASES: { version: string; date: string; notes: string[] }[] = [
     ],
   },
   {
+    version: '0.10.1',
+    date: '2026-12-16',
+    notes: [
+      'With "Start the Y axis at zero" on, error bars that dip below zero no longer pull the axis negative; they stop at the axis.',
+      'Crowded category labels stand upright, and shrink if they still touch.',
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-12-16',
     notes: [
