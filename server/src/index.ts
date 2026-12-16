@@ -5,7 +5,7 @@
  *   GET  /v1/guide       the guide, as Markdown
  *   POST /v1/project     create_project      POST /v1/analyze    run_analysis
  *   POST /v1/graph       render_graph        POST /v1/export     export_pzfx
- *   POST /v1/read-link   read_share_link
+ *   POST /v1/read-link   read_share_link     POST /v1/open       open_file
  *
  * It keeps nothing: no database, no storage, and request bodies are never logged. Each
  * call builds what it needs with the app's own code (../../src), answers and forgets.
@@ -17,6 +17,7 @@ import { APP_NAME, APP_DOMAIN, SOURCE_URL } from '../../src/brand';
 import pkg from '../../package.json';
 import { base64, handleMcp, type McpDeps } from './mcp';
 import { svgToPng } from './png';
+import './dom';
 
 interface RateLimiter {
   limit(o: { key: string }): Promise<{ success: boolean }>;
@@ -25,7 +26,9 @@ export interface Env {
   LIMITER?: RateLimiter;
 }
 
+/** 1 MB of JSON is plenty for typed data; files sent as base64 (to /mcp or /v1/open) get 8 MB. */
 const MAX_BODY = 1024 * 1024;
+const MAX_FILE_BODY = 8 * 1024 * 1024;
 const INFO = { name: 'ldgraph', title: APP_NAME, version: pkg.version };
 const deps: McpDeps = { info: INFO, toPng: svgToPng };
 
@@ -50,14 +53,14 @@ const REST: Record<string, string> = {
   '/v1/graph': 'render_graph',
   '/v1/export': 'export_pzfx',
   '/v1/read-link': 'read_share_link',
+  '/v1/open': 'open_file',
 };
 
-async function readBody(req: Request): Promise<string | Response> {
-  const declared = Number(req.headers.get('Content-Length') ?? '0');
-  if (declared > MAX_BODY) return problem(413, `Requests are limited to 1 MB. Open bigger data in the app at https://${APP_DOMAIN}/app/.`);
+async function readBody(req: Request, max: number): Promise<string | Response> {
+  const tooBig = () => problem(413, `Requests are limited to ${max / 1024 / 1024} MB. Open bigger data in the app at https://${APP_DOMAIN}/app/.`);
+  if (Number(req.headers.get('Content-Length') ?? '0') > max) return tooBig();
   const text = await req.text();
-  if (text.length > MAX_BODY) return problem(413, `Requests are limited to 1 MB. Open bigger data in the app at https://${APP_DOMAIN}/app/.`);
-  return text;
+  return text.length > max ? tooBig() : text;
 }
 
 /** A tool's answer over plain HTTP: JSON, or the bare picture or file when ?format= asks. */
@@ -82,7 +85,7 @@ projects from JSON: analyses, graph pictures, data files and links that open the
 project at https://${APP_DOMAIN}/app/. It stores nothing.
 
 MCP (for Claude and other assistants): POST ${'{this address}'}/mcp
-HTTP: GET /v1/guide, POST /v1/project, /v1/analyze, /v1/graph, /v1/export, /v1/read-link
+HTTP: GET /v1/guide, POST /v1/project, /v1/analyze, /v1/graph, /v1/export, /v1/read-link, /v1/open
 
 How to use it: https://${APP_DOMAIN}/docs/claude.html
 Source (AGPL-3.0-or-later): ${SOURCE_URL}
@@ -112,7 +115,7 @@ export default {
       const { success } = await env.LIMITER.limit({ key });
       if (!success) return problem(429, 'Too many requests from this address. Wait a minute and try again.', { 'Retry-After': '60' });
     }
-    const body = await readBody(req);
+    const body = await readBody(req, isMcp || tool === 'open_file' ? MAX_FILE_BODY : MAX_BODY);
     if (body instanceof Response) return body;
 
     if (isMcp) {
@@ -129,7 +132,7 @@ export default {
     }
     if (!args || typeof args !== 'object' || Array.isArray(args)) return problem(400, 'The body must be a JSON object.');
     try {
-      return await restAnswer(findTool(tool)!.run(args as Record<string, unknown>), url);
+      return await restAnswer(await findTool(tool)!.run(args as Record<string, unknown>), url);
     } catch (e) {
       if (e instanceof SpecError) return problem(400, e.message);
       return problem(500, `${APP_NAME} couldn't finish this: ${e instanceof Error ? e.message : String(e)}`);

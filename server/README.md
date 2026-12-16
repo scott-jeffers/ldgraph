@@ -11,12 +11,13 @@ requests, needs no keys and logs no request bodies.
 | `POST /mcp` | Model Context Protocol, stateless (2026-07-28, and the 2025 handshake without sessions) |
 | `GET /v1/guide` | Table types, analyses and graph types, as Markdown |
 | `POST /v1/project` | `create_project`: tables, analyses and graphs in; results, SVG (add `?png=1` for PNG), link and files out |
+| `POST /v1/open` | `open_file`: a CSV, Excel, project or data-table file as `content_text`, `content_base64` or an https `url`, plus optional analyses and graphs |
 | `POST /v1/analyze` | `run_analysis` |
 | `POST /v1/graph` | `render_graph` (`?format=png` or `?format=svg` returns the picture itself) |
 | `POST /v1/export` | `export_pzfx` (`?format=pzfx` returns the file itself) |
 | `POST /v1/read-link` | `read_share_link` |
 
-Limits: 1 MB per request, 20 tables, 40 analyses, 40 graphs and 100,000 values per
+Limits: 1 MB per request (8 MB for `/v1/open` and `/mcp`, so a 6 MB file fits as base64), 20 tables, 40 analyses, 40 graphs and 100,000 values per
 project, 60 requests a minute per address (Cloudflare's rate limiting binding).
 
 ## Deploy (once)
