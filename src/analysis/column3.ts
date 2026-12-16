@@ -5,6 +5,7 @@ import { clean, describe } from "../stats/descriptive";
 import { fmt, formatP, pStars } from "../stats/format";
 import { blandAltman, grubbs, roc } from "../stats/columnExtras";
 import { goodnessOfFit } from "../stats/contingency";
+import { threeWayAnova } from "../stats/anova3";
 import { label, pEq, sig, type AnalysisOutput, type KVRow } from "./output";
 
 const pct = (v: number) => `${fmt(100 * v)}%`;
@@ -214,5 +215,59 @@ export function rowStats(a: Analysis, t: DataTable, idx: number[]): AnalysisOutp
   return {
     tabs: [{ name: "Row statistics", rows, columns: ["", "", "", ""] }],
     summary: across ? "Mean, SD, SEM and n of every row, across all chosen data sets." : "Mean, SD, SEM and n of the replicates in every row of each data set.",
+  };
+}
+
+/**
+ * Three-way ANOVA on a Grouped table: rows are the first factor; the chosen data sets are
+ * split into equal consecutive blocks, one block per level of the third factor (the first
+ * half and the second half for two levels), and position within a block is the second factor.
+ */
+export function anova3Analysis(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
+  const L = Math.max(2, Math.round(a.options.levels3 ?? 2));
+  if (idx.length < 2 * L || idx.length % L) throw new Error(`Choose a multiple of ${L} data sets: ${L} equal blocks, one per level of the third factor, each with at least two data sets.`);
+  const B = idx.length / L;
+  const nRows = Math.max(...idx.map((i) => t.datasets[i].values.length));
+  const rows: number[] = [];
+  for (let r = 0; r < nRows; r++) if (idx.some((i) => (t.datasets[i].values[r] ?? []).some((v) => v != null && Number.isFinite(v)))) rows.push(r);
+  const cells = rows.map((r) =>
+    Array.from({ length: B }, (_, b) =>
+      Array.from({ length: L }, (_, c) => (t.datasets[idx[c * B + b]].values[r] ?? []).filter((v): v is number => v != null && Number.isFinite(v))),
+    ),
+  );
+  const res = threeWayAnova(cells, ["Row factor", "Column factor", "Column group"]);
+  const out: KVRow[] = [
+    { label: "Source of variation", section: true, values: ["SS", "DF", "MS", "F (DFn, DFd)", "P value", ""] },
+    ...res.terms.map((x) => ({
+      label: x.name,
+      values: [
+        fmt(x.ss),
+        String(x.df),
+        fmt(x.ms),
+        x.F !== undefined ? `F (${x.df}, ${res.terms[res.terms.length - 1].df}) = ${fmt(x.F)}` : "",
+        x.p !== undefined ? formatP(x.p) : "",
+        x.p !== undefined ? pStars(x.p) : "",
+      ],
+    })),
+    { label: "Total", values: [fmt(res.ssTotal), String(res.n - 1), "", "", "", ""] },
+  ];
+  const design: KVRow[] = [
+    { label: "Factors", section: true },
+    { label: "Row factor", value: `${rows.length} levels (rows)` },
+    { label: "Column factor", value: `${B} levels (position within each block of data sets)` },
+    {
+      label: "Column group",
+      value: Array.from({ length: L }, (_, c) => `${c + 1}: ${idx.slice(c * B, c * B + B).map((i) => label(t, i)).join(", ")}`).join("; "),
+    },
+    { label: "Values analyzed", value: String(res.n) },
+    { label: "Sums of squares", value: "Type III (effect coding), valid with unequal cell sizes" },
+  ];
+  const sigs = res.terms.filter((x) => x.p !== undefined && x.p < 0.05).map((x) => x.name);
+  return {
+    tabs: [
+      { name: "ANOVA table", rows: out, columns: Array(6).fill("") },
+      { name: "Design", rows: design },
+    ],
+    summary: sigs.length ? `Significant at P < 0.05: ${sigs.join(", ")} (three-way ANOVA).` : "No main effect or interaction is significant at P < 0.05 (three-way ANOVA).",
   };
 }

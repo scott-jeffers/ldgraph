@@ -3,6 +3,7 @@ import type { Analysis, DataTable } from "../model/types";
 import { fmt, formatP, pStars } from "../stats/format";
 import { logisticRegression, multipleRegression } from "../stats/multireg";
 import { demingRegression, pca } from "../stats/pcaDeming";
+import { coxRegression } from "../stats/cox";
 import { label, pEq, type AnalysisOutput, type KVRow } from "./output";
 
 /** The outcome is the chosen Y variable (or the first chosen); rows missing any used value are left out. */
@@ -191,5 +192,61 @@ export function demingAnalysis(a: Analysis, t: DataTable, idx: number[]): Analys
     tabs: [{ name: "Table of results", columns: names, rows }],
     curves: res.flatMap((r, k) => (r ? [{ datasetIndex: idx[k], f: (x: number) => r.intercept + r.slope * x }] : [])),
     summary: `Deming regression: slope ${fmt(first.slope)} (95% CI ${fmt(first.slopeCI[0])} to ${fmt(first.slopeCI[1])}), intercept ${fmt(first.intercept)}. Both X and Y are treated as measured with error.`,
+  };
+}
+
+export function coxAnalysis(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
+  if (idx.length < 3) throw new Error("Choose the time variable, the event variable (1 = event, 0 = censored) and at least one predictor.");
+  const ids = idx.map((i) => t.datasets[i].id);
+  const ti = idx[Math.max(0, ids.indexOf(a.options.timeVar ?? ""))];
+  const evDefault = idx.find((i) => i !== ti)!;
+  const ei = a.options.eventVar && ids.includes(a.options.eventVar) && a.options.eventVar !== t.datasets[ti].id ? idx[ids.indexOf(a.options.eventVar)] : evDefault;
+  const xi = idx.filter((i) => i !== ti && i !== ei);
+  if (!xi.length) throw new Error("Choose at least one predictor besides the time and event variables.");
+  const n = Math.max(...idx.map((i) => t.datasets[i].values.length));
+  const time: number[] = [];
+  const event: number[] = [];
+  const x: number[][] = [];
+  let dropped = 0;
+  for (let r = 0; r < n; r++) {
+    const v = [ti, ei, ...xi].map((i) => t.datasets[i].values[r]?.[0]);
+    if (v.every((u) => u == null)) continue;
+    if (v.some((u) => u == null || !Number.isFinite(u))) {
+      dropped++;
+      continue;
+    }
+    time.push(v[0] as number);
+    event.push(v[1] as number);
+    x.push(v.slice(2) as number[]);
+  }
+  const names = xi.map((i) => label(t, i));
+  const r = coxRegression(time, event, x, names);
+  const coefRows: KVRow[] = [
+    { label: "Predictor", section: true, values: ["β (log hazard ratio)", "Std. error", "Hazard ratio", "95% CI of hazard ratio", "z", "P value", ""] },
+    ...r.coefs.map((c) => ({
+      label: c.name,
+      values: [fmt(c.beta), fmt(c.se), fmt(c.hr), `${fmt(c.hrCI[0])} to ${fmt(c.hrCI[1])}`, fmt(c.z), formatP(c.p), pStars(c.p)],
+    })),
+  ];
+  const fit: KVRow[] = [
+    { label: "Likelihood ratio test (vs. no predictors)", section: true },
+    { label: "Chi-square, df", value: `${fmt(r.lrChi2)}, ${r.lrDf}` },
+    { label: "P value", value: formatP(r.lrP) },
+    { label: "Partial log likelihood", value: fmt(r.logLik) },
+    { label: "Partial log likelihood, no predictors", value: fmt(r.logLikNull) },
+    { label: "Data", section: true },
+    { label: "Time variable", value: label(t, ti) },
+    { label: "Event variable (1 = event, 0 = censored)", value: label(t, ei) },
+    { label: "Subjects analyzed", value: String(r.n) },
+    { label: "Events", value: String(r.events) },
+    { label: "Rows left out (a blank value)", value: String(dropped) },
+    { label: "Method", value: "Partial likelihood, Breslow ties; Wald z tests and CIs" },
+  ];
+  return {
+    tabs: [
+      { name: "Parameter estimates", rows: coefRows, columns: Array(7).fill("") },
+      { name: "Model", rows: fit },
+    ],
+    summary: `Cox proportional hazards regression: ${r.coefs.map((c) => `${c.name} HR ${fmt(c.hr)} (${pEq(c.p)})`).join("; ")}. Hazard ratios are per one-unit increase.`,
   };
 }

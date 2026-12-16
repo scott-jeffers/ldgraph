@@ -139,6 +139,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const [welch, setWelch] = useState(o0.tKind === "welch");
   const [multiMW, setMultiMW] = useState(!!o0.multiNonparam);
   const [demRatio, setDemRatio] = useState(String(o0.demingRatio ?? 1));
+  const [levels3, setLevels3] = useState(String(o0.levels3 ?? 2));
+  const [timeVar, setTimeVar] = useState<string>(o0.timeVar ?? "");
+  const [eventVar, setEventVar] = useState<string>(o0.eventVar ?? "");
   const [yVar, setYVar] = useState<string>(o0.yVar ?? "");
   const [rowScope, setRowScope] = useState<"each" | "all">(o0.rowScope ?? "each");
   const [diag, setDiag] = useState(!!o0.diagnostic);
@@ -298,6 +301,13 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                           }
                         : type === "rowstats"
                           ? { rowScope }
+                        : type === "anova3"
+                          ? { levels3: Math.max(2, Math.round(Number(levels3) || 2)) }
+                        : type === "cox"
+                          ? {
+                              timeVar: picked.includes(timeVar) ? timeVar : picked[0],
+                              eventVar: picked.includes(eventVar) && eventVar !== (picked.includes(timeVar) ? timeVar : picked[0]) ? eventVar : picked.find((p) => p !== (picked.includes(timeVar) ? timeVar : picked[0])),
+                            }
                         : type === "deming"
                           ? { demingRatio: Number(demRatio) > 0 ? Number(demRatio) : 1 }
                         : type === "multireg" || type === "logistic"
@@ -920,6 +930,42 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               </p>
             </>
           )}
+          {type === "anova3" && (
+            <fieldset>
+              <legend>Third factor</legend>
+              <label className="field inline">
+                <span>Blocks of data sets</span>
+                <input type="number" min="2" step="1" value={levels3} onChange={(e) => setLevels3(e.target.value)} />
+              </label>
+              <p className="hint">
+                The chosen data sets are split into this many equal blocks, in order. With 2, the first half is one level of the third
+                factor and the second half the other.
+              </p>
+            </fieldset>
+          )}
+          {type === "cox" && picked.length > 0 && (() => {
+            const tv = picked.includes(timeVar) ? timeVar : picked[0];
+            const ev = picked.includes(eventVar) && eventVar !== tv ? eventVar : picked.find((p) => p !== tv) ?? "";
+            const opts = picked.map((id) => (
+              <option key={id} value={id}>
+                {table.datasets.find((x) => x.id === id)?.title || id}
+              </option>
+            ));
+            return (
+              <fieldset>
+                <legend>Survival variables</legend>
+                <label className="field inline">
+                  <span>Time</span>
+                  <select value={tv} onChange={(e) => setTimeVar(e.target.value)}>{opts}</select>
+                </label>
+                <label className="field inline">
+                  <span>Event (1) or censored (0)</span>
+                  <select value={ev} onChange={(e) => setEventVar(e.target.value)}>{opts}</select>
+                </label>
+                <p className="hint">Every other chosen variable is a predictor.</p>
+              </fieldset>
+            );
+          })()}
           {type === "deming" && (
             <fieldset>
               <legend>Measurement error</legend>

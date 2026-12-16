@@ -780,6 +780,35 @@ jse = np.sqrt((nD - 1) / nD * ((jk - jk.mean(axis=0)) ** 2).sum(axis=0))
 out["pca"] = {"x": PC.tolist(), "eig": ev.tolist(), "absVec": np.abs(evec).tolist()}
 out["deming"] = {"x": DX, "y": DY, "slope": float(db[0]), "intercept": float(db[1]), "slopeSE": float(jse[0]), "interceptSE": float(jse[1])}
 
+
+# ---- Cox proportional hazards (statsmodels PHReg, Breslow ties)
+from statsmodels.duration.hazard_regression import PHReg
+rng_c = np.random.default_rng(7)
+CX = np.column_stack([rng_c.integers(0, 2, 50), np.round(rng_c.normal(60, 8, 50), 1)])
+lam = np.exp(0.7 * CX[:, 0] + 0.03 * (CX[:, 1] - 60)) * 0.05
+ct = np.round(rng_c.exponential(1 / lam), 0) + 1
+cens = np.round(rng_c.uniform(5, 60, 50), 0)
+CT = np.minimum(ct, cens); CE = (ct <= cens).astype(int)
+ph = PHReg(CT, CX, status=CE, ties="breslow").fit()
+out["cox"] = {"time": CT.tolist(), "event": CE.tolist(), "x": CX.tolist(), "beta": ph.params.tolist(), "se": ph.bse.tolist(),
+              "p": ph.pvalues.tolist(), "llf": float(ph.llf)}
+
+
+# ---- three-way ANOVA, Type III with sum coding (statsmodels), unbalanced
+rng3 = np.random.default_rng(11)
+rows3 = []
+for a in range(2):
+    for b in range(3):
+        for c in range(2):
+            for k in range(3 + (a + b + c) % 2):
+                rows3.append({"a": a, "b": b, "c": c, "y": float(np.round(10 + 2 * a + b - 1.5 * c + 0.8 * a * c + rng3.normal(0, 1.2), 2))})
+d3 = pd.DataFrame(rows3)
+m3 = smf.ols("y ~ C(a, Sum) * C(b, Sum) * C(c, Sum)", d3).fit()
+t3 = sm.stats.anova_lm(m3, typ=3)
+cells3 = [[[[r["y"] for r in rows3 if r["a"] == a and r["b"] == b and r["c"] == c] for c in range(2)] for b in range(3)] for a in range(2)]
+order3 = ["C(a, Sum)", "C(b, Sum)", "C(c, Sum)", "C(a, Sum):C(b, Sum)", "C(a, Sum):C(c, Sum)", "C(b, Sum):C(c, Sum)", "C(a, Sum):C(b, Sum):C(c, Sum)", "Residual"]
+out["anova3"] = {"cells": cells3, "ss": [float(t3.loc[k, "sum_sq"]) for k in order3], "F": [float(t3.loc[k, "F"]) for k in order3[:-1]], "p": [float(t3.loc[k, "PR(>F)"]) for k in order3[:-1]]}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

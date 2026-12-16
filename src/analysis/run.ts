@@ -1,5 +1,5 @@
-import { blandAltmanAnalysis, gofAnalysis, outliers, rocAnalysis, rowStats } from "./column3";
-import { demingAnalysis, logisticAnalysis, multiRegAnalysis, pcaAnalysis } from "./regress";
+import { anova3Analysis, blandAltmanAnalysis, gofAnalysis, outliers, rocAnalysis, rowStats } from "./column3";
+import { coxAnalysis, demingAnalysis, logisticAnalysis, multiRegAnalysis, pcaAnalysis } from "./regress";
 import { runsTest } from "../stats/runs";
 import { compareRegressions } from "../stats/regressionCompare";
 import type { Analysis, DataTable, YFormat } from "../model/types";
@@ -178,6 +178,10 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
         return pcaAnalysis(a, t, idx);
       case "deming":
         return demingAnalysis(a, t, idx);
+      case "cox":
+        return coxAnalysis(a, t, idx);
+      case "anova3":
+        return anova3Analysis(a, t, idx);
       case "transform":
       case "normalize":
         return { tabs: [], error: "This makes a new data table rather than results." };
