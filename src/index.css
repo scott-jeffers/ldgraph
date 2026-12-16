@@ -3481,3 +3481,39 @@ input.sheet-name:focus {
     min-height: 40px;
   }
 }
+
+/* ---------- Free-form layouts: rulers and even spacing ---------- */
+.graph-zoom svg.ruler {
+  zoom: 1;
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+.ruler line {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.ruler text {
+  fill: var(--muted);
+  font-family: var(--font);
+  font-size: 8.5px;
+  font-variant-numeric: tabular-nums;
+}
+.ruler-span {
+  fill: var(--select-wash);
+}
+.free-gap path {
+  fill: none;
+  stroke: var(--select);
+  stroke-width: 1.2;
+}
+.free-gap text {
+  fill: var(--select);
+  font-family: var(--font);
+  font-size: 9.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px;
+}

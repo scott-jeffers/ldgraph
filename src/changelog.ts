@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.38.0',
+    date: '2026-12-16',
+    notes: [
+      'Free-form layouts snap to even spacing: drag an item between two others, or one usual space away from a neighbour, and the equal spaces show with their size in mm.',
+      'Millimetre rulers along the top and left of a free-form page, with the chosen items shaded on them. Turn them off under Rulers and spacing.',
+    ],
+  },
+  {
     version: '0.37.0',
     date: '2026-12-16',
     notes: [

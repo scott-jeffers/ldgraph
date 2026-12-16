@@ -6,6 +6,8 @@
 import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { uiScale } from "../ui/zoom";
 import { useCoarse } from "../ui/coarse";
+import { usePref } from "../ui/usePref";
+import { Rulers } from "./Rulers";
 import { useStore } from "../model/store";
 import type { Layout, LayoutItem, Project } from "../model/types";
 import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
@@ -34,6 +36,7 @@ import {
   lockItems,
   mmText,
   type AlignHow,
+  type Gap,
   type Guide,
 } from "../model/layoutItems";
 
@@ -56,6 +59,8 @@ function textWidthMm(it: LayoutItem) {
 interface Edit {
   selected: string[];
   guides: Guide[];
+  /** Equal spaces to draw while an item snaps to even spacing. */
+  gaps?: Gap[];
   onItemDown: (e: React.PointerEvent, id: string) => void;
   onHandleDown: (e: React.PointerEvent, id: string) => void;
   onItemMenu: (id: string) => (e: React.MouseEvent) => void;
@@ -220,6 +225,28 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
               </text>
             </g>
           )}
+          {edit.gaps?.map((gp, i) => {
+            // An equal space: a short dimension line with end ticks and its size in mm.
+            const a = mm(gp.a);
+            const b = mm(gp.b);
+            const at = mm(gp.at);
+            const label = `${mmText(gp.b - gp.a)}`;
+            const horiz = gp.axis === "x";
+            return (
+              <g key={`gap${i}`} className="free-gap" pointerEvents="none" data-screen-only="">
+                {horiz ? (
+                  <path d={`M${a},${at}H${b}M${a},${at - 4}V${at + 4}M${b},${at - 4}V${at + 4}`} />
+                ) : (
+                  <path d={`M${at},${a}V${b}M${at - 4},${a}H${at + 4}M${at - 4},${b}H${at + 4}`} />
+                )}
+                {Math.abs(b - a) > 18 && (
+                  <text x={horiz ? (a + b) / 2 : at + 6} y={horiz ? at - 6 : (a + b) / 2 + 3.5} textAnchor={horiz ? "middle" : "start"}>
+                    {label}
+                  </text>
+                )}
+              </g>
+            );
+          })}
           {edit.guides.map((gd, i) =>
             gd.axis === "x" ? (
               <line key={i} x1={mm(gd.at)} x2={mm(gd.at)} y1={0} y2={H} stroke="#2f3d8f" strokeWidth={0.8} strokeDasharray="4 3" pointerEvents="none" />
@@ -282,9 +309,11 @@ export function FreeLayoutEditor({
   const { project, updateLayout, select, updateGraph } = useStore();
   const [selected, setSelected] = useState<string[]>([]);
   const [guides, setGuides] = useState<Guide[]>([]);
+  const [gaps, setGaps] = useState<Gap[]>([]);
   const [marquee, setMarquee] = useState<Edit["marquee"]>(null);
   const [readout, setReadout] = useState<Edit["readout"]>(null);
   const coarse = useCoarse();
+  const [rulers, setRulers] = usePref("ldgraph.layout.rulers", true);
   // Read out the choice when it settles, not on every frame of a drag.
   const spoken = useRef("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -316,6 +345,7 @@ export function FreeLayoutEditor({
     };
     const up = () => {
       setGuides([]);
+      setGaps([]);
       setReadout(null);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
@@ -365,6 +395,7 @@ export function FreeLayoutEditor({
       const dx = s.x - lead.x;
       const dy = s.y - lead.y;
       setGuides(s.guides);
+      setGaps(s.gaps);
       const next = useStore.getState().project.layouts!.find((x) => x.id === l.id)!.items!.map((it) => {
         const f = from.get(it.id);
         return f ? clampItem(l, { ...it, x: f.x + dx, y: f.y + dy }) : it;
@@ -594,7 +625,7 @@ export function FreeLayoutEditor({
     window.addEventListener("pointerup", up);
   }
 
-  const edit: Edit = { selected: sel, guides, onItemDown, onHandleDown, onItemMenu, onItemDouble, marquee, readout, editingId, coarse };
+  const edit: Edit = { selected: sel, guides, gaps, onItemDown, onHandleDown, onItemMenu, onItemDouble, marquee, readout, editingId, coarse };
   const editing = editingId ? items.find((it) => it.id === editingId && it.kind === "text") : undefined;
   const num = (label: string, v: number, onSet: (n: number) => void, key: string) => (
     <label className="field">
@@ -629,6 +660,15 @@ export function FreeLayoutEditor({
               }}
             >
               <FreeLayoutSVG ref={svgRef} layout={l} project={project} edit={edit} />
+              {rulers && (
+                <Rulers
+                  pageRef={pageRef}
+                  widthMm={l.widthMm}
+                  heightMm={l.heightMm}
+                  span={boundsOf(items.filter((it) => sel.includes(it.id)))}
+                  deps={[l.widthMm, l.heightMm]}
+                />
+              )}
               <div className="sr-only" aria-live="polite">
                 {readout ? spoken.current : (spoken.current = describeChoice(items, sel, (id) => project.graphs.find((g) => g.id === id)?.name))}
               </div>
@@ -660,6 +700,14 @@ export function FreeLayoutEditor({
         <h3>Arrange the figure</h3>
         {common}
 
+        <fieldset>
+          <legend>Rulers and spacing</legend>
+          <label className="check">
+            <input type="checkbox" checked={rulers} onChange={(e) => setRulers(e.target.checked)} />
+            Show rulers
+          </label>
+          <p className="hint">Items also snap to even spacing between their neighbours. The equal spaces show while you drag.</p>
+        </fieldset>
         <fieldset>
           <legend>Add to the page</legend>
           <label className="field">
