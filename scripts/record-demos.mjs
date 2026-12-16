@@ -30,7 +30,7 @@ if (spawnSync('ffmpeg', ['-version']).status !== 0) {
 // ---- Server ------------------------------------------------------------------------
 
 // Run vite's own script (not through npx) so killing the process really stops the server.
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore' });
 for (let i = 0; ; i++) {
   try {
     if ((await fetch(URL)).ok) break;
