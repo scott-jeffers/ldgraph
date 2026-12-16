@@ -229,4 +229,13 @@ export const zh: Record<string, string> = {
   "{n} table": "{n} 个数据表",
   "{n} tables": "{n} 个数据表",
   "{used} used of about {quota}": "已用 {used}，共约 {quota}",
+  "Share a copy": "分享副本",
+  "Nothing to redo": "没有可重做的操作",
+  "Go to a sheet…": "转到工作表…",
+  "Untitled project": "未命名项目",
+  "Open a table and tap Analyze": "打开一个表格并点按“分析”",
+  "Analyze a table": "分析表格",
+  "No graphs yet": "还没有图表",
+  "No layouts yet": "还没有版面",
+  "Data": "数据",
 };

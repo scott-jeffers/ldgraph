@@ -1,0 +1,542 @@
+/*
+  Phones and tablets
+  ------------------
+  Three widths: phone under 600 px, tablet 600 to 1023 px, desktop from 1024 px (the same
+  breakpoints as src/ui/formFactor.ts). The phone gets one fixed frame: a white app bar,
+  the sheet, and the ink navigator bar at the bottom. Menus, dialogs and panels slide up
+  over that frame as sheets, so the frame never moves when you switch screens.
+  Only tokens from index.css, so every theme carries over.
+*/
+
+/* The page itself never zooms or scrolls sideways. A pinch on a graph or layout zooms that
+   canvas (src/ui/zoom.ts and CanvasZoom); anywhere else it does nothing. */
+html,
+body {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+}
+body {
+  overflow-x: clip;
+}
+.ft-short {
+  display: none;
+}
+
+/* ---------- Touch sizes on any width ---------- */
+@media (pointer: coarse) {
+  .tb {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+  .nav-item,
+  .nav-row {
+    min-height: 40px;
+  }
+  .family-tab {
+    min-height: 44px;
+  }
+  .btn {
+    min-height: 44px;
+  }
+  .toast button {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -12px -12px -12px 0;
+  }
+  input,
+  select,
+  textarea {
+    /* iOS zooms into any field under 16 px; the page must not zoom. */
+    font-size: max(16px, 1em);
+  }
+}
+
+/* ---------- Tablet and phone: a compact toolbar ---------- */
+@media (max-width: 1023px) {
+  .toolbar .brand {
+    width: auto;
+    padding: 0 14px;
+  }
+  .toolbar .tb-label {
+    display: none;
+  }
+  .toolbar .tb-group {
+    padding: 0 6px;
+  }
+  /* Icons only, with the name as the tooltip and accessible name; Analyze keeps its word. */
+  .toolbar .tb:not(.analyze) {
+    font-size: 0;
+    gap: 0;
+  }
+  .toolbar .tb.analyze {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-radius: var(--cta-radius);
+    padding: 0 16px;
+  }
+  .toolbar .tb.analyze:disabled {
+    opacity: 0.45;
+  }
+  .toolbar .tb.analyze:not(:disabled):hover {
+    background: var(--accent-strong);
+  }
+  .toasts {
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    max-width: none;
+  }
+  /* One note at a time, the newest. */
+  .toast:not(:last-child) {
+    display: none;
+  }
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 599px) {
+  /* Start screen */
+  .welcome-bar {
+    min-height: 54px;
+    padding: env(safe-area-inset-top) 8px 0 0;
+  }
+  .welcome-bar .brand {
+    width: auto;
+    border-right: 0;
+    padding: 0 12px;
+  }
+  .welcome-bar .btn {
+    font-size: 0;
+    gap: 0;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .welcome-bar .btn svg {
+    width: 20px;
+    height: 20px;
+  }
+  .welcome {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .welcome-kinds ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .welcome-kinds {
+    overflow: visible;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+  .welcome-main {
+    padding: 18px 14px 22px;
+    order: -1;
+  }
+
+  /* The frame: app bar, sheet, navigator bar. Fixed heights, so nothing jumps. */
+  .app.ff-phone {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: calc(52px + env(safe-area-inset-top)) minmax(0, 1fr) calc(60px + env(safe-area-inset-bottom));
+    position: relative;
+  }
+  .ff-phone > .phone-bar {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .ff-phone > .sheet {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .phone-bar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: env(safe-area-inset-top) 6px 0 0;
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
+    min-width: 0;
+  }
+  .phone-bar .brand {
+    flex: 1;
+    width: auto;
+    border: 0;
+    padding: 0 6px 0 12px;
+    font-size: 15px;
+    min-width: 0;
+  }
+  .phone-bar .brand-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+  }
+  .phone-bar .save-status {
+    font-size: 11px;
+  }
+  .phone-ib {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--text);
+  }
+  .phone-ib:disabled {
+    color: var(--rule-strong);
+  }
+  .phone-ib:not(:disabled):active {
+    background: var(--desk);
+  }
+  .phone-ib.dot::after {
+    content: '';
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .phone-nav {
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 6px 6px env(safe-area-inset-bottom);
+    background: var(--nav-bg);
+    z-index: 30;
+  }
+  .phone-nav button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: 48px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--nav-muted);
+    font: inherit;
+    font-size: 11px;
+  }
+  .phone-nav button.on {
+    background: var(--nav-active-bg);
+    color: var(--nav-active-fg);
+    font-weight: 600;
+  }
+  .phone-nav button.on svg {
+    color: var(--nav-active-icon);
+  }
+  .phone-nav button:focus-visible {
+    outline: 2px solid var(--nav-strong);
+    outline-offset: -2px;
+  }
+  .pn-count {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 8px);
+    font-style: normal;
+    font-size: 9.5px;
+    line-height: 14px;
+    min-width: 14px;
+    padding: 0 3px;
+    border-radius: 7px;
+    background: var(--nav-hover);
+    color: var(--nav-fg);
+  }
+  .phone-nav button.on .pn-count {
+    background: var(--desk);
+    color: var(--muted);
+  }
+
+  /* A section's list covers the sheet, between the two bars. */
+  .pn-panel {
+    grid-row: 2;
+    grid-column: 1;
+    z-index: 25;
+    background: var(--nav-bg);
+    color: var(--nav-fg);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 10px 20px;
+    animation: pn-in 140ms ease-out;
+  }
+  @keyframes pn-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  .pn-search {
+    width: 100%;
+    height: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--nav-hover);
+    color: var(--nav-muted);
+    font: inherit;
+    text-align: left;
+    padding: 0 14px;
+    margin-bottom: 10px;
+  }
+  .pn-panel ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .pn-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--nav-fg);
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .pn-item svg {
+    flex: none;
+    color: var(--nav-muted);
+  }
+  .pn-item.child {
+    padding-left: 36px;
+    min-height: 44px;
+    font-size: 14px;
+    color: var(--nav-muted);
+  }
+  .pn-item.on {
+    background: var(--nav-active-bg);
+    color: var(--nav-active-fg);
+    font-weight: 600;
+  }
+  .pn-item.on svg {
+    color: var(--nav-active-icon);
+  }
+  .pn-item.add {
+    color: var(--nav-muted);
+  }
+  .pn-item:disabled {
+    opacity: 0.5;
+  }
+  .pn-item:focus-visible {
+    outline: 2px solid var(--nav-strong);
+    outline-offset: -2px;
+  }
+  .pn-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pn-item em {
+    font-style: normal;
+    font-size: 12px;
+    color: var(--nav-muted);
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pn-item.on em {
+    color: var(--muted);
+  }
+  .pn-empty {
+    padding: 10px 12px;
+    color: var(--nav-muted);
+    font-size: 14px;
+  }
+
+  /* Sheet header: name and Analyze on one row, the family as chips under it. */
+  .ff-phone .sheet-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 10px 12px 0;
+  }
+  .ff-phone .sheet-head:not(:has(.family-tabs)) {
+    padding-bottom: 10px;
+  }
+  .ff-phone .sheet-title {
+    height: 44px;
+    justify-content: center;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .ff-phone .sheet-name {
+    height: 27px;
+    line-height: 25px;
+    font-size: 18px;
+    max-width: 100%;
+    width: 100%;
+    field-sizing: fixed;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .ff-phone .sheet-kind {
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .phone-analyze {
+    min-height: 40px;
+    padding: 0 16px 0 13px;
+    font-size: 14px;
+  }
+  .ff-phone .family-tabs {
+    grid-column: 1 / -1;
+    margin: 4px -12px 0;
+    padding: 4px 12px 10px;
+    gap: 6px;
+    scrollbar-width: none;
+  }
+  .ff-phone .family-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .ff-phone .family-tab {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--rule);
+    border-radius: var(--cta-radius);
+    max-width: 200px;
+    font-size: 13px;
+  }
+  .ff-phone .family-tab.on {
+    background: var(--nav-bg);
+    border-color: var(--nav-bg);
+    color: var(--nav-strong);
+  }
+  .ff-phone .family-tab .ft-label:has(+ .ft-short) {
+    display: none;
+  }
+  .ff-phone .family-tab .ft-short {
+    display: inline;
+  }
+  .ff-phone .family-add {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    gap: 6px;
+  }
+  /* Analyze sits beside the name instead. */
+  .ff-phone .family-tab.add.analyze {
+    display: none;
+  }
+  .ff-phone .family-tab.add {
+    border-style: dashed;
+    border-color: var(--rule-strong);
+  }
+  .ff-phone .credit-line {
+    font-size: 12px;
+    padding: 6px 12px;
+  }
+
+  /* Toasts sit above the navigator bar. */
+  .ff-phone ~ .toasts,
+  .toasts {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+
+  /* Menus are sheets from the bottom, with the menu's name on top. */
+  .cm-layer:has(.cm) {
+    background: var(--scrim);
+  }
+  .cm {
+    left: 0 !important;
+    right: 0;
+    top: auto !important;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    max-height: 78dvh;
+    border-radius: 16px 16px 0 0;
+    border: 0;
+    padding: 0 0 calc(8px + env(safe-area-inset-bottom));
+    animation: cm-up 160ms ease-out;
+    box-shadow: 0 -10px 30px var(--shadow-strong);
+  }
+  .cm::before {
+    content: attr(aria-label);
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--paper);
+    padding: 20px 18px 10px;
+    font-weight: 600;
+    font-size: 15px;
+    border-bottom: 1px solid var(--cell-rule);
+    background-image: linear-gradient(var(--rule-strong), var(--rule-strong));
+    background-size: 38px 5px;
+    background-position: 50% 7px;
+    background-repeat: no-repeat;
+  }
+  @keyframes cm-up {
+    from {
+      transform: translateY(30%);
+      opacity: 0.4;
+    }
+  }
+  .cm-item {
+    min-height: 48px;
+    padding: 0 18px;
+    border-radius: 0;
+    font-size: 15px;
+  }
+  .cm-sep {
+    margin: 4px 0;
+  }
+
+  /* Dialogs are full-height sheets with the buttons pinned to the bottom. */
+  .scrim {
+    padding: 0;
+    padding-top: calc(8px + env(safe-area-inset-top));
+    align-items: end;
+    place-items: end stretch;
+  }
+  .modal,
+  .modal.wide {
+    width: 100%;
+    max-height: 100%;
+    height: 100%;
+    border-radius: 16px 16px 0 0;
+    animation: cm-up 180ms ease-out;
+  }
+  .modal > header {
+    padding: 12px 8px 10px 18px;
+  }
+  .modal > footer {
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    flex-wrap: wrap;
+  }
+  .modal > footer .btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pn-panel,
+  .cm,
+  .modal {
+    animation: none !important;
+  }
+}

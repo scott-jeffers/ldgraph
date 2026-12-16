@@ -4,6 +4,7 @@ import { sheetName } from '../menu/sheets';
 import { menuHandler } from '../menu/menu';
 import { sheetMenu } from '../menu/sheets';
 import type { SheetRef } from '../model/types';
+import { t } from '../i18n';
 import { IconAnalyze, IconGraph, IconPlus, IconResults, IconTable } from './icons';
 
 const ICON = { table: IconTable, analysis: IconResults, graph: IconGraph } as const;
@@ -37,6 +38,7 @@ export function FamilyTabs({ onAnalyze, onNewGraph }: { onAnalyze: () => void; o
           >
             <Icon />
             <span className="ft-label" data-label={name}>{name}</span>
+            {r.kind === 'table' && <span className="ft-short">{t('Data')}</span>}
           </button>
         );
       })}

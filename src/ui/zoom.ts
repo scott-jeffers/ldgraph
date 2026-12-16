@@ -155,7 +155,8 @@ export function installZoom() {
     lastGesture = e.type === 'gestureend' ? 1 : scale;
     const canvas = canvasFor(e.target);
     if (canvas && e.type === 'gesturechange') sendCanvas(canvas, { action: 'factor', factor, x: e.clientX, y: e.clientY });
-    else if (!canvas && e.type === 'gestureend' && Math.abs(scale - 1) > 0.15) changeScale(scale > 1 ? 1 : -1);
+    // A finger pinch on a phone or tablet outside a canvas does nothing: the page never zooms.
+    else if (!canvas && e.type === 'gestureend' && Math.abs(scale - 1) > 0.15 && !matchMedia('(pointer: coarse)').matches) changeScale(scale > 1 ? 1 : -1);
   };
   for (const t of ['gesturestart', 'gesturechange', 'gestureend']) {
     window.addEventListener(t, (e) => {

@@ -36,6 +36,11 @@ import { kindLabel as kindLabelFor } from './model/kinds';
 import { isSummary, Y_FORMATS } from './model/summary';
 import type { YFormat } from './model/types';
 import { QuickSwitch } from './components/QuickSwitch';
+import { useFormFactor } from './ui/formFactor';
+import { t } from './i18n';
+import { PhoneBar } from './components/mobile/PhoneBar';
+import { PhoneNav } from './components/mobile/PhoneNav';
+import { IconAnalyze } from './components/icons';
 
 type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | { kind: 'goto' } | null;
 
@@ -44,6 +49,7 @@ export default function App() {
   const { project, current } = s;
   const [dialog, setDialog] = useState<Dialog>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const ff = useFormFactor();
 
   const familyId = familyTableId(project, current);
   const familyTable = project.tables.find((t) => t.id === familyId);
@@ -148,7 +154,7 @@ export default function App() {
         void (e.shiftKey ? saveProjectAs() : saveProject());
       } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'o') {
         e.preventDefault();
-        void openWithPicker(() => document.querySelector<HTMLInputElement>('.toolbar input[type=file]')?.click());
+        void openWithPicker(() => document.querySelector<HTMLInputElement>('input.open-input')?.click());
       } else if (mod && !inField && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) useStore.getState().redo();
@@ -277,22 +283,35 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <Toolbar
-        onNewTable={() => setDialog({ kind: 'newTable' })}
-        onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })}
-        onExportGraph={exportGraph}
-        canExport={!!currentGraph}
-        onInstallHelp={() => setDialog({ kind: 'installHelp' })}
-        onExamples={() => setDialog({ kind: 'examples' })}
-        onNewGraph={() => setDialog({ kind: 'newGraph' })}
-      />
-      <Navigator
-        onNewTable={() => setDialog({ kind: 'newTable' })}
-        onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })}
-        onWhatsNew={() => setDialog({ kind: 'whatsNew' })}
-        onNewGraph={() => setDialog({ kind: 'newGraph' })}
-      />
+    <div className={`app ff-${ff}`}>
+      {ff === 'phone' ? (
+        <PhoneBar
+          onNewTable={() => setDialog({ kind: 'newTable' })}
+          onNewGraph={() => setDialog({ kind: 'newGraph' })}
+          onExamples={() => setDialog({ kind: 'examples' })}
+          onInstallHelp={() => setDialog({ kind: 'installHelp' })}
+          onExportGraph={exportGraph}
+          canExport={!!currentGraph}
+        />
+      ) : (
+        <Toolbar
+          onNewTable={() => setDialog({ kind: 'newTable' })}
+          onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })}
+          onExportGraph={exportGraph}
+          canExport={!!currentGraph}
+          onInstallHelp={() => setDialog({ kind: 'installHelp' })}
+          onExamples={() => setDialog({ kind: 'examples' })}
+          onNewGraph={() => setDialog({ kind: 'newGraph' })}
+        />
+      )}
+      {ff !== 'phone' && (
+        <Navigator
+          onNewTable={() => setDialog({ kind: 'newTable' })}
+          onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })}
+          onWhatsNew={() => setDialog({ kind: 'whatsNew' })}
+          onNewGraph={() => setDialog({ kind: 'newGraph' })}
+        />
+      )}
       <main className="sheet">
         <div className="sheet-head" onContextMenu={menuHandler(title || 'Sheet', () => sheetMenu(current, { open: false }))}>
           <div className="sheet-title">
@@ -310,11 +329,23 @@ export default function App() {
             )}
             {kindLabel && <span className="sheet-kind">{kindLabel}</span>}
           </div>
+          {ff === 'phone' && familyTable && (current.kind === 'table' || current.kind === 'analysis' || current.kind === 'graph') && (
+            <button className="analyze-cta phone-analyze" onClick={() => setDialog({ kind: 'analyze' })}>
+              <IconAnalyze /> {t('Analyze')}
+            </button>
+          )}
           <FamilyTabs onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })} onNewGraph={() => setDialog({ kind: 'newGraph' })} />
         </div>
         {credited?.credit && <CreditLine credit={credited.credit} />}
         <div className="sheet-body">{body}</div>
       </main>
+      {ff === 'phone' && (
+        <PhoneNav
+          onNewTable={() => setDialog({ kind: 'newTable' })}
+          onNewGraph={() => setDialog({ kind: 'newGraph' })}
+          onAnalyze={() => (familyTable ? setDialog({ kind: 'analyze' }) : project.tables[0] && app.analyze(project.tables[0].id))}
+        />
+      )}
 
       {dialog?.kind === 'shortcuts' && <ShortcutSheet onClose={() => setDialog(null)} />}
       {dialog?.kind === 'goto' && (

@@ -1,21 +1,18 @@
-import { PICTURE_FORMATS, type PictureFormat } from '../graph/exportGraph';
+import { type PictureFormat } from '../graph/exportGraph';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../model/store';
 import { APP_NAME } from '../brand';
-import { download, safeName } from '../graph/exportGraph';
-import { exportPzfx, pzfxUnsupported } from '../io/pzfx';
-import { tablesToXlsx } from '../io/exportResults';
-import { canSaveInPlace, downloadProjectCopy, importWithPicker, openAndReport, openWithPicker, saveProject, saveProjectAs } from '../io/projectFile';
-import { backUpAllProjects, closeProject } from '../io/library';
+import { canSaveInPlace, openAndReport, openWithPicker, saveProject } from '../io/projectFile';
 import { OPEN_ACCEPT } from '../io/openFile';
 import { SEP, tidy, type MenuSource } from '../menu/model';
+import { fileMenuItems, goHome, pictureMenuItems, reportMenuItems, savePzfx } from './commandMenus';
 import { SaveStatus } from './SaveStatus';
 import { Brand } from './Brand';
 import { useUI } from '../model/ui';
 import { useMenu } from '../menu/menu';
 import { canDeleteSheet, deleteSheet } from '../menu/sheets';
 import { install, isInstalled, updateNow } from '../pwa';
-import { t, tn, useT } from '../i18n';
+import { t, useT } from '../i18n';
 import { IconHome, IconInstall, IconMore, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
 
 interface Props {
@@ -28,30 +25,13 @@ interface Props {
   onExamples: () => void;
 }
 
-/** Ask for one file of the given type. */
-function pickFile(accept: string, then: (f: File) => void) {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = accept;
-  input.onchange = () => {
-    const f = input.files?.[0];
-    if (f) then(f);
-  };
-  input.click();
-}
-
 /** Room the More button takes, in pixels. */
 const MORE_W = 84;
-
-/** Show the start screen over the open project. */
-function goHome() {
-  useUI.getState().setHome(true);
-}
 
 export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canExport, onInstallHelp, onExamples }: Props) {
   const s = useStore();
   useT();
-  const { toast, canInstall, updateReady } = useUI();
+  const { canInstall, updateReady } = useUI();
   const installed = isInstalled();
   const fileRef = useRef<HTMLInputElement>(null);
   const cur = s.current;
@@ -98,48 +78,8 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
   const installApp = async () => {
     if ((await install()) === 'help') onInstallHelp();
   };
-  const savePzfx = () => {
-    download(`${safeName(s.project.info.title)}.pzfx`, new Blob([exportPzfx(s.project)], { type: 'application/xml' }));
-    const left = pzfxUnsupported(s.project);
-    if (left.length) toast(t('Left out of the .pzfx file: {names}. Multiple-variable and nested tables have no .pzfx form; save an {app} project to keep them.', { names: left.map((x) => x.name).join(', '), app: APP_NAME }));
-  };
-  const pictureItems = (): MenuSource => [
-    ...PICTURE_FORMATS.map((f, k) => ({
-      label: f.label,
-      primary: k === 0,
-      disabled: canExport ? (false as const) : t('Open a graph or layout first'),
-      run: () => onExportGraph(f.v),
-    })),
-    SEP,
-    s.project.graphs.length > 1 && {
-      kind: 'sub' as const,
-      label: t('Every graph ({n}) in one zip', { n: s.project.graphs.length }),
-      items: PICTURE_FORMATS.map((f) => ({
-        label: f.label,
-        run: () => {
-          toast(t('Exporting {n} graphs…', { n: s.project.graphs.length }));
-          void import('../io/batchExport')
-            .then((m) => m.exportAllGraphs(s.project, f.v))
-            .then((n) => toast(t('Downloaded {n} graphs in one zip file.', { n })))
-            .catch((err) => toast(err instanceof Error ? err.message : String(err)));
-        },
-      })),
-    },
-    (s.project.layouts?.length ?? 0) > 0 && {
-      label: (s.project.layouts?.length ?? 0) > 1 ? t('Every layout ({n}) as one PDF, a page each', { n: s.project.layouts!.length }) : t('The layout as a PDF page'),
-      run: () => exportLayouts(),
-    },
-  ];
-  const exportLayouts = () => void import('../io/batchExport').then((m) => m.exportLayoutsWithNotice(s.project));
-  const reportItems = (): MenuSource => {
-    const p = s.project;
-    const report = () => import('../io/projectReport');
-    return [
-      { label: t('Print report or save as PDF…'), primary: true, run: () => void report().then((m) => m.printProjectReport(p)) },
-      { label: t('Report as a web page (.html)'), run: () => void report().then((m) => m.downloadProjectReport(p)) },
-      { label: t('All results in one Excel workbook'), disabled: !p.analyses.length && t('This project has no analyses yet'), run: () => void report().then((m) => m.downloadAllResults(p)) },
-    ];
-  };
+  const pictureItems = () => pictureMenuItems(canExport, onExportGraph);
+  const reportItems = reportMenuItems;
 
   return (
     <header className="toolbar" ref={barRef}>
@@ -159,28 +99,7 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
               useMenu.getState().show(
                 r.left,
                 r.bottom + 4,
-                tidy([
-                  // The start screen lists every table type and the examples; the open project stays open behind it.
-                  { label: t('New project…'), run: goHome },
-                  { label: t('Open…'), shortcut: 'Mod+O', run: () => void openWithPicker(() => fileRef.current?.click()) },
-                  { label: t('Import data into this project…'), run: importWithPicker },
-                  { label: t('Examples…'), run: onExamples },
-                  SEP,
-                  { label: s.file?.handle && canSaveInPlace ? t('Save to {file}', { file: s.file.name }) : t('Save'), shortcut: 'Mod+S', primary: true, run: () => void saveProject() },
-                  canSaveInPlace && { label: t('Save as…'), shortcut: 'Mod+Shift+S', run: () => void saveProjectAs() },
-                  canSaveInPlace && { label: t('Download a copy'), run: downloadProjectCopy },
-                  SEP,
-                  { label: t('Back up all projects (.zip)'), run: () => void backUpAllProjects().then((n) => toast(tn(n, 'Downloaded {n} project in one zip file.', 'Downloaded {n} projects in one zip file.'))) },
-                  { label: t('Restore projects from a backup…'), run: () => pickFile('.zip', (f) => void openAndReport(f)) },
-                  SEP,
-                  {
-                    label: t('Export data tables as an Excel workbook'),
-                    disabled: !s.project.tables.length && t('This project has no data tables yet'),
-                    run: () =>
-                      download(`${safeName(s.project.info.title)} data.xlsx`, new Blob([tablesToXlsx(s.project.tables) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })),
-                  },
-                  { label: t('Close project'), run: () => void closeProject() },
-                ]),
+                tidy(fileMenuItems({ openFallback: () => fileRef.current?.click(), onExamples })),
                 t('File'),
                 e.currentTarget,
               );
@@ -207,6 +126,7 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
           <input
             ref={fileRef}
             type="file"
+            className="open-input"
             accept={OPEN_ACCEPT}
             hidden
             onChange={(e) => {

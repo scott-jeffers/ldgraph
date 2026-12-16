@@ -229,4 +229,13 @@ export const ja: Record<string, string> = {
   "{n} table": "表 {n} 件",
   "{n} tables": "表 {n} 件",
   "{used} used of about {quota}": "約 {quota} 中 {used} を使用",
+  "Share a copy": "コピーを共有",
+  "Nothing to redo": "やり直す操作はありません",
+  "Go to a sheet…": "シートへ移動…",
+  "Untitled project": "無題のプロジェクト",
+  "Open a table and tap Analyze": "表を開いて「解析」をタップ",
+  "Analyze a table": "表を解析",
+  "No graphs yet": "まだグラフはありません",
+  "No layouts yet": "まだレイアウトはありません",
+  "Data": "データ",
 };
