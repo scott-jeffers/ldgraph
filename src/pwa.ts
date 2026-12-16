@@ -5,7 +5,7 @@
 import { registerSW } from 'virtual:pwa-register';
 import { keepWorkForReload, restoreSession } from './model/store';
 import { useUI } from './model/ui';
-import { openFile } from './io/openFile';
+import { openAndReport } from './io/projectFile';
 import { APP_NAME } from './brand';
 
 export const VERSION = __APP_VERSION__;
@@ -103,7 +103,7 @@ export function watchForUpdates(): void {
 /** Save everything, switch to the new version, and come back to the same sheet. */
 export async function updateNow(): Promise<void> {
   if (!applyUpdate) return;
-  if (!keepWorkForReload()) {
+  if (!(await keepWorkForReload())) {
     toast("The update is waiting: this browser couldn't save your project. Use Save to keep a copy first.");
     return;
   }
@@ -116,8 +116,8 @@ export async function updateNow(): Promise<void> {
 
 // ---- Start-up ----------------------------------------------------------------------
 
-export function startApp(): void {
-  const restored = restoreSession();
+export async function startApp(): Promise<void> {
+  const restored = await restoreSession();
   let last: string | null = null;
   try {
     last = localStorage.getItem(VERSION_KEY);
@@ -134,14 +134,7 @@ export function startApp(): void {
 
   // Files opened from the computer with the installed app.
   window.launchQueue?.setConsumer(async (params) => {
-    for (const h of params.files ?? []) {
-      try {
-        const msg = await openFile(await h.getFile());
-        if (msg) toast(msg);
-      } catch (e) {
-        toast(e instanceof Error ? e.message : String(e));
-      }
-    }
+    for (const h of params.files ?? []) await openAndReport(await h.getFile(), h);
   });
 }
 
