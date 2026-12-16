@@ -7,7 +7,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Project } from "../model/types";
-import { runAnalysis } from "../analysis/run";
+import { runCached as runAnalysis } from "../analysis/cache";
 import { analysisDef } from "../analysis/registry";
 import { GraphSVG } from "../graph/GraphSVG";
 import { graphOutputs } from "../graph/outputs";

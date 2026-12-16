@@ -14,7 +14,7 @@ import { areaUnderCurve } from '../stats/auc';
 import { fitBand, fitWith, interpolateX, model, type FitResult, type Model } from '../stats/nonlinear';
 import { compileEquation } from '../stats/expr';
 import { robustFit, routFit } from '../stats/robust';
-import { label, pEq, pIs, sig, type AnalysisOutput, type Curve, type KVRow } from './output';
+import { label, pEq, pIs, sig, type AnalysisOutput, type Curve, type CurveSpec, type KVRow } from './output';
 
 // ---------- Normality ----------
 
@@ -316,6 +316,18 @@ export function modelFor(a: Analysis): Model {
   };
 }
 
+function modelSpec(m: Model, fit: FitResult, a: Analysis, withBand = true): CurveSpec {
+  return {
+    kind: 'model',
+    model: m.id,
+    customEq: m.id === 'custom' ? a.options.customEq : undefined,
+    params: fit.params,
+    cov: withBand && !fit.ambiguous ? fit.cov : null,
+    df: fit.df,
+    confidence: fit.confidence,
+  };
+}
+
 function fitsFor(a: Analysis, t: DataTable, idx: number[]) {
   const m = modelFor(a);
   const logX = !!a.options.logX && !!m.logX;
@@ -416,7 +428,14 @@ export function nonlin(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput
   const { m, logX, fits, method, Q } = fitsFor(a, t, idx);
   const curves: Curve[] = fits
     .filter((f) => f.fit)
-    .map((f) => ({ datasetIndex: f.i, f: (x: number) => m.f(x, f.fit!.params), band: f.fit!.ambiguous ? undefined : (x: number) => fitBand(f.fit!, x), logX, label: `${m.name}, R² = ${f.fit!.rSquared.toFixed(3)}` }));
+    .map((f) => ({
+      datasetIndex: f.i,
+      f: (x: number) => m.f(x, f.fit!.params),
+      band: f.fit!.ambiguous ? undefined : (x: number) => fitBand(f.fit!, x),
+      spec: modelSpec(m, f.fit!, a),
+      logX,
+      label: `${m.name}, R² = ${f.fit!.rSquared.toFixed(3)}`,
+    }));
   const first = fits.find((f) => f.fit)?.fit;
   const tabs: AnalysisOutput['tabs'] = [{ name: 'Table of results', columns: idx.map((i) => label(t, i)), rows: curveRows(m, fits, logX, method, Q) }];
   if (method === 'rout' && fits.some((f) => f.outliers.length)) {
@@ -520,7 +539,7 @@ export function interpolate(a: Analysis, t: DataTable, idx: number[]): AnalysisO
       },
       { name: 'Standard curve', columns: [label(t, idx[0])], rows: curveRows(m, [f], logX, method, Q) },
     ],
-    curves: [{ datasetIndex: idx[0], f: (x: number) => m.f(x, f.fit!.params), logX }],
+    curves: [{ datasetIndex: idx[0], f: (x: number) => m.f(x, f.fit!.params), spec: modelSpec(m, f.fit!, a, false), logX }],
     summary: `Interpolated ${unknown.length} unknown${unknown.length > 1 ? 's' : ''} from a ${m.name.toLowerCase()} standard curve. Values outside the standards' range are not extrapolated.`,
   };
 }

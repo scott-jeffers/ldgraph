@@ -1,5 +1,6 @@
 import type { DataTable, Graph, Project } from "../model/types";
-import { runAnalysis, type AnalysisOutput } from "../analysis/run";
+import { runCached as runAnalysis } from "../analysis/cache";
+import type { AnalysisOutput } from "../analysis/output";
 
 /** The analysis results a graph draws: significance brackets and fitted curves. */
 export function graphOutputs(

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Analysis, DataTable } from '../model/types';
-import { runAnalysis } from '../analysis/run';
+import { useAnalysisOutput } from '../analysis/useOutput';
+import type { AnalysisOutput } from '../analysis/output';
 import { analysisDef } from '../analysis/registry';
 import { menuHandler, useMenu } from '../menu/menu';
 import { downloadCSV, downloadXlsx, printResults } from '../io/exportResults';
@@ -14,8 +15,41 @@ import { useStore } from '../model/store';
 import { openHelp } from '../help/state';
 import { topicForAnalysis } from '../help/topics';
 
+const EMPTY: AnalysisOutput = { tabs: [] };
+
+/** Shown while an analysis runs in the background, or after it was canceled. */
+function Working({ name, startedAt, canceled, onCancel, onRetry }: { name: string; startedAt: number; canceled: boolean; onCancel: () => void; onRetry: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (canceled) return;
+    const id = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [canceled]);
+  const secs = Math.max(0, Math.floor((now - startedAt) / 1000));
+  return (
+    <div className={`results-working${canceled ? ' stopped' : ''}`} role="status" aria-live="polite">
+      {canceled ? (
+        <>
+          <strong>Stopped.</strong>
+          <span>{name} didn't finish, and nothing in the project changed.</span>
+          <button className="btn primary" onClick={onRetry}>Run again</button>
+        </>
+      ) : (
+        <>
+          <strong>Running {name}…</strong>
+          <span className="rw-bar" aria-hidden="true"><span /></span>
+          <span className="rw-time">{secs < 1 ? 'Just started' : `${secs} s`}. You can keep working while it runs.</span>
+          <button className="btn ghost" onClick={onCancel}>Cancel</button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ResultsView({ analysis, table, onChangeParams }: { analysis: Analysis; table: DataTable | undefined; onChangeParams: () => void }) {
-  const out = useMemo(() => runAnalysis(analysis, table), [analysis, table]);
+  const st = useAnalysisOutput(analysis, table);
+  const out: AnalysisOutput = st.out ?? EMPTY;
+  const waiting = st.running || st.canceled;
   const [tab, setTab] = useState(0);
   const t = out.tabs[Math.min(tab, out.tabs.length - 1)];
   const toast = useUI((u) => u.toast);
@@ -90,7 +124,7 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
         <span className="results-actions">
           <button
             className="btn ghost"
-            disabled={!!out.error}
+            disabled={!!out.error || waiting}
             aria-haspopup="menu"
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
@@ -121,7 +155,9 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
         </span>
       </div>
 
-      {out.error ? (
+      {waiting ? (
+        <Working name={analysis.name} startedAt={st.startedAt} canceled={st.canceled} onCancel={st.cancel} onRetry={st.retry} />
+      ) : out.error ? (
         <div className="results-error">
           <strong>This analysis can't run yet.</strong> {out.error} Edit the data table or change the parameters.
         </div>

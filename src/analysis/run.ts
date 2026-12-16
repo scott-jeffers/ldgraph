@@ -850,6 +850,7 @@ function linreg(t: DataTable, idx: number[]): AnalysisOutput {
       datasetIndex: f.datasetIndex,
       f: (x: number) => f.fit.intercept + f.fit.slope * x,
       band: (x: number) => regressionBand(f.fit, x),
+      spec: { kind: "line" as const, slope: f.fit.slope, intercept: f.fit.intercept, reg: f.fit },
       label: `Y = ${fmt(f.fit.slope)}X ${f.fit.intercept < 0 ? "−" : "+"} ${fmt(Math.abs(f.fit.intercept))}, R² = ${f.fit.rSquared.toFixed(3)}`,
     })),
   };

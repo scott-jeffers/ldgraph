@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.55.0',
+    date: '2026-12-16',
+    notes: [
+      "Big or slow analyses, such as curve fits of thousands of points, now run in the background. The results sheet shows that it's running, how long it has taken and a Cancel button, and the rest of the app stays usable.",
+      "Results are computed once and shared by the results sheet, graphs, layouts and reports, so switching between them is faster.",
+    ],
+  },
+  {
     version: '0.53.0',
     date: '2026-12-16',
     notes: [

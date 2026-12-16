@@ -1,6 +1,6 @@
 import { formatDate, parseDate } from "../model/dates";
 import { useCanvasZoom } from "../ui/CanvasZoom";
-import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { isSummary, Y_FORMATS } from "../model/summary";
 import { useStore } from "../model/store";
 import type {
@@ -11,7 +11,7 @@ import type {
   PaletteName,
 } from "../model/types";
 import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
-import { runAnalysis } from "../analysis/run";
+import { useAnalysisOutput } from "../analysis/useOutput";
 import { draws } from "../analysis/registry";
 import { PALETTES } from "../graph/palette";
 import { menuHandler } from "../menu/menu";
@@ -101,14 +101,8 @@ export const GraphView = forwardRef<
   const related = project.analyses.filter((a) => a.tableId === table.id);
   const cmpAnalysis = related.find((a) => a.id === o.comparisonsFrom);
   const fitAnalysis = related.find((a) => a.id === o.fitFrom);
-  const cmpOut = useMemo(
-    () => (cmpAnalysis ? runAnalysis(cmpAnalysis, table) : null),
-    [cmpAnalysis, table],
-  );
-  const fitOut = useMemo(
-    () => (fitAnalysis ? runAnalysis(fitAnalysis, table) : null),
-    [fitAnalysis, table],
-  );
+  const cmpOut = useAnalysisOutput(cmpAnalysis, table).out;
+  const fitOut = useAnalysisOutput(fitAnalysis, table).out;
 
   const k = table.kind;
   const isColumn = k === "column" || k === "multi" || k === "nested";

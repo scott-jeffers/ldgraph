@@ -2,7 +2,7 @@
  * Tables placed on a free-form layout: a results tab or a data table, turned into plain
  * rows of text for drawing. Live, like graphs: they follow the data and the analysis.
  */
-import { runAnalysis } from '../analysis/run';
+import { runCached as runAnalysis } from '../analysis/cache';
 import { letter } from './factory';
 import { KINDS } from './kinds';
 import { formatDate } from './dates';
