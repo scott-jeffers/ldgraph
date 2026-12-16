@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.30.0',
+    date: '2026-12-16',
+    notes: [
+      'Resize a graph like a picture: click an empty part of it to show eight handles, then drag a corner or a side. A dashed outline and a readout show the new size in millimetres while you drag, and the change is one undo step.',
+      'Corners keep the shape by default (hold Shift to switch for one drag), and widths snap to 85, 114 and 175 mm, the usual journal column widths. Hold Alt to drag freely.',
+      'Text stays at its point size when you resize, so figures stay journal-ready. Choose Text: Scales under Size to have it grow and shrink with the graph instead.',
+      'Size in Format graph has one-click journal widths, and the size under the graph names the column width it matches.',
+    ],
+  },
+  {
     version: '0.29.0',
     date: '2026-12-16',
     notes: [

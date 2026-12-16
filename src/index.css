@@ -3275,3 +3275,104 @@ input.sheet-name:focus {
   font-weight: 400;
   color: var(--nav-fg);
 }
+
+/* ---------- Resizing the graph ----------
+   The whole graph selected: eight handles. Dragging shows a dashed outline of the new
+   size and a readout pill, as in the direct-editing mockups; the size applies on release. */
+.sel-frame.resize {
+  border-radius: 1px;
+}
+.rz {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -5px 0 0 -5px;
+  background: var(--paper);
+  border: 1.5px solid var(--select);
+  border-radius: 2px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.rz:hover,
+.rz:focus-visible {
+  background: var(--select);
+  outline: none;
+}
+.rz.nw { left: 0; top: 0; cursor: nwse-resize; }
+.rz.n { left: 50%; top: 0; cursor: ns-resize; }
+.rz.ne { left: 100%; top: 0; cursor: nesw-resize; }
+.rz.e { left: 100%; top: 50%; cursor: ew-resize; }
+.rz.se { left: 100%; top: 100%; cursor: nwse-resize; }
+.rz.s { left: 50%; top: 100%; cursor: ns-resize; }
+.rz.sw { left: 0; top: 100%; cursor: nesw-resize; }
+.rz.w { left: 0; top: 50%; cursor: ew-resize; }
+.rz-ghost {
+  position: absolute;
+  border: 1.5px dashed var(--select);
+  background: color-mix(in srgb, var(--select) 6%, transparent);
+  border-radius: 2px;
+}
+.rz-readout {
+  position: absolute;
+  transform: translateX(-100%);
+  background: var(--select);
+  color: var(--on-select);
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 12px var(--shadow);
+}
+.size-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 10px 0;
+}
+.size-presets button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+.size-presets button b {
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.size-presets button span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.size-presets button:hover {
+  background: var(--surface-2);
+  border-color: var(--rule-strong);
+}
+.size-presets button.on {
+  border-color: var(--select);
+  background: var(--select-wash);
+  color: var(--select);
+}
+.size-presets button:focus-visible {
+  box-shadow: var(--focus);
+  outline: none;
+}
+.size-opts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.size-opts .seg button {
+  flex-direction: row;
+  justify-content: center;
+}

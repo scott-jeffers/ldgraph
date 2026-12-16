@@ -87,6 +87,8 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: 'Tab', alt: 'Shift+Tab', label: 'Select the next or previous part of the graph' },
       { keys: 'Esc', label: 'Select one level up, then nothing' },
       { keys: 'Del', label: 'Hide the selected part on this graph (never deletes data)' },
+      { keys: 'Shift+Drag', label: 'Resize the graph from a corner, switching the shape lock for this drag' },
+      { keys: 'Alt+Drag', label: 'Resize the graph without snapping to journal widths' },
       { keys: 'Up', alt: 'Down', label: "Step through the graph's parts" },
       { keys: 'Mod+Shift+C', label: 'Copy the graph as a picture' },
       { keys: 'Shift+Click', label: 'Free-form layout: choose several items' },
