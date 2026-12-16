@@ -42,8 +42,10 @@ describe('tables on layouts', () => {
     expect(before).toContain('P value');
     const rows = layoutTableData(p, item({ analysisId: 'a1', tab: 0 }))!.rows;
     expect(rows.find((r) => r.cells[0] === 'P value')?.cells[1]).toMatch(/\d/);
-    t.datasets[1].values = [[10], [20], [30], [40]];
-    expect(JSON.stringify(layoutTableData(p, item({ analysisId: 'a1', tab: 0 })))).not.toBe(before);
+    // Edits replace the table object, as the store does (results are cached per table object).
+    const edited = { ...t, datasets: t.datasets.map((d, i) => (i === 1 ? { ...d, values: [[10], [20], [30], [40]] } : d)) };
+    const p2 = { ...p, tables: p.tables.map((x) => (x === t ? edited : x)) };
+    expect(JSON.stringify(layoutTableData(p2, item({ analysisId: 'a1', tab: 0 })))).not.toBe(before);
   });
 
   it('is null once its source is deleted', () => {

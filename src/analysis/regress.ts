@@ -190,7 +190,9 @@ export function demingAnalysis(a: Analysis, t: DataTable, idx: number[]): Analys
   const first = res.find(Boolean)!;
   return {
     tabs: [{ name: "Table of results", columns: names, rows }],
-    curves: res.flatMap((r, k) => (r ? [{ datasetIndex: idx[k], f: (x: number) => r.intercept + r.slope * x }] : [])),
+    curves: res.flatMap((r, k) =>
+      r ? [{ datasetIndex: idx[k], f: (x: number) => r.intercept + r.slope * x, spec: { kind: "line" as const, slope: r.slope, intercept: r.intercept } }] : [],
+    ),
     summary: `Deming regression: slope ${fmt(first.slope)} (95% CI ${fmt(first.slopeCI[0])} to ${fmt(first.slopeCI[1])}), intercept ${fmt(first.intercept)}. Both X and Y are treated as measured with error.`,
   };
 }

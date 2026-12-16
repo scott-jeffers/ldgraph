@@ -45,9 +45,15 @@ export function label(t: DataTable, i: number) {
   return t.datasets[i]?.title || `Data set ${letter(i)}`;
 }
 
+/** Plain data that rebuilds a curve's functions, so results can cross from a Web Worker. */
+export type CurveSpec =
+  | { kind: 'model'; model: import('../stats/nonlinear').ModelId; customEq?: string; params: number[]; cov: number[][] | null; df: number; confidence: number }
+  | { kind: 'line'; slope: number; intercept: number; reg?: LinearRegressionResult };
+
 export interface Curve {
   datasetIndex: number;
   f: (x: number) => number;
+  spec?: CurveSpec;
   logX?: boolean;
   /** Half-width of the 95% confidence band of the fitted line at x, where the fit provides one. */
   band?: (x: number) => number;
