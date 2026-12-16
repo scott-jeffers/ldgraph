@@ -119,7 +119,13 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
   );
 });
 
-function niceY(lo: number, hi: number, fromZero: boolean, extraTop = 0) {
+/**
+ * dataLo is the lowest value actually drawn (means and points, not error bars). When the
+ * axis starts at zero and no data are negative, error bars that dip below zero are cut at
+ * the axis instead of pulling the axis negative.
+ */
+function niceY(lo: number, hi: number, fromZero: boolean, extraTop = 0, dataLo = lo): ReturnType<typeof scaleLinear<number, number>> {
+  if (fromZero && dataLo >= 0 && lo < 0) return niceY(0, hi, fromZero, extraTop).clamp(true);
   const { min, max } = Y_RANGE;
   // A range typed by the person wins; a half-set range keeps the automatic other end.
   if (min !== undefined && max !== undefined && max > min) return scaleLinear().domain([min, max]);
@@ -198,6 +204,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
   if (!sets.length) return <EmptyNote W={W} H={H} text="Enter data to draw this graph" />;
 
   const stats = all.filter((s) => s.st).map((s) => s.st!);
+  let dataLo = Infinity;
   let lo = Infinity;
   let hi = -Infinity;
   sets.forEach((_, k) => {
@@ -211,6 +218,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
     }
     lo = Math.min(lo, d.mean - eLow);
     hi = Math.max(hi, d.mean + e);
+    dataLo = Math.min(dataLo, d.mean, showsPoints ? d.min : Infinity);
   });
 
   // Comparisons drawn as brackets above the data.
@@ -240,12 +248,18 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
   const wrapped = labels.map((l) => (fits(l) ? [l] : splitLabel(l)));
   const rotate = wrapped.some((lines) => lines.some((l) => !fits(l)));
   const nLines = rotate ? 1 : Math.max(...wrapped.map((w) => w.length));
-  const xLabelH = rotate ? Math.min(70, Math.max(...labels.map((l) => textWidth(l, TICK_PT))) * 0.72 + 12) : nLines * TICK_PT * PT * 1.15 + 9;
+  // Angled labels sit band × sin 45° apart; when that is tighter than a line of text, stand
+  // them upright, and if even upright labels touch, set them smaller (down to 5 pt).
+  const lineH = TICK_PT * PT * 1.2;
+  const upright = rotate && band * Math.SQRT1_2 < lineH;
+  const xPt = upright ? Math.max(5, Math.min(TICK_PT, band / (1.2 * PT))) : TICK_PT;
+  const longest = Math.max(...labels.map((l) => textWidth(l, xPt)));
+  const xLabelH = rotate ? Math.min(upright ? 90 : 70, longest * (upright ? 1 : 0.72) + 12) : nLines * TICK_PT * PT * 1.15 + 9;
   const xTitleH = o.xTitle ? LABEL_PT * PT + 6 : 0;
 
   const top = titleH + bracketBand;
   const bottom = H - xLabelH - xTitleH - 4;
-  const y0 = niceY(lo, hi, o.yFromZero);
+  const y0 = niceY(lo, hi, o.yFromZero, 0, dataLo);
   const left = yAxisWidth(y0, o.yTitle) + 2;
   const right = W - 6;
   const y = y0.range([bottom, top]);
@@ -368,7 +382,12 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
           <g key={s.i} transform={`translate(${cx},${xAxisY})`}>
             <line y1={0} y2={TICK} stroke="#000" strokeWidth={AXIS} />
             {rotate ? (
-              <text transform={`translate(4,${TICK + 4}) rotate(-45)`} textAnchor="end" dy="0.71em" fontSize={TICK_PT * PT}>
+              <text
+                transform={upright ? `translate(0,${TICK + 3}) rotate(-90)` : `translate(4,${TICK + 4}) rotate(-45)`}
+                textAnchor="end"
+                dy={upright ? '0.35em' : '0.71em'}
+                fontSize={xPt * PT}
+              >
                 {s.title}
               </text>
             ) : (
@@ -416,13 +435,14 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   }).filter((s) => s.pts.length);
   if (!series.length) return <EmptyNote W={W} H={H} text="Enter X and Y values to draw this graph" />;
 
-  let xlo = Infinity, xhi = -Infinity, ylo = Infinity, yhi = -Infinity;
+  let xlo = Infinity, xhi = -Infinity, ylo = Infinity, yhi = -Infinity, ydataLo = Infinity;
   for (const s of series)
     for (const p of s.pts) {
       xlo = Math.min(xlo, p.x);
       xhi = Math.max(xhi, p.x);
       const showReps = o.showPoints && o.errorBar === 'none';
       ylo = Math.min(ylo, p.mean - p.errLow, ...(showReps ? p.reps : []));
+      ydataLo = Math.min(ydataLo, p.mean, ...(showReps ? p.reps : []));
       yhi = Math.max(yhi, p.mean + p.err, ...(showReps ? p.reps : []));
     }
 
@@ -430,7 +450,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   const legendW = showLegend ? Math.max(...series.map((s) => textWidth(s.title, TICK_PT))) + 26 : 0;
   const titleH = o.title ? LABEL_PT * PT * 1.25 + 8 : 6;
   const bottom = H - (TICK_PT * PT + 10) - (o.xTitle ? LABEL_PT * PT + 8 : 0) - 2;
-  const y0 = niceY(ylo, yhi, o.yFromZero);
+  const y0 = niceY(ylo, yhi, o.yFromZero, 0, ydataLo);
   const left = yAxisWidth(y0, o.yTitle) + 2;
   const right = W - 6 - legendW;
   const y = y0.range([bottom, titleH]);
@@ -578,7 +598,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
   const sets = table.datasets.map((d, i) => ({ i, title: d.title })).filter((s) => rows.some((r) => table.datasets[s.i].values[r]?.some(num)));
   if (!rows.length || !sets.length) return <EmptyNote W={W} H={H} text="Enter data to draw this graph" />;
   const stats = rows.map((r) => sets.map((s) => cellStats(table, s.i, r)));
-  let lo = Infinity, hi = -Infinity;
+  let lo = Infinity, hi = -Infinity, dataLo = Infinity;
   rows.forEach((_r, a) =>
     sets.forEach((_s, b) => {
       const d = stats[a][b];
@@ -587,6 +607,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       const e = ok ? errorHalf(d, o.errorBar) || 0 : 0;
       const el = ok ? errorLow(d, o.errorBar) || 0 : 0;
       lo = Math.min(lo, d.mean - el, o.showPoints ? d.min : Infinity);
+      dataLo = Math.min(dataLo, d.mean, o.showPoints ? d.min : Infinity);
       hi = Math.max(hi, d.mean + e, o.showPoints ? d.max : -Infinity);
     }),
   );
@@ -597,7 +618,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
   const xLabelH = TICK_PT * PT * 1.15 + 9;
   const xTitleH = o.xTitle ? LABEL_PT * PT + 6 : 0;
   const bottom = H - xLabelH - xTitleH - 4;
-  const y0 = niceY(lo, hi, o.yFromZero);
+  const y0 = niceY(lo, hi, o.yFromZero, 0, dataLo);
   const left = yAxisWidth(y0, o.yTitle) + 2;
   const right = W - 6 - legendW;
   const y = y0.range([bottom, titleH]);
