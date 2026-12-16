@@ -3,11 +3,13 @@ import { create } from 'zustand';
 import type { Analysis, Cell, DataTable, GraphOptions, Layout, Project, ProjectInfo, SheetRef, TableKind } from './types';
 import { emptyDataSet, emptyProject, newGraph, newTable } from './factory';
 import { uid } from './ids';
-import { getItem, LEGACY_PROJECT_KEY, removeItem, setItem } from '../io/storage';
+import { schedulePersist as persist, type ProjectFile } from '../io/library';
 
 const HISTORY_LIMIT = 200;
 
-interface State {
+export interface State {
+  /** The library entry being worked on; null shows the welcome screen. */
+  projectId: string | null;
   project: Project;
   current: SheetRef;
   past: Project[];
@@ -25,8 +27,10 @@ interface State {
   undo: () => void;
   redo: () => void;
   select: (ref: SheetRef) => void;
-  loadProject: (p: Project, file?: ProjectFile | null) => void;
-  newProject: () => void;
+  /** Show a project (see io/library.ts, which keeps the library). Clears undo. */
+  loadProject: (id: string, p: Project, file?: ProjectFile | null, fileSaved?: Project | null) => void;
+  /** Back to the welcome screen. */
+  unloadProject: () => void;
   // Convenience actions
   addTable: (kind: TableKind, name: string, table?: DataTable) => string;
   importTables: (tables: DataTable[]) => void;
@@ -56,110 +60,8 @@ interface State {
   updateLayout: (id: string, patch: Partial<Layout>, coalesceKey?: string) => void;
 }
 
-export interface ProjectFile {
-  name: string;
-  handle?: FileSystemFileHandle;
-}
-
-const PROJECT_KEY = 'project';
-const FILE_KEY = 'file';
-const SESSION_KEY = 'session';
-
-/** True when the project has changes that are not in its file (or it has no file and holds any work). */
-export function hasUnsavedWork(st: Pick<State, 'project' | 'file' | 'fileSaved'> = useStore.getState()): boolean {
-  const p = st.project;
-  const empty = !p.tables.length && !p.analyses.length && !(p.layouts ?? []).length && !p.info.notes;
-  if (st.file) return p !== st.fileSaved;
-  return !empty;
-}
-
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
-
-/** Write the project to this browser now. Resolves false (and shows the failure) if it couldn't be kept. */
-async function writeNow(): Promise<boolean> {
-  clearTimeout(saveTimer);
-  const st = useStore.getState();
-  const fileMeta = st.file ? { name: st.file.name, handle: st.file.handle, dirty: st.project !== st.fileSaved } : null;
-  let ok = await setItem(PROJECT_KEY, st.project);
-  if (ok) {
-    await setItem(FILE_KEY, fileMeta);
-    try {
-      localStorage.removeItem(LEGACY_PROJECT_KEY);
-    } catch {
-      /* nothing to tidy */
-    }
-  } else {
-    // No IndexedDB (some private windows): fall back to localStorage, which holds about 5 MB.
-    try {
-      localStorage.setItem(LEGACY_PROJECT_KEY, JSON.stringify(st.project));
-      ok = true;
-    } catch {
-      ok = false;
-    }
-  }
-  if (useStore.getState().saveState !== (ok ? 'saved' : 'failed')) useStore.setState({ saveState: ok ? 'saved' : 'failed' });
-  return ok;
-}
-function persist() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => void writeNow(), 300);
-}
-
-// Never lose the last edit when the window closes or goes to the background.
-if (typeof window !== 'undefined') {
-  const flush = () => void writeNow();
-  window.addEventListener('pagehide', flush);
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
-}
-
-/**
- * Bring back the project kept in this browser, before the app first renders.
- * Projects that earlier versions kept in localStorage move to IndexedDB here.
- */
-export async function loadSavedProject(): Promise<void> {
-  let p = await getItem<Project>(PROJECT_KEY);
-  if (!p || p.format !== 'ldgraph-project') {
-    p = undefined;
-    try {
-      const raw = localStorage.getItem(LEGACY_PROJECT_KEY);
-      const legacy = raw ? (JSON.parse(raw) as Project) : null;
-      if (legacy?.format === 'ldgraph-project') p = legacy;
-    } catch {
-      /* nothing kept */
-    }
-  }
-  if (!p) return;
-  const meta = await getItem<{ name: string; handle?: FileSystemFileHandle; dirty: boolean } | null>(FILE_KEY);
-  useStore.setState({
-    project: p,
-    current: p.tables[0] ? { kind: 'table', id: p.tables[0].id } : { kind: 'info' },
-    file: meta ? { name: meta.name, handle: meta.handle } : null,
-    fileSaved: meta && !meta.dirty ? p : null,
-  });
-  void writeNow();
-}
-
-/**
- * Save the project now, plus the open sheet and undo history, so an update can
- * reload the app and put everything back. Resolves false if the project couldn't be kept.
- */
-export async function keepWorkForReload(): Promise<boolean> {
-  if (!(await writeNow())) return false;
-  const st = useStore.getState();
-  await setItem(SESSION_KEY, { at: Date.now(), current: st.current, past: st.past.slice(-50), future: st.future.slice(0, 50) });
-  return true;
-}
-
-/** After a reload for an update: bring back the open sheet and undo history. */
-export async function restoreSession(): Promise<boolean> {
-  const s = await getItem<{ at: number; current: SheetRef; past: Project[]; future: Project[] }>(SESSION_KEY);
-  if (!s) return false;
-  await removeItem(SESSION_KEY);
-  if (Date.now() - s.at > 2 * 60 * 1000) return false;
-  useStore.setState({ current: s.current, past: s.past ?? [], future: s.future ?? [] });
-  fixSelection(useStore.getState, useStore.setState);
-  return true;
-}
+export type { ProjectFile } from '../io/library';
+export { hasUnsavedWork, keepWorkForReload, restoreSession } from '../io/library';
 
 let lastCoalesce: { key: string; at: number } | null = null;
 
@@ -204,6 +106,7 @@ function writeCell(t: DataTable, col: number, row: number, rep: number, value: C
 }
 
 export const useStore = create<State>((set, get) => ({
+  projectId: null,
   project: emptyProject(),
   current: { kind: 'info' },
   past: [],
@@ -249,14 +152,21 @@ export const useStore = create<State>((set, get) => ({
   select(ref) {
     set({ current: ref });
   },
-  loadProject(p, file = null) {
-    set({ project: p, past: [], future: [], file, fileSaved: file ? p : null, current: p.tables[0] ? { kind: 'table', id: p.tables[0].id } : { kind: 'info' } });
+  loadProject(id, p, file = null, fileSaved) {
+    set({
+      projectId: id,
+      project: p,
+      past: [],
+      future: [],
+      file,
+      fileSaved: fileSaved === undefined ? (file ? p : null) : fileSaved,
+      saveState: 'saved',
+      current: p.tables[0] ? { kind: 'table', id: p.tables[0].id } : { kind: 'info' },
+    });
     persist();
   },
-  newProject() {
-    const p = emptyProject();
-    set({ project: p, past: [], future: [], file: null, fileSaved: null, current: { kind: 'info' } });
-    persist();
+  unloadProject() {
+    set({ projectId: null, project: emptyProject(), past: [], future: [], file: null, fileSaved: null, saveState: 'saved', current: { kind: 'info' } });
   },
 
   addTable(kind, name, table) {
@@ -478,7 +388,7 @@ export const useStore = create<State>((set, get) => ({
   },
 }));
 
-function fixSelection(get: () => State, set: (s: Partial<State>) => void) {
+export function fixSelection(get: () => State, set: (s: Partial<State>) => void) {
   const { current, project } = get();
   const exists =
     current.kind === 'info' ||

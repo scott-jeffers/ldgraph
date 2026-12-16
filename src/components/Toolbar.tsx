@@ -1,15 +1,18 @@
 import { useRef } from 'react';
 import { useStore } from '../model/store';
-import { APP_NAME, FILE_EXTENSION } from '../brand';
+import { APP_NAME } from '../brand';
 import { download, safeName } from '../graph/exportGraph';
 import { exportPzfx, pzfxUnsupported } from '../io/pzfx';
-import { canSaveInPlace, confirmReplace, openAndReport, openWithPicker, saveProject } from '../io/projectFile';
+import { canSaveInPlace, downloadProjectCopy, importWithPicker, openAndReport, openWithPicker, saveProject, saveProjectAs } from '../io/projectFile';
+import { backUpAllProjects, closeProject, newProject } from '../io/library';
+import { OPEN_ACCEPT } from '../io/openFile';
+import { SEP, tidy } from '../menu/model';
 import { SaveStatus } from './SaveStatus';
 import { useUI } from '../model/ui';
 import { useMenu } from '../menu/menu';
 import { canDeleteSheet, deleteSheet } from '../menu/sheets';
 import { install, isInstalled, updateNow } from '../pwa';
-import { IconExamples, IconInstall, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
+import { IconInstall, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
 
 interface Props {
   onNewTable: () => void;
@@ -55,14 +58,37 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
 
       <div className="tb-group" aria-label="File">
         <div className="tb-buttons">
-          <button className="tb" onClick={() => confirmReplace('Start a new project?') && s.newProject()} title="Start an empty project">
-            <IconNew /> New
+          <button
+            className="tb"
+            aria-haspopup="menu"
+            title="New, open, import, save and back up projects"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              useMenu.getState().show(
+                r.left,
+                r.bottom + 4,
+                tidy([
+                  { label: 'New project', run: () => void newProject().then(onNewTable) },
+                  { label: 'Open…', shortcut: 'Mod+O', run: () => void openWithPicker(() => fileRef.current?.click()) },
+                  { label: 'Import data into this project…', run: importWithPicker },
+                  { label: 'Examples…', run: onExamples },
+                  SEP,
+                  { label: s.file?.handle && canSaveInPlace ? `Save to ${s.file.name}` : 'Save', shortcut: 'Mod+S', primary: true, run: () => void saveProject() },
+                  canSaveInPlace && { label: 'Save as…', shortcut: 'Mod+Shift+S', run: () => void saveProjectAs() },
+                  canSaveInPlace && { label: 'Download a copy', run: downloadProjectCopy },
+                  SEP,
+                  { label: 'Back up all projects (.zip)', run: () => void backUpAllProjects().then((n) => toast(`Downloaded ${n} project${n === 1 ? '' : 's'} in one zip file.`)) },
+                  { label: 'Close project', run: () => void closeProject() },
+                ]),
+                'File',
+                e.currentTarget,
+              );
+            }}
+          >
+            <IconNew /> File
           </button>
-          <button className="tb" onClick={() => void openWithPicker(() => fileRef.current?.click())} title={`Open an ${APP_NAME} project, or add data tables from a file (Ctrl+O)`}>
+          <button className="tb" onClick={() => void openWithPicker(() => fileRef.current?.click())} title={`Open an ${APP_NAME} project or a CSV file as its own project (Ctrl+O)`}>
             <IconOpen /> Open
-          </button>
-          <button className="tb" onClick={onExamples} title="Open real, openly licensed data sets to try">
-            <IconExamples /> Examples
           </button>
           <button
             className="tb"
@@ -80,7 +106,7 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
           <input
             ref={fileRef}
             type="file"
-            accept={`${FILE_EXTENSION},.json,.pzfx,.prism`}
+            accept={OPEN_ACCEPT}
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];

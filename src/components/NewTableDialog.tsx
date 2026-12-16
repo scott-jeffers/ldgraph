@@ -124,10 +124,10 @@ function Diagram({ k }: { k: Kind }) {
   );
 }
 
-export function NewTableDialog({ onClose, first, onExamples }: { onClose: () => void; first?: boolean; onExamples: () => void }) {
+export function NewTableDialog({ onClose, first, onExamples, initialKind = 'column' }: { onClose: () => void; first?: boolean; onExamples: () => void; initialKind?: Kind }) {
   const addTable = useStore((s) => s.addTable);
   const count = useStore((s) => s.project.tables.length);
-  const [kind, setKind] = useState<Kind>('column');
+  const [kind, setKind] = useState<Kind>(initialKind);
   const [start, setStart] = useState<'empty' | string>('empty');
   const [repsByKind, setRepsByKind] = useState<Partial<Record<Kind, number>>>({});
   const reps = repsByKind[kind] ?? KIND_INFO[kind].defaultReps;

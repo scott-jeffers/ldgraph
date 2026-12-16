@@ -6,6 +6,7 @@ import { newGraph } from '../model/factory';
 import { useStore } from '../model/store';
 import { useUI } from '../model/ui';
 import { GraphSVG } from '../graph/GraphSVG';
+import { openExample } from '../io/openExample';
 import type { DataTable } from '../model/types';
 
 type Loaded = { xml: string; tables: DataTable[] } | { error: string };
@@ -52,8 +53,16 @@ export function ExamplesDialog({ onClose }: { onClose: () => void }) {
     };
   }, [ex]);
 
+  const projectOpen = useStore((s) => s.projectId !== null);
+
   function add() {
     if (!got || 'error' in got) return;
+    if (!projectOpen) {
+      // From the welcome screen, an example opens as a project of its own.
+      void openExample(ex, got.xml).then((n) => toast(`Opened ${ex.title}: ${n} data table${n > 1 ? 's' : ''}. Data by ${ex.author}, ${ex.license} license.`));
+      onClose();
+      return;
+    }
     // Parse again so every table gets fresh ids, and the same example can be added twice.
     const tables = importPzfx(got.xml).tables.map((t) => ({
       ...t,
@@ -80,7 +89,7 @@ export function ExamplesDialog({ onClose }: { onClose: () => void }) {
             Cancel
           </button>
           <button className="btn primary" onClick={add} disabled={!got || 'error' in got}>
-            Add to project
+            {projectOpen ? 'Add to project' : 'Open example'}
           </button>
         </>
       }

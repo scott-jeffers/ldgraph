@@ -16,7 +16,11 @@ import { copyGraphImage, exportPNG, exportSVG } from './graph/exportGraph';
 import { ContextMenu } from './components/ContextMenu';
 import { menuHandler } from './menu/menu';
 import { app, sameSheet, setAppActions, sheetMenu, sheetName } from './menu/sheets';
-import type { SheetRef } from './model/types';
+import type { SheetRef, TableKind } from './model/types';
+import { Welcome } from './components/Welcome';
+import { newProject } from './io/library';
+import { importDataFile, DATA_EXTENSIONS } from './io/openFile';
+import { openAndReport } from './io/projectFile';
 import { NewGraphDialog } from './components/NewGraphDialog';
 import { IconAnalyze } from './components/icons';
 import { Modal } from './components/Modal';
@@ -31,12 +35,12 @@ import { kindLabel as kindLabelFor } from './model/kinds';
 import { isSummary, Y_FORMATS } from './model/summary';
 import type { YFormat } from './model/types';
 
-type Dialog = { kind: 'newTable'; first?: boolean } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | null;
+type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | null;
 
 export default function App() {
   const s = useStore();
   const { project, current } = s;
-  const [dialog, setDialog] = useState<Dialog>(project.tables.length ? null : { kind: 'newTable', first: true });
+  const [dialog, setDialog] = useState<Dialog>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const familyId = familyTableId(project, current);
@@ -73,6 +77,37 @@ export default function App() {
         requestAnimationFrame(() => requestAnimationFrame(() => svgRef.current && render(svgRef.current, name, what)));
       },
     });
+  }, [toast]);
+
+  // Files dropped on the window: a project opens as its own project; a data file is
+  // added to the open project, or opens as a new one from the welcome screen.
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+    };
+    const drop = (e: DragEvent) => {
+      const files = [...(e.dataTransfer?.files ?? [])];
+      if (!files.length) return;
+      e.preventDefault();
+      void (async () => {
+        for (const f of files) {
+          const isData = DATA_EXTENSIONS.some((x) => f.name.toLowerCase().endsWith(x));
+          if (isData && useStore.getState().projectId) {
+            try {
+              toast(await importDataFile(f));
+            } catch (err) {
+              toast(err instanceof Error ? err.message : String(err));
+            }
+          } else await openAndReport(f);
+        }
+      })();
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+    };
   }, [toast]);
 
   useEffect(() => {
@@ -167,6 +202,48 @@ export default function App() {
 
   const editableTitle = current.kind === 'table' || current.kind === 'analysis' || current.kind === 'graph';
 
+  const sharedDialogs = (
+    <>
+      <Toasts />
+      <ContextMenu />
+      {dialog?.kind === 'newTable' && (
+        <NewTableDialog first={dialog.first} initialKind={dialog.initialKind} onClose={() => setDialog(null)} onExamples={() => setDialog({ kind: 'examples' })} />
+      )}
+      {dialog?.kind === 'examples' && <ExamplesDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'installHelp' && (
+        <Modal
+          title={`Install ${APP_NAME}`}
+          onClose={() => setDialog(null)}
+          footer={
+            <button className="btn primary" onClick={() => setDialog(null)}>
+              OK
+            </button>
+          }
+        >
+          <div className="prose">
+            <p>{installHelp()}</p>
+            <p className="muted">
+              It's the same app as this page in its own window: no installer, no admin rights, it works offline, and it keeps your project. Updates install themselves.
+            </p>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+
+  if (!s.projectId) {
+    return (
+      <>
+        <Welcome
+          onNewTable={(kind) => void newProject().then(() => setDialog({ kind: 'newTable', first: true, initialKind: kind }))}
+          onExamples={() => setDialog({ kind: 'examples' })}
+          onInstallHelp={() => setDialog({ kind: 'installHelp' })}
+        />
+        {sharedDialogs}
+      </>
+    );
+  }
+
   return (
     <div className="app">
       <Toolbar
@@ -211,24 +288,6 @@ export default function App() {
         <div className="sheet-body">{body}</div>
       </main>
 
-      {dialog?.kind === 'installHelp' && (
-        <Modal
-          title={`Install ${APP_NAME}`}
-          onClose={() => setDialog(null)}
-          footer={
-            <button className="btn primary" onClick={() => setDialog(null)}>
-              OK
-            </button>
-          }
-        >
-          <div className="prose">
-            <p>{installHelp()}</p>
-            <p className="muted">
-              It's the same app as this page in its own window: no installer, no admin rights, it works offline, and it keeps your project. Updates install themselves.
-            </p>
-          </div>
-        </Modal>
-      )}
       {dialog?.kind === 'shortcuts' && <ShortcutSheet onClose={() => setDialog(null)} />}
       {dialog?.kind === 'whatsNew' && (
         <Modal
@@ -280,10 +339,7 @@ export default function App() {
           </div>
         </Modal>
       )}
-      <Toasts />
-      <ContextMenu />
-      {dialog?.kind === 'newTable' && <NewTableDialog first={dialog.first} onClose={() => setDialog(null)} onExamples={() => setDialog({ kind: 'examples' })} />}
-      {dialog?.kind === 'examples' && <ExamplesDialog onClose={() => setDialog(null)} />}
+      {sharedDialogs}
       {dialog?.kind === 'newGraph' && <NewGraphDialog initialTableId={familyId} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'analyze' && familyTable && (
         <AnalyzeDialog

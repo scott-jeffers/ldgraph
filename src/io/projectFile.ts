@@ -7,9 +7,9 @@
 
 import { APP_NAME, FILE_EXTENSION } from '../brand';
 import { download, safeName } from '../graph/exportGraph';
-import { hasUnsavedWork, useStore } from '../model/store';
+import { useStore } from '../model/store';
 import { useUI } from '../model/ui';
-import { openFile } from './openFile';
+import { DATA_EXTENSIONS, importDataFile, openFile } from './openFile';
 
 const toast = (t: string) => useUI.getState().toast(t);
 
@@ -64,6 +64,7 @@ const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortEr
 
 /** Save as: pick a new file where the browser allows it, otherwise download a copy. */
 export async function saveProjectAs(): Promise<void> {
+  if (!useStore.getState().projectId) return;
   if (!w.showSaveFilePicker) return downloadCopy();
   try {
     const handle = await w.showSaveFilePicker({ suggestedName: suggestedName(), types: [PROJECT_TYPE], id: 'ldgraph-project' });
@@ -76,6 +77,7 @@ export async function saveProjectAs(): Promise<void> {
 
 /** Save: write back to the project's file when there is one, otherwise as Save as. */
 export async function saveProject(): Promise<void> {
+  if (!useStore.getState().projectId) return;
   const handle = useStore.getState().file?.handle;
   if (handle && canSaveInPlace) {
     try {
@@ -88,17 +90,6 @@ export async function saveProject(): Promise<void> {
   return saveProjectAs();
 }
 
-/**
- * Asks before replacing a project that holds work not saved to a file.
- * Returns true to go ahead.
- */
-export function confirmReplace(what: string): boolean {
-  const st = useStore.getState();
-  if (!hasUnsavedWork(st)) return true;
-  const where = st.file ? `It has changes that aren't saved to ${st.file.name}.` : "It isn't saved to a file yet.";
-  return confirm(`${what} This replaces “${st.project.info.title || 'Untitled project'}”. ${where}\n\nChoose Cancel, then Save, to keep a copy first.`);
-}
-
 /** Open: the browser's file picker. In Chromium it returns a handle so Save can write back. */
 export async function openWithPicker(fallback: () => void): Promise<void> {
   if (!w.showOpenFilePicker) return fallback();
@@ -106,7 +97,7 @@ export async function openWithPicker(fallback: () => void): Promise<void> {
   try {
     [handle] = await w.showOpenFilePicker({
       id: 'ldgraph-project',
-      types: [{ description: `${APP_NAME} projects and data`, accept: { 'application/octet-stream': [FILE_EXTENSION, '.json', '.pzfx', '.prism'] } }],
+      types: [{ description: `${APP_NAME} projects and data`, accept: { 'application/octet-stream': [FILE_EXTENSION, '.json', ...DATA_EXTENSIONS] } }],
     });
   } catch (e) {
     if (!isAbort(e)) fallback();
@@ -123,4 +114,26 @@ export async function openAndReport(f: File, handle?: FileSystemFileHandle): Pro
   } catch (e) {
     toast(e instanceof Error ? e.message : String(e));
   }
+}
+
+/** Download a copy of the project, whatever the browser can do. */
+export function downloadProjectCopy(): void {
+  if (useStore.getState().projectId) downloadCopy();
+}
+
+/** Import data: add the tables in a CSV or other data file to the open project. */
+export function importWithPicker(): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = DATA_EXTENSIONS.join(',');
+  input.onchange = async () => {
+    const f = input.files?.[0];
+    if (!f) return;
+    try {
+      toast(await importDataFile(f));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e));
+    }
+  };
+  input.click();
 }
