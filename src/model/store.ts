@@ -3,8 +3,8 @@ import { create } from 'zustand';
 import type { Analysis, Cell, DataTable, GraphOptions, Layout, Project, ProjectInfo, SheetRef, TableKind } from './types';
 import { emptyDataSet, emptyProject, newGraph, newTable } from './factory';
 import { uid } from './ids';
+import { getItem, LEGACY_PROJECT_KEY, removeItem, setItem } from '../io/storage';
 
-const STORAGE_KEY = 'ldgraph.project.v1';
 const HISTORY_LIMIT = 200;
 
 interface State {
@@ -12,13 +12,20 @@ interface State {
   current: SheetRef;
   past: Project[];
   future: Project[];
-  dirtyFileName: string | null;
+  /** Whether the last save in this browser worked. 'failed' means the work exists only in this tab. */
+  saveState: 'saved' | 'failed';
+  /** The file this project was opened from or last saved to. A handle is present where the browser can write back to it. */
+  file: ProjectFile | null;
+  /** The project as it was when last written to that file; compared by identity to tell whether there are unsaved changes. */
+  fileSaved: Project | null;
+  /** Record that the project was just written to (or opened from) a file. */
+  setFile: (file: ProjectFile | null, saved?: Project) => void;
   /** Mutations: each records one undo step. */
   update: (fn: (p: Project) => Project, coalesceKey?: string) => void;
   undo: () => void;
   redo: () => void;
   select: (ref: SheetRef) => void;
-  loadProject: (p: Project) => void;
+  loadProject: (p: Project, file?: ProjectFile | null) => void;
   newProject: () => void;
   // Convenience actions
   addTable: (kind: TableKind, name: string, table?: DataTable) => string;
@@ -49,76 +56,109 @@ interface State {
   updateLayout: (id: string, patch: Partial<Layout>, coalesceKey?: string) => void;
 }
 
-function load(): Project | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const p = JSON.parse(raw) as Project;
-    return p.format === 'ldgraph-project' ? p : null;
-  } catch {
-    return null;
-  }
+export interface ProjectFile {
+  name: string;
+  handle?: FileSystemFileHandle;
+}
+
+const PROJECT_KEY = 'project';
+const FILE_KEY = 'file';
+const SESSION_KEY = 'session';
+
+/** True when the project has changes that are not in its file (or it has no file and holds any work). */
+export function hasUnsavedWork(st: Pick<State, 'project' | 'file' | 'fileSaved'> = useStore.getState()): boolean {
+  const p = st.project;
+  const empty = !p.tables.length && !p.analyses.length && !(p.layouts ?? []).length && !p.info.notes;
+  if (st.file) return p !== st.fileSaved;
+  return !empty;
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
-function writeNow(p: Project): boolean {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
-    return true;
-  } catch {
-    return false; /* storage full or unavailable: the project stays in memory */
-  }
-}
-function persist(p: Project) {
+
+/** Write the project to this browser now. Resolves false (and shows the failure) if it couldn't be kept. */
+async function writeNow(): Promise<boolean> {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => writeNow(p), 300);
+  const st = useStore.getState();
+  const fileMeta = st.file ? { name: st.file.name, handle: st.file.handle, dirty: st.project !== st.fileSaved } : null;
+  let ok = await setItem(PROJECT_KEY, st.project);
+  if (ok) {
+    await setItem(FILE_KEY, fileMeta);
+    try {
+      localStorage.removeItem(LEGACY_PROJECT_KEY);
+    } catch {
+      /* nothing to tidy */
+    }
+  } else {
+    // No IndexedDB (some private windows): fall back to localStorage, which holds about 5 MB.
+    try {
+      localStorage.setItem(LEGACY_PROJECT_KEY, JSON.stringify(st.project));
+      ok = true;
+    } catch {
+      ok = false;
+    }
+  }
+  if (useStore.getState().saveState !== (ok ? 'saved' : 'failed')) useStore.setState({ saveState: ok ? 'saved' : 'failed' });
+  return ok;
+}
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => void writeNow(), 300);
 }
 
 // Never lose the last edit when the window closes or goes to the background.
 if (typeof window !== 'undefined') {
-  const flush = () => {
-    clearTimeout(saveTimer);
-    writeNow(useStore.getState().project);
-  };
+  const flush = () => void writeNow();
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
 }
 
-const SESSION_KEY = 'ldgraph.session';
+/**
+ * Bring back the project kept in this browser, before the app first renders.
+ * Projects that earlier versions kept in localStorage move to IndexedDB here.
+ */
+export async function loadSavedProject(): Promise<void> {
+  let p = await getItem<Project>(PROJECT_KEY);
+  if (!p || p.format !== 'ldgraph-project') {
+    p = undefined;
+    try {
+      const raw = localStorage.getItem(LEGACY_PROJECT_KEY);
+      const legacy = raw ? (JSON.parse(raw) as Project) : null;
+      if (legacy?.format === 'ldgraph-project') p = legacy;
+    } catch {
+      /* nothing kept */
+    }
+  }
+  if (!p) return;
+  const meta = await getItem<{ name: string; handle?: FileSystemFileHandle; dirty: boolean } | null>(FILE_KEY);
+  useStore.setState({
+    project: p,
+    current: p.tables[0] ? { kind: 'table', id: p.tables[0].id } : { kind: 'info' },
+    file: meta ? { name: meta.name, handle: meta.handle } : null,
+    fileSaved: meta && !meta.dirty ? p : null,
+  });
+  void writeNow();
+}
 
 /**
  * Save the project now, plus the open sheet and undo history, so an update can
- * reload the app and put everything back. Returns false if the project couldn't be kept.
+ * reload the app and put everything back. Resolves false if the project couldn't be kept.
  */
-export function keepWorkForReload(): boolean {
-  clearTimeout(saveTimer);
+export async function keepWorkForReload(): Promise<boolean> {
+  if (!(await writeNow())) return false;
   const st = useStore.getState();
-  if (!writeNow(st.project)) return false;
-  try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ current: st.current, past: st.past.slice(-50), future: st.future.slice(0, 50) }));
-  } catch {
-    try {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ current: st.current, past: [], future: [] }));
-    } catch {
-      /* private mode: the project itself is still saved */
-    }
-  }
+  await setItem(SESSION_KEY, { at: Date.now(), current: st.current, past: st.past.slice(-50), future: st.future.slice(0, 50) });
   return true;
 }
 
 /** After a reload for an update: bring back the open sheet and undo history. */
-export function restoreSession(): boolean {
-  try {
-    const raw = sessionStorage.getItem(SESSION_KEY);
-    sessionStorage.removeItem(SESSION_KEY);
-    if (!raw) return false;
-    const s = JSON.parse(raw) as { current: SheetRef; past: Project[]; future: Project[] };
-    useStore.setState({ current: s.current, past: s.past ?? [], future: s.future ?? [] });
-    fixSelection(useStore.getState, useStore.setState);
-    return true;
-  } catch {
-    return false;
-  }
+export async function restoreSession(): Promise<boolean> {
+  const s = await getItem<{ at: number; current: SheetRef; past: Project[]; future: Project[] }>(SESSION_KEY);
+  if (!s) return false;
+  await removeItem(SESSION_KEY);
+  if (Date.now() - s.at > 2 * 60 * 1000) return false;
+  useStore.setState({ current: s.current, past: s.past ?? [], future: s.future ?? [] });
+  fixSelection(useStore.getState, useStore.setState);
+  return true;
 }
 
 let lastCoalesce: { key: string; at: number } | null = null;
@@ -163,14 +203,18 @@ function writeCell(t: DataTable, col: number, row: number, rep: number, value: C
   return { ...t, datasets };
 }
 
-const initial = load();
-
 export const useStore = create<State>((set, get) => ({
-  project: initial ?? emptyProject(),
-  current: initial?.tables[0] ? { kind: 'table', id: initial.tables[0].id } : { kind: 'info' },
+  project: emptyProject(),
+  current: { kind: 'info' },
   past: [],
   future: [],
-  dirtyFileName: null,
+  saveState: 'saved',
+  file: null,
+  fileSaved: null,
+  setFile(file, saved) {
+    set({ file, fileSaved: file ? (saved ?? get().project) : null });
+    persist();
+  },
 
   update(fn, coalesceKey) {
     const prev = get().project;
@@ -184,7 +228,7 @@ export const useStore = create<State>((set, get) => ({
       past: coalesce ? s.past : [...s.past.slice(-HISTORY_LIMIT + 1), prev],
       future: [],
     }));
-    persist(next);
+    persist();
   },
   undo() {
     const { past, project, future } = get();
@@ -192,7 +236,7 @@ export const useStore = create<State>((set, get) => ({
     const prev = past[past.length - 1];
     set({ project: prev, past: past.slice(0, -1), future: [project, ...future] });
     fixSelection(get, set);
-    persist(prev);
+    persist();
   },
   redo() {
     const { past, project, future } = get();
@@ -200,19 +244,19 @@ export const useStore = create<State>((set, get) => ({
     const next = future[0];
     set({ project: next, past: [...past, project], future: future.slice(1) });
     fixSelection(get, set);
-    persist(next);
+    persist();
   },
   select(ref) {
     set({ current: ref });
   },
-  loadProject(p) {
-    set({ project: p, past: [], future: [], current: p.tables[0] ? { kind: 'table', id: p.tables[0].id } : { kind: 'info' } });
-    persist(p);
+  loadProject(p, file = null) {
+    set({ project: p, past: [], future: [], file, fileSaved: file ? p : null, current: p.tables[0] ? { kind: 'table', id: p.tables[0].id } : { kind: 'info' } });
+    persist();
   },
   newProject() {
     const p = emptyProject();
-    set({ project: p, past: [], future: [], current: { kind: 'info' } });
-    persist(p);
+    set({ project: p, past: [], future: [], file: null, fileSaved: null, current: { kind: 'info' } });
+    persist();
   },
 
   addTable(kind, name, table) {
