@@ -25,6 +25,8 @@ test('find and replace in a data table', async ({ page }) => {
 test.describe('in a language that writes decimals with a comma', () => {
   test.use({ locale: 'de-DE' });
   test('typing 2,5 stores two and a half', async ({ page }) => {
+    // Number entry follows the locale; the interface language is chosen separately.
+    await page.addInitScript(() => localStorage.setItem('ldgraph.lang', 'en'));
     await openSample(page, 'Column', 'Plant growth');
     const cell = page.locator('td[data-r="0"][data-c="0"]');
     await cell.click();

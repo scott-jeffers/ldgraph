@@ -34,3 +34,11 @@ test('the toolbar and navigator follow the language without moving the frame', a
   await page.locator('.navigator').getByLabel('语言').selectOption('en');
   expect(errors).toEqual([]);
 });
+
+test.describe('on a first visit from a German browser', () => {
+  test.use({ locale: 'de-DE' });
+  test('the interface starts in German', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Willkommen bei LDGraph' })).toBeVisible();
+  });
+});
