@@ -81,6 +81,10 @@ export interface AnalysisOptions {
   control?: number;
   /** Repeated measures: assume sphericity instead of the Geisser-Greenhouse correction. */
   sphericity?: boolean;
+  /** Two-way ANOVA: repeated measures layout, which means to compare, and whether to compare with a control. */
+  rm2?: 'none' | 'rows' | 'cols' | 'both';
+  family2?: 'withinRows' | 'withinCols' | 'mainCols' | 'mainRows' | 'allCells';
+  vsControl?: boolean;
 }
 
 export interface Analysis {

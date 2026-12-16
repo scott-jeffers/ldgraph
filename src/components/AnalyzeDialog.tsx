@@ -4,6 +4,7 @@ import { useStore } from "../model/store";
 import { ANALYSES, PLANNED, analysisDef } from "../analysis/registry";
 import { isSummary } from "../model/summary";
 import type { CompareFamily, PostHocMethod } from "../stats/posthoc";
+import { FAMILY_NAMES, type TwoWayFamily } from "../analysis/twoway";
 import { MODELS, model as getModel, type ModelId } from "../stats/nonlinear";
 import type {
   Analysis,
@@ -36,6 +37,33 @@ const T_KINDS = [
     note: "Each row is one subject measured twice, or matched pairs.",
   },
 ] as const;
+
+const RM2_CHOICES: {
+  v: NonNullable<AnalysisOptions["rm2"]>;
+  name: string;
+  note: string;
+}[] = [
+  {
+    v: "none",
+    name: "No matching",
+    note: "Every value comes from a different subject.",
+  },
+  {
+    v: "rows",
+    name: "Each subcolumn is one subject, measured in every row",
+    note: "Matched values are stacked down a subcolumn. The rows are repeated.",
+  },
+  {
+    v: "cols",
+    name: "Each subcolumn is one subject, measured in every column",
+    note: "Matched values are spread across a row. The columns are repeated.",
+  },
+  {
+    v: "both",
+    name: "Both factors repeated",
+    note: "Subcolumn 1 is the same subject in every row and column.",
+  },
+];
 
 const ALL_TESTS: [PostHocMethod, string][] = [
   ["tukey", "Tukey (recommended)"],
@@ -105,6 +133,16 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     existing?.datasetIds[o0.control ?? 0] ?? table.datasets[0]?.id ?? "",
   );
   const [sphericity, setSphericity] = useState(!!o0.sphericity);
+  const [rm2, setRm2] = useState<NonNullable<AnalysisOptions["rm2"]>>(
+    o0.rm2 ?? "none",
+  );
+  const [family2, setFamily2] = useState<TwoWayFamily>(
+    o0.family2 ?? "withinRows",
+  );
+  const [vsControl, setVsControl] = useState(!!o0.vsControl);
+  const [postHoc2, setPostHoc2] = useState<PostHocMethod | "">(
+    o0.postHoc ?? "",
+  );
   const [chosen, setChosen] = useState<string[]>(
     existing?.datasetIds ?? table.datasets.map((d) => d.id),
   );
@@ -117,6 +155,18 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     .map((d) => d.id);
   const tooFew = picked.length < def.minSets;
   const tooMany = def.maxSets !== undefined && picked.length > def.maxSets;
+
+  // Two-way ANOVA: a mixed design can't compare every cell with every other, and
+  // comparing every cell has no single control.
+  const rmOn = rm2 !== "none" && !isSummary(table);
+  const fam2: TwoWayFamily =
+    family2 === "allCells" && rmOn && rm2 !== "both" ? "withinRows" : family2;
+  const ctl2 = vsControl && fam2 !== "allCells";
+  const tests2 = ctl2 ? CONTROL_TESTS : ALL_TESTS;
+  const post2: PostHocMethod | "" =
+    postHoc2 && tests2.some(([v]) => v === postHoc2) ? postHoc2 : "";
+  const ctlWhat =
+    fam2 === "withinCols" || fam2 === "mainRows" ? "row" : "column";
 
   function run() {
     if (tooFew || tooMany) return;
@@ -146,7 +196,14 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                               family === "control" ? postHocCtl : postHocAll,
                             control: Math.max(0, picked.indexOf(controlId)),
                           }
-                        : {};
+                        : type === "anova2"
+                          ? {
+                              rm2: isSummary(table) ? "none" : rm2,
+                              family2: fam2,
+                              vsControl: ctl2,
+                              postHoc: post2 || undefined,
+                            }
+                          : {};
     if (existing) {
       updateAnalysis(existing.id, { type, datasetIds: picked, options });
     } else {
@@ -180,7 +237,11 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                         ? "Contingency analysis"
                         : type === "anova1" && paired && !isSummary(table)
                           ? "RM one-way ANOVA"
-                          : base;
+                          : type === "anova2" &&
+                              rm2 !== "none" &&
+                              !isSummary(table)
+                            ? "RM two-way ANOVA"
+                            : base;
       addAnalysis({
         type,
         tableId: table.id,
@@ -666,19 +727,80 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               )}
             </fieldset>
           )}
-          {type === "anova1" && (
-            <fieldset>
-              <legend>Multiple comparisons</legend>
-              <label className="radio">
-                <input type="radio" checked readOnly />
-                <span>
-                  Compare the mean of each column with every other mean (Tukey)
-                  <small>
-                    Dunnett (each vs. control) and Šídák are planned.
-                  </small>
-                </span>
-              </label>
-            </fieldset>
+          {type === "anova2" && (
+            <>
+              {!isSummary(table) && (
+                <fieldset>
+                  <legend>Repeated measures</legend>
+                  {RM2_CHOICES.map((c) => (
+                    <label className="radio" key={c.v}>
+                      <input
+                        type="radio"
+                        name="rm2"
+                        checked={rm2 === c.v}
+                        onChange={() => setRm2(c.v)}
+                      />
+                      <span>
+                        {c.name}
+                        <small>{c.note}</small>
+                      </span>
+                    </label>
+                  ))}
+                  {rmOn && (
+                    <p className="hint">
+                      Subjects with a blank cell are left out. Sphericity is
+                      assumed.
+                    </p>
+                  )}
+                </fieldset>
+              )}
+              <fieldset>
+                <legend>Multiple comparisons</legend>
+                {(Object.keys(FAMILY_NAMES) as TwoWayFamily[])
+                  .filter((f) => !(f === "allCells" && rmOn && rm2 !== "both"))
+                  .map((f) => (
+                    <label className="radio" key={f}>
+                      <input
+                        type="radio"
+                        name="fam2"
+                        checked={fam2 === f}
+                        onChange={() => setFamily2(f)}
+                      />
+                      <span>{FAMILY_NAMES[f]}</span>
+                    </label>
+                  ))}
+                {fam2 !== "allCells" && (
+                  <label className="check sub">
+                    <input
+                      type="checkbox"
+                      checked={vsControl}
+                      onChange={(e) => setVsControl(e.target.checked)}
+                    />
+                    Compare each with the first {ctlWhat} as control
+                  </label>
+                )}
+                <label className="field inline">
+                  <span>Test</span>
+                  <select
+                    value={post2}
+                    onChange={(e) =>
+                      setPostHoc2(e.target.value as PostHocMethod | "")
+                    }
+                  >
+                    <option value="">
+                      {ctl2
+                        ? "Recommended (Dunnett)"
+                        : "Recommended (Tukey, or Šídák for two means)"}
+                    </option>
+                    {tests2.map(([v, label]) => (
+                      <option key={v} value={v}>
+                        {label.replace(" (recommended)", "")}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </fieldset>
+            </>
           )}
           <p className="defaults">
             All P values are two-tailed. Confidence intervals are 95%.

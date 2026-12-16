@@ -73,7 +73,7 @@ export function postHoc(
     return pairs.map((c) => {
       // Tukey-Kramer: q = |diff| / (SE/√2).
       const q = Math.abs(c.diff) / (c.se / Math.SQRT2);
-      const qc = qtukey(confidence, k, c.df) / Math.SQRT2;
+      const qc = tukeyCrit(confidence, k, c.df) / Math.SQRT2;
       return {
         ...c,
         stat: q,
@@ -130,6 +130,17 @@ export function postHoc(
       ciHigh: c.diff + crit * c.se,
     };
   });
+}
+
+const tukeyCache = new Map<string, number>();
+function tukeyCrit(confidence: number, k: number, df: number): number {
+  const key = `${confidence}|${k}|${df}`;
+  let v = tukeyCache.get(key);
+  if (v === undefined) {
+    v = qtukey(confidence, k, df);
+    tukeyCache.set(key, v);
+  }
+  return v;
 }
 
 const clamp = (p: number) => Math.max(0, Math.min(1, p));
@@ -211,18 +222,58 @@ export function dunnettCdf(t: number, lam: number[], df: number): number {
   return 1 - dunnettUpper(t, lam, df);
 }
 
+const critCache = new Map<string, number>();
+
+/**
+ * Two-sided Dunnett critical value. The root lies between the unadjusted t critical value
+ * and the Šídák one (Šídák's inequality), so the Illinois variant of regula falsi on
+ * log P converges in a handful of steps.
+ */
 export function dunnettCritical(
   confidence: number,
   lam: number[],
   df: number,
 ): number {
   const alpha = 1 - confidence;
-  let lo = 0;
-  let hi = 30;
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    if (dunnettUpper(mid, lam, df) > alpha) lo = mid;
-    else hi = mid;
+  const key = `${confidence}|${df}|${lam.map((l) => l.toFixed(12)).join(",")}`;
+  const hit = critCache.get(key);
+  if (hit !== undefined) return hit;
+  const m = lam.length;
+  const f = (c: number) => Math.log(dunnettUpper(c, lam, df)) - Math.log(alpha);
+  let a = qt(1 - alpha / 2, df) * 0.999;
+  let b = qt(1 - (1 - (1 - alpha) ** (1 / m)) / 2, df) * 1.001 + 1e-9;
+  let fa = f(a);
+  let fb = f(b);
+  let c = (a + b) / 2;
+  if (!(fa > 0 && fb < 0)) {
+    // Fall back to bisection over a wide range.
+    a = 0;
+    b = 30;
+    for (let i = 0; i < 50; i++) {
+      c = (a + b) / 2;
+      if (dunnettUpper(c, lam, df) > alpha) a = c;
+      else b = c;
+    }
+  } else {
+    let side = 0;
+    for (let i = 0; i < 60 && b - a > 1e-10; i++) {
+      c = (fa * b - fb * a) / (fa - fb);
+      const fc = f(c);
+      if (fc === 0) break;
+      if (fc > 0) {
+        a = c;
+        fa = fc;
+        if (side === -1) fb /= 2;
+        side = -1;
+      } else {
+        b = c;
+        fb = fc;
+        if (side === 1) fa /= 2;
+        side = 1;
+      }
+      if (Math.abs(fc) < 1e-12) break;
+    }
   }
-  return (lo + hi) / 2;
+  critCache.set(key, c);
+  return c;
 }

@@ -407,6 +407,113 @@ Fv = float(arm["F Value"].iloc[0]); d1, d2 = float(arm["Num DF"].iloc[0]), float
 out["rm"] = {"data": RM, "F": Fv, "dfn": d1, "dfd": d2, "p": float(arm["Pr > F"].iloc[0]), "epsilon": eps,
              "pGG": stats.f.sf(Fv, d1 * eps, d2 * eps)}
 
+# Two-way ANOVA multiple comparisons and repeated measures.
+# Ordinary: cells[row][col] with unequal n. Raw t tests use the residual mean square of the
+# full OLS model; Tukey from scipy.stats.studentized_range; Dunnett by quadrature (as above);
+# Bonferroni, Šídák and Holm-Šídák from statsmodels over the whole family.
+import statsmodels.formula.api as smf
+from statsmodels.stats.anova import anova_lm
+TW = [[[23.1, 25.4, 22.8, 24.9], [28.3, 30.1, 27.6], [26.2, 24.8, 27.9, 25.5, 26.7]],
+      [[21.5, 20.2, 22.9], [31.8, 33.4, 30.9, 32.2], [27.1, 28.8, 26.4]],
+      [[19.8, 21.1, 20.4, 18.9], [34.6, 32.9, 35.8], [29.3, 30.6, 28.1, 31.0]]]
+df_tw = pd.DataFrame([{"r": i, "c": j, "y": v} for i, row in enumerate(TW) for j, cell in enumerate(row) for v in cell])
+fit_tw = smf.ols("y ~ C(r) * C(c)", df_tw).fit()
+MSE, DFE = fit_tw.mse_resid, fit_tw.df_resid
+cm = [[np.mean(c) for c in row] for row in TW]
+cn = [[len(c) for c in row] for row in TW]
+def adjust(diffs, ses, df, k):
+    t = np.abs(np.array(diffs) / np.array(ses))
+    praw = 2 * stats.t.sf(t, df)
+    return {"diff": list(diffs), "se": list(ses), "raw": list(praw),
+            "tukey": list(stats.studentized_range.sf(t * np.sqrt(2), k, df)),
+            "bonferroni": list(multipletests(praw, method="bonferroni")[1]),
+            "sidak": list(multipletests(praw, method="sidak")[1]),
+            "holm_sidak": list(multipletests(praw, method="holm-sidak")[1])}
+def dunnett_p(tvals, lam, df):
+    from scipy import integrate
+    def up_norm(c):
+        def inner(w):
+            pr = 1.0
+            for l in lam:
+                sd_ = np.sqrt(1 - l * l)
+                pr *= stats.norm.cdf((c - l * w) / sd_) - stats.norm.cdf((-c - l * w) / sd_)
+            return stats.norm.pdf(w) * (1 - pr)
+        return integrate.quad(inner, -10, 10, epsabs=1e-15, limit=200)[0]
+    dens = lambda s_: stats.chi.pdf(s_ * np.sqrt(df), df) * np.sqrt(df)
+    return [integrate.quad(lambda s_: dens(s_) * up_norm(abs(t) * s_), 0, 8, epsabs=1e-15, limit=200)[0] for t in tvals]
+R_, C_ = 3, 3
+# Compare columns within each row (Tukey per row, k = 3; other tests over all 9 comparisons).
+pairs3 = [(0, 1), (0, 2), (1, 2)]
+wr = {"diff": [], "se": []}
+for i in range(R_):
+    for a, b in pairs3:
+        wr["diff"].append(cm[i][a] - cm[i][b]); wr["se"].append(np.sqrt(MSE * (1 / cn[i][a] + 1 / cn[i][b])))
+wr = adjust(wr["diff"], wr["se"], DFE, 3)
+# Each column against the first column, within each row (Dunnett per row).
+dn = []
+for i in range(R_):
+    ts = [(cm[i][j] - cm[i][0]) / np.sqrt(MSE * (1 / cn[i][j] + 1 / cn[i][0])) for j in (1, 2)]
+    lam = [np.sqrt(cn[i][j] / (cn[i][j] + cn[i][0])) for j in (1, 2)]
+    dn += dunnett_p(ts, lam, DFE)
+# Main column effect: unweighted marginal means.
+mc_diff, mc_se = [], []
+for a, b in pairs3:
+    mc_diff.append(np.mean([cm[i][a] for i in range(R_)]) - np.mean([cm[i][b] for i in range(R_)]))
+    mc_se.append(np.sqrt(MSE * sum(1 / cn[i][a] + 1 / cn[i][b] for i in range(R_)) / R_ ** 2))
+out["twoway"] = {"cells": TW, "mse": MSE, "dfe": DFE, "withinRows": wr, "dunnettRows": dn,
+                 "mainCols": adjust(mc_diff, mc_se, DFE, 3)}
+
+# Mixed (split-plot) design: MIX[group][subject][level]. Sequential OLS sums of squares
+# with subjects nested in groups; the group effect is tested against subjects.
+MIX = [[[10.2, 12.8, 15.1], [9.6, 11.9, 13.8], [11.4, 13.2, 16.9], [10.9, 12.1, 14.4]],
+       [[12.3, 13.1, 13.9], [11.8, 12.2, 13.5], [13.4, 14.6, 15.2], [12.9, 13.0, 14.8], [11.1, 12.6, 13.0]],
+       [[9.8, 14.9, 19.6], [10.5, 15.8, 20.3], [8.9, 13.7, 18.2]]]
+df_mx = pd.DataFrame([{"g": g, "s": f"{g}-{k}", "w": l, "y": v} for g, grp in enumerate(MIX) for k, subj in enumerate(grp) for l, v in enumerate(subj)])
+# Nested-model residual sums of squares (anova_lm's sequential table is unreliable here
+# because subjects are nested in groups, which makes the design matrix rank-deficient).
+fits = [smf.ols(f, df_mx).fit() for f in ("y ~ 1", "y ~ C(g)", "y ~ C(s)", "y ~ C(s) + C(w)", "y ~ C(s) + C(w) + C(g):C(w)")]
+names = ["C(g)", "C(s)", "C(w)", "C(g):C(w)"]
+SSd = {n: fits[i].ssr - fits[i + 1].ssr for i, n in enumerate(names)}
+SSd["Residual"] = fits[-1].ssr
+DFd = {n: fits[i].df_resid - fits[i + 1].df_resid for i, n in enumerate(names)}
+DFd["Residual"] = fits[-1].df_resid
+ss_ = lambda k: float(SSd[k]); dfv = lambda k: float(DFd[k])
+msS, dfS = ss_("C(s)") / dfv("C(s)"), dfv("C(s)")
+msE, dfE2 = ss_("Residual") / dfv("Residual"), dfv("Residual")
+FB = ss_("C(g)") / dfv("C(g)") / msS
+FW = ss_("C(w)") / dfv("C(w)") / msE
+FBW = ss_("C(g):C(w)") / dfv("C(g):C(w)") / msE
+# Pooled within-cell variance at each level, averaged over levels (for between-group comparisons).
+L = 3
+wcell = np.mean([sum(((np.array([s[l] for s in grp]) - np.mean([s[l] for s in grp])) ** 2).sum() for grp in MIX) / (sum(len(g) for g in MIX) - len(MIX)) for l in range(L)])
+out["mixed"] = {"data": MIX, "ssB": ss_("C(g)"), "ssS": ss_("C(s)"), "ssW": ss_("C(w)"), "ssBW": ss_("C(g):C(w)"), "ssE": ss_("Residual"),
+                "FB": FB, "pB": stats.f.sf(FB, dfv("C(g)"), dfS), "FW": FW, "pW": stats.f.sf(FW, dfv("C(w)"), dfE2),
+                "FBW": FBW, "pBW": stats.f.sf(FBW, dfv("C(g):C(w)"), dfE2), "msS": msS, "msE": msE, "dfE": dfE2, "withinCellMS": wcell}
+# Within-subject comparisons (levels within each group): SE from the residual mean square.
+mix_d, mix_se = [], []
+for g, grp in enumerate(MIX):
+    m = np.mean(grp, axis=0)
+    for a, b in pairs3:
+        mix_d.append(m[a] - m[b]); mix_se.append(np.sqrt(2 * msE / len(grp)))
+out["mixed"]["withinGroups"] = adjust(mix_d, mix_se, dfE2, 3)
+
+# Both factors repeated: BOTH[subject][row][col]; statsmodels AnovaRM with two within factors.
+BOTH = [[[5.1, 6.3, 7.9], [4.8, 7.2, 9.4]], [[4.6, 5.9, 7.1], [4.9, 6.8, 8.8]], [[5.8, 6.4, 8.3], [5.2, 7.9, 10.1]],
+        [[4.9, 6.1, 7.4], [4.4, 6.6, 9.0]], [[5.5, 7.0, 8.0], [5.6, 7.7, 9.9]]]
+df_b = pd.DataFrame([{"s": k, "A": i, "B": j, "y": v} for k, sub in enumerate(BOTH) for i, row in enumerate(sub) for j, v in enumerate(row)])
+ab = AnovaRM(df_b, "y", "s", within=["A", "B"]).fit().anova_table
+gv = lambda k, c: float(ab.loc[k, c])
+b_d, b_p = [], []
+for i in range(2):
+    for a, b in pairs3:
+        d = [sub[i][a] - sub[i][b] for sub in BOTH]
+        b_d.append(np.mean(d)); b_p.append(stats.ttest_rel([sub[i][a] for sub in BOTH], [sub[i][b] for sub in BOTH]).pvalue)
+out["bothrm"] = {"data": BOTH,
+                 "A": {"F": gv("A", "F Value"), "p": gv("A", "Pr > F"), "dfd": gv("A", "Den DF")},
+                 "B": {"F": gv("B", "F Value"), "p": gv("B", "Pr > F"), "dfd": gv("B", "Den DF")},
+                 "AB": {"F": gv("A:B", "F Value"), "p": gv("A:B", "Pr > F"), "dfd": gv("A:B", "Den DF")},
+                 "withinRows": {"diff": b_d, "raw": b_p, "bonferroni": list(multipletests(b_p, method="bonferroni")[1])}}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

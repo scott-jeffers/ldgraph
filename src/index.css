@@ -947,7 +947,13 @@ input.sheet-name:focus {
 .an {
   display: grid;
   grid-template-columns: 240px 1fr;
-  min-height: 420px;
+  /* A fixed height, so the dialog doesn't jump as you switch analyses; each pane scrolls. */
+  height: min(620px, calc(100vh - 170px));
+}
+.an > .an-list,
+.an > .an-detail {
+  overflow-y: auto;
+  min-height: 0;
 }
 .nt-kinds,
 .an-list {
@@ -976,7 +982,9 @@ input.sheet-name:focus {
   background: var(--desk);
 }
 .nt-kind.on,
-.an-item.on {
+.nt-kind.on:hover,
+.an-item.on,
+.an-item.on:not(.later):hover {
   background: var(--select);
   color: var(--on-select);
   font-weight: 600;
