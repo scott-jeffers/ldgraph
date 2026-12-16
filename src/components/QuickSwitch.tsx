@@ -1,3 +1,5 @@
+import { openHelp } from "../help/state";
+import { TOPICS } from "../help/topics";
 /**
  * Go to (Ctrl+K): type a few letters of any sheet or command and press Enter. Empty, it lists
  * the sheets you looked at last and the most used commands.
@@ -96,7 +98,11 @@ export function QuickSwitch({ onClose, actions }: { onClose: () => void; actions
       c("whats-new", "What's new in this version", actions.whatsNew, { keywords: "changelog about version release" }),
     ].filter((x): x is Item => !!x);
 
-    if (q.trim()) return rank([...sheets, ...commands], q, (i) => `${i.label} ${i.detail ?? ""}`, (i) => i.keywords ?? "").slice(0, 40);
+    const help: Item[] = [
+      c("help", "Help", () => openHelp(), { shortcut: "F1", keywords: "guide manual docs how" }),
+      ...TOPICS.map((t) => c(`help-${t.id}`, `Help: ${t.title}`, () => openHelp(t.id), { keywords: `${t.keywords ?? ""} help guide` })),
+    ];
+    if (q.trim()) return rank([...sheets, ...commands, ...help], q, (i) => `${i.label} ${i.detail ?? ""}`, (i) => i.keywords ?? "").slice(0, 40);
 
     // Nothing typed: the sheets looked at last (newest first), then the sheets, then commands.
     const seen: SheetRef[] = [];

@@ -32,6 +32,7 @@ import { installZoom } from './ui/zoom';
 
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { HelpPanel } from './help/HelpPanel';
 
 applyTheme(initialTheme());
 installContextMenus();
@@ -43,6 +44,7 @@ void loadLibrary().then(async () => {
     <StrictMode>
       <ErrorBoundary>
         <App />
+        <HelpPanel />
       </ErrorBoundary>
     </StrictMode>,
   );

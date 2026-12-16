@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.39.0',
+    date: '2026-12-16',
+    notes: [
+      'Help is built in: press F1, or the ? button above the navigator, for short pages on every analysis, the table types, graphs and the ideas behind the tests (P values, confidence intervals, SD or SEM, multiple comparisons). Search finds pages by test name or by words like EC50. It works offline.',
+      'About this test, on every results sheet, opens the page for that analysis with checks on your own data: for t tests, one-way ANOVA and one-sample tests, LDGraph tests whether the values look Gaussian (Shapiro-Wilk) and whether the SDs look alike (Brown-Forsythe), and suggests another test when they don\'t.',
+      'Each help page states the defaults LDGraph uses and cites the published method.',
+      'Go to (Ctrl+K) finds help pages too.',
+    ],
+  },
+  {
     version: '0.38.0',
     date: '2026-12-16',
     notes: [
