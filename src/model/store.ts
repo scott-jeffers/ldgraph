@@ -29,6 +29,8 @@ interface State {
   renameDataSet: (tableId: string, col: number, title: string) => void;
   setXTitle: (tableId: string, title: string) => void;
   setRowTitles: (tableId: string, edits: { row: number; title: string }[]) => void;
+  /** Any structural edit (see model/edit.ts), as one undo step. Analyses drop data sets that no longer exist. */
+  editTable: (tableId: string, fn: (t: DataTable) => DataTable) => void;
   addDataSet: (tableId: string) => void;
   removeSheet: (ref: SheetRef) => void;
   addAnalysis: (a: Omit<Analysis, 'id'>) => string;
@@ -256,6 +258,23 @@ export const useStore = create<State>((set, get) => ({
         }, t),
       ),
     );
+  },
+  editTable(tableId, fn) {
+    get().update((p) => {
+      const before = p.tables.find((t) => t.id === tableId);
+      if (!before) return p;
+      const after = fn(before);
+      if (after === before) return p;
+      const ids = new Set(after.datasets.map((d) => d.id));
+      const lost = before.datasets.some((d) => !ids.has(d.id));
+      return {
+        ...p,
+        tables: p.tables.map((t) => (t.id === tableId ? after : t)),
+        analyses: lost
+          ? p.analyses.map((a) => (a.tableId === tableId ? { ...a, datasetIds: a.datasetIds.filter((id) => ids.has(id)) } : a))
+          : p.analyses,
+      };
+    });
   },
   addDataSet(tableId) {
     get().update((p) =>

@@ -1798,3 +1798,12 @@ input.sheet-name:focus {
 .nav-row > .nav-item.kin::before {
   left: 0;
 }
+
+/* Excluded values: still in the table, left out of analyses and graphs. */
+.grid td.excluded {
+  color: var(--muted);
+  font-style: italic;
+  text-decoration: line-through;
+  text-decoration-color: var(--muted);
+  text-decoration-thickness: 1px;
+}

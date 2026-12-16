@@ -7,6 +7,7 @@ import { isSummary, Y_FORMATS } from '../model/summary';
 import { menuHandler } from '../menu/menu';
 import { SEP, type MenuSource } from '../menu/model';
 import { analyzeItem } from '../menu/sheets';
+import { deleteDataSets, deleteRows, insertDataSet, insertRows, isExcluded, moveDataSet, replicatesLoseData, series, setExcluded, setReplicates, sortRows } from '../model/edit';
 
 const HINTS: Partial<Record<DataTable['kind'], string>> = {
   grouped: 'Rows are one grouping variable and columns the other. Side-by-side subcolumns hold replicates.',
@@ -48,7 +49,7 @@ function display(v: Cell | undefined) {
 }
 
 export function DataGrid({ table }: { table: DataTable }) {
-  const { setCell, setCells, renameDataSet, setXTitle, addDataSet, setRowTitles } = useStore();
+  const { setCell, setCells, renameDataSet, setXTitle, addDataSet, setRowTitles, editTable } = useStore();
   const info = KINDS[table.kind];
   const cols: GCol[] = useMemo(() => {
     const out: GCol[] = [];
@@ -166,6 +167,13 @@ export function DataGrid({ table }: { table: DataTable }) {
           const cur = get(focus.r, cols[focus.c]);
           return setEditing({ value: typeof cur === 'string' ? cur : display(cur).replace('−', '-') });
         }
+      case 'd':
+      case 'D':
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          return fillDown();
+        }
+        break;
       case 'a':
       case 'A':
         if (e.ctrlKey || e.metaKey) {
@@ -270,13 +278,92 @@ export function DataGrid({ table }: { table: DataTable }) {
     return { r0: r, r1: r, c0: c, c1: c };
   }
 
-  function cellMenu(range: Range, at?: { r: number; c: number }): MenuSource {
+  /** Y cells in a range that hold a value: [data set, row, rep]. */
+  function yCells(range: Range): [number, number, number][] {
+    const out: [number, number, number][] = [];
+    for (let r = range.r0; r <= range.r1; r++)
+      for (let c = range.c0; c <= range.c1; c++) {
+        const g = cols[c];
+        if (g.col >= 0 && get(r, g) != null) out.push([g.col, r, g.rep]);
+      }
+    return out;
+  }
+
+  function setsIn(range: Range): number[] {
+    const out = new Set<number>();
+    for (let c = range.c0; c <= range.c1; c++) if (cols[c].col >= 0) out.add(cols[c].col);
+    return [...out].sort((a, b) => a - b);
+  }
+
+  /** Copy the top row of the range down through the rest of it. */
+  function fillDown(range: Range = sel) {
+    if (range.r1 <= range.r0) return setFlash('Select the cell to copy and the cells below it, then fill down.');
+    const edits: { col: number; row: number; rep: number; value: Cell }[] = [];
+    const titles: { row: number; title: string }[] = [];
+    for (let c = range.c0; c <= range.c1; c++) {
+      const g = cols[c];
+      const top = get(range.r0, g);
+      for (let r = range.r0 + 1; r <= range.r1; r++) {
+        if (g.col === -2) titles.push({ row: r, title: (top as string | undefined) ?? '' });
+        else edits.push({ col: g.col, rep: g.rep, row: r, value: (top as Cell | undefined) ?? null });
+      }
+    }
+    if (edits.length) setCells(table.id, edits);
+    if (titles.length) setRowTitles(table.id, titles);
+  }
+
+  /** Continue a series from the first one or two numbers in each selected column. */
+  function fillSeries(range: Range, kind: 'add' | 'multiply') {
+    const edits: { col: number; row: number; rep: number; value: Cell }[] = [];
+    let skipped = 0;
+    for (let c = range.c0; c <= range.c1; c++) {
+      const g = cols[c];
+      if (g.col === -2) continue;
+      const a = get(range.r0, g);
+      const b = range.r1 > range.r0 ? get(range.r0 + 1, g) : null;
+      if (typeof a !== 'number') {
+        skipped++;
+        continue;
+      }
+      const len = range.r1 - range.r0 + 1;
+      series(a, typeof b === 'number' ? b : null, len, kind).forEach((v, i) => edits.push({ col: g.col, rep: g.rep, row: range.r0 + i, value: v }));
+    }
+    if (edits.length) setCells(table.id, edits);
+    setFlash(skipped ? 'Columns without a number in the first selected cell were left alone.' : null);
+  }
+
+  function rowWord(range: Range) {
+    const n = range.r1 - range.r0 + 1;
+    return n === 1 ? `row ${range.r0 + 1}` : `rows ${range.r0 + 1}–${range.r1 + 1}`;
+  }
+
+  function setName(i: number) {
+    return `${info.setWord.toLowerCase()} ${letter(i)}`;
+  }
+
+  function cellMenu(range: Range, at?: { r: number; c: number }, focusSet?: number): MenuSource {
     const single = range.r0 === range.r1 && range.c0 === range.c1;
     const hasValues = (() => {
       for (let r = range.r0; r <= range.r1; r++) for (let c = range.c0; c <= range.c1; c++) if (get(r, cols[c]) != null && get(r, cols[c]) !== '') return true;
       return false;
     })();
     const empty = hasValues ? false : 'These cells are empty';
+    const ys = yCells(range);
+    const allExcluded = ys.length > 0 && ys.every(([c, r, k]) => isExcluded(table.datasets[c], r, k));
+    const sets = setsIn(range);
+    const nRowsSel = range.r1 - range.r0 + 1;
+    const rowsLabel = nRowsSel === 1 ? 'row' : `${nRowsSel} rows`;
+    const lastSet = sets.length ? sets[sets.length - 1] : -1;
+    const keyCol = cols[at?.c ?? range.c0];
+    const canReps = info.allowReps && !isSummary(table);
+    const setsLabel = sets.length === 1 ? setName(sets[0]) : `${sets.length} ${info.setWord.toLowerCase()}s`;
+    const readClipboard = (then: (text: string) => void) => {
+      const read = navigator.clipboard?.readText?.();
+      if (!read) return setFlash('This browser only pastes with the keyboard. Press Ctrl+V.');
+      read
+        .then((text) => (text ? then(text) : setFlash('There is nothing to paste.')))
+        .catch(() => setFlash("The browser didn't allow reading the clipboard. Press Ctrl+V to paste instead."));
+    };
     return [
       at && single && {
         label: 'Edit cell',
@@ -286,6 +373,11 @@ export function DataGrid({ table }: { table: DataTable }) {
           const v = get(at.r, cols[at.c]);
           setEditing({ value: typeof v === 'string' ? v : display(v).replace('−', '-') });
         },
+      },
+      focusSet !== undefined && {
+        label: `Rename ${setName(focusSet)}`,
+        primary: true,
+        run: () => gridRef.current?.closest('.grid-wrap')?.querySelectorAll<HTMLInputElement>('.hdr-titles .title-input')[focusSet + (leftCols.length ? 1 : 0)]?.select(),
       },
       SEP,
       {
@@ -298,18 +390,92 @@ export function DataGrid({ table }: { table: DataTable }) {
         },
       },
       { label: 'Copy', shortcut: 'Mod+C', disabled: empty, run: () => void navigator.clipboard?.writeText(selectionText(range)) },
+      { label: 'Paste', shortcut: 'Mod+V', run: () => readClipboard((text) => pasteText(text, range)) },
       {
-        label: 'Paste',
-        shortcut: 'Mod+V',
-        run: () => {
-          const read = navigator.clipboard?.readText?.();
-          if (!read) return setFlash('This browser only pastes with the keyboard. Press Ctrl+V.');
-          read
-            .then((text) => (text ? pasteText(text, range) : setFlash('There is nothing to paste.')))
-            .catch(() => setFlash("The browser didn't allow reading the clipboard. Press Ctrl+V to paste instead."));
-        },
+        label: 'Paste transposed',
+        run: () =>
+          readClipboard((text) => {
+            const grid = text.replace(/\r/g, '').replace(/\n$/, '').split('\n').map((l) => l.split('\t'));
+            const w = Math.max(...grid.map((r) => r.length));
+            const flipped = Array.from({ length: w }, (_, j) => grid.map((r) => r[j] ?? '').join('\t')).join('\n');
+            pasteText(flipped, range);
+          }),
       },
       { label: 'Clear', shortcut: 'Del', disabled: empty, run: () => clearSelection(range) },
+      SEP,
+      ys.length > 0 && {
+        label: allExcluded ? (ys.length === 1 ? 'Include this value' : `Include ${ys.length} values`) : ys.length === 1 ? 'Exclude this value' : `Exclude ${ys.length} values`,
+        run: () => editTable(table.id, (t) => setExcluded(t, ys, !allExcluded)),
+      },
+      SEP,
+      {
+        kind: 'sub',
+        label: 'Insert',
+        items: [
+          { label: nRowsSel === 1 ? 'Row above' : `${nRowsSel} rows above`, run: () => editTable(table.id, (t) => insertRows(t, range.r0, nRowsSel)) },
+          { label: nRowsSel === 1 ? 'Row below' : `${nRowsSel} rows below`, run: () => editTable(table.id, (t) => insertRows(t, range.r1 + 1, nRowsSel)) },
+          SEP,
+          { label: `${info.setWord} to the left`, run: () => editTable(table.id, (t) => insertDataSet(t, sets.length ? sets[0] : 0)) },
+          { label: `${info.setWord} to the right`, run: () => editTable(table.id, (t) => insertDataSet(t, lastSet + 1)) },
+        ],
+      },
+      {
+        kind: 'sub',
+        label: 'Delete',
+        items: [
+          { label: `Delete ${rowWord(range)}`, run: () => editTable(table.id, (t) => deleteRows(t, Array.from({ length: nRowsSel }, (_, i) => range.r0 + i))) },
+          sets.length > 0 && {
+            label: `Delete ${setsLabel}`,
+            disabled: sets.length >= table.datasets.length ? `A table needs at least one ${info.setWord.toLowerCase()}` : false,
+            run: () => {
+              const named = sets.map((i) => table.datasets[i].title || setName(i)).join(', ');
+              if (confirm(`Delete ${named} and its values? You can undo this with Ctrl+Z.`)) editTable(table.id, (t) => deleteDataSets(t, sets));
+            },
+          },
+        ],
+      },
+      sets.length === 1 && {
+        kind: 'sub',
+        label: `Move ${setName(sets[0])}`,
+        items: [
+          { label: 'Left', disabled: sets[0] === 0 ? 'Already first' : false, run: () => editTable(table.id, (t) => moveDataSet(t, sets[0], sets[0] - 1)) },
+          { label: 'Right', disabled: sets[0] === table.datasets.length - 1 ? 'Already last' : false, run: () => editTable(table.id, (t) => moveDataSet(t, sets[0], sets[0] + 1)) },
+          { label: 'To the start', disabled: sets[0] === 0 ? 'Already first' : false, run: () => editTable(table.id, (t) => moveDataSet(t, sets[0], 0)) },
+          { label: 'To the end', disabled: sets[0] === table.datasets.length - 1 ? 'Already last' : false, run: () => editTable(table.id, (t) => moveDataSet(t, sets[0], t.datasets.length - 1)) },
+        ],
+      },
+      SEP,
+      {
+        kind: 'sub',
+        label: 'Fill',
+        disabled: nRowsSel < 2 ? `Select the cells to fill, from a ${rowsLabel === 'row' ? 'starting cell down' : 'starting cell'}` : false,
+        items: [
+          { label: 'Down, copying the top cell', shortcut: 'Mod+D', run: () => fillDown(range) },
+          { label: 'Series, adding the same step (1, 2, 3…)', run: () => fillSeries(range, 'add') },
+          { label: 'Series, multiplying by the same factor (0.1, 1, 10…)', run: () => fillSeries(range, 'multiply') },
+        ],
+      },
+      keyCol && {
+        kind: 'sub',
+        label: `Sort rows by ${keyCol.col === -1 ? 'X' : keyCol.col === -2 ? 'row title' : table.datasets[keyCol.col]?.title || setName(keyCol.col)}`,
+        items: [
+          { label: keyCol.col === -2 ? 'A to Z' : 'Smallest first', run: () => editTable(table.id, (t) => sortRows(t, keyCol, 1)) },
+          { label: keyCol.col === -2 ? 'Z to A' : 'Largest first', run: () => editTable(table.id, (t) => sortRows(t, keyCol, -1)) },
+        ],
+      },
+      canReps && {
+        kind: 'sub',
+        label: table.kind === 'nested' ? 'Subcolumns per group' : 'Replicates per row',
+        items: [1, 2, 3, 4, 5, 6, 8, 10].map((n) => ({
+          label: String(n),
+          role: 'radio' as const,
+          checked: table.replicates === n,
+          run: () => {
+            if (replicatesLoseData(table, n) && !confirm(`Values in subcolumns past ${n} will be removed. You can undo this with Ctrl+Z. Continue?`)) return;
+            editTable(table.id, (t) => setReplicates(t, n));
+          },
+        })),
+      },
       SEP,
       { label: 'Select all', shortcut: 'Mod+A', run: selectAll },
       SEP,
@@ -323,12 +489,12 @@ export function DataGrid({ table }: { table: DataTable }) {
     return { r0: 0, r1: Math.max(0, usedRows(table) - 1), c0, c1: c0 + table.replicates - 1 };
   }
 
-  function onCellMenu(r: number, c: number, whole?: Range) {
+  function onCellMenu(r: number, c: number, whole?: Range, focusSet?: number) {
     return menuHandler(`${table.name} data`, () => {
       if (editing) commit(editing.value);
       const range = rangeFor(r, c, whole);
       gridRef.current?.focus();
-      return cellMenu(range, whole ? undefined : { r, c });
+      return cellMenu(range, whole ? undefined : { r, c }, focusSet);
     });
   }
 
@@ -379,7 +545,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                 </th>
               ))}
               {table.datasets.map((ds, i) => (
-                <th key={ds.id} colSpan={reps} className={i % 2 ? 'band-b' : 'band-a'} onContextMenu={onCellMenu(0, 0, columnRange(i))}>
+                <th key={ds.id} colSpan={reps} className={i % 2 ? 'band-b' : 'band-a'} onContextMenu={onCellMenu(0, 0, columnRange(i), i)}>
                   {info.setWord} {letter(i)}
                 </th>
               ))}
@@ -431,12 +597,14 @@ export function DataGrid({ table }: { table: DataTable }) {
                   const inSel = r >= sel.r0 && r <= sel.r1 && c >= sel.c0 && c <= sel.c1;
                   const isFocus = r === focus.r && c === focus.c;
                   const v = get(r, g);
+                  const ex = g.col >= 0 && v != null && isExcluded(table.datasets[g.col], r, g.rep);
                   return (
                     <td
                       key={c}
                       data-r={r}
                       data-c={c}
-                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}`}
+                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}`}
+                      title={ex ? 'Excluded: left out of analyses and graphs' : undefined}
                       onMouseDown={(e) => {
                         if (e.button === 2) {
                           // Right-click: the menu decides whether to move the selection.

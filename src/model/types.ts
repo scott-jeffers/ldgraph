@@ -10,6 +10,12 @@ export interface DataSet {
   title: string;
   /** values[row][replicate] */
   values: Cell[][];
+  /**
+   * Excluded values, excluded[row][replicate] = true. They stay in the table (drawn
+   * italic and struck through) but are left out of every analysis and graph.
+   * Absent or short rows mean nothing excluded.
+   */
+  excluded?: boolean[][];
 }
 
 export interface DataTable {

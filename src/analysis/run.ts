@@ -38,8 +38,35 @@ import {
   type LinearRegressionResult,
 } from "../stats/regression";
 import { fmt, fmtDf, formatP, pStars } from "../stats/format";
+import { excludedCount, withoutExcluded } from "../model/edit";
 
+/**
+ * Run an analysis. Excluded values are left out (they become blanks), and the
+ * first results tab says how many there were.
+ */
 export function runAnalysis(
+  a: Analysis,
+  t: DataTable | undefined,
+): AnalysisOutput {
+  const n = t ? excludedCount(t) : 0;
+  if (!t || !n) return runIncluded(a, t);
+  const out = runIncluded(a, withoutExcluded(t));
+  if (out.tabs[0])
+    out.tabs[0] = {
+      ...out.tabs[0],
+      rows: [
+        {
+          label: "Excluded values",
+          value: `${n}, left out of this analysis`,
+          ...(out.tabs[0].columns ? { values: [`${n}, left out of this analysis`] } : {}),
+        },
+        ...out.tabs[0].rows,
+      ],
+    };
+  return out;
+}
+
+function runIncluded(
   a: Analysis,
   t: DataTable | undefined,
 ): AnalysisOutput {

@@ -13,8 +13,9 @@ function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function subcolumn(values: Cell[]): string {
-  return `<Subcolumn>${values.map((v) => (v === null || v === undefined ? '<d/>' : `<d>${v}</d>`)).join('')}</Subcolumn>`;
+/** One subcolumn. Excluded values carry Excluded="1", as in openly shared files. */
+function subcolumn(values: Cell[], excluded?: (boolean | undefined)[]): string {
+  return `<Subcolumn>${values.map((v, r) => (v === null || v === undefined ? '<d/>' : excluded?.[r] ? `<d Excluded="1">${v}</d>` : `<d>${v}</d>`)).join('')}</Subcolumn>`;
 }
 
 function decimals(values: Cell[]): number {
@@ -79,7 +80,7 @@ function tableXml(t: DataTable, i: number): string {
     for (let k = 0; k < reps; k++) {
       const col = Array.from({ length: rows }, (_, r) => ds.values[r]?.[k] ?? null);
       all.push(...col);
-      subs.push(subcolumn(col));
+      subs.push(subcolumn(col, Array.from({ length: rows }, (_, r) => ds.excluded?.[r]?.[k])));
     }
     parts.push(`<YColumn Width="${89 * reps}" Decimals="${decimals(all)}" Subcolumns="${reps}"><Title>${esc(ds.title)}</Title>${subs.join('')}</YColumn>`);
   }
@@ -121,6 +122,11 @@ export interface PzfxImport {
 
 const kids = (el: Element, name: string) => Array.from(el.children).filter((c) => c.localName === name);
 const kid = (el: Element, name: string) => kids(el, name)[0];
+
+/** Rows marked Excluded="1" in a subcolumn. */
+function readExcluded(sub: Element): boolean[] {
+  return kids(sub, 'd').map((d) => d.getAttribute('Excluded') === '1' && !!(d.textContent ?? '').trim());
+}
 
 function readSub(sub: Element): Cell[] {
   return kids(sub, 'd').map((d) => {
@@ -178,6 +184,10 @@ export function importPzfx(xml: string): PzfxImport {
       const subs = kids(c, 'Subcolumn').map(readSub);
       return subs.length ? subs : [readSub(c)];
     });
+    const yEx = ycols.map((c) => {
+      const subs = kids(c, 'Subcolumn').map(readExcluded);
+      return subs.length ? subs : [readExcluded(c)];
+    });
     const xs = info.hasX && xcol && kids(xcol, 'Subcolumn')[0] ? readSub(kids(xcol, 'Subcolumn')[0]) : [];
     const titles = rowCol && kids(rowCol, 'Subcolumn')[0] ? readTitles(kids(rowCol, 'Subcolumn')[0]) : [];
     const rows = Math.max(xs.length, info.hasRowTitles ? titles.length : 0, ...ySubs.flat().map((s) => s.length));
@@ -190,6 +200,8 @@ export function importPzfx(xml: string): PzfxImport {
     ycols.forEach((c, i) => {
       t.datasets[i].title = colTitle(c) || t.datasets[i].title;
       t.datasets[i].values = Array.from({ length: rows }, (_, r) => Array.from({ length: reps }, (_, k) => ySubs[i][k]?.[r] ?? null));
+      if (yEx[i].some((sub) => sub.some(Boolean)))
+        t.datasets[i].excluded = Array.from({ length: rows }, (_, r) => Array.from({ length: reps }, (_, k) => !!yEx[i][k]?.[r]));
     });
     out.tables.push(t);
   }

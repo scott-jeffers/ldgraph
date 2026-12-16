@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.13.0',
+    date: '2026-12-16',
+    notes: [
+      'Exclude values: right-click a value, a column or a selection and choose Exclude. Excluded values stay in the table in grey italics, struck through, and are left out of every analysis and graph. Results say how many were excluded, and .pzfx files keep exclusions both ways.',
+      'Insert and delete rows, insert, move and delete data sets, and sort rows by any column, from the right-click menu on a cell, a column letter or a row number.',
+      'Fill down (Ctrl+D), fill a series by a step (1, 2, 3…) or a factor (0.1, 1, 10…), paste transposed, and change the number of replicates on an existing table.',
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-12-16',
     notes: [

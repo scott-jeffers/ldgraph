@@ -23,7 +23,8 @@ export interface MenuAction {
 export interface MenuSub {
   kind: 'sub';
   label: string;
-  items: MenuEntry[];
+  /** Falsy entries are dropped when the menu opens (see tidy). */
+  items: MenuSource;
   disabled?: string | false;
 }
 

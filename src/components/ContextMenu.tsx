@@ -191,7 +191,7 @@ function Panel({
       {subEntry && pos && (
         <Panel
           key={`${sub!.index}-${sub!.focus}`}
-          items={subEntry.items}
+          items={subEntry.items as MenuEntry[]}
           label={subEntry.label}
           level={level + 1}
           place={(w, h) => {
