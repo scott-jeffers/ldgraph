@@ -6,6 +6,7 @@
 /* Notebook: the bench lab notebook. Graph-paper desk, fountain-pen blue for
    selection, the red margin rule for Analyze, a face designed for reading numbers. */
 [data-theme='notebook'] {
+  --cm-hover: var(--select-wash);
   --nav-bg: #f3f6f4;
   --nav-hover: #e4ebe7;
   --nav-rule: #c9d4ce;
@@ -63,6 +64,8 @@
 /* Fluorescence: a dark room at the microscope. Slate, not black, with the
    DAPI blue channel for selection and the Cy3 orange channel for Analyze. */
 [data-theme='fluorescence'] {
+  --cm-hover: var(--select-wash);
+  --cm-shadow: rgba(0, 0, 0, 0.55);
   --nav-bg: #111a23;
   --nav-hover: #1c2834;
   --nav-rule: #263544;
@@ -122,6 +125,7 @@
 /* Bench classic: closest to the desktop apps people already know. Light chrome,
    a pale navigator, one clear teal Analyze button. Familiar on purpose. */
 [data-theme='classic'] {
+  --cm-hover: var(--select-wash);
   --nav-bg: #f2f3f5;
   --nav-hover: #e5e7eb;
   --nav-rule: #d4d7dd;

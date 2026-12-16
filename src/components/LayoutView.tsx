@@ -1,3 +1,4 @@
+import { useCanvasZoom } from "../ui/CanvasZoom";
 import { forwardRef, useMemo, useState } from "react";
 import { useStore } from "../model/store";
 import type { Layout, Project } from "../model/types";
@@ -169,6 +170,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
   function LayoutView({ layout: l }, ref) {
     const { project, updateLayout, updateGraph } = useStore();
     const [sel, setSel] = useState(0);
+    const canvas = useCanvasZoom(`layout:${l.id}`);
     const set = (patch: Partial<Layout>, key?: string) =>
       updateLayout(l.id, patch, key);
     const n = l.rows * l.cols;
@@ -265,9 +267,10 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
 
     return (
       <div className="graph-view">
-        <div className="desk" onContextMenu={menuHandler(l.name, () => sheetMenu({ kind: "layout", id: l.id }, { open: false }))}>
+        <div className="canvas-wrap">
+        <div className="desk" {...canvas.deskProps} onContextMenu={menuHandler(l.name, () => sheetMenu({ kind: "layout", id: l.id }, { open: false }))}>
           <div className="paper">
-            <div className="graph-zoom layout-zoom">
+            <div className="graph-zoom layout-zoom" data-canvas-content="">
               <LayoutSVG
                 ref={ref}
                 layout={l}
@@ -281,6 +284,8 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
               {l.widthMm} × {l.heightMm} mm
             </div>
           </div>
+        </div>
+        {canvas.control}
         </div>
 
         <aside className="format" aria-label="Format layout">

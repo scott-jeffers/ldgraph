@@ -20,11 +20,13 @@ import { applyTheme, initialTheme } from './theme';
 import { startApp } from './pwa';
 import { loadLibrary } from './io/library';
 import { installContextMenus } from './menu/menu';
+import { installZoom } from './ui/zoom';
 
 import App from './App';
 
 applyTheme(initialTheme());
 installContextMenus();
+installZoom();
 // The project library loads from IndexedDB before the first render.
 void loadLibrary().then(async () => {
   await startApp();

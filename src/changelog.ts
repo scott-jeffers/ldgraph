@@ -1,6 +1,27 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.18.0',
+    date: '2026-12-16',
+    notes: [
+      'Histogram graph: pick Histogram in New graph or in the graph style, with an automatic or chosen bin width.',
+      'Identify outliers: the Grubbs test, repeated until no outlier is left, with the steps and a cleaned copy of the data.',
+      'ROC curve: area under the curve with its CI and P value, and sensitivity, specificity (exact CIs) and likelihood ratio at every cutoff.',
+      'Bland-Altman method comparison: bias, its CI and the 95% limits of agreement, with the difference and average of every pair.',
+    ],
+  },
+  {
+    version: '0.17.0',
+    date: '2026-12-16',
+    notes: [
+      'Right-click any part of a graph: a data set or point (color, marker shape, open markers, hide, exclude this value), an axis (log scale, start at zero, tick spacing, range, title), the legend (move it above the graph), a significance bracket (hide this pair, P values or stars), a fitted curve or the title.',
+      'Format graph has a Data sets section to pick each one\'s color and marker shape, and new Y tick spacing, log Y and X range options.',
+      'Zoom stays inside the app. Ctrl+scroll, a trackpad pinch, or Ctrl and plus, minus or 0 zoom a graph or layout around the pointer, with a zoom control and Fit in the corner. Hold Space or the middle button to drag it around. Anywhere else they make the whole interface bigger or smaller.',
+      'Graph parts can be reached with the keyboard: click the graph, use the arrow keys, then Shift+F10 for that part\'s menu.',
+      'Right-click menus have a lighter, cleaner look.',
+    ],
+  },
+  {
     version: '0.16.0',
     date: '2026-12-16',
     notes: [

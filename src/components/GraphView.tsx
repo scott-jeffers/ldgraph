@@ -1,3 +1,4 @@
+import { useCanvasZoom } from "../ui/CanvasZoom";
 import { forwardRef, useMemo, useRef, type ReactNode } from "react";
 import { isSummary, Y_FORMATS } from "../model/summary";
 import { useStore } from "../model/store";
@@ -18,6 +19,9 @@ import { PALETTES } from "../graph/palette";
 import { menuHandler } from "../menu/menu";
 import { SEP, type MenuSource } from "../menu/model";
 import { pictureItems, sheetMenu } from "../menu/sheets";
+import { graphElementMenu, graphTarget, seriesStyle } from "../menu/graphMenus";
+import { NAMED_COLORS, SHAPE_NAMES, SHAPES, colorFor } from "../graph/palette";
+import type { SeriesStyle } from "../model/types";
 
 function Seg<T extends string>({
   value,
@@ -71,6 +75,12 @@ const pict = {
         strokeWidth="1.4"
       />
       <path d="M7.5 10V7M19.5 6V3" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  ),
+  histogram: (
+    <svg viewBox="0 0 28 20" width="28" height="20" aria-hidden>
+      <path d="M3 19V13h5V7h5V3h5v8h5v8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M8 19v-6M13 19V7M18 19v-8" stroke="currentColor" strokeWidth="1" />
     </svg>
   ),
   box: (
@@ -155,6 +165,7 @@ export const GraphView = forwardRef<
                 { v: "scatter", label: "Dot plot" },
                 { v: "bar", label: "Bars" },
                 { v: "box", label: "Box and whiskers" },
+                ...(isSummary(table) ? [] : [{ v: "histogram", label: "Histogram" }]),
               ]
             : [
                 { v: "points", label: "Points" },
@@ -162,16 +173,49 @@ export const GraphView = forwardRef<
               ];
 
   const formatPanel = useRef<HTMLElement>(null);
-  const openFormat = () => {
-    const el = formatPanel.current;
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    el?.querySelector<HTMLElement>("button, input, select")?.focus({ preventScroll: true });
+  const zoomRef = useRef<HTMLDivElement>(null);
+  const canvas = useCanvasZoom(`graph:${graph.id}`);
+  /** Bring a Format panel section into view and focus one of its fields. */
+  const openFormat = (section?: string, field?: string) => {
+    const panel = formatPanel.current;
+    if (!panel) return;
+    const sec = section ? panel.querySelector<HTMLElement>(`[data-section="${section}"]`) : panel;
+    const target =
+      (field && panel.querySelector<HTMLElement>(`[data-field="${field}"]`)) ||
+      sec?.querySelector<HTMLElement>("input, select, button");
+    (sec ?? panel).scrollIntoView({ block: "nearest", behavior: "smooth" });
+    target?.focus({ preventScroll: true });
+    if (target instanceof HTMLInputElement) target.select();
+    sec?.classList.remove("flash");
+    void sec?.offsetWidth;
+    sec?.classList.add("flash");
   };
 
-  const onMenu = menuHandler(graph.name, (): MenuSource => {
+  const setSeries = (i: number, patch: Partial<SeriesStyle>) => {
+    const id = table.datasets[i]?.id;
+    if (!id) return;
+    const series = { ...(o.series ?? {}) };
+    const next: SeriesStyle = { ...(series[id] ?? {}), ...patch };
+    for (const key of Object.keys(next) as (keyof SeriesStyle)[])
+      if (next[key] === undefined || next[key] === false) delete next[key];
+    if (Object.keys(next).length) series[id] = next;
+    else delete series[id];
+    set({ series });
+  };
+
+  const onMenu = menuHandler(graph.name, (e): MenuSource => {
     const ref = { kind: "graph" as const, id: graph.id };
+    const tgt = graphTarget(e.target);
+    if (tgt) {
+      const items = graphElementMenu(
+        { graph, table, set: (p) => set(p), openFormat },
+        tgt,
+        zoomRef.current?.querySelector("svg") ?? null,
+      );
+      if (items) return items;
+    }
     return [
-      { label: "Format graph…", primary: true, run: openFormat },
+      { label: "Format graph…", primary: true, run: () => openFormat() },
       SEP,
       ...pictureItems(ref),
       SEP,
@@ -185,11 +229,12 @@ export const GraphView = forwardRef<
           run: () =>
             set({
               style: c.v as Graph["options"]["style"],
-              ...(c.v === "box" ? { showPoints: false } : {}),
+              ...(c.v === "box" || c.v === "histogram" ? { showPoints: false } : {}),
             }),
         })),
       },
       o.style !== "box" &&
+        o.style !== "histogram" &&
         hasErrorBars && {
           kind: "sub",
           label: "Error bars",
@@ -233,9 +278,29 @@ export const GraphView = forwardRef<
 
   return (
     <div className="graph-view">
-      <div className="desk" onContextMenu={onMenu}>
+      <div className="canvas-wrap">
+      <div className="desk" {...canvas.deskProps} onContextMenu={onMenu}>
         <div className="paper">
-          <div className="graph-zoom">
+          <div
+            className="graph-zoom"
+            data-canvas-content=""
+            ref={zoomRef}
+            tabIndex={0}
+            aria-label="Graph. Use the arrow keys to move between its parts and Shift+F10 for a part's menu."
+            onKeyDown={(e) => {
+              // Arrow keys step through the graph's parts (title, axes, data sets, legend, brackets).
+              if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+              const parts = [...(zoomRef.current?.querySelectorAll<SVGElement>("svg [data-el][tabindex]") ?? [])];
+              if (!parts.length) return;
+              e.preventDefault();
+              const at = parts.indexOf(document.activeElement as SVGElement);
+              const next =
+                e.key === "Home" ? 0 : e.key === "End" ? parts.length - 1
+                : e.key === "ArrowDown" || e.key === "ArrowRight" ? (at + 1) % parts.length
+                : (at - 1 + parts.length) % parts.length;
+              parts[next].focus();
+            }}
+          >
             <GraphSVG
               ref={ref}
               table={table}
@@ -248,6 +313,8 @@ export const GraphView = forwardRef<
             {o.widthMm} × {o.heightMm} mm
           </div>
         </div>
+      </div>
+      {canvas.control}
       </div>
 
       <aside className="format" aria-label="Format graph" ref={formatPanel}>
@@ -286,13 +353,14 @@ export const GraphView = forwardRef<
               onChange={(v) =>
                 set({
                   style: v,
-                  showPoints: v === "box" ? false : o.showPoints,
+                  showPoints: v === "box" || v === "histogram" ? false : o.showPoints,
                 })
               }
               options={[
                 { v: "scatter", label: "Dot plot", pict: pict.scatter },
                 { v: "bar", label: "Bars", pict: pict.bar },
                 { v: "box", label: "Box", pict: pict.box },
+                ...(isSummary(table) ? [] : [{ v: "histogram" as const, label: "Histogram", pict: pict.histogram }]),
               ]}
             />
           ) : (
@@ -312,7 +380,28 @@ export const GraphView = forwardRef<
           )}
         </fieldset>
 
-        {o.style !== "box" && hasErrorBars && (
+        {o.style === "histogram" && (
+          <fieldset>
+            <legend>Bins</legend>
+            <label className="field inline">
+              <span>Bin width</span>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                placeholder="Auto"
+                value={o.binWidth ?? ""}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  set({ binWidth: e.target.value.trim() && v > 0 ? v : undefined });
+                }}
+              />
+            </label>
+            <p className="hint">Leave empty for an automatic width (Freedman-Diaconis).</p>
+          </fieldset>
+        )}
+
+        {o.style !== "box" && o.style !== "histogram" && hasErrorBars && (
           <fieldset>
             <legend>Error bars</legend>
             <Seg<ErrorBarKind>
@@ -343,7 +432,7 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
 
-        {(isColumn || isXY || k === "grouped") && !isSummary(table) && (
+        {(isColumn || isXY || k === "grouped") && !isSummary(table) && o.style !== "histogram" && (
           <label className="check">
             <input
               type="checkbox"
@@ -376,11 +465,12 @@ export const GraphView = forwardRef<
           </label>
         )}
 
-        <fieldset>
+        <fieldset data-section="titles">
           <legend>Titles</legend>
           <label className="field">
             <span>Graph</span>
             <input
+              data-field="graph-title"
               value={o.title}
               onChange={(e) => set({ title: e.target.value }, `t-${graph.id}`)}
             />
@@ -388,6 +478,7 @@ export const GraphView = forwardRef<
           <label className="field">
             <span>Y axis</span>
             <input
+              data-field="y-title"
               value={o.yTitle}
               placeholder="e.g. Dry weight (g)"
               onChange={(e) => set({ yTitle: e.target.value }, `y-${graph.id}`)}
@@ -396,19 +487,21 @@ export const GraphView = forwardRef<
           <label className="field">
             <span>X axis</span>
             <input
+              data-field="x-title"
               value={o.xTitle}
               onChange={(e) => set({ xTitle: e.target.value }, `x-${graph.id}`)}
             />
           </label>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-section="axes">
           <legend>Axes and text</legend>
           {k !== "parts" && k !== "survival" && (
             <div className="size-row">
               <label className="field">
                 <span>Y minimum</span>
                 <input
+                  data-field="y-min"
                   type="number"
                   placeholder="Auto"
                   value={o.yMin ?? ""}
@@ -435,6 +528,73 @@ export const GraphView = forwardRef<
                 />
               </label>
             </div>
+          )}
+          {k !== "parts" && k !== "survival" && (
+            <div className="size-row">
+              <label className="field">
+                <span>Y tick every</span>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Auto"
+                  disabled={!!o.yLog}
+                  value={o.yStep ?? ""}
+                  onChange={(e) =>
+                    set(
+                      { yStep: e.target.value === "" || +e.target.value <= 0 ? null : +e.target.value },
+                      `ystep-${graph.id}`,
+                    )
+                  }
+                />
+              </label>
+              <label className="check field-check">
+                <input
+                  type="checkbox"
+                  checked={!!o.yLog}
+                  onChange={(e) => set({ yLog: e.target.checked })}
+                />
+                Log Y
+              </label>
+            </div>
+          )}
+          {isXY && (
+            <div className="size-row three">
+              <label className="field">
+                <span>X minimum</span>
+                <input
+                  data-field="x-min"
+                  type="number"
+                  placeholder="Auto"
+                  disabled={!!o.xLog}
+                  value={o.xMin ?? ""}
+                  onChange={(e) => set({ xMin: e.target.value === "" ? null : +e.target.value }, `xmin-${graph.id}`)}
+                />
+              </label>
+              <label className="field">
+                <span>X maximum</span>
+                <input
+                  type="number"
+                  placeholder="Auto"
+                  disabled={!!o.xLog}
+                  value={o.xMax ?? ""}
+                  onChange={(e) => set({ xMax: e.target.value === "" ? null : +e.target.value }, `xmax-${graph.id}`)}
+                />
+              </label>
+              <label className="field">
+                <span>X tick every</span>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Auto"
+                  disabled={!!o.xLog}
+                  value={o.xStep ?? ""}
+                  onChange={(e) => set({ xStep: e.target.value === "" || +e.target.value <= 0 ? null : +e.target.value }, `xstep-${graph.id}`)}
+                />
+              </label>
+            </div>
+          )}
+          {o.yLog && (
+            <p className="hint">A log axis needs every value above zero; otherwise the axis stays linear.</p>
           )}
           <label className="field">
             <span>Text size</span>
@@ -466,16 +626,88 @@ export const GraphView = forwardRef<
           )}
           {(isXY || isGrouped || k === "survival") &&
             table.datasets.length > 1 && (
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={o.legend !== false}
-                  onChange={(e) => set({ legend: e.target.checked })}
-                />
-                Show the legend
-              </label>
+              <div data-section="legend">
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={o.legend !== false}
+                    onChange={(e) => set({ legend: e.target.checked })}
+                  />
+                  Show the legend
+                </label>
+                {o.legend !== false && (
+                  <Seg<string>
+                    label="Legend position"
+                    value={o.legendPos ?? "right"}
+                    onChange={(v) => set({ legendPos: v as "right" | "top" })}
+                    options={[
+                      { v: "right", label: "Right" },
+                      { v: "top", label: "Above" },
+                    ]}
+                  />
+                )}
+              </div>
             )}
         </fieldset>
+
+        {k !== "parts" && (
+          <fieldset data-section="datasets">
+            <legend>Data sets</legend>
+            {table.datasets.map((ds, i) => {
+              const st = seriesStyle(graph, table, i);
+              const usedShapes = table.datasets.map((_, j) => (j !== i && !seriesStyle(graph, table, j).hidden ? seriesStyle(graph, table, j).shape : null));
+              const markers = k === "xy" || (o.showPoints && o.style !== "box" && k !== "survival" && k !== "contingency");
+              return (
+                <div className="ds-row" key={ds.id}>
+                  <span className="ds-swatch" style={{ background: st.color }} aria-hidden />
+                  <span className="ds-name" title={ds.title}>{ds.title || `Data set ${i + 1}`}</span>
+                  <select
+                    data-field={`ds-${i}`}
+                    aria-label={`Color of ${ds.title}`}
+                    value={NAMED_COLORS.some((c) => c.color.toUpperCase() === (o.series?.[ds.id]?.color ?? "").toUpperCase()) ? o.series![ds.id]!.color : ""}
+                    onChange={(e) => setSeries(i, { color: e.target.value || undefined })}
+                  >
+                    <option value="">Palette ({NAMED_COLORS.find((c) => c.color.toUpperCase() === colorFor(o.palette, i).toUpperCase())?.name ?? "default"})</option>
+                    {NAMED_COLORS.map((c) => (
+                      <option key={c.color} value={c.color}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  {markers && (
+                    <select
+                      aria-label={`Marker shape of ${ds.title}`}
+                      value={st.shape}
+                      onChange={(e) => setSeries(i, { shape: e.target.value === SHAPES[i % SHAPES.length] ? undefined : (e.target.value as SeriesStyle["shape"]) })}
+                    >
+                      {SHAPES.map((sh) => (
+                        <option key={sh} value={sh} disabled={usedShapes.includes(sh) && st.shape !== sh}>
+                          {SHAPE_NAMES[sh]}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {markers && (
+                    <label className="check mini" title="Open (outlined) markers">
+                      <input type="checkbox" checked={st.open} onChange={(e) => setSeries(i, { open: e.target.checked })} />
+                      Open
+                    </label>
+                  )}
+                  <label className="check mini" title="Leave this data set off the graph">
+                    <input
+                      type="checkbox"
+                      checked={!st.hidden}
+                      disabled={!st.hidden && table.datasets.filter((_, j) => !seriesStyle(graph, table, j).hidden).length <= 1}
+                      onChange={(e) => setSeries(i, { hidden: !e.target.checked })}
+                    />
+                    Show
+                  </label>
+                </div>
+              );
+            })}
+            <p className="hint">Colors come from the colorblind-checked palettes, and every data set keeps its own marker shape.</p>
+          </fieldset>
+        )}
 
         <fieldset>
           <legend>Colors</legend>
@@ -499,7 +731,7 @@ export const GraphView = forwardRef<
         </fieldset>
 
         {isColumn ? (
-          <fieldset>
+          <fieldset data-section="significance">
             <legend>Significance</legend>
             <label className="field">
               <span>Show comparisons from</span>
@@ -527,6 +759,26 @@ export const GraphView = forwardRef<
               />
               Also mark non-significant pairs (ns)
             </label>
+            {o.comparisonsFrom && (
+              <div className="field">
+                <span>Label brackets with</span>
+                <Seg<string>
+                  label="Bracket labels"
+                  value={o.pLabel ?? "stars"}
+                  onChange={(v) => set({ pLabel: v as "stars" | "p" })}
+                  options={[
+                    { v: "stars", label: "Stars" },
+                    { v: "p", label: "P values" },
+                  ]}
+                />
+              </div>
+            )}
+            {(o.hiddenPairs?.length ?? 0) > 0 && (
+              <button className="btn ghost small" onClick={() => set({ hiddenPairs: [] })}>
+                Show {o.hiddenPairs!.length} hidden comparison{o.hiddenPairs!.length > 1 ? "s" : ""}
+              </button>
+            )}
+            <p className="hint">Right-click a bracket to hide it.</p>
             {!related.some((a) => draws(a.type) === "comparisons") && (
               <p className="hint">
                 Run a t test or ANOVA on this table to add significance
