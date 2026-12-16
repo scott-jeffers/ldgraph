@@ -3024,3 +3024,48 @@ input.sheet-name:focus {
   font-size: 13px;
   line-height: 1.45;
 }
+/* Every sheet's header has the same height, so the tabs below never move when switching. */
+.sheet-title {
+  height: 34px;
+  align-items: center;
+}
+.sheet-name {
+  line-height: 30px;
+  height: 32px;
+  box-sizing: border-box;
+}
+/* The active tab's bold label is reserved on every tab, so switching never nudges its neighbours. */
+.ft-label {
+  display: inline-flex;
+  flex-direction: column;
+}
+.ft-label::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+.save-chip.idle {
+  color: var(--muted);
+  background: var(--surface-2);
+  border-color: var(--rule);
+}
+/* Start screen and app share the same frame; only the content inside it crossfades. */
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-main,
+  .welcome-kinds > *,
+  .welcome-bar > :not(.brand),
+  .toolbar > :not(.brand),
+  .navigator,
+  .sheet {
+    animation: frame-in 160ms ease-out;
+  }
+}
+@keyframes frame-in {
+  from {
+    opacity: 0;
+  }
+}

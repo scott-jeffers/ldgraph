@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.27.0',
+    date: '2026-12-16',
+    notes: [
+      'Curve fits can show their 95% confidence band on the graph, like straight lines already could: tick Shade the 95% confidence band in Format graph.',
+      'Tabs stay still: every sheet now has the same header, so switching between data, results and graphs no longer shifts the tabs. The data tab is labelled with the table name, and icons tell the tabs apart.',
+      'The start screen and the app share one frame, so going Home and back no longer makes the logo, name or side panel jump.',
+    ],
+  },
+  {
     version: '0.26.0',
     date: '2026-12-16',
     notes: [

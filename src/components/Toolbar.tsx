@@ -9,6 +9,7 @@ import { backUpAllProjects, closeProject } from '../io/library';
 import { OPEN_ACCEPT } from '../io/openFile';
 import { SEP, tidy } from '../menu/model';
 import { SaveStatus } from './SaveStatus';
+import { Brand } from './Brand';
 import { useUI } from '../model/ui';
 import { useMenu } from '../menu/menu';
 import { canDeleteSheet, deleteSheet } from '../menu/sheets';
@@ -48,21 +49,7 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
 
   return (
     <header className="toolbar">
-      <div className="brand" title={APP_NAME}>
-        <button className="brand-logo" onClick={goHome} title="Start screen" aria-label="Start screen">
-        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
-          <rect x="1" y="1" width="20" height="20" rx="5" fill="#1E1C3B" />
-          <path d="M5.5 15.5V6.5M5.5 15.5h11" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
-          <circle cx="9" cy="12" r="1.5" fill="#D23F74" />
-          <circle cx="12.5" cy="9.5" r="1.5" fill="#fff" />
-          <circle cx="15.5" cy="7" r="1.5" fill="#D23F74" />
-        </svg>
-        </button>
-        <div className="brand-text">
-          <span>{APP_NAME}</span>
-          <SaveStatus />
-        </div>
-      </div>
+      <Brand onLogo={goHome} status={<SaveStatus />} />
 
       <div className="tb-group" aria-label="File">
         <div className="tb-buttons">

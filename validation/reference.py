@@ -674,6 +674,24 @@ _kd = stats.gaussian_kde(PLANT["trt1"], bw_method="silverman")
 _kx = [3.0, 3.59, 4.2, 4.69, 5.5, 6.03, 7.0]
 out["kde"] = {"values": PLANT["trt1"], "x": _kx, "bw": float(np.sqrt(_kd.covariance[0, 0])), "density": [float(v) for v in _kd(_kx)]}
 
+# Confidence band of a fitted curve: delta method, t(0.975, df) * sqrt(g' C g), with C the
+# curve_fit covariance and g the analytic gradient of the curve at x.
+def _band(grad, x, cov, df):
+    g = np.array(grad(x))
+    return float(stats.t.ppf(0.975, df) * np.sqrt(g @ cov @ g))
+def _g4(x, b=p4[0], t=p4[1], l=p4[2], h=p4[3]):
+    e = 10 ** ((l - x) * h); d = 1 + e
+    return [1 - 1 / d, 1 / d, -(t - b) * e * np.log(10) * h / d ** 2, -(t - b) * e * np.log(10) * (l - x) / d ** 2]
+def _gd(x, y0=pd_[0], pl=pd_[1], k=pd_[2]):
+    e = np.exp(-k * x)
+    return [e, 1 - e, -(y0 - pl) * x * e]
+_bx4 = [-10.0, -8.5, -7.3, -6.0, -5.0]
+_bxd = [0.0, 2.5, 7.0, 20.0, 25.0]
+out["fitBand"] = {
+    "fit4": {"x": _bx4, "half": [_band(_g4, x, c4, len(fx) - 4) for x in _bx4]},
+    "decay": {"x": _bxd, "half": [_band(_gd, x, cd_, len(EX) - 3) for x in _bxd]},
+}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

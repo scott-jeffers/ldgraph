@@ -1,5 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+
+// The navigator's width, set before the first paint so the start screen's panel matches it.
+try {
+  const w = Number(JSON.parse(localStorage.getItem('ldgraph.nav') || '{}').width);
+  if (w) document.documentElement.style.setProperty('--nav-w', `${Math.max(200, Math.min(480, Math.round(w)))}px`);
+} catch {
+  /* no stored width */
+}
 import '@fontsource/instrument-sans/400.css';
 import '@fontsource/instrument-sans/500.css';
 import '@fontsource/instrument-sans/600.css';
