@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.26.0',
+    date: '2026-12-16',
+    notes: [
+      'Go to: press Ctrl+K (Cmd+K on a Mac), or the magnifier above the navigator, and type a few letters of any table, result, graph or layout to open it. Commands work too: try "save", "png" or "analyze". Letters can be skipped, so "ow an" finds One-way ANOVA.',
+      'Help me choose, in the Analyze window: pick what you want to know in plain words, such as "Are the two groups different?", and the right analysis opens with the one thing to check before you run it.',
+    ],
+  },
+  {
     version: '0.25.0',
     date: '2026-12-16',
     notes: [

@@ -3,12 +3,12 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type React from "react";
 import { familyTableId, useStore } from "../model/store";
 import type { DataTable, Folder, SheetRef } from "../model/types";
-import type { MenuEntry } from "../menu/model";
+import { formatShortcut, type MenuEntry } from "../menu/model";
 import { VERSION } from "../pwa";
 import { SOURCE_URL } from "../brand";
 import { THEMES, applyTheme, initialTheme, type ThemeKey } from "../theme";
 import { menuHandler } from "../menu/menu";
-import { deleteSheet, sectionMenu, sheetMenu } from "../menu/sheets";
+import { app, deleteSheet, sectionMenu, sheetMenu } from "../menu/sheets";
 import {
   IconChevron,
   IconFolder,
@@ -441,6 +441,12 @@ export function Navigator({
     <nav className="navigator" aria-label="Project">
       <div className="nav-project">
         <span title={project.info.title}>{project.info.title}</span>
+        <button className="nav-goto" onClick={() => app.goTo()} title={`Go to a sheet or command (${formatShortcut("Mod+K")})`} aria-label="Go to a sheet or command">
+          <svg viewBox="0 0 16 16" aria-hidden>
+            <circle cx="7" cy="7" r="4.5" />
+            <path d="m10.5 10.5 3 3" />
+          </svg>
+        </button>
         <span className="nav-view" role="group" aria-label="Navigator view">
           <button
             className={tree ? "on" : ""}

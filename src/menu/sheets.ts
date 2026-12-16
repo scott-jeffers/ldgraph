@@ -23,6 +23,8 @@ export interface AppActions {
   picture: (ref: SheetRef, what: PictureFormat | 'copy') => void;
   /** Open the keyboard shortcuts sheet. */
   shortcuts: () => void;
+  /** Open Go to (Ctrl+K). */
+  goTo: () => void;
 }
 
 export const app: AppActions = {
@@ -31,6 +33,7 @@ export const app: AppActions = {
   newTable: () => {},
   picture: () => {},
   shortcuts: () => {},
+  goTo: () => {},
 };
 
 export function setAppActions(a: AppActions) {
@@ -213,7 +216,7 @@ export function exportTableCSV(tableId: string) {
 export function sectionMenu(section: 'tables' | 'results' | 'graphs' | 'layouts'): MenuSource {
   const s = useStore.getState();
   const family = familyTableId(s.project, s.current);
-  const help = [SEP, { label: 'Keyboard shortcuts', shortcut: 'Mod+/', run: () => app.shortcuts() }];
+  const help = [SEP, { label: 'Go to…', shortcut: 'Mod+K', run: () => app.goTo() }, { label: 'Keyboard shortcuts', shortcut: 'Mod+/', run: () => app.shortcuts() }];
   if (section === 'tables') return [{ label: 'New data table…', primary: true, run: () => app.newTable() }, ...help];
   if (section === 'results') return [analyzeItem(family), ...help];
   if (section === 'graphs')

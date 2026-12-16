@@ -1,3 +1,4 @@
+import { goalsFor, type Goal } from "../analysis/guide";
 import { useState } from "react";
 import { Modal } from "./Modal";
 import { useStore } from "../model/store";
@@ -108,6 +109,10 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     nested: "nested",
   }[table.kind] as AnalysisType;
   const [type, setType] = useState<AnalysisType>(existing?.type ?? defaultType);
+  // Help me choose: plain-language questions, each leading to the analysis that answers it.
+  const goals = goalsFor(table, available.map((a) => a.type));
+  const [guiding, setGuiding] = useState(false);
+  const [goal, setGoal] = useState<Goal | null>(null);
   const def = analysisDef(type, table.kind);
   const o0 = existing?.options ?? {};
   const xsPos = table.x.filter((v): v is number => v !== null);
@@ -412,7 +417,35 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     >
       <div className="an">
         <div className="an-list">
-          {groups.map((g) => {
+          {!existing && goals.length > 0 && (
+            <button className={`an-guide-btn${guiding ? " on" : ""}`} aria-expanded={guiding} onClick={() => setGuiding(!guiding)}>
+              <svg viewBox="0 0 16 16" aria-hidden>
+                <circle cx="8" cy="8" r="6.2" />
+                <path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.4M8 11.4v.1" />
+              </svg>
+              {guiding ? "Show every analysis" : "Help me choose"}
+            </button>
+          )}
+          {guiding && (
+            <div className="an-guide" role="list" aria-label="What do you want to know?">
+              <p className="an-guide-q">What do you want to know?</p>
+              {goals.map((g) => (
+                <button
+                  key={g.question}
+                  role="listitem"
+                  className={`an-goal${goal?.question === g.question ? " on" : ""}`}
+                  onClick={() => {
+                    setGoal(g);
+                    setType(g.type);
+                  }}
+                >
+                  <span>{g.question}</span>
+                  <small>{available.find((a) => a.type === g.type)?.name}</small>
+                </button>
+              ))}
+            </div>
+          )}
+          {!guiding && groups.map((g) => {
             const ready = available.filter((a) => a.group === g);
             const later = PLANNED.find((p) => p.group === g)?.names ?? [];
             if (!ready.length && !later.length) return null;
@@ -443,6 +476,11 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
         <div className="an-detail">
           <h3>{def.name}</h3>
           <p className="muted">{def.blurb}</p>
+          {goal && goal.type === type && (
+            <p className="an-tip">
+              <strong>Before you run it:</strong> {goal.tip}
+            </p>
+          )}
 
           <fieldset>
             <legend>Data sets to analyze</legend>

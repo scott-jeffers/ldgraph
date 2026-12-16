@@ -24,6 +24,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: 'Mod+O', label: 'Open a project or data file' },
       { keys: 'Mod+Z', label: 'Undo' },
       { keys: 'Mod+Shift+Z', alt: 'Mod+Y', label: 'Redo' },
+      { keys: 'Mod+K', label: 'Go to any table, result, graph or command by typing' },
       { keys: 'Mod+/', alt: '?', label: 'Show these shortcuts' },
       { keys: 'Mod+=', alt: 'Mod+-', label: 'Make the interface bigger or smaller' },
       { keys: 'Mod+0', label: 'Interface back to 100%' },
