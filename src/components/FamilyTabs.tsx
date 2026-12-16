@@ -22,7 +22,7 @@ export function FamilyTabs({ onAnalyze, onNewGraph }: { onAnalyze: () => void; o
   const isCurrent = (r: SheetRef) => r.kind === current.kind && 'id' in r && 'id' in current && r.id === current.id;
 
   return (
-    <nav className="family-tabs" aria-label="This table, its results and graphs">
+    <nav className="family-tabs" aria-label={t('This table, its results and graphs')}>
       {fam.map((r) => {
         const Icon = ICON[r.kind as keyof typeof ICON];
         const name = sheetName(project, r);
@@ -32,7 +32,7 @@ export function FamilyTabs({ onAnalyze, onNewGraph }: { onAnalyze: () => void; o
             key={`${r.kind}-${'id' in r ? r.id : ''}`}
             className={`family-tab${on ? ' on' : ''}`}
             aria-current={on ? 'page' : undefined}
-            title={r.kind === 'table' ? `Data table: ${name}` : r.kind === 'analysis' ? `Results: ${name}` : `Graph: ${name}`}
+            title={r.kind === 'table' ? t('Data table: {name}', { name }) : r.kind === 'analysis' ? t('Results: {name}', { name }) : t('Graph: {name}', { name })}
             onClick={() => select(r)}
             onContextMenu={menuHandler(name, () => sheetMenu(r, { open: !on }))}
           >
@@ -43,11 +43,11 @@ export function FamilyTabs({ onAnalyze, onNewGraph }: { onAnalyze: () => void; o
         );
       })}
       <span className="family-add">
-        <button className="family-tab add analyze" onClick={onAnalyze} title="Analyze this table">
-          <IconAnalyze /> Analyze
+        <button className="family-tab add analyze" onClick={onAnalyze} title={t('Analyze this table')}>
+          <IconAnalyze /> {t('Analyze')}
         </button>
-        <button className="family-tab add" onClick={onNewGraph} title="Make another graph of this table">
-          <IconPlus /> Graph
+        <button className="family-tab add" onClick={onNewGraph} title={t('Make another graph of this table')}>
+          <IconPlus /> {t('Graph')}
         </button>
       </span>
     </nav>

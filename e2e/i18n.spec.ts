@@ -58,3 +58,25 @@ test('help pages and data checks follow the language', async ({ page }) => {
   await page.locator('.navigator').getByLabel('Idioma').selectOption('en');
   expect(errors).toEqual([]);
 });
+
+test('results follow the language, and the frame does not move', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openSample(page, 'Column', 'Plant growth');
+  await page.locator('.family-tabs').getByTitle('Analyze this table').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('.an-item:not(.later)', { hasText: 'One-way ANOVA' }).first().click();
+  await dialog.locator('.btn.primary').click();
+  await expect(page.getByRole('tab', { name: 'ANOVA results' })).toBeVisible();
+  const bar = await page.locator('.results-bar').boundingBox();
+  await page.locator('.navigator').getByLabel('Language').selectOption('es');
+  await expect(page.getByRole('tab', { name: 'Resultados del ANOVA' })).toBeVisible();
+  await expect(page.locator('.results-summary')).toContainText('Las medias difieren significativamente');
+  await expect(page.locator('.results-sheet')).toContainText('Resumen del valor P');
+  await expect(page.getByRole('button', { name: 'Cambiar parámetros' })).toBeVisible();
+  expect((await page.locator('.results-bar').boundingBox())?.height).toBe(bar?.height);
+  await page.getByRole('tab', { name: 'Comparaciones múltiples' }).click();
+  await expect(page.locator('.results-sheet')).toContainText('Prueba de comparaciones múltiples de Tukey');
+  await page.locator('.navigator').getByLabel('Idioma').selectOption('en');
+  await expect(page.getByRole('tab', { name: 'Multiple comparisons' })).toBeVisible();
+  expect(errors).toEqual([]);
+});

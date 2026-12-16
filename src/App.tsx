@@ -32,18 +32,38 @@ import { RELEASES } from './changelog';
 import { APP_NAME, SOURCE_URL } from './brand';
 import { assetUrl } from './examples';
 import type { DataTable } from './model/types';
-import { kindLabel as kindLabelFor } from './model/kinds';
+import { KINDS } from './model/kinds';
 import { isSummary, Y_FORMATS } from './model/summary';
 import type { YFormat } from './model/types';
 import { QuickSwitch } from './components/QuickSwitch';
 import { useFormFactor } from './ui/formFactor';
-import { t } from './i18n';
+import { msg, t, t as tr } from './i18n';
 import { PhoneBar } from './components/mobile/PhoneBar';
 import { PhoneNav } from './components/mobile/PhoneNav';
 import { TabletRail } from './components/mobile/TabletRail';
 import { IconAnalyze } from './components/icons';
 
 type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | { kind: 'goto' } | null;
+
+/** Summary-data formats as they read mid-sentence ("entered as mean, SD and n"), listed so every dictionary keeps them. */
+const ENTERED_AS: string[] = [
+  msg('mean, SD and n'),
+  msg('mean, SEM and n'),
+  msg('mean, %CV and n'),
+  msg('mean and SD'),
+  msg('mean and SEM'),
+  msg('mean and %CV'),
+  msg('mean with + and − error'),
+  msg('mean with upper and lower limits'),
+];
+
+/** The table's type under its name, in the interface language. */
+function kindLabelFor(k: TableKind, reps: number, entered?: string): string {
+  const kind = tr(KINDS[k].name);
+  if (entered) return tr('{kind} table, entered as {format}', { kind, format: ENTERED_AS.includes(entered) ? tr(entered) : entered });
+  if (k === 'nested') return tr('Nested table, {n} subcolumns per group', { n: reps });
+  return KINDS[k].allowReps && reps > 1 ? tr('{kind} table, {n} replicates', { kind, n: reps }) : tr('{kind} table', { kind });
+}
 
 export default function App() {
   const s = useStore();
@@ -197,7 +217,7 @@ export default function App() {
     const a = project.analyses.find((x) => x.id === current.id);
     if (a) {
       title = a.name;
-      kindLabel = `Results of ${project.tables.find((t) => t.id === a.tableId)?.name ?? 'a deleted table'}`;
+      kindLabel = tr('Results of {name}', { name: project.tables.find((x) => x.id === a.tableId)?.name ?? tr('a deleted table') });
       credited = project.tables.find((t) => t.id === a.tableId);
       body = <ResultsView analysis={a} table={project.tables.find((t) => t.id === a.tableId)} onChangeParams={() => setDialog({ kind: 'analyze', analysisId: a.id })} />;
     }
@@ -206,22 +226,29 @@ export default function App() {
     const t = g && project.tables.find((x) => x.id === g.tableId);
     if (g && t) {
       title = g.name;
-      kindLabel = `Graph of ${t.name}`;
+      kindLabel = tr('Graph of {name}', { name: t.name });
       body = <GraphView ref={svgRef} graph={g} table={t} />;
       credited = t;
     }
   } else if (current.kind === 'info') {
-    title = 'Project info';
+    title = tr('Project info');
     body = <InfoView />;
   } else if (current.kind === 'layout') {
     const l = (project.layouts ?? []).find((x) => x.id === current.id);
     if (l) {
       title = l.name;
-      kindLabel = l.mode === 'free' ? `Free-form layout, ${l.items?.length ?? 0} item${l.items?.length === 1 ? '' : 's'}` : `Layout, ${l.rows * l.cols} panel${l.rows * l.cols > 1 ? 's' : ''}`;
+      kindLabel =
+        l.mode === 'free'
+          ? (l.items?.length ?? 0) === 1
+            ? tr('Free-form layout, 1 item')
+            : tr('Free-form layout, {n} items', { n: l.items?.length ?? 0 })
+          : l.rows * l.cols > 1
+            ? tr('Layout, {n} panels', { n: l.rows * l.cols })
+            : tr('Layout, 1 panel');
       body = <LayoutView ref={svgRef} layout={l} />;
     }
   } else {
-    title = 'Figure layouts';
+    title = tr('Figure layouts');
     body = <LayoutsEmpty />;
   }
 

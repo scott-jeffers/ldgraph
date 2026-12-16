@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Analysis, DataTable } from '../model/types';
 import { useAnalysisOutput } from '../analysis/useOutput';
 import type { AnalysisOutput } from '../analysis/output';
@@ -14,6 +14,8 @@ import { tableFromResults } from '../model/reuse';
 import { useStore } from '../model/store';
 import { openHelp } from '../help/state';
 import { topicForAnalysis } from '../help/topics';
+import { t as tr } from '../i18n';
+import { localizeOutput, translateLabel, useResultsTranslator } from '../i18n/results';
 
 const EMPTY: AnalysisOutput = { tabs: [] };
 
@@ -30,16 +32,16 @@ function Working({ name, startedAt, canceled, onCancel, onRetry }: { name: strin
     <div className={`results-working${canceled ? ' stopped' : ''}`} role="status" aria-live="polite">
       {canceled ? (
         <>
-          <strong>Stopped.</strong>
-          <span>{name} didn't finish, and nothing in the project changed.</span>
-          <button className="btn primary" onClick={onRetry}>Run again</button>
+          <strong>{tr('Stopped.')}</strong>
+          <span>{tr("{name} didn't finish, and nothing in the project changed.", { name })}</span>
+          <button className="btn primary" onClick={onRetry}>{tr('Run again')}</button>
         </>
       ) : (
         <>
-          <strong>Running {name}…</strong>
+          <strong>{tr('Running {name}…', { name })}</strong>
           <span className="rw-bar" aria-hidden="true"><span /></span>
-          <span className="rw-time">{secs < 1 ? 'Just started' : `${secs} s`}. You can keep working while it runs.</span>
-          <button className="btn ghost" onClick={onCancel}>Cancel</button>
+          <span className="rw-time">{secs < 1 ? tr('Just started.') : tr('{n} s.', { n: secs })} {tr('You can keep working while it runs.')}</span>
+          <button className="btn ghost" onClick={onCancel}>{tr('Cancel')}</button>
         </>
       )}
     </div>
@@ -48,30 +50,34 @@ function Working({ name, startedAt, canceled, onCancel, onRetry }: { name: strin
 
 export function ResultsView({ analysis, table, onChangeParams }: { analysis: Analysis; table: DataTable | undefined; onChangeParams: () => void }) {
   const st = useAnalysisOutput(analysis, table);
-  const out: AnalysisOutput = st.out ?? EMPTY;
+  const translator = useResultsTranslator();
+  const raw: AnalysisOutput = st.out ?? EMPTY;
+  // Results are built in English; show (and export) them in the interface language.
+  const out = useMemo(() => localizeOutput(raw, translator), [raw, translator]);
   const waiting = st.running || st.canceled;
   const [tab, setTab] = useState(0);
   const t = out.tabs[Math.min(tab, out.tabs.length - 1)];
   const toast = useUI((u) => u.toast);
-  const corner = analysisDef(analysis.type, table?.kind).name.replace(/ \(.*\)$/, '');
+  const corner = translateLabel(analysisDef(analysis.type, table?.kind).name.replace(/ \(.*\)$/, ''), translator);
+  const subtitle = table ? tr('Data table: {name}', { name: table.name }) : undefined;
 
-  const copy = (text: string, what: string) =>
+  const copy = (text: string, done: string) =>
     navigator.clipboard
       ?.writeText(text)
-      .then(() => toast(`Copied ${what}.`))
-      .catch(() => toast("The browser didn't allow copying. Select the text and press Ctrl+C."));
+      .then(() => toast(done))
+      .catch(() => toast(tr("The browser didn't allow copying. Select the text and press Ctrl+C.")));
 
   // Ctrl+P (Cmd+P) prints the results cleanly instead of the whole app window.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p' && !out.error) {
         e.preventDefault();
-        printResults([{ title: analysis.name, subtitle: table ? `Data table: ${table.name}` : undefined, out, corner }], analysis.name);
+        printResults([{ title: analysis.name, subtitle, out, corner }], analysis.name);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [out, analysis.name, table, corner]);
+  }, [out, analysis.name, subtitle, corner]);
 
   const onMenu = menuHandler(analysis.name, (e) => {
     const picked = window.getSelection()?.toString().trim();
@@ -81,31 +87,31 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
     const tabIndex = tabEl ? out.tabs.findIndex((x) => x.name === tabEl.textContent) : -1;
     const target = tabIndex >= 0 ? out.tabs[tabIndex] : t;
     return [
-      picked && { label: 'Copy selected text', shortcut: 'Mod+C', primary: true, run: () => copy(picked, 'the selected text') },
-      !picked && cell && cellText && { label: `Copy “${cellText.length > 28 ? cellText.slice(0, 27) + '…' : cellText}”`, run: () => copy(cellText, 'the value') },
-      target && !out.error && { label: tabIndex >= 0 || out.tabs.length > 1 ? `Copy the ${target.name} table` : 'Copy this table', run: () => copy(resultTabTSV(target, corner), 'the table. It pastes cell by cell into a spreadsheet') },
-      out.summary && { label: 'Copy the summary sentence', run: () => copy(out.summary!, 'the summary') },
+      picked && { label: tr('Copy selected text'), shortcut: 'Mod+C', primary: true, run: () => copy(picked, tr('Copied the selected text.')) },
+      !picked && cell && cellText && { label: tr('Copy “{text}”', { text: cellText.length > 28 ? cellText.slice(0, 27) + '…' : cellText }), run: () => copy(cellText, tr('Copied the value.')) },
+      target && !out.error && { label: tabIndex >= 0 || out.tabs.length > 1 ? tr('Copy the {name} table', { name: target.name }) : tr('Copy this table'), run: () => copy(resultTabTSV(target, corner), tr('Copied the table. It pastes cell by cell into a spreadsheet.')) },
+      out.summary && { label: tr('Copy the summary sentence'), run: () => copy(out.summary!, tr('Copied the summary.')) },
       SEP,
       target && !out.error && {
-        label: `Make a data table from “${target.name}”`,
+        label: tr('Make a data table from “{name}”', { name: target.name }),
         run: () => {
           const t = tableFromResults(target, `${analysis.name}: ${target.name}`);
-          if (!t) return useUI.getState().toast('These results have no plain numbers to put in a table.');
+          if (!t) return useUI.getState().toast(tr('These results have no plain numbers to put in a table.'));
           const s = useStore.getState();
           s.importTables([t]);
           s.select({ kind: 'table', id: t.id });
-          useUI.getState().toast(`Made a Grouped data table from ${target.name}. It doesn't update when the results change.`);
+          useUI.getState().toast(tr("Made a Grouped data table from {name}. It doesn't update when the results change.", { name: target.name }));
         },
       },
       !out.error && {
         kind: 'sub',
-        label: 'Export results',
+        label: tr('Export results'),
         items: [
-          { label: 'Excel workbook (.xlsx)', run: () => downloadXlsx([{ title: analysis.name, out, corner }], analysis.name) },
-          { label: 'CSV file', run: () => downloadCSV(out, analysis.name, corner) },
+          { label: tr('Excel workbook (.xlsx)'), run: () => downloadXlsx([{ title: analysis.name, out, corner }], analysis.name) },
+          { label: tr('CSV file'), run: () => downloadCSV(out, analysis.name, corner) },
         ],
       },
-      !out.error && { label: 'Print or save as PDF…', shortcut: 'Mod+P', run: () => printResults([{ title: analysis.name, subtitle: table ? `Data table: ${table.name}` : undefined, out, corner }], analysis.name) },
+      !out.error && { label: tr('Print or save as PDF…'), shortcut: 'Mod+P', run: () => printResults([{ title: analysis.name, subtitle, out, corner }], analysis.name) },
       SEP,
       ...sheetMenu({ kind: 'analysis', id: analysis.id }, { open: false }),
     ];
@@ -128,28 +134,28 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
             aria-haspopup="menu"
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
-              const items = { title: analysis.name, subtitle: table ? `Data table: ${table.name}` : undefined, out, corner };
+              const items = { title: analysis.name, subtitle, out, corner };
               useMenu.getState().show(
                 r.left,
                 r.bottom + 4,
                 [
-                  { label: 'Excel workbook (.xlsx)', primary: true, run: () => downloadXlsx([items], analysis.name) },
-                  { label: 'CSV file', run: () => downloadCSV(out, analysis.name, corner) },
-                  { label: 'Print or save as PDF…', shortcut: 'Mod+P', run: () => printResults([items], analysis.name) },
+                  { label: tr('Excel workbook (.xlsx)'), primary: true, run: () => downloadXlsx([items], analysis.name) },
+                  { label: tr('CSV file'), run: () => downloadCSV(out, analysis.name, corner) },
+                  { label: tr('Print or save as PDF…'), shortcut: 'Mod+P', run: () => printResults([items], analysis.name) },
                 ],
-                'Export results',
+                tr('Export results'),
                 e.currentTarget,
               );
             }}
           >
-            <IconExport /> Export
+            <IconExport /> {tr('Export')}
           </button>
           <button className="btn ghost" onClick={onChangeParams}>
-            Change parameters
+            {tr('Change parameters')}
           </button>
           {topicForAnalysis(analysis.type) && (
-            <button className="btn ghost" onClick={() => openHelp(topicForAnalysis(analysis.type)!.id, analysis.id)} title="What this test asks, the checks on your data, the defaults and the method (F1)">
-              About this test
+            <button className="btn ghost" onClick={() => openHelp(topicForAnalysis(analysis.type)!.id, analysis.id)} title={tr('What this test asks, the checks on your data, the defaults and the method (F1)')}>
+              {tr('About this test')}
             </button>
           )}
         </span>
@@ -159,7 +165,7 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
         <Working name={analysis.name} startedAt={st.startedAt} canceled={st.canceled} onCancel={st.cancel} onRetry={st.retry} />
       ) : out.error ? (
         <div className="results-error">
-          <strong>This analysis can't run yet.</strong> {out.error} Edit the data table or change the parameters.
+          <strong>{tr("This analysis can't run yet.")}</strong> {out.error} {tr('Edit the data table or change the parameters.')}
         </div>
       ) : (
         <>
@@ -170,7 +176,7 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
                 {t.columns && t.columns.some((c) => c) && (
                   <thead>
                     <tr>
-                      <th>{analysisDef(analysis.type, table?.kind).name.replace(/ \(.*\)$/, '')}</th>
+                      <th>{corner}</th>
                       {t.columns.map((c, i) => (
                         <th key={i}>{c}</th>
                       ))}
