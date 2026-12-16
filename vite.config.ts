@@ -1,7 +1,9 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin, type ViteDevServer } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { readFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
@@ -9,11 +11,66 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 // BASE_PATH can still override it, e.g. to preview under a subpath.
 const base = process.env.BASE_PATH ?? '/'
 
+type DocFile = { path: string; html: string }
+const DOCS_FONTS = [400, 500, 600, 700].map((w) => ({ from: `node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-${w}-normal.woff2`, to: `fonts/instrument-sans-${w}.woff2` }))
+
+/**
+ * The documentation site at /docs: static pages written from the in-app help topics
+ * (src/docs/site.ts). Built after the app, and served live by the dev server.
+ */
+function docsSite(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'ldgraph-docs',
+    configResolved(c) {
+      outDir = resolve(c.root, c.build.outDir)
+    },
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use('/docs', async (req, res, next) => {
+        try {
+          const name = (req.url ?? '/').split('?')[0].replace(/^\//, '') || 'index.html'
+          const font = DOCS_FONTS.find((f) => f.to === name)
+          if (font) {
+            res.setHeader('Content-Type', 'font/woff2')
+            return res.end(readFileSync(font.from))
+          }
+          const mod = (await server.ssrLoadModule('/src/docs/site.ts')) as { buildDocs: (v: string) => DocFile[] }
+          const file = mod.buildDocs(pkg.version).find((f) => f.path === name)
+          if (!file) return next()
+          res.setHeader('Content-Type', name.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8')
+          res.end(file.html)
+        } catch (err) {
+          next(err)
+        }
+      })
+    },
+    async closeBundle() {
+      if (process.env.LDGRAPH_DOCS_INNER || this.environment?.name === 'ssr') return
+      const { build } = await import('vite')
+      const tmp = resolve('node_modules/.tmp/docs-build')
+      process.env.LDGRAPH_DOCS_INNER = '1'
+      try {
+        await build({ configFile: false, logLevel: 'warn', publicDir: false, build: { ssr: 'src/docs/site.ts', outDir: tmp, emptyOutDir: true } })
+      } finally {
+        delete process.env.LDGRAPH_DOCS_INNER
+      }
+      const entry = readdirSync(tmp).find((f) => /^site\.m?js$/.test(f))
+      if (!entry) throw new Error('Docs build produced no site.js')
+      const mod = (await import(pathToFileURL(join(tmp, entry)).href)) as { buildDocs: (v: string) => DocFile[] }
+      const dir = join(outDir, 'docs')
+      mkdirSync(join(dir, 'fonts'), { recursive: true })
+      for (const f of mod.buildDocs(pkg.version)) writeFileSync(join(dir, f.path), f.html)
+      for (const f of DOCS_FONTS) copyFileSync(f.from, join(dir, f.to))
+    },
+  }
+}
+
 export default defineConfig({
   base,
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
+    docsSite(),
     VitePWA({
       // New versions are applied at a moment that can't disturb work, or when the person presses Update.
       registerType: 'prompt',
@@ -47,6 +104,8 @@ export default defineConfig({
       } as Record<string, unknown>,
       workbox: {
         clientsClaim: true,
+        // The documentation pages are their own site, never the app.
+        navigateFallbackDenylist: [/^\/docs\//],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,ttf,pzfx,txt}'],
         // Parts of the PDF library that graph export never loads.
         globIgnores: ['**/html2canvas-*.js', '**/purify.es-*.js', '**/index.es-*.js'],

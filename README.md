@@ -4,19 +4,15 @@ Free, open-source scientific graphing and statistics that runs in your browser.
 
 LDGraph is built for bench scientists who need the everyday workflow of a commercial graphing and statistics package without the subscription: pick a table type, paste your replicates, click **Analyze**, and get validated statistics and a journal-ready graph that update when the data changes. It is free forever, has no accounts, and your data never leaves your computer.
 
-**Status:** in active development. See [what works today](#what-works-today) and the [roadmap](#roadmap).
+**Use it:** [ldgraph.com](https://ldgraph.com). **Read the docs:** [ldgraph.com/docs](https://ldgraph.com/docs/), built from the same help pages the app opens with F1.
 
 ## What works today
 
-- **Project navigator** with Data Tables, Info, Results, Graphs and Layouts. Results and graphs stay linked to their data table and recalculate live.
-- **Data tables:** Column tables and XY tables with side-by-side Y replicates. Type, paste from Excel or Google Sheets, copy out, undo and redo.
-- **Analyses:**
-  - Descriptive statistics (mean, SD, SEM, 95% CI, median, quartiles, CV)
-  - t tests: unpaired, Welch, paired (with the F test for variances and pairing correlation)
-  - One-way ANOVA with Tukey multiple comparisons, Brown-Forsythe and Bartlett tests
-  - Simple linear regression with confidence intervals
-- **Graphs:** dot plot with mean and error bars, bars with points, box and whiskers, XY points with error bars and fitted lines. Significance brackets are drawn from the analysis results. Exact sizes in mm, colorblind-checked palettes, SVG and 600 dpi PNG export.
-- **Files:** projects save as open JSON (`.ldgraph`). Data tables can also be exported as `.pzfx`.
+- **Eight table types** (XY, Column, Grouped, Contingency, Survival, Parts of whole, Multiple variables, Nested), raw replicates or entered as mean, SD/SEM and n. Paste from spreadsheets (decimal commas too), find and replace, sort, exclude values, X error columns.
+- **Analyses:** descriptive statistics; t tests and their nonparametric partners; one-, two- and three-way ANOVA with repeated measures and the usual multiple comparisons; linear, nonlinear (with comparison of fits), multiple, logistic and Deming regression; correlation; survival (Kaplan-Meier, log-rank, Cox); contingency tests; ROC, Bland-Altman, PCA, outliers, normality tests and more. Every statistic is validated against SciPy or R.
+- **Graphs:** dot plots, bars, box and violin plots, before-after, histograms, forest plots, horizontal bars, heatmaps, bubble and volcano plots, XY and area graphs with fitted curves and bands, survival curves, pie and donut charts. Click any part to format or move it.
+- **Figures:** grid or free-form layouts with panel letters, text, pictures and live results tables; export to PDF, SVG, PNG or TIFF, or every layout as one PDF.
+- **Files:** projects save as open JSON (`.ldgraph`); CSV, TSV and Excel import; results and tables export to CSV and Excel; back up and restore every project at once. Everything stays on your computer.
 
 ## Examples
 
@@ -56,9 +52,9 @@ The build is a static site with no server component, so it can be hosted anywher
 
 ## Roadmap
 
-1. The everyday analyses bench scientists rely on: grouped tables and two-way ANOVA, nonlinear regression (4PL dose-response, EC50/IC50), Kaplan-Meier with log-rank, Dunnett and Šídák comparisons, nonparametric tests, figure layouts.
-2. An offline desktop build.
-3. After parity: a guided "which test?" assistant, journal style presets, reproducible R and Python script export, and a published validation report for every release.
+1. Translations of the interface.
+2. A desktop build for people who can't install web apps.
+3. Journal style presets, reproducible R and Python script export, and a published validation report for every release.
 
 ## Contributing
 

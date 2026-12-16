@@ -251,3 +251,13 @@
     display: none;
   }
 }
+
+.help-web {
+  margin-top: 22px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+}
+.help-web a {
+  color: var(--select);
+}
