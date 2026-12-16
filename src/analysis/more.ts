@@ -13,6 +13,7 @@ import { kendall, pearson, spearman, type CorrelationResult } from '../stats/cor
 import { areaUnderCurve } from '../stats/auc';
 import { fitBand, fitWith, interpolateX, model, type FitResult, type Model } from '../stats/nonlinear';
 import { compileEquation } from '../stats/expr';
+import { robustFit, routFit } from '../stats/robust';
 import { label, pEq, pIs, sig, type AnalysisOutput, type Curve, type KVRow } from './output';
 
 // ---------- Normality ----------
@@ -321,18 +322,33 @@ function fitsFor(a: Analysis, t: DataTable, idx: number[]) {
   const fixedByName = a.options.fixedParams ?? {};
   const fixed = m.params.map((p) => (Number.isFinite(fixedByName[p]) ? fixedByName[p] : undefined));
   const weight = a.options.fitWeight ?? 'none';
+  const method = a.options.fitMethod ?? 'ls';
+  const Q = Math.min(10, Math.max(0.0001, a.options.routQ ?? 1)) / 100;
   const fits = idx.map((i) => {
-    const pts = xyPoints(t, i, logX);
+    const all = xyPoints(t, i, logX);
     try {
-      return { i, fit: fitWith(m, pts.map((p) => p[0]), pts.map((p) => p[1]), { weight, fixed }), pts };
+      const xs = all.map((p) => p[0]);
+      const ys = all.map((p) => p[1]);
+      if (method === 'robust') return { i, fit: robustFit(m, xs, ys, { weight, fixed }).fit, pts: all, outliers: [] as [number, number][] };
+      if (method === 'rout') {
+        const r = routFit(m, xs, ys, Q, { weight, fixed });
+        return { i, fit: r.fit, pts: r.kept.map((k) => all[k]), outliers: r.outliers.map((k) => all[k]) };
+      }
+      return { i, fit: fitWith(m, xs, ys, { weight, fixed }), pts: all, outliers: [] as [number, number][] };
     } catch (e) {
-      return { i, error: e instanceof Error ? e.message : String(e), pts };
+      return { i, error: e instanceof Error ? e.message : String(e), pts: all, outliers: [] as [number, number][] };
     }
   });
-  return { m, logX, fits };
+  return { m, logX, fits, method, Q };
 }
 
-function curveRows(m: ReturnType<typeof model>, fits: { fit?: FitResult; error?: string; pts?: [number, number][] }[], logX: boolean): KVRow[] {
+function curveRows(
+  m: ReturnType<typeof model>,
+  fits: { fit?: FitResult; error?: string; pts?: [number, number][]; outliers?: [number, number][] }[],
+  logX: boolean,
+  method: 'ls' | 'robust' | 'rout' = 'ls',
+  Q = 0.01,
+): KVRow[] {
   const runs = fits.map((f) =>
     f.fit && f.pts ? runsTest([...f.pts].sort((a, b) => a[0] - b[0]).map(([x, y]) => y - m.f(x, f.fit!.params))) : null,
   );
@@ -380,18 +396,40 @@ function curveRows(m: ReturnType<typeof model>, fits: { fit?: FitResult; error?:
     { label: 'Data', section: true },
     { label: 'X values', values: fits.map(() => (logX ? 'log10 of the entered X' : 'As entered')) },
     { label: 'Weighting', values: fits.map((f) => ok(f, (r) => (r.weight === 'y' ? '1/Y' : r.weight === 'y2' ? '1/Y²' : 'None (ordinary least squares)'))) },
+    {
+      label: 'Fitting method',
+      values: fits.map(() =>
+        method === 'robust'
+          ? 'Robust (Lorentzian); SEs and CIs are approximate'
+          : method === 'rout'
+            ? `Least squares after removing outliers (ROUT, Q = ${fmt(100 * Q)}%)`
+            : 'Least squares',
+      ),
+    },
+    ...(method === 'rout' ? [{ label: 'Outliers removed', values: fits.map((f) => String(f.outliers?.length ?? 0)) }] : []),
     ...(m.id === 'custom' ? [{ label: 'Equation', values: fits.map(() => m.equation) }] : []),
     { label: 'Number of points analyzed', values: fits.map((f) => ok(f, (r) => String(r.n))) },
   ];
 }
 
 export function nonlin(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
-  const { m, logX, fits } = fitsFor(a, t, idx);
+  const { m, logX, fits, method, Q } = fitsFor(a, t, idx);
   const curves: Curve[] = fits
     .filter((f) => f.fit)
     .map((f) => ({ datasetIndex: f.i, f: (x: number) => m.f(x, f.fit!.params), band: f.fit!.ambiguous ? undefined : (x: number) => fitBand(f.fit!, x), logX, label: `${m.name}, R² = ${f.fit!.rSquared.toFixed(3)}` }));
   const first = fits.find((f) => f.fit)?.fit;
-  const tabs: AnalysisOutput['tabs'] = [{ name: 'Table of results', columns: idx.map((i) => label(t, i)), rows: curveRows(m, fits, logX) }];
+  const tabs: AnalysisOutput['tabs'] = [{ name: 'Table of results', columns: idx.map((i) => label(t, i)), rows: curveRows(m, fits, logX, method, Q) }];
+  if (method === 'rout' && fits.some((f) => f.outliers.length)) {
+    tabs.push({
+      name: 'Outliers',
+      columns: ['', ''],
+      rows: fits.flatMap((f) =>
+        f.outliers.length
+          ? [{ label: label(t, f.i), section: true, values: ['X', 'Y'] }, ...f.outliers.map(([x, y], k) => ({ label: `Outlier ${k + 1}`, values: [fmt(x), fmt(y)] }))]
+          : [],
+      ),
+    });
+  }
   const cmp = a.options.compareFit;
   let cmpSummary = '';
   if (cmp && cmp !== 'none') {
@@ -452,7 +490,7 @@ export function nonlin(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput
 
 export function interpolate(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
   if (idx.length !== 1) throw new Error('Choose the one data set that holds the standards and unknowns.');
-  const { m, logX, fits } = fitsFor(a, t, idx);
+  const { m, logX, fits, method, Q } = fitsFor(a, t, idx);
   const f = fits[0];
   if (!f.fit) throw new Error(f.error ?? 'The standard curve could not be fitted.');
   const xs = f.pts.map((p) => p[0]);
@@ -480,7 +518,7 @@ export function interpolate(a: Analysis, t: DataTable, idx: number[]): AnalysisO
         columns: logX ? ['Y', 'log X', 'X'] : ['Y', 'X'],
         rows: [{ label: 'Unknowns', section: true, values: logX ? ['Y', 'Interpolated log X', 'Interpolated X'] : ['Y', 'Interpolated X'] }, ...unknown],
       },
-      { name: 'Standard curve', columns: [label(t, idx[0])], rows: curveRows(m, [f], logX) },
+      { name: 'Standard curve', columns: [label(t, idx[0])], rows: curveRows(m, [f], logX, method, Q) },
     ],
     curves: [{ datasetIndex: idx[0], f: (x: number) => m.f(x, f.fit!.params), logX }],
     summary: `Interpolated ${unknown.length} unknown${unknown.length > 1 ? 's' : ''} from a ${m.name.toLowerCase()} standard curve. Values outside the standards' range are not extrapolated.`,

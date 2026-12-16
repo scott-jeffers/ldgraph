@@ -154,6 +154,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     Object.fromEntries(Object.entries(o0.fixedParams ?? {}).map(([k, v]) => [k, String(v)])),
   );
   const [fitWeight, setFitWeight] = useState<"none" | "y" | "y2">(o0.fitWeight ?? "none");
+  const [fitMethod, setFitMethod] = useState<"ls" | "robust" | "rout">(o0.fitMethod ?? "ls");
+  const [routQ, setRoutQ] = useState(String(o0.routQ ?? 1));
   // The equation being set up: a built-in model, or the user's own (null while it doesn't parse).
   let eqError = "";
   let curModel: { params: string[]; logX?: boolean; equation: string } | null = null;
@@ -310,6 +312,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       model: modelId,
                       logX: logX && !!curModel?.logX,
                       fitWeight: fitWeight === "none" ? undefined : fitWeight,
+                      ...(fitMethod !== "ls" ? { fitMethod } : {}),
+                      ...(fitMethod === "rout" ? { routQ: Number(routQ) > 0 ? Number(routQ) : 1 } : {}),
                       ...(() => {
                         const fx: Record<string, number> = {};
                         for (const p of curParams) if (fixedOn[p] && Number.isFinite(Number(fixedVal[p])) && (fixedVal[p] ?? "").trim() !== "") fx[p] = Number(fixedVal[p]);
@@ -1360,6 +1364,29 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   ? "Starting values only need to be roughly right; the fit refines them."
                   : "For example, hold Bottom at 0 when the data are normalized to start there."}
               </p>
+            </fieldset>
+          )}
+          {(type === "nonlin" || type === "interpolate") && (
+            <fieldset>
+              <legend>Fitting method</legend>
+              <label className="radio">
+                <input type="radio" name="fitm" checked={fitMethod === "ls"} onChange={() => setFitMethod("ls")} />
+                <span>Least squares<small>The standard fit, with exact standard errors and CIs.</small></span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="fitm" checked={fitMethod === "rout"} onChange={() => setFitMethod("rout")} />
+                <span>Find and remove outliers, then least squares<small>Flags points that sit far from a robust fit (the ROUT method) and fits the rest.</small></span>
+              </label>
+              {fitMethod === "rout" && (
+                <label className="field inline">
+                  <span>Q, the false discovery rate for outliers (%)</span>
+                  <input type="number" min="0.0001" max="10" step="any" value={routQ} onChange={(e) => setRoutQ(e.target.value)} />
+                </label>
+              )}
+              <label className="radio">
+                <input type="radio" name="fitm" checked={fitMethod === "robust"} onChange={() => setFitMethod("robust")} />
+                <span>Robust fit<small>Down-weights stray points instead of removing them. Standard errors are approximate.</small></span>
+              </label>
             </fieldset>
           )}
           {(type === "nonlin" || type === "interpolate") && (

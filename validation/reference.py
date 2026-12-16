@@ -264,6 +264,12 @@ def profile_ci(f, xx, yy, pp, se, conf=0.95):
             lims.append(brentq(ss_at, pp[j], pp[j] + d * step, xtol=1e-12))
         out_.append(lims)
     return out_
+# Robust (Cauchy loss) fit with a fixed scale, as scipy least_squares(loss="cauchy", f_scale=s).
+_rx = np.repeat([0.1, 0.3, 1, 2, 4, 8, 16, 32, 64], 2).astype(float)
+_ry = hill(_rx, 100, 4, 1.2) + np.random.default_rng(11).normal(0, 3, len(_rx)); _ry[7] += 40; _ry[12] -= 35
+_lr = least_squares(lambda p: _ry - hill(_rx, *p), [100, 4, 1], loss="cauchy", f_scale=4.0, xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=20000)
+more["robust"] = {"x": _rx.tolist(), "y": _ry.tolist(), "scale": 4.0, "p": _lr.x.tolist()}
+
 more["profile"] = {name: profile_ci(CASES[name][0], np.asarray(curves[name]["x"]), np.asarray(curves[name]["y"]),
                                     curves[name]["p"], curves[name]["se"]) for name in ("hill", "boltzmann", "power")}
 

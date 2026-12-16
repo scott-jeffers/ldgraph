@@ -141,6 +141,10 @@ export interface AnalysisOptions {
   cumulative?: boolean;
   /** Nonlinear regression: compare data sets. 'oneCurve' asks whether one curve fits all; a parameter name asks whether it differs. */
   compareFit?: string;
+  /** Curve fits: least squares, robust (Lorentzian) or least squares after ROUT outlier removal. */
+  fitMethod?: 'ls' | 'robust' | 'rout';
+  /** ROUT false discovery rate Q, in percent (default 1). */
+  routQ?: number;
   /** Curve fits: weighting by 1/|Y| or 1/Y². */
   fitWeight?: 'none' | 'y' | 'y2';
   /** Curve fits: parameters held at a constant value, by name. */

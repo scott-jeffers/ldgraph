@@ -390,6 +390,8 @@ export interface FitOptions {
   weight?: FitWeight;
   /** Constant values for parameters; undefined or NaN entries are fitted. */
   fixed?: (number | undefined)[];
+  /** Extra per-point weights, multiplied into the weighting scheme (used by robust fitting). */
+  pointW?: number[];
 }
 
 /** Point weights for a weighting scheme, from the Y values. */
@@ -462,7 +464,8 @@ export function fitWith(m: Model, xs: number[], ys: number[], opts: FitOptions =
   const n = xs.length;
   if (k === 0) throw new Error('Every parameter is held constant, so there is nothing to fit.');
   if (n <= k) throw new Error(`This model has ${k} parameters to fit, so it needs more than ${k} points.`);
-  const w = pointWeights(ys, weight);
+  const w0 = pointWeights(ys, weight);
+  const w = opts.pointW ? w0.map((v, i) => v * opts.pointW![i]) : w0;
   const sw = w.map(Math.sqrt);
   const start = opts.init ?? m.guess(xs, ys);
   const full = (q: readonly number[]) => {
