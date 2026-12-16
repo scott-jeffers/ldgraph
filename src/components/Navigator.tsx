@@ -1,15 +1,27 @@
-import { uiScale } from '../ui/zoom';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import type React from 'react';
-import { familyTableId, useStore } from '../model/store';
-import type { DataTable, Folder, SheetRef } from '../model/types';
-import type { MenuEntry } from '../menu/model';
-import { VERSION } from '../pwa';
-import { SOURCE_URL } from '../brand';
-import { THEMES, applyTheme, initialTheme, type ThemeKey } from '../theme';
-import { menuHandler } from '../menu/menu';
-import { deleteSheet, sectionMenu, sheetMenu } from '../menu/sheets';
-import { IconChevron, IconFolder, IconFolderPlus, IconGraph, IconInfo, IconLayout, IconList, IconPlus, IconResults, IconTable, IconTree } from './icons';
+import { uiScale } from "../ui/zoom";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import type React from "react";
+import { familyTableId, useStore } from "../model/store";
+import type { DataTable, Folder, SheetRef } from "../model/types";
+import type { MenuEntry } from "../menu/model";
+import { VERSION } from "../pwa";
+import { SOURCE_URL } from "../brand";
+import { THEMES, applyTheme, initialTheme, type ThemeKey } from "../theme";
+import { menuHandler } from "../menu/menu";
+import { deleteSheet, sectionMenu, sheetMenu } from "../menu/sheets";
+import {
+  IconChevron,
+  IconFolder,
+  IconFolderPlus,
+  IconGraph,
+  IconInfo,
+  IconLayout,
+  IconList,
+  IconPlus,
+  IconResults,
+  IconTable,
+  IconTree,
+} from "./icons";
 
 interface Props {
   onNewTable: () => void;
@@ -19,34 +31,50 @@ interface Props {
 }
 
 function same(a: SheetRef, b: SheetRef) {
-  return a.kind === b.kind && ('id' in a ? a.id : '') === ('id' in b ? b.id : '');
+  return (
+    a.kind === b.kind && ("id" in a ? a.id : "") === ("id" in b ? b.id : "")
+  );
 }
 
 interface ItemProps {
-sheet: SheetRef;
-name: string;
-tableId: string | null;
-icon: ReactNode;
-current: SheetRef;
-family: string | null;
-editing: string | null;
-setEditing: (k: string | null) => void;
-select: (r: SheetRef) => void;
-renameSheet: (r: SheetRef, name: string) => void;
-/** Entries added after the sheet's own menu. */
-extraMenu?: MenuEntry[];
-/** A count shown at the right, e.g. the children of a collapsed table. */
-badge?: string;
-/** Render without its own list item (when a row wraps it). */
-bare?: boolean;
+  sheet: SheetRef;
+  name: string;
+  tableId: string | null;
+  icon: ReactNode;
+  current: SheetRef;
+  family: string | null;
+  editing: string | null;
+  setEditing: (k: string | null) => void;
+  select: (r: SheetRef) => void;
+  renameSheet: (r: SheetRef, name: string) => void;
+  /** Entries added after the sheet's own menu. */
+  extraMenu?: MenuEntry[];
+  /** A count shown at the right, e.g. the children of a collapsed table. */
+  badge?: string;
+  /** Render without its own list item (when a row wraps it). */
+  bare?: boolean;
 }
 
-function Item({ sheet, name, tableId, icon, current, family, editing, setEditing, select, renameSheet, extraMenu, badge, bare }: ItemProps) {
-  const key = `${sheet.kind}:${'id' in sheet ? sheet.id : ''}`;
+function Item({
+  sheet,
+  name,
+  tableId,
+  icon,
+  current,
+  family,
+  editing,
+  setEditing,
+  select,
+  renameSheet,
+  extraMenu,
+  badge,
+  bare,
+}: ItemProps) {
+  const key = `${sheet.kind}:${"id" in sheet ? sheet.id : ""}`;
   const active = same(sheet, current);
   const kin = !active && tableId !== null && tableId === family;
-  const renamable = sheet.kind !== 'info' && sheet.kind !== 'layouts';
-  const Wrap = bare ? Fragment : 'li';
+  const renamable = sheet.kind !== "info" && sheet.kind !== "layouts";
+  const Wrap = bare ? Fragment : "li";
   return (
     <Wrap>
       {editing === key ? (
@@ -55,30 +83,40 @@ function Item({ sheet, name, tableId, icon, current, family, editing, setEditing
           autoFocus
           defaultValue={name}
           onBlur={(e) => {
-            if (e.target.value.trim()) renameSheet(sheet, e.target.value.trim());
+            if (e.target.value.trim())
+              renameSheet(sheet, e.target.value.trim());
             setEditing(null);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-            if (e.key === 'Escape') setEditing(null);
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            if (e.key === "Escape") setEditing(null);
           }}
         />
       ) : (
         <button
-          className={`nav-item${active ? ' active' : ''}${kin ? ' kin' : ''}`}
+          className={`nav-item${active ? " active" : ""}${kin ? " kin" : ""}`}
           onClick={() => select(sheet)}
           onDoubleClick={() => renamable && setEditing(key)}
           onKeyDown={(e) => {
-            if (e.key === 'F2' && renamable) {
+            if (e.key === "F2" && renamable) {
               e.preventDefault();
               setEditing(key);
-            } else if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) {
+            } else if (
+              (e.key === "Delete" || e.key === "Backspace") &&
+              !e.ctrlKey &&
+              !e.metaKey
+            ) {
               e.preventDefault();
               deleteSheet(sheet);
             }
           }}
-          onContextMenu={menuHandler(name, () => sheetMenu(sheet, { rename: renamable ? () => setEditing(key) : undefined, extra: extraMenu }))}
-          aria-current={active ? 'page' : undefined}
+          onContextMenu={menuHandler(name, () =>
+            sheetMenu(sheet, {
+              rename: renamable ? () => setEditing(key) : undefined,
+              extra: extraMenu,
+            }),
+          )}
+          aria-current={active ? "page" : undefined}
           title={kin ? `${name} (linked to the selected table)` : name}
         >
           {icon}
@@ -90,34 +128,52 @@ function Item({ sheet, name, tableId, icon, current, family, editing, setEditing
   );
 }
 
-
-const NAV_KEY = 'ldgraph.nav';
+const NAV_KEY = "ldgraph.nav";
 interface NavPrefs {
-  view: 'tree' | 'flat';
+  view: "tree" | "flat";
   /** Tables and folders the person collapsed. */
   collapsed: string[];
   width: number;
 }
 function loadPrefs(): NavPrefs {
   try {
-    const p = JSON.parse(localStorage.getItem(NAV_KEY) || '{}');
-    return { view: p.view === 'flat' ? 'flat' : 'tree', collapsed: Array.isArray(p.collapsed) ? p.collapsed : [], width: Number(p.width) || 232 };
+    const p = JSON.parse(localStorage.getItem(NAV_KEY) || "{}");
+    return {
+      view: p.view === "flat" ? "flat" : "tree",
+      collapsed: Array.isArray(p.collapsed) ? p.collapsed : [],
+      width: Number(p.width) || 232,
+    };
   } catch {
-    return { view: 'tree', collapsed: [], width: 232 };
+    return { view: "tree", collapsed: [], width: 232 };
   }
 }
 const MIN_W = 200;
 const MAX_W = 480;
 const clampW = (w: number) => Math.round(Math.max(MIN_W, Math.min(MAX_W, w)));
 
-export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Props) {
-  const { project, current, select, renameSheet, addLayout, addFolder, renameFolder, removeFolder, moveTable } = useStore();
+export function Navigator({
+  onNewTable,
+  onAnalyze,
+  onWhatsNew,
+  onNewGraph,
+}: Props) {
+  const {
+    project,
+    current,
+    select,
+    renameSheet,
+    addLayout,
+    addFolder,
+    renameFolder,
+    removeFolder,
+    moveTable,
+  } = useStore();
   const family = familyTableId(project, current);
   const [editing, setEditing] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<NavPrefs>(loadPrefs);
   const [dropOn, setDropOn] = useState<string | null>(null);
   const common = { current, family, editing, setEditing, select, renameSheet };
-  const tree = prefs.view === 'tree';
+  const tree = prefs.view === "tree";
 
   const savePrefs = (patch: Partial<NavPrefs>) =>
     setPrefs((p) => {
@@ -130,11 +186,34 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
       return n;
     });
   useEffect(() => {
-    document.documentElement.style.setProperty('--nav-w', `${prefs.width}px`);
+    document.documentElement.style.setProperty("--nav-w", `${prefs.width}px`);
   }, [prefs.width]);
 
   const isOpen = (key: string) => !prefs.collapsed.includes(key);
-  const toggle = (key: string) => savePrefs({ collapsed: isOpen(key) ? [...prefs.collapsed, key] : prefs.collapsed.filter((k) => k !== key) });
+  /** A section heading that folds its list away; the choice is remembered. */
+  const secHead = (name: string, count: number) => {
+    const open = isOpen(`sec:${name}`);
+    return (
+      <button
+        className="nav-sec"
+        aria-expanded={open}
+        onClick={() => toggle(`sec:${name}`)}
+        title={open ? `Collapse ${name}` : `Expand ${name}`}
+      >
+        <span className={`nav-twist${open ? " open" : ""}`} aria-hidden>
+          <IconChevron />
+        </span>
+        {name}
+        {!open && count > 0 && <span className="nav-count">{count}</span>}
+      </button>
+    );
+  };
+  const toggle = (key: string) =>
+    savePrefs({
+      collapsed: isOpen(key)
+        ? [...prefs.collapsed, key]
+        : prefs.collapsed.filter((k) => k !== key),
+    });
 
   const tableOf = (id: string) => project.tables.find((t) => t.id === id);
   const folders = project.folders ?? [];
@@ -142,16 +221,17 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
   const loose = project.tables.filter((t) => !inFolder.has(t.id));
 
   // ----- Drag a table onto a folder, onto another table (to sit before it), or onto the heading (no folder).
-  const DRAG = 'application/x-ldgraph-table';
+  const DRAG = "application/x-ldgraph-table";
   const dropProps = (key: string, onDrop: (tableId: string) => void) => ({
     onDragOver: (e: React.DragEvent) => {
       if (!e.dataTransfer.types.includes(DRAG)) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
+      e.dataTransfer.dropEffect = "move";
       if (dropOn !== key) setDropOn(key);
     },
     onDragLeave: (e: React.DragEvent) => {
-      if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDropOn((k) => (k === key ? null : k));
+      if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node))
+        setDropOn((k) => (k === key ? null : k));
     },
     onDrop: (e: React.DragEvent) => {
       const id = e.dataTransfer.getData(DRAG);
@@ -164,12 +244,30 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
   });
 
   const moveMenu = (tableId: string): MenuEntry => ({
-    kind: 'sub',
-    label: 'Move to folder',
+    kind: "sub",
+    label: "Move to folder",
     items: [
-      ...folders.map((f) => ({ label: f.name, role: 'radio' as const, checked: f.tableIds.includes(tableId), run: () => moveTable(tableId, f.id) })),
-      ...(folders.length ? [{ label: 'No folder', role: 'radio' as const, checked: !inFolder.has(tableId), run: () => moveTable(tableId, null) }, { kind: 'sep' as const }] : []),
-      { label: 'New folder', run: () => setEditing(`folder:${addFolder(undefined, [tableId])}`) },
+      ...folders.map((f) => ({
+        label: f.name,
+        role: "radio" as const,
+        checked: f.tableIds.includes(tableId),
+        run: () => moveTable(tableId, f.id),
+      })),
+      ...(folders.length
+        ? [
+            {
+              label: "No folder",
+              role: "radio" as const,
+              checked: !inFolder.has(tableId),
+              run: () => moveTable(tableId, null),
+            },
+            { kind: "sep" as const },
+          ]
+        : []),
+      {
+        label: "New folder",
+        run: () => setEditing(`folder:${addFolder(undefined, [tableId])}`),
+      },
     ],
   });
 
@@ -180,20 +278,28 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
     const open = isOpen(t.id);
     const key = `t:${t.id}`;
     return (
-      <li key={t.id} className={`nav-node${dropOn === key ? ' drop-before' : ''}`} {...dropProps(key, (id) => moveTable(id, folderId, t.id))}>
+      <li
+        key={t.id}
+        className={`nav-node${dropOn === key ? " drop-before" : ""}`}
+        {...dropProps(key, (id) => moveTable(id, folderId, t.id))}
+      >
         <div
           className="nav-row"
           draggable={editing !== `table:${t.id}`}
           onDragStart={(e) => {
             e.dataTransfer.setData(DRAG, t.id);
-            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.effectAllowed = "move";
           }}
         >
           {tree && (
             <button
-              className={`nav-twist${open ? ' open' : ''}`}
+              className={`nav-twist${open ? " open" : ""}`}
               onClick={() => toggle(t.id)}
-              aria-label={open ? `Hide results and graphs of ${t.name}` : `Show results and graphs of ${t.name}`}
+              aria-label={
+                open
+                  ? `Hide results and graphs of ${t.name}`
+                  : `Show results and graphs of ${t.name}`
+              }
               aria-expanded={open}
               disabled={!kids}
               tabIndex={kids ? 0 : -1}
@@ -203,11 +309,11 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
           )}
           <Item
             {...common}
-            sheet={{ kind: 'table', id: t.id }}
+            sheet={{ kind: "table", id: t.id }}
             name={t.name}
             tableId={t.id}
             icon={<IconTable />}
-            extraMenu={[{ kind: 'sep' }, moveMenu(t.id)]}
+            extraMenu={[{ kind: "sep" }, moveMenu(t.id)]}
             badge={tree && kids && !open ? String(kids) : undefined}
             bare
           />
@@ -215,10 +321,24 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
         {tree && kids > 0 && open && (
           <ul className="nav-kids">
             {analyses.map((a) => (
-              <Item {...common} key={a.id} sheet={{ kind: 'analysis', id: a.id }} name={a.name} tableId={a.tableId} icon={<IconResults />} />
+              <Item
+                {...common}
+                key={a.id}
+                sheet={{ kind: "analysis", id: a.id }}
+                name={a.name}
+                tableId={a.tableId}
+                icon={<IconResults />}
+              />
             ))}
             {graphs.map((g) => (
-              <Item {...common} key={g.id} sheet={{ kind: 'graph', id: g.id }} name={g.name || t.name || 'Graph'} tableId={g.tableId} icon={<IconGraph />} />
+              <Item
+                {...common}
+                key={g.id}
+                sheet={{ kind: "graph", id: g.id }}
+                name={g.name || t.name || "Graph"}
+                tableId={g.tableId}
+                icon={<IconGraph />}
+              />
             ))}
           </ul>
         )}
@@ -233,8 +353,18 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
     const editKey = `folder:${f.id}`;
     return (
       <li key={f.id} className="nav-node">
-        <div className={`nav-row nav-folder${dropOn === key ? ' drop-in' : ''}`} {...dropProps(key, (id) => moveTable(id, f.id))}>
-          <button className={`nav-twist${open ? ' open' : ''}`} onClick={() => toggle(f.id)} aria-expanded={open} aria-label={open ? `Close folder ${f.name}` : `Open folder ${f.name}`}>
+        <div
+          className={`nav-row nav-folder${dropOn === key ? " drop-in" : ""}`}
+          {...dropProps(key, (id) => moveTable(id, f.id))}
+        >
+          <button
+            className={`nav-twist${open ? " open" : ""}`}
+            onClick={() => toggle(f.id)}
+            aria-expanded={open}
+            aria-label={
+              open ? `Close folder ${f.name}` : `Open folder ${f.name}`
+            }
+          >
             <IconChevron />
           </button>
           {editing === editKey ? (
@@ -244,12 +374,13 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
               defaultValue={f.name}
               onFocus={(e) => e.target.select()}
               onBlur={(e) => {
-                if (e.target.value.trim()) renameFolder(f.id, e.target.value.trim());
+                if (e.target.value.trim())
+                  renameFolder(f.id, e.target.value.trim());
                 setEditing(null);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                if (e.key === 'Escape') setEditing(null);
+                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                if (e.key === "Escape") setEditing(null);
               }}
             />
           ) : (
@@ -258,21 +389,37 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
               onClick={() => toggle(f.id)}
               onDoubleClick={() => setEditing(editKey)}
               onKeyDown={(e) => {
-                if (e.key === 'F2') {
+                if (e.key === "F2") {
                   e.preventDefault();
                   setEditing(editKey);
-                } else if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) {
+                } else if (
+                  (e.key === "Delete" || e.key === "Backspace") &&
+                  !e.ctrlKey &&
+                  !e.metaKey
+                ) {
                   e.preventDefault();
                   removeFolder(f.id);
                 }
               }}
               onContextMenu={menuHandler(f.name, () => [
-                { label: open ? 'Close folder' : 'Open folder', primary: true, run: () => toggle(f.id) },
-                { label: 'Rename', shortcut: 'F2', run: () => setEditing(editKey) },
-                { kind: 'sep' },
-                { label: 'Remove folder (keeps its tables)', shortcut: 'Del', run: () => removeFolder(f.id) },
+                {
+                  label: open ? "Close folder" : "Open folder",
+                  primary: true,
+                  run: () => toggle(f.id),
+                },
+                {
+                  label: "Rename",
+                  shortcut: "F2",
+                  run: () => setEditing(editKey),
+                },
+                { kind: "sep" },
+                {
+                  label: "Remove folder (keeps its tables)",
+                  shortcut: "Del",
+                  run: () => removeFolder(f.id),
+                },
               ])}
-              title={`${f.name}: ${tables.length} ${tables.length === 1 ? 'table' : 'tables'}`}
+              title={`${f.name}: ${tables.length} ${tables.length === 1 ? "table" : "tables"}`}
             >
               <IconFolder />
               <span>{f.name}</span>
@@ -295,78 +442,151 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
       <div className="nav-project">
         <span title={project.info.title}>{project.info.title}</span>
         <span className="nav-view" role="group" aria-label="Navigator view">
-          <button className={tree ? 'on' : ''} aria-pressed={tree} onClick={() => savePrefs({ view: 'tree' })} title="Show results and graphs under their data table">
+          <button
+            className={tree ? "on" : ""}
+            aria-pressed={tree}
+            onClick={() => savePrefs({ view: "tree" })}
+            title="Show results and graphs under their data table"
+          >
             <IconTree />
           </button>
-          <button className={!tree ? 'on' : ''} aria-pressed={!tree} onClick={() => savePrefs({ view: 'flat' })} title="List data tables, results and graphs separately">
+          <button
+            className={!tree ? "on" : ""}
+            aria-pressed={!tree}
+            onClick={() => savePrefs({ view: "flat" })}
+            title="List data tables, results and graphs separately"
+          >
             <IconList />
           </button>
         </span>
       </div>
 
-      <section onContextMenu={menuHandler('Data Tables', () => [...sectionMenu('tables'), { label: 'New folder', run: () => setEditing(`folder:${addFolder()}`) }])}>
-        <h2 className={dropOn === 'root' ? 'drop-in' : ''} {...dropProps('root', (id) => moveTable(id, null))}>
-          Data Tables
+      <section
+        onContextMenu={menuHandler("Data Tables", () => [
+          ...sectionMenu("tables"),
+          {
+            label: "New folder",
+            run: () => setEditing(`folder:${addFolder()}`),
+          },
+        ])}
+      >
+        <h2
+          className={dropOn === "root" ? "drop-in" : ""}
+          {...dropProps("root", (id) => moveTable(id, null))}
+        >
+          {secHead("Data Tables", project.tables.length)}
           <span className="nav-adds">
-            <button className="nav-add" onClick={() => setEditing(`folder:${addFolder()}`)} title="New folder for tables" aria-label="New folder" disabled={!project.tables.length}>
+            <button
+              className="nav-add"
+              onClick={() => setEditing(`folder:${addFolder()}`)}
+              title="New folder for tables"
+              aria-label="New folder"
+              disabled={!project.tables.length}
+            >
               <IconFolderPlus />
             </button>
-            <button className="nav-add" onClick={onNewTable} title="New data table" aria-label="New data table">
+            <button
+              className="nav-add"
+              onClick={onNewTable}
+              title="New data table"
+              aria-label="New data table"
+            >
               <IconPlus />
             </button>
           </span>
         </h2>
-        <ul>
-          {folders.map(folderNode)}
-          {loose.map((t) => tableNode(t, null))}
-          {!project.tables.length && <li className="nav-empty">No tables yet</li>}
-        </ul>
+        {isOpen("sec:Data Tables") && (
+          <ul>
+            {folders.map(folderNode)}
+            {loose.map((t) => tableNode(t, null))}
+            {!project.tables.length && (
+              <li className="nav-empty">No tables yet</li>
+            )}
+          </ul>
+        )}
       </section>
 
       <section>
-        <h2>Info</h2>
-        <ul>
-          <Item {...common} sheet={{ kind: 'info' }} name="Project info" tableId={null} icon={<IconInfo />} />
-        </ul>
+        <h2>{secHead("Info", 0)}</h2>
+        {isOpen("sec:Info") && (
+          <ul>
+            <Item
+              {...common}
+              sheet={{ kind: "info" }}
+              name="Project info"
+              tableId={null}
+              icon={<IconInfo />}
+            />
+          </ul>
+        )}
       </section>
 
       {!tree && (
-        <section onContextMenu={menuHandler('Results', () => sectionMenu('results'))}>
+        <section
+          onContextMenu={menuHandler("Results", () => sectionMenu("results"))}
+        >
           <h2>
-            Results
-            <button className="nav-add" onClick={onAnalyze} title="Analyze" aria-label="New analysis" disabled={!family}>
+            {secHead("Results", project.analyses.length)}
+            <button
+              className="nav-add"
+              onClick={onAnalyze}
+              title="Analyze"
+              aria-label="New analysis"
+              disabled={!family}
+            >
               <IconPlus />
             </button>
           </h2>
-          <ul>
-            {project.analyses.map((a) => (
-              <Item {...common} key={a.id} sheet={{ kind: 'analysis', id: a.id }} name={a.name} tableId={a.tableId} icon={<IconResults />} />
-            ))}
-            {!project.analyses.length && <li className="nav-empty">Click Analyze on a table</li>}
-          </ul>
+          {isOpen("sec:Results") && (
+            <ul>
+              {project.analyses.map((a) => (
+                <Item
+                  {...common}
+                  key={a.id}
+                  sheet={{ kind: "analysis", id: a.id }}
+                  name={a.name}
+                  tableId={a.tableId}
+                  icon={<IconResults />}
+                />
+              ))}
+              {!project.analyses.length && (
+                <li className="nav-empty">Click Analyze on a table</li>
+              )}
+            </ul>
+          )}
         </section>
       )}
 
       {!tree && (
-        <section onContextMenu={menuHandler('Graphs', () => sectionMenu('graphs'))}>
+        <section
+          onContextMenu={menuHandler("Graphs", () => sectionMenu("graphs"))}
+        >
           <h2>
-            Graphs
-            <button className="nav-add" onClick={onNewGraph} title="New graph" aria-label="New graph" disabled={!project.tables.length}>
+            {secHead("Graphs", project.graphs.length)}
+            <button
+              className="nav-add"
+              onClick={onNewGraph}
+              title="New graph"
+              aria-label="New graph"
+              disabled={!project.tables.length}
+            >
               <IconPlus />
             </button>
           </h2>
-          <ul>
-            {project.graphs.map((g) => (
-              <Item
-                {...common}
-                key={g.id}
-                sheet={{ kind: 'graph', id: g.id }}
-                name={g.name || tableOf(g.tableId)?.name || 'Graph'}
-                tableId={g.tableId}
-                icon={<IconGraph />}
-              />
-            ))}
-          </ul>
+          {isOpen("sec:Graphs") && (
+            <ul>
+              {project.graphs.map((g) => (
+                <Item
+                  {...common}
+                  key={g.id}
+                  sheet={{ kind: "graph", id: g.id }}
+                  name={g.name || tableOf(g.tableId)?.name || "Graph"}
+                  tableId={g.tableId}
+                  icon={<IconGraph />}
+                />
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
@@ -381,19 +601,44 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
         </div>
       )}
 
-      <section onContextMenu={menuHandler('Layouts', () => sectionMenu('layouts'))}>
+      <section
+        onContextMenu={menuHandler("Layouts", () => sectionMenu("layouts"))}
+      >
         <h2>
-          Layouts
-          <button className="nav-add" onClick={() => addLayout()} title="New layout" aria-label="New layout" disabled={!project.graphs.length}>
+          {secHead("Layouts", project.layouts?.length ?? 0)}
+          <button
+            className="nav-add"
+            onClick={() => addLayout()}
+            title="New layout"
+            aria-label="New layout"
+            disabled={!project.graphs.length}
+          >
             <IconPlus />
           </button>
         </h2>
-        <ul>
-          {(project.layouts ?? []).map((l) => (
-            <Item {...common} key={l.id} sheet={{ kind: 'layout', id: l.id }} name={l.name} tableId={null} icon={<IconLayout />} />
-          ))}
-          {!project.layouts?.length && <Item {...common} sheet={{ kind: 'layouts' }} name="New figure layout" tableId={null} icon={<IconLayout />} />}
-        </ul>
+        {isOpen("sec:Layouts") && (
+          <ul>
+            {(project.layouts ?? []).map((l) => (
+              <Item
+                {...common}
+                key={l.id}
+                sheet={{ kind: "layout", id: l.id }}
+                name={l.name}
+                tableId={null}
+                icon={<IconLayout />}
+              />
+            ))}
+            {!project.layouts?.length && (
+              <Item
+                {...common}
+                sheet={{ kind: "layouts" }}
+                name="New figure layout"
+                tableId={null}
+                icon={<IconLayout />}
+              />
+            )}
+          </ul>
+        )}
       </section>
 
       <div
@@ -410,20 +655,28 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
           const startW = prefs.width;
           const el = e.currentTarget;
           el.setPointerCapture(e.pointerId);
-          const move = (ev: PointerEvent) => document.documentElement.style.setProperty('--nav-w', `${clampW(startW + (ev.clientX - startX) / uiScale())}px`);
+          const move = (ev: PointerEvent) =>
+            document.documentElement.style.setProperty(
+              "--nav-w",
+              `${clampW(startW + (ev.clientX - startX) / uiScale())}px`,
+            );
           const up = (ev: PointerEvent) => {
-            el.removeEventListener('pointermove', move);
-            el.removeEventListener('pointerup', up);
-            savePrefs({ width: clampW(startW + (ev.clientX - startX) / uiScale()) });
+            el.removeEventListener("pointermove", move);
+            el.removeEventListener("pointerup", up);
+            savePrefs({
+              width: clampW(startW + (ev.clientX - startX) / uiScale()),
+            });
           };
-          el.addEventListener('pointermove', move);
-          el.addEventListener('pointerup', up);
+          el.addEventListener("pointermove", move);
+          el.addEventListener("pointerup", up);
         }}
         onDoubleClick={() => savePrefs({ width: 232 })}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
             e.preventDefault();
-            savePrefs({ width: clampW(prefs.width + (e.key === 'ArrowRight' ? 16 : -16)) });
+            savePrefs({
+              width: clampW(prefs.width + (e.key === "ArrowRight" ? 16 : -16)),
+            });
           }
         }}
       />
@@ -431,7 +684,10 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
       <div className="nav-foot">
         <label className="nav-theme">
           <span>Look</span>
-          <select defaultValue={initialTheme()} onChange={(e) => applyTheme(e.target.value as ThemeKey)}>
+          <select
+            defaultValue={initialTheme()}
+            onChange={(e) => applyTheme(e.target.value as ThemeKey)}
+          >
             {THEMES.map((t) => (
               <option key={t.key} value={t.key}>
                 {t.name}
@@ -444,8 +700,13 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
           Version {VERSION}: about and what's new
         </button>
         <p>
-          Free software under the AGPL.{' '}
-          <a className="nav-link" href={SOURCE_URL} target="_blank" rel="noreferrer">
+          Free software under the AGPL.{" "}
+          <a
+            className="nav-link"
+            href={SOURCE_URL}
+            target="_blank"
+            rel="noreferrer"
+          >
             Source code
           </a>
         </p>

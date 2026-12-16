@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.18.2',
+    date: '2026-12-16',
+    notes: [
+      'Navigator sections (Data Tables, Info, Results, Graphs, Layouts) fold away: click a heading to collapse or expand it. The navigator remembers your choice.',
+    ],
+  },
+  {
     version: '0.18.1',
     date: '2026-12-16',
     notes: [
