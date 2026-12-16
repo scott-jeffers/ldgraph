@@ -2,14 +2,8 @@ import type { Analysis, DataTable, YFormat } from "../model/types";
 import { flatValues } from "../model/factory";
 import { expandSummary, isSummary, Y_FORMATS } from "../model/summary";
 import { analysisDef } from "./registry";
-import {
-  anova2,
-  contingency,
-  fraction,
-  multiT,
-  nested,
-  survival,
-} from "./tables";
+import { twoWay } from "./twoway";
+import { contingency, fraction, multiT, nested, survival } from "./tables";
 import {
   auc,
   correlation,
@@ -66,6 +60,12 @@ export function runAnalysis(
       error:
         "Repeated-measures ANOVA needs each subject's values. This table holds summary data, so turn off matching.",
     };
+  if (a.type === "anova2" && (a.options.rm2 ?? "none") !== "none")
+    return {
+      tabs: [],
+      error:
+        "Repeated-measures two-way ANOVA needs each subject's values. This table holds summary data, so choose no matching.",
+    };
   if (a.options.tKind === "paired" && a.type === "ttest")
     return {
       tabs: [],
@@ -117,7 +117,7 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
       case "interpolate":
         return interpolate(a, t, idx);
       case "anova2":
-        return anova2(t, idx);
+        return twoWay(a, t, idx);
       case "multit":
         return multiT(a, t, idx);
       case "survival":

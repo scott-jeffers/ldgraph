@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.10.0',
+    date: '2026-12-16',
+    notes: [
+      'Repeated-measures two-way ANOVA: subjects measured in every row, in every column, or in every cell. Subjects with a blank cell are left out.',
+      "Two-way ANOVA lets you choose what to compare (columns within each row, rows within each column, main column or row means, or every cell) and the test: Tukey, Dunnett against a control, Bonferroni, Šídák, Holm-Šídák or Fisher's LSD.",
+      'The Analyze dialog keeps one size as you switch analyses, the selected analysis keeps its color on hover, and a leftover duplicate options section under one-way ANOVA is gone.',
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-12-16',
     notes: [

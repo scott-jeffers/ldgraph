@@ -120,7 +120,7 @@ export const ANALYSES: AnalysisDef[] = [
     type: 'anova2',
     name: 'Two-way ANOVA',
     group: 'Grouped analyses',
-    blurb: 'Tests the row factor, the column factor and their interaction, then compares columns within each row (Šídák for two columns, Tukey for more).',
+    blurb: 'Tests the row factor, the column factor and their interaction, ordinary or repeated measures, then compares cell or main-effect means with Tukey, Dunnett, Bonferroni, Šídák, Holm-Šídák or Fisher LSD.',
     tables: ['grouped'],
     minSets: 2,
   },
