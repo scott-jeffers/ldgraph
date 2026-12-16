@@ -18,9 +18,11 @@ import './index.css';
 import './themes.css';
 import { applyTheme, initialTheme } from './theme';
 import { startApp } from './pwa';
+import { installContextMenus } from './menu/menu';
 
 applyTheme(initialTheme());
 startApp();
+installContextMenus();
 import App from './App';
 
 createRoot(document.getElementById('root')!).render(

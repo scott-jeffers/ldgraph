@@ -27,7 +27,8 @@ export function exportSVG(svg: SVGSVGElement, name: string) {
   download(`${safeName(name)}.svg`, new Blob([svgString(svg)], { type: 'image/svg+xml' }));
 }
 
-export async function exportPNG(svg: SVGSVGElement, name: string, dpi = 600) {
+/** Render the SVG to a PNG at the given resolution. */
+export async function pngBlob(svg: SVGSVGElement, dpi = 600): Promise<Blob> {
   const vb = svg.viewBox.baseVal;
   const scale = dpi / 96;
   const canvas = document.createElement('canvas');
@@ -45,6 +46,20 @@ export async function exportPNG(svg: SVGSVGElement, name: string, dpi = 600) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   URL.revokeObjectURL(url);
-  const blob = await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), 'image/png'));
-  download(`${safeName(name)}-${dpi}dpi.png`, blob);
+  return new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not render the graph image.'))), 'image/png'));
+}
+
+export async function exportPNG(svg: SVGSVGElement, name: string, dpi = 600) {
+  download(`${safeName(name)}-${dpi}dpi.png`, await pngBlob(svg, dpi));
+}
+
+/**
+ * Put the graph on the clipboard as a 300 dpi PNG, which pastes as a picture into
+ * slides and documents. The blob is passed as a promise so Safari keeps the click's
+ * permission while it renders.
+ */
+export async function copyGraphImage(svg: SVGSVGElement): Promise<void> {
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write)
+    throw new Error("This browser can't copy pictures. Use Export PNG instead.");
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob(svg, 300) })]);
 }

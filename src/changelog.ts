@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.11.0',
+    date: '2026-12-16',
+    notes: [
+      "Right-click menus everywhere: sheets in the navigator, data cells, results, graphs and layout panels. Press Shift+F10 or the Menu key to open one from the keyboard, or touch and hold on a tablet. Text boxes keep your browser's menu for spelling and paste, and Shift+right-click always shows it.",
+      'Copy a graph or a whole layout as a picture (Ctrl+Shift+C) and paste it straight into slides or a document.',
+      'Copy a results table so it pastes cell by cell into a spreadsheet, or copy a single value.',
+      'Layouts can be deleted, and panels can be swapped. Rename a sheet with F2 and delete it with Del in the navigator. Ctrl+X cuts and Ctrl+A selects all in a data table.',
+    ],
+  },
+  {
     version: '0.10.1',
     date: '2026-12-16',
     notes: [

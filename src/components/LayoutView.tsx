@@ -4,6 +4,9 @@ import type { Layout, Project } from "../model/types";
 import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
 import { graphOutputs } from "../graph/outputs";
 import { letter } from "../model/factory";
+import { menuHandler } from "../menu/menu";
+import { SEP } from "../menu/model";
+import { sheetMenu } from "../menu/sheets";
 
 const PAGE_PRESETS: { label: string; w: number }[] = [
   { label: "One column, 85 mm", w: 85 },
@@ -57,8 +60,9 @@ export const LayoutSVG = forwardRef<
     project: Project;
     selected?: number;
     onPick?: (i: number) => void;
+    onPanelMenu?: (i: number) => (e: React.MouseEvent) => void;
   }
->(function LayoutSVG({ layout: l, project, selected, onPick }, ref) {
+>(function LayoutSVG({ layout: l, project, selected, onPick, onPanelMenu }, ref) {
   const W = l.widthMm * PX_PER_MM;
   const H = l.heightMm * PX_PER_MM;
   const cells = useMemo(
@@ -149,6 +153,7 @@ export const LayoutSVG = forwardRef<
                 strokeWidth={2}
                 style={{ cursor: "pointer" }}
                 onClick={() => onPick(i)}
+                onContextMenu={onPanelMenu?.(i)}
               >
                 <title>{`Panel ${letter(i)}`}</title>
               </rect>
@@ -192,6 +197,56 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
       });
     }
 
+    const { select } = useStore();
+    const panelMenu = (i: number) =>
+      menuHandler(`Panel ${letter(i)}`, () => {
+        setSel(i);
+        const gid = l.panels[i] ?? null;
+        const setPanel = (id: string | null) => {
+          const panels = [...l.panels];
+          panels[i] = id;
+          set({ panels });
+        };
+        const b = cellBox(l, i);
+        return [
+          gid && { label: "Open this graph", primary: true, run: () => select({ kind: "graph", id: gid }) },
+          {
+            kind: "sub",
+            label: gid ? "Replace with" : "Place a graph",
+            disabled: project.graphs.length ? false : "Make a graph first",
+            items: project.graphs.map((gg) => ({
+              label: gg.name,
+              role: "radio" as const,
+              checked: gg.id === gid,
+              run: () => setPanel(gg.id),
+            })),
+          },
+          n > 1 && {
+            kind: "sub",
+            label: "Swap with panel",
+            items: Array.from({ length: n }, (_, j) => j)
+              .filter((j) => j !== i)
+              .map((j) => ({
+                label: `Panel ${letter(j)}${l.panels[j] ? `: ${project.graphs.find((x) => x.id === l.panels[j])?.name ?? ""}` : " (empty)"}`,
+                run: () => {
+                  const panels = [...l.panels];
+                  while (panels.length < n) panels.push(null);
+                  [panels[i], panels[j]] = [panels[j], panels[i]];
+                  set({ panels });
+                  setSel(j);
+                },
+              })),
+          },
+          gid && {
+            label: "Resize the graph to fill this panel",
+            run: () => updateGraph(gid, { widthMm: Math.round(b.wMm), heightMm: Math.round(b.hMm) }),
+          },
+          gid && { label: "Clear panel", run: () => setPanel(null) },
+          SEP,
+          ...sheetMenu({ kind: "layout", id: l.id }, { open: false }),
+        ];
+      });
+
     const box = cellBox(l, cur);
     const g = project.graphs.find((x) => x.id === l.panels[cur]);
     const scale = g
@@ -210,7 +265,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
 
     return (
       <div className="graph-view">
-        <div className="desk">
+        <div className="desk" onContextMenu={menuHandler(l.name, () => sheetMenu({ kind: "layout", id: l.id }, { open: false }))}>
           <div className="paper">
             <div className="graph-zoom layout-zoom">
               <LayoutSVG
@@ -219,6 +274,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
                 project={project}
                 selected={cur}
                 onPick={setSel}
+                onPanelMenu={panelMenu}
               />
             </div>
             <div className="paper-size">

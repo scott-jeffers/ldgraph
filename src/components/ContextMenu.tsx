@@ -1,0 +1,215 @@
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { useMenu } from '../menu/menu';
+import { findByPrefix, first, formatShortcut, last, placeAtPoint, placeBeside, step, type MenuAction, type MenuEntry, type Rect } from '../menu/model';
+
+type Place = (w: number, h: number) => { left: number; top: number };
+
+/** The app's own right-click menu. Mounted once; draws whatever useMenu holds. */
+export function ContextMenu() {
+  const open = useMenu((s) => s.open);
+  const close = useMenu((s) => s.close);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => {
+      if (!(e.target instanceof Element) || !e.target.closest('.cm')) close(false);
+    };
+    const onBlur = () => close(false);
+    const onResize = () => close(false);
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('wheel', outside, { capture: true, passive: true });
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('wheel', outside, true);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [open, close]);
+
+  if (!open) return null;
+  const { x, y, items, label } = open;
+  return createPortal(
+    <div className="cm-layer">
+      <Panel
+        key={`${x},${y}`}
+        items={items}
+        label={label}
+        level={0}
+        place={(w, h) => placeAtPoint(x, y, w, h, window.innerWidth, window.innerHeight)}
+        onCloseAll={(restore) => close(restore)}
+        onBack={() => close(true)}
+      />
+    </div>,
+    document.body,
+  );
+}
+
+function Panel({
+  items,
+  label,
+  level,
+  place,
+  onCloseAll,
+  onBack,
+  takeFocus = true,
+}: {
+  items: MenuEntry[];
+  label: string;
+  level: number;
+  place: Place;
+  onCloseAll: (restoreFocus: boolean) => void;
+  /** Esc or Left: close this level only. */
+  onBack: () => void;
+  /** False when a submenu opened on hover: focus stays in the parent until the pointer moves in. */
+  takeFocus?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const rows = useRef<(HTMLElement | null)[]>([]);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [active, setActive] = useState(() => first(items));
+  const [sub, setSub] = useState<{ index: number; focus: boolean } | null>(null);
+  const mayFocus = useRef(takeFocus);
+  const typed = useRef({ text: '', at: 0 });
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hasChecks = items.some((e) => e.kind !== 'sep' && e.kind !== 'sub' && e.checked !== undefined);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setPos(place(el.offsetWidth, el.offsetHeight));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (pos && mayFocus.current && (!sub || !sub.focus)) rows.current[active]?.focus({ preventScroll: true });
+  }, [pos, active, sub]);
+
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+
+  function run(i: number) {
+    const e = items[i];
+    if (!e || e.kind === 'sep' || e.disabled) return;
+    if (e.kind === 'sub') return setSub({ index: i, focus: true });
+    onCloseAll(true);
+    (e as MenuAction).run();
+  }
+
+  function onKey(ev: RKeyboardEvent) {
+    // Keys belong to the deepest open level.
+    if (sub?.focus) return;
+    const k = ev.key;
+    const cur = items[active];
+    const handled = () => {
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    if (k === 'ArrowDown') return handled(), setActive(step(items, active, 1));
+    if (k === 'ArrowUp') return handled(), setActive(step(items, active, -1));
+    if (k === 'Home' || k === 'PageUp') return handled(), setActive(first(items));
+    if (k === 'End' || k === 'PageDown') return handled(), setActive(last(items));
+    if (k === 'Enter' || k === ' ') return handled(), run(active);
+    if (k === 'ArrowRight') {
+      handled();
+      if (cur?.kind === 'sub' && !cur.disabled) setSub({ index: active, focus: true });
+      return;
+    }
+    if (k === 'ArrowLeft') {
+      handled();
+      if (level > 0) onBack();
+      return;
+    }
+    if (k === 'Escape') return handled(), level > 0 ? onBack() : onCloseAll(true);
+    if (k === 'Tab') return handled(), onCloseAll(true);
+    if (k.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey && k !== ' ') {
+      handled();
+      const now = Date.now();
+      typed.current = { text: now - typed.current.at < 600 ? typed.current.text + k : k, at: now };
+      const i = findByPrefix(items, active, typed.current.text);
+      if (i >= 0) setActive(i);
+    }
+  }
+
+  const subEntry = sub && items[sub.index]?.kind === 'sub' ? (items[sub.index] as Extract<MenuEntry, { kind: 'sub' }>) : null;
+
+  return (
+    <>
+      <div
+        ref={ref}
+        className={`cm${level ? ' cm-sub' : ''}`}
+        role="menu"
+        aria-label={label}
+        style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden', left: 0, top: 0 }}
+        onKeyDown={onKey}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {items.map((e, i) => {
+          if (e.kind === 'sep') return <div key={i} className="cm-sep" role="separator" />;
+          const isSub = e.kind === 'sub';
+          const a = e as MenuAction;
+          const role = isSub ? 'menuitem' : a.role === 'checkbox' ? 'menuitemcheckbox' : a.role === 'radio' ? 'menuitemradio' : 'menuitem';
+          const reason = e.disabled || undefined;
+          return (
+            <div
+              key={i}
+              ref={(el) => {
+                rows.current[i] = el;
+              }}
+              role={role}
+              tabIndex={-1}
+              aria-disabled={reason ? true : undefined}
+              aria-haspopup={isSub ? 'menu' : undefined}
+              aria-expanded={isSub ? sub?.index === i : undefined}
+              aria-checked={!isSub && a.checked !== undefined ? a.checked : undefined}
+              aria-description={reason}
+              title={reason}
+              className={`cm-item${i === active ? ' on' : ''}${!isSub && a.primary ? ' primary' : ''}${!isSub && a.accent ? ' accent' : ''}${reason ? ' off' : ''}`}
+              onPointerEnter={() => {
+                mayFocus.current = true;
+                setActive(i);
+                clearTimeout(hoverTimer.current);
+                if (isSub && !reason) hoverTimer.current = setTimeout(() => setSub({ index: i, focus: false }), 140);
+                else if (sub) hoverTimer.current = setTimeout(() => setSub(null), 200);
+              }}
+              onClick={() => run(i)}
+            >
+              {hasChecks && <span className="cm-check" aria-hidden>{!isSub && a.checked ? (a.role === 'radio' ? '●' : '✓') : ''}</span>}
+              <span className="cm-label">{e.label}</span>
+              {isSub ? (
+                <span className="cm-more" aria-hidden>
+                  ›
+                </span>
+              ) : (
+                a.shortcut && <kbd className="cm-key">{formatShortcut(a.shortcut)}</kbd>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {subEntry && pos && (
+        <Panel
+          key={`${sub!.index}-${sub!.focus}`}
+          items={subEntry.items}
+          label={subEntry.label}
+          level={level + 1}
+          place={(w, h) => {
+            const row = rows.current[sub!.index]!.getBoundingClientRect();
+            const par = ref.current!.getBoundingClientRect();
+            const r = (d: DOMRect): Rect => ({ x: d.left, y: d.top, w: d.width, h: d.height });
+            return placeBeside(r(row), r(par), w, h, window.innerWidth, window.innerHeight);
+          }}
+          onCloseAll={onCloseAll}
+          onBack={() => {
+            const i = sub!.index;
+            setSub(null);
+            setActive(i);
+            rows.current[i]?.focus({ preventScroll: true });
+          }}
+          takeFocus={sub!.focus}
+        />
+      )}
+    </>
+  );
+}
