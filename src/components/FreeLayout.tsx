@@ -45,6 +45,7 @@ import {
   type Gap,
   type Guide,
 } from "../model/layoutItems";
+import { msg, t, useT } from "../i18n";
 
 const PT_PX = 96 / 72;
 const LINE = 1.25;
@@ -86,6 +87,7 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
   { layout: l, project, edit },
   ref,
 ) {
+  useT();
   const W = mm(l.widthMm);
   const H = mm(l.heightMm);
   const items = useMemo(() => l.items ?? [], [l.items]);
@@ -95,8 +97,8 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
     const m = new Map<string, ReturnType<typeof graphOutputs> | null>();
     for (const it of items) {
       const g = project.graphs.find((x) => x.id === it.graphId);
-      const t = g && project.tables.find((x) => x.id === g.tableId);
-      if (g && t) m.set(it.id, graphOutputs(project, g, t));
+      const tb = g && project.tables.find((x) => x.id === g.tableId);
+      if (g && tb) m.set(it.id, graphOutputs(project, g, tb));
     }
     return m;
   }, [items, project]);
@@ -120,18 +122,18 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
         const h = mm(it.h);
         if (it.kind === "graph") {
           const g = project.graphs.find((gg) => gg.id === it.graphId);
-          const t = g && project.tables.find((tt) => tt.id === g.tableId);
+          const tb = g && project.tables.find((tt) => tt.id === g.tableId);
           const out = outs.get(it.id);
           const lt = letters.get(it.id);
           return (
             <g key={it.id}>
-              {g && t ? (
+              {g && tb ? (
                 <svg x={x + mm(gut)} y={y} width={Math.max(1, w - mm(gut))} height={h} viewBox={`0 0 ${mm(g.options.widthMm)} ${mm(g.options.heightMm)}`} preserveAspectRatio="xMidYMid meet">
-                  <GraphSVG table={t} graph={g} comparisons={out?.comparisons} fit={out?.fit} />
+                  <GraphSVG table={tb} graph={g} comparisons={out?.comparisons} fit={out?.fit} />
                 </svg>
               ) : edit ? (
                 <text data-screen-only x={x + w / 2} y={y + h / 2} textAnchor="middle" fontSize={11} fill="#5e5b7a">
-                  Graph deleted
+                  {t("Graph deleted")}
                 </text>
               ) : null}
               {lt && (
@@ -162,7 +164,7 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
             <g key={it.id}>{layoutTableSvg(it.id, data, x, y, w, h, it.fontSize ?? 7)}</g>
           ) : edit ? (
             <text key={it.id} data-screen-only x={x + w / 2} y={y + h / 2} textAnchor="middle" fontSize={11} fill="#5e5b7a">
-              Table deleted
+              {t("Table deleted")}
             </text>
           ) : null;
         }
@@ -193,7 +195,7 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
                   onDoubleClick={() => edit.onItemDouble(it.id)}
                   onContextMenu={edit.onItemMenu(it.id)}
                 >
-                  <title>{itemLabel(it, project) + (it.locked ? " (locked)" : "")}</title>
+                  <title>{it.locked ? t("{name} (locked)", { name: itemLabel(it, project) }) : itemLabel(it, project)}</title>
                 </rect>
                 {on && it.locked && (
                   <g transform={`translate(${mm(it.x + it.w) - 14},${mm(it.y) + 4})`} pointerEvents="none">
@@ -221,7 +223,7 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
                   strokeWidth={1.5}
                   onPointerDown={(e) => edit.onHandleDown(e, it.id)}
                 >
-                  <title>Drag to resize. Hold Shift to keep the shape.</title>
+                  <title>{t("Drag to resize. Hold Shift to keep the shape.")}</title>
                 </rect>
               ))}
           {edit.marquee && (
@@ -278,10 +280,10 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
 });
 
 function itemLabel(it: LayoutItem, p: Project) {
-  if (it.kind === "graph") return `Graph: ${p.graphs.find((g) => g.id === it.graphId)?.name ?? "deleted"}`;
-  if (it.kind === "text") return `Text: ${plainText(it.text).split("\n")[0].slice(0, 30)}`;
-  if (it.kind === "table") return `Table: ${(it.analysisId ? p.analyses.find((a) => a.id === it.analysisId)?.name : p.tables.find((t) => t.id === it.tableId)?.name) ?? "deleted"}`;
-  return `Picture${it.alt ? `: ${it.alt}` : ""}`;
+  if (it.kind === "graph") return t("Graph: {name}", { name: p.graphs.find((g) => g.id === it.graphId)?.name ?? t("deleted") });
+  if (it.kind === "text") return t("Text: {text}", { text: plainText(it.text).split("\n")[0].slice(0, 30) });
+  if (it.kind === "table") return t("Table: {name}", { name: (it.analysisId ? p.analyses.find((a) => a.id === it.analysisId)?.name : p.tables.find((tb) => tb.id === it.tableId)?.name) ?? t("deleted") });
+  return it.alt ? t("Picture: {name}", { name: it.alt }) : t("Picture");
 }
 
 /** Reads a picture file as a data URL, scaled down to at most 2400 px across. */
@@ -304,12 +306,12 @@ async function readPicture(file: File): Promise<{ src: string; w: number; h: num
 }
 
 const ALIGN: { how: AlignHow; label: string; d: string }[] = [
-  { how: "left", label: "Align left edges", d: "M3 2v12M5 5h8M5 10h5" },
-  { how: "hcenter", label: "Align centres across", d: "M8 2v12M4 5h8M5.5 10h5" },
-  { how: "right", label: "Align right edges", d: "M13 2v12M3 5h8M6 10h5" },
-  { how: "top", label: "Align top edges", d: "M2 3h12M5 5v8M10 5v5" },
-  { how: "vcenter", label: "Align middles", d: "M2 8h12M5 4v8M10 5.5v5" },
-  { how: "bottom", label: "Align bottom edges", d: "M2 13h12M5 3v8M10 6v5" },
+  { how: "left", label: msg("Align left edges"), d: "M3 2v12M5 5h8M5 10h5" },
+  { how: "hcenter", label: msg("Align centres across"), d: "M8 2v12M4 5h8M5.5 10h5" },
+  { how: "right", label: msg("Align right edges"), d: "M13 2v12M3 5h8M6 10h5" },
+  { how: "top", label: msg("Align top edges"), d: "M2 3h12M5 5v8M10 5v5" },
+  { how: "vcenter", label: msg("Align middles"), d: "M2 8h12M5 4v8M10 5.5v5" },
+  { how: "bottom", label: msg("Align bottom edges"), d: "M2 13h12M5 3v8M10 6v5" },
 ];
 
 /** Canvas and format panel for a free-form layout. `common` holds the page and letter fields. */
@@ -324,6 +326,7 @@ export function FreeLayoutEditor({
   canvas: { deskProps: object; control: ReactNode };
   common: ReactNode;
 }) {
+  useT();
   const { project, updateLayout, select, updateGraph } = useStore();
   const tables = useMemo(() => tableSources(project), [project]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -490,7 +493,7 @@ export function FreeLayoutEditor({
       const w = Math.min(60, l.widthMm / 2);
       add({ kind: "picture", src: pic.src, alt: file.name.replace(/\.[^.]+$/, ""), w, h: Math.max(5, Math.round((w * pic.h) / pic.w)), ...at });
     } catch {
-      toast(`Couldn't read ${file.name} as a picture.`);
+      toast(t("Couldn't read {name} as a picture.", { name: file.name }));
     }
   }
   const pictureAt = useRef<{ x: number; y: number } | undefined>(undefined);
@@ -563,57 +566,57 @@ export function FreeLayoutEditor({
   const arrangeItems = (ids: string[]): MenuSource => [
     ids.length > 1 && {
       kind: "sub",
-      label: "Align",
+      label: msg("Align"),
       items: ALIGN.map((a) => ({ label: a.label, run: () => setItems(alignItems(items, ids, a.how)) })),
     },
     ids.length > 2 && {
       kind: "sub",
-      label: "Space evenly",
+      label: msg("Space evenly"),
       items: [
-        { label: "Across", run: () => setItems(distributeItems(items, ids, "x")) },
-        { label: "Down", run: () => setItems(distributeItems(items, ids, "y")) },
+        { label: msg("Across"), run: () => setItems(distributeItems(items, ids, "x")) },
+        { label: msg("Down"), run: () => setItems(distributeItems(items, ids, "y")) },
       ],
     },
-    ids.length > 1 && { label: "Make the same size as the first chosen", run: () => setItems(matchSize(items, ids)) },
-    { label: "Bring to front", run: () => setItems(restack(items, ids, "front")) },
-    { label: "Send to back", run: () => setItems(restack(items, ids, "back")) },
+    ids.length > 1 && { label: msg("Make the same size as the first chosen"), run: () => setItems(matchSize(items, ids)) },
+    { label: msg("Bring to front"), run: () => setItems(restack(items, ids, "front")) },
+    { label: msg("Send to back"), run: () => setItems(restack(items, ids, "back")) },
     SEP,
-    ids.length > 1 && !sameGroup(items, ids) && { label: "Group", shortcut: "Mod+G", run: () => setItems(groupItems(items, ids, true)) },
-    items.some((it) => ids.includes(it.id) && it.group) && { label: "Ungroup", shortcut: "Mod+Shift+G", run: () => setItems(groupItems(items, ids, false)) },
+    ids.length > 1 && !sameGroup(items, ids) && { label: msg("Group"), shortcut: "Mod+G", run: () => setItems(groupItems(items, ids, true)) },
+    items.some((it) => ids.includes(it.id) && it.group) && { label: msg("Ungroup"), shortcut: "Mod+Shift+G", run: () => setItems(groupItems(items, ids, false)) },
     items.some((it) => ids.includes(it.id) && it.locked)
-      ? { label: "Unlock", run: () => setItems(lockItems(items, ids, false)) }
-      : { label: ids.length > 1 ? "Lock these items" : "Lock in place", run: () => setItems(lockItems(items, ids, true)) },
+      ? { label: msg("Unlock"), run: () => setItems(lockItems(items, ids, false)) }
+      : { label: ids.length > 1 ? msg("Lock these items") : msg("Lock in place"), run: () => setItems(lockItems(items, ids, true)) },
   ];
 
   const onItemMenu = (id: string) =>
-    menuHandler("Layout item", () => {
+    menuHandler(t("Layout item"), () => {
       const ids = sel.includes(id) ? sel : expandGroups(items, [id]);
       if (!sel.includes(id)) setSelected(ids);
       const it = items.find((x) => x.id === id)!;
       const g = it.graphId ? project.graphs.find((x) => x.id === it.graphId) : undefined;
       return [
-        g && ids.length === 1 && { label: "Open this graph", primary: true, run: () => select({ kind: "graph", id: g.id }) },
-        it.kind === "text" && ids.length === 1 && { label: "Edit text", primary: true, shortcut: "F2", run: () => onItemDouble(it.id) },
+        g && ids.length === 1 && { label: msg("Open this graph"), primary: true, run: () => select({ kind: "graph", id: g.id }) },
+        it.kind === "text" && ids.length === 1 && { label: msg("Edit text"), primary: true, shortcut: "F2", run: () => onItemDouble(it.id) },
         g &&
           ids.length === 1 && {
-            label: "Resize the graph to fill this box",
+            label: msg("Resize the graph to fill this box"),
             run: () => updateGraph(g.id, { widthMm: Math.round(it.w - (l.letters === "none" ? 0 : LETTER_GUTTER_MM)), heightMm: Math.round(it.h) }),
           },
         SEP,
         ...arrangeItems(ids),
         SEP,
-        { label: ids.length > 1 ? `Duplicate ${ids.length} items` : "Duplicate", shortcut: "Mod+D", run: () => duplicateSel(ids) },
-        { label: ids.length > 1 ? `Remove ${ids.length} items` : "Remove from the layout", shortcut: "Del", run: () => removeSel(ids) },
+        { label: ids.length > 1 ? t("Duplicate {n} items", { n: ids.length }) : msg("Duplicate"), shortcut: "Mod+D", run: () => duplicateSel(ids) },
+        { label: ids.length > 1 ? t("Remove {n} items", { n: ids.length }) : msg("Remove from the layout"), shortcut: "Del", run: () => removeSel(ids) },
       ];
     });
 
   const pageMenu = menuHandler(l.name, (e) => {
     const at = toMm(e.clientX, e.clientY) ?? undefined;
     return [
-      { kind: "sub", label: "Place a graph here", disabled: project.graphs.length ? false : "Make a graph first", items: project.graphs.map((g) => ({ label: g.name, run: () => addGraph(g.id, at) })) },
-      { label: "Add text here", run: () => addText(at) },
-      { label: "Add a picture here…", run: () => pickPicture(at) },
-      { kind: "sub", label: "Place a table here", disabled: tables.length ? false : "Make a table first", items: tables.map((t) => ({ label: t.label, run: () => addTable(t.key, at) })) },
+      { kind: "sub", label: msg("Place a graph here"), disabled: project.graphs.length ? false : msg("Make a graph first"), items: project.graphs.map((g) => ({ label: g.name, run: () => addGraph(g.id, at) })) },
+      { label: msg("Add text here"), run: () => addText(at) },
+      { label: msg("Add a picture here…"), run: () => pickPicture(at) },
+      { kind: "sub", label: msg("Place a table here"), disabled: tables.length ? false : msg("Make a table first"), items: tables.map((src) => ({ label: src.label, run: () => addTable(src.key, at) })) },
       SEP,
       ...sheetMenu({ kind: "layout", id: l.id }, { open: false }),
     ];
@@ -681,7 +684,7 @@ export function FreeLayoutEditor({
               data-canvas-content=""
               ref={pageRef}
               tabIndex={0}
-              aria-label={`${l.name}: free-form page. Arrow keys move the chosen items, Delete removes them.`}
+              aria-label={t("{name}: free-form page. Arrow keys move the chosen items, Delete removes them.", { name: l.name })}
               onKeyDown={onKey}
               onDragOver={(e) => e.dataTransfer.types.includes("Files") && (e.preventDefault(), e.stopPropagation())}
               onDrop={(e) => {
@@ -729,25 +732,25 @@ export function FreeLayoutEditor({
         {canvas.control}
       </div>
 
-      <aside className="format" aria-label="Format layout" {...fmt.attrs}>
+      <aside className="format" aria-label={t("Format layout")} {...fmt.attrs}>
         {fmt.grab}
-        <h3>Arrange the figure</h3>
+        <h3>{t("Arrange the figure")}</h3>
         {common}
 
         <fieldset>
-          <legend>Rulers and spacing</legend>
+          <legend>{t("Rulers and spacing")}</legend>
           <label className="check">
             <input type="checkbox" checked={rulers} onChange={(e) => setRulers(e.target.checked)} />
-            Show rulers
+            {t("Show rulers")}
           </label>
-          <p className="hint">Items also snap to even spacing between their neighbours. The equal spaces show while you drag.</p>
+          <p className="hint">{t("Items also snap to even spacing between their neighbours. The equal spaces show while you drag.")}</p>
         </fieldset>
         <fieldset>
-          <legend>Add to the page</legend>
+          <legend>{t("Add to the page")}</legend>
           <label className="field">
-            <span>Graph</span>
+            <span>{t("Graph")}</span>
             <select value="" onChange={(e) => e.target.value && addGraph(e.target.value)} disabled={!project.graphs.length}>
-              <option value="">{project.graphs.length ? "Choose a graph…" : "Make a graph first"}</option>
+              <option value="">{project.graphs.length ? t("Choose a graph…") : t("Make a graph first")}</option>
               {project.graphs.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
@@ -756,9 +759,9 @@ export function FreeLayoutEditor({
             </select>
           </label>
           <label className="field">
-            <span>Table</span>
+            <span>{t("Table")}</span>
             <select value="" onChange={(e) => e.target.value && addTable(e.target.value)} disabled={!tables.length}>
-              <option value="">{tables.length ? "Choose results or data…" : "Make a table first"}</option>
+              <option value="">{tables.length ? t("Choose results or data…") : t("Make a table first")}</option>
               {tables.map((t) => (
                 <option key={t.key} value={t.key}>
                   {t.label}
@@ -768,10 +771,10 @@ export function FreeLayoutEditor({
           </label>
           <div className="free-add">
             <button className="btn ghost small" onClick={() => addText()}>
-              Add text
+              {t("Add text")}
             </button>
             <button className="btn ghost small" onClick={() => pickPicture()}>
-              Add a picture…
+              {t("Add a picture…")}
             </button>
           </div>
           <input
@@ -785,15 +788,15 @@ export function FreeLayoutEditor({
               if (f) void addPicture(f, pictureAt.current);
             }}
           />
-          <p className="hint">Drag items to move them; they snap to the page, to each other and to whole millimetres. Drag the corner square to resize. Drag on the empty page or Shift-click to choose several, Ctrl+A for all. Alt-drag copies. Double-click text to type in it.</p>
+          <p className="hint">{t("Drag items to move them; they snap to the page, to each other and to whole millimetres. Drag the corner square to resize. Drag on the empty page or Shift-click to choose several, Ctrl+A for all. Alt-drag copies. Double-click text to type in it.")}</p>
         </fieldset>
 
         {sel.length > 1 && (
           <fieldset>
             <legend>{sel.length} items chosen</legend>
-            <div className="align-row" role="group" aria-label="Align">
+            <div className="align-row" role="group" aria-label={t("Align")}>
               {ALIGN.map((a) => (
-                <button key={a.how} className="icon-btn" title={a.label} aria-label={a.label} onClick={() => setItems(alignItems(items, sel, a.how))}>
+                <button key={a.how} className="icon-btn" title={t(a.label)} aria-label={t(a.label)} onClick={() => setItems(alignItems(items, sel, a.how))}>
                   <svg viewBox="0 0 16 16" aria-hidden>
                     <path d={a.d} />
                   </svg>
@@ -802,21 +805,21 @@ export function FreeLayoutEditor({
             </div>
             <div className="free-add">
               <button className="btn ghost small" disabled={sel.length < 3} onClick={() => setItems(distributeItems(items, sel, "x"))}>
-                Space evenly across
+                {t("Space evenly across")}
               </button>
               <button className="btn ghost small" disabled={sel.length < 3} onClick={() => setItems(distributeItems(items, sel, "y"))}>
-                Space evenly down
+                {t("Space evenly down")}
               </button>
               <button className="btn ghost small" onClick={() => setItems(matchSize(items, sel))}>
-                Same size
+                {t("Same size")}
               </button>
               {sameGroup(items, sel) ? (
                 <button className="btn ghost small" onClick={() => setItems(groupItems(items, sel, false))}>
-                  Ungroup
+                  {t("Ungroup")}
                 </button>
               ) : (
                 <button className="btn ghost small" onClick={() => setItems(groupItems(items, sel, true))}>
-                  Group
+                  {t("Group")}
                 </button>
               )}
             </div>
@@ -825,13 +828,13 @@ export function FreeLayoutEditor({
 
         {cur && (
           <fieldset>
-            <legend>{cur.kind === "graph" ? "Graph" : cur.kind === "text" ? "Text" : cur.kind === "table" ? "Table" : "Picture"}</legend>
+            <legend>{cur.kind === "graph" ? t("Graph") : cur.kind === "text" ? t("Text") : cur.kind === "table" ? t("Table") : t("Picture")}</legend>
             {cur.kind === "table" && (
               <>
                 <label className="field">
-                  <span>Shows</span>
+                  <span>{t("Shows")}</span>
                   <select value={tableSourceKey(cur)} onChange={(e) => { const src = tables.find((t) => t.key === e.target.value); if (src) patchItem(cur.id, src.patch); }}>
-                    {!tables.some((t) => t.key === tableSourceKey(cur)) && <option value={tableSourceKey(cur)}>Deleted</option>}
+                    {!tables.some((t) => t.key === tableSourceKey(cur)) && <option value={tableSourceKey(cur)}>{t("Deleted")}</option>}
                     {tables.map((t) => (
                       <option key={t.key} value={t.key}>
                         {t.label}
@@ -840,15 +843,15 @@ export function FreeLayoutEditor({
                   </select>
                 </label>
                 <label className="field">
-                  <span>Text size (pt)</span>
+                  <span>{t("Text size (pt)")}</span>
                   <input type="number" min={5} max={14} value={cur.fontSize ?? 7} onChange={(e) => patchItem(cur.id, { fontSize: Math.max(5, Math.min(14, +e.target.value || 7)) }, `free-tfs-${cur.id}`)} />
                 </label>
-                <p className="hint">The table follows its data and results. Text shrinks to fit the width; make the box taller to show more rows.</p>
+                <p className="hint">{t("The table follows its data and results. Text shrinks to fit the width; make the box taller to show more rows.")}</p>
               </>
             )}
             {cur.kind === "graph" && (
               <label className="field">
-                <span>Shows</span>
+                <span>{t("Shows")}</span>
                 <select value={cur.graphId ?? ""} onChange={(e) => patchItem(cur.id, { graphId: e.target.value })}>
                   {project.graphs.map((g) => (
                     <option key={g.id} value={g.id}>
@@ -861,7 +864,7 @@ export function FreeLayoutEditor({
             {cur.kind === "text" && (
               <>
                 <label className="field">
-                  <span>Text</span>
+                  <span>{t("Text")}</span>
                   <RichField
                     multiline
                     id={`free-text-${cur.id}`}
@@ -876,7 +879,7 @@ export function FreeLayoutEditor({
                 </label>
                 <div className="size-row">
                   <label className="field">
-                    <span>Size (pt)</span>
+                    <span>{t("Size (pt)")}</span>
                     <input
                       type="number"
                       min={5}
@@ -890,37 +893,37 @@ export function FreeLayoutEditor({
                   </label>
                   <label className="check">
                     <input type="checkbox" checked={!!cur.bold} onChange={(e) => patchItem(cur.id, { bold: e.target.checked })} />
-                    Bold
+                    {t("Bold")}
                   </label>
                 </div>
               </>
             )}
             {cur.kind === "picture" && (
               <label className="field">
-                <span>Description, for screen readers</span>
+                <span>{t("Description, for screen readers")}</span>
                 <input value={cur.alt ?? ""} onChange={(e) => patchItem(cur.id, { alt: e.target.value }, `free-alt-${cur.id}`)} />
               </label>
             )}
             <div className="size-row">
-              {num("Left", cur.x, (v) => patchItem(cur.id, { x: v }, `free-x-${cur.id}`), "x")}
-              {num("Top", cur.y, (v) => patchItem(cur.id, { y: v }, `free-y-${cur.id}`), "y")}
+              {num(t("Left"), cur.x, (v) => patchItem(cur.id, { x: v }, `free-x-${cur.id}`), "x")}
+              {num(t("Top"), cur.y, (v) => patchItem(cur.id, { y: v }, `free-y-${cur.id}`), "y")}
             </div>
             <div className="size-row">
-              {num("Width", cur.w, (v) => patchItem(cur.id, { w: v }, `free-w-${cur.id}`), "w")}
-              {num("Height", cur.h, (v) => patchItem(cur.id, { h: v }, `free-h-${cur.id}`), "h")}
+              {num(t("Width"), cur.w, (v) => patchItem(cur.id, { w: v }, `free-w-${cur.id}`), "w")}
+              {num(t("Height"), cur.h, (v) => patchItem(cur.id, { h: v }, `free-h-${cur.id}`), "h")}
             </div>
             <div className="free-add">
               <button className="btn ghost small" onClick={() => setItems(lockItems(items, [cur.id], !cur.locked))}>
-                {cur.locked ? "Unlock" : "Lock in place"}
+                {cur.locked ? t("Unlock") : t("Lock in place")}
               </button>
               <button className="btn ghost small" disabled={!!cur.locked} onClick={() => removeSel()}>
-                Remove from the layout
+                {t("Remove from the layout")}
               </button>
             </div>
           </fieldset>
         )}
 
-        <p className="hint">Export the whole figure from Picture in the toolbar. Graphs stay linked: edit the data and the figure updates.</p>
+        <p className="hint">{t("Export the whole figure from Picture in the toolbar. Graphs stay linked: edit the data and the figure updates.")}</p>
       </aside>
     </div>
   );
@@ -987,7 +990,7 @@ function FreeInlineText({
     <textarea
       ref={ref}
       className="free-inline"
-      aria-label="Edit text. Ctrl+Enter keeps it, Esc puts it back."
+      aria-label={t("Edit text. Ctrl+Enter keeps it, Esc puts it back.")}
       value={value}
       rows={Math.max(1, value.split("\n").length)}
       style={{ left: box.left - 3, top: box.top - 3, minWidth: box.width + 6, minHeight: box.height + 6, fontSize: box.font, fontWeight: item.bold ? 700 : 400 }}

@@ -5,12 +5,13 @@
  */
 import { forwardRef, useImperativeHandle, useRef, type InputHTMLAttributes } from "react";
 import { tagForKey, toggleTag, type RichTag } from "../graph/richText";
+import { msg, t as tr } from "../i18n";
 
 const TOOLS: { tag: RichTag; label: string; keys: string; face: React.ReactNode }[] = [
-  { tag: "b", label: "Bold", keys: "Ctrl+B", face: <b>B</b> },
-  { tag: "i", label: "Italic", keys: "Ctrl+I", face: <i>I</i> },
-  { tag: "sup", label: "Superscript", keys: "Ctrl+.", face: <span>x<sup>2</sup></span> },
-  { tag: "sub", label: "Subscript", keys: "Ctrl+,", face: <span>x<sub>2</sub></span> },
+  { tag: "b", label: msg("Bold"), keys: "Ctrl+B", face: <b>B</b> },
+  { tag: "i", label: msg("Italic"), keys: "Ctrl+I", face: <i>I</i> },
+  { tag: "sup", label: msg("Superscript"), keys: "Ctrl+.", face: <span>x<sup>2</sup></span> },
+  { tag: "sub", label: msg("Subscript"), keys: "Ctrl+,", face: <span>x<sub>2</sub></span> },
 ];
 
 /** Applies a tag to an input's selection and reports the new value. */
@@ -65,18 +66,18 @@ export const RichField = forwardRef<Field, Props>(function RichField({ value, on
       ) : (
         <input ref={input as React.RefObject<HTMLInputElement>} {...common} {...rest} />
       )}
-      <span className="rich-tools" role="group" aria-label="Text style">
+      <span className="rich-tools" role="group" aria-label={tr("Text style")}>
         {TOOLS.map((t) => (
           <button
             key={t.tag}
             type="button"
             tabIndex={-1}
-            title={`${t.label} (${t.keys})`}
+            title={`${tr(t.label)} (${t.keys})`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => input.current && applyTag(input.current, t.tag, onValue)}
           >
             <span aria-hidden>{t.face}</span>
-            <span className="sr-only">{t.label}</span>
+            <span className="sr-only">{tr(t.label)}</span>
           </button>
         ))}
       </span>

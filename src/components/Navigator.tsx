@@ -301,8 +301,8 @@ export function Navigator({
               onClick={() => toggle(t.id)}
               aria-label={
                 open
-                  ? `Hide results and graphs of ${t.name}`
-                  : `Show results and graphs of ${t.name}`
+                  ? tr("Hide results and graphs of {name}", { name: t.name })
+                  : tr("Show results and graphs of {name}", { name: t.name })
               }
               aria-expanded={open}
               disabled={!kids}

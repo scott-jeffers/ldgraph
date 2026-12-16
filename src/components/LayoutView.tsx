@@ -11,14 +11,15 @@ import { sheetMenu } from "../menu/sheets";
 import { FreeLayoutEditor, FreeLayoutSVG } from "./FreeLayout";
 import { toFree } from "../model/layoutItems";
 import { useFormatSheet } from "./mobile/FormatSheet";
+import { msg, t, useT } from "../i18n";
 
 /** Journal figure widths keep the page height; whole sheets set both, less 15 mm margins all round. */
 const PAGE_PRESETS: { label: string; w: number; h?: number }[] = [
-  { label: "One column, 85 mm", w: 85 },
-  { label: "One and a half columns, 114 mm", w: 114 },
-  { label: "Full page width, 175 mm", w: 175 },
-  { label: "A4 sheet, 180 × 267 mm", w: 180, h: 267 },
-  { label: "US Letter sheet, 186 × 249 mm", w: 186, h: 249 },
+  { label: msg("One column, 85 mm"), w: 85 },
+  { label: msg("One and a half columns, 114 mm"), w: 114 },
+  { label: msg("Full page width, 175 mm"), w: 175 },
+  { label: msg("A4 sheet, 180 × 267 mm"), w: 180, h: 267 },
+  { label: msg("US Letter sheet, 186 × 249 mm"), w: 186, h: 249 },
 ];
 const presetKey = (p: { w: number; h?: number }) => (p.h ? `${p.w}x${p.h}` : String(p.w));
 const presetFor = (w: number, h: number) => PAGE_PRESETS.find((p) => p.w === w && (!p.h || p.h === h)) ?? null;
@@ -74,6 +75,7 @@ export const LayoutSVG = forwardRef<
     onOpen?: (i: number) => void;
   }
 >(function LayoutSVG(props, ref) {
+  useT();
   if (props.layout.mode === "free") return <FreeLayoutSVG ref={ref} layout={props.layout} project={props.project} />;
   return <GridLayoutSVG ref={ref} {...props} />;
 });
@@ -121,8 +123,8 @@ const GridLayoutSVG = forwardRef<
     () =>
       l.panels.slice(0, l.rows * l.cols).map((gid, i) => {
         const g = project.graphs.find((x) => x.id === gid);
-        const t = g && project.tables.find((x) => x.id === g.tableId);
-        return { i, g, t, out: g && t ? graphOutputs(project, g, t) : null };
+        const tb = g && project.tables.find((x) => x.id === g.tableId);
+        return { i, g, tb, out: g && tb ? graphOutputs(project, g, tb) : null };
       }),
     [l, project],
   );
@@ -139,12 +141,12 @@ const GridLayoutSVG = forwardRef<
       aria-label={l.name}
     >
       <rect width={W} height={H} fill="#fff" />
-      {cells.map(({ i, g, t, out }) => {
+      {cells.map(({ i, g, tb, out }) => {
         const b = cellBox(l, i);
         const letterText = panelLetter(l, i);
         return (
           <g key={i}>
-            {g && t ? (
+            {g && tb ? (
               <svg
                 x={b.gx}
                 y={b.y}
@@ -154,7 +156,7 @@ const GridLayoutSVG = forwardRef<
                 preserveAspectRatio="xMidYMid meet"
               >
                 <GraphSVG
-                  table={t}
+                  table={tb}
                   graph={g}
                   comparisons={out?.comparisons}
                   fit={out?.fit}
@@ -178,7 +180,7 @@ const GridLayoutSVG = forwardRef<
                   fontSize={11}
                   fill="#5e5b7a"
                 >
-                  Choose a graph for this panel
+                  {t("Choose a graph for this panel")}
                 </text>
               </g>
             ) : null}
@@ -210,7 +212,7 @@ const GridLayoutSVG = forwardRef<
                 onDoubleClick={() => g && onOpen?.(i)}
                 onContextMenu={onPanelMenu?.(i)}
               >
-                <title>{`Panel ${letter(i)}${g ? ". Drag onto another panel to swap them; double-click to open the graph." : ""}`}</title>
+                <title>{g ? t("Panel {letter}. Drag onto another panel to swap them; double-click to open the graph.", { letter: letter(i) }) : t("Panel {letter}", { letter: letter(i) })}</title>
               </rect>
             )}
             {drop?.to === i && <rect data-screen-only className="grid-drop" x={b.x + 1} y={b.y + 1} width={b.w - 2} height={b.h - 2} rx={3} pointerEvents="none" />}
@@ -223,6 +225,7 @@ const GridLayoutSVG = forwardRef<
 
 export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
   function LayoutView({ layout: l }, ref) {
+  useT();
     const { project, updateLayout, updateGraph } = useStore();
     const [sel, setSel] = useState(0);
     const canvas = useCanvasZoom(`layout:${l.id}`);
@@ -257,7 +260,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
 
     const { select } = useStore();
     const panelMenu = (i: number) =>
-      menuHandler(`Panel ${letter(i)}`, () => {
+      menuHandler(t("Panel {letter}", { letter: letter(i) }), () => {
         setSel(i);
         const gid = l.panels[i] ?? null;
         const setPanel = (id: string | null) => {
@@ -267,11 +270,11 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
         };
         const b = cellBox(l, i);
         return [
-          gid && { label: "Open this graph", primary: true, run: () => select({ kind: "graph", id: gid }) },
+          gid && { label: msg("Open this graph"), primary: true, run: () => select({ kind: "graph", id: gid }) },
           {
             kind: "sub",
-            label: gid ? "Replace with" : "Place a graph",
-            disabled: project.graphs.length ? false : "Make a graph first",
+            label: gid ? msg("Replace with") : msg("Place a graph"),
+            disabled: project.graphs.length ? false : msg("Make a graph first"),
             items: project.graphs.map((gg) => ({
               label: gg.name,
               role: "radio" as const,
@@ -281,7 +284,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
           },
           n > 1 && {
             kind: "sub",
-            label: "Swap with panel",
+            label: msg("Swap with panel"),
             items: Array.from({ length: n }, (_, j) => j)
               .filter((j) => j !== i)
               .map((j) => ({
@@ -296,10 +299,10 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
               })),
           },
           gid && {
-            label: "Resize the graph to fill this panel",
+            label: msg("Resize the graph to fill this panel"),
             run: () => updateGraph(gid, { widthMm: Math.round(b.wMm), heightMm: Math.round(b.hMm) }),
           },
-          gid && { label: "Clear panel", run: () => setPanel(null) },
+          gid && { label: msg("Clear panel"), run: () => setPanel(null) },
           SEP,
           ...sheetMenu({ kind: "layout", id: l.id }, { open: false }),
         ];
@@ -323,12 +326,12 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
 
     const arrangementField = (
           <fieldset>
-            <legend>Arrangement</legend>
-            <div className="seg" role="radiogroup" aria-label="Arrangement">
+            <legend>{t("Arrangement")}</legend>
+            <div className="seg" role="radiogroup" aria-label={t("Arrangement")}>
               {(
                 [
-                  ["grid", "Grid"],
-                  ["free", "Free-form"],
+                  ["grid", msg("Grid")],
+                  ["free", msg("Free-form")],
                 ] as const
               ).map(([v, label]) => (
                 <button
@@ -338,26 +341,26 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
                   className={(l.mode ?? "grid") === v ? "on" : ""}
                   onClick={() => (v === "free" ? set(toFree(l)) : set({ mode: "grid" }))}
                 >
-                  <span>{label}</span>
+                  <span>{t(label)}</span>
                 </button>
               ))}
             </div>
             <p className="hint">
               {l.mode === "free"
-                ? "Place graphs, text and pictures anywhere. Back on Grid, the grid is as you left it."
-                : "Free-form starts from this grid and lets you move and resize each graph, and add text, pictures and tables."}
+                ? t("Place graphs, text and pictures anywhere. Back on Grid, the grid is as you left it.")
+                : t("Free-form starts from this grid and lets you move and resize each graph, and add text, pictures and tables.")}
             </p>
           </fieldset>
     );
     const lettersField = (
           <fieldset>
-            <legend>Panel letters</legend>
-            <div className="seg" role="radiogroup" aria-label="Panel letters">
+            <legend>{t("Panel letters")}</legend>
+            <div className="seg" role="radiogroup" aria-label={t("Panel letters")}>
               {(
                 [
                   ["upper", "A, B, C"],
                   ["lower", "a, b, c"],
-                  ["none", "None"],
+                  ["none", msg("None")],
                 ] as const
               ).map(([v, label]) => (
                 <button
@@ -367,7 +370,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
                   className={l.letters === v ? "on" : ""}
                   onClick={() => set({ letters: v })}
                 >
-                  <span>{label}</span>
+                  <span>{t(label)}</span>
                 </button>
               ))}
             </div>
@@ -376,9 +379,9 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
     );
     const pageField = (
           <fieldset>
-            <legend>Page (mm)</legend>
+            <legend>{t("Page (mm)")}</legend>
             <label className="field">
-              <span>Size</span>
+              <span>{t("Size")}</span>
               <select
                 value={presetFor(l.widthMm, l.heightMm) ? presetKey(presetFor(l.widthMm, l.heightMm)!) : ""}
                 onChange={(e) => {
@@ -386,17 +389,17 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
                   if (p) set(p.h ? { widthMm: p.w, heightMm: p.h } : { widthMm: p.w });
                 }}
               >
-                {!presetFor(l.widthMm, l.heightMm) && <option value="">Custom</option>}
+                {!presetFor(l.widthMm, l.heightMm) && <option value="">{t("Custom")}</option>}
                 {PAGE_PRESETS.map((p) => (
                   <option key={presetKey(p)} value={presetKey(p)}>
-                    {p.label}
+                    {t(p.label)}
                   </option>
                 ))}
               </select>
             </label>
             <div className="size-row">
               <label className="field">
-                <span>Width</span>
+                <span>{t("Width")}</span>
                 <input
                   type="number"
                   min={40}
@@ -416,7 +419,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
                 />
               </label>
               <label className="field">
-                <span>Height</span>
+                <span>{t("Height")}</span>
                 <input
                   type="number"
                   min={30}
@@ -437,7 +440,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
               </label>
             </div>
             {l.mode !== "free" && (<label className="field">
-              <span>Space between panels</span>
+              <span>{t("Space between panels")}</span>
               <input
                 type="number"
                 min={0}
@@ -456,7 +459,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
                 className="btn ghost small"
                 onClick={() => void import("../io/batchExport").then((m) => m.exportLayoutsWithNotice(useStore.getState().project))}
               >
-                Export every layout as one PDF
+                {t("Export every layout as one PDF")}
               </button>
             )}
           </fieldset>
@@ -512,17 +515,17 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
         {canvas.control}
         </div>
 
-        <aside className="format" aria-label="Format layout" {...fmt.attrs}>
+        <aside className="format" aria-label={t("Format layout")} {...fmt.attrs}>
           {fmt.grab}
-          <h3>Arrange the figure</h3>
+          <h3>{t("Arrange the figure")}</h3>
           {arrangementField}
 
           <fieldset>
-            <legend>Panels</legend>
+            <legend>{t("Panels")}</legend>
             <div
               className="grid-picker"
               role="radiogroup"
-              aria-label="Panel grid"
+              aria-label={t("Panel grid")}
             >
               {GRIDS.map(([r, c]) => (
                 <button
@@ -551,10 +554,10 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
 
           <fieldset>
             <legend>
-              Panel {panelLetter({ ...l, letters: "upper" }, cur)}
+              {t("Panel {letter}", { letter: panelLetter({ ...l, letters: "upper" }, cur) })}
             </legend>
             <label className="field">
-              <span>Graph in this panel</span>
+              <span>{t("Graph in this panel")}</span>
               <select
                 value={l.panels[cur] ?? ""}
                 onChange={(e) => {
@@ -563,7 +566,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
                   set({ panels });
                 }}
               >
-                <option value="">Empty</option>
+                <option value="">{t("Empty")}</option>
                 {project.graphs.map((gg) => (
                   <option key={gg.id} value={gg.id}>
                     {gg.name}
@@ -574,13 +577,13 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
             <p className="hint">
               {g
                 ? scale < 0.98
-                  ? `The graph is shrunk to ${Math.round(scale * 100)}% to fit. The panel is ${box.wMm.toFixed(0)} × ${box.hMm.toFixed(0)} mm.`
-                  : `The panel is ${box.wMm.toFixed(0)} × ${box.hMm.toFixed(0)} mm.`
-                : "Click a panel on the page to choose it."}
+                  ? t("The graph is shrunk to {pct}% to fit. The panel is {w} × {h} mm.", { pct: Math.round(scale * 100), w: box.wMm.toFixed(0), h: box.hMm.toFixed(0) })
+                  : t("The panel is {w} × {h} mm.", { w: box.wMm.toFixed(0), h: box.hMm.toFixed(0) })
+                : t("Click a panel on the page to choose it.")}
             </p>
             {anyScaled && (
               <button className="btn ghost small" onClick={fitGraphs}>
-                Resize graphs to fill their panels
+                {t("Resize graphs to fill their panels")}
               </button>
             )}
           </fieldset>
@@ -588,8 +591,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
           {lettersField}
           {pageField}
           <p className="hint">
-            Export the whole figure with Picture in the toolbar. Graphs stay
-            linked: edit the data and the figure updates.
+            {t("Export the whole figure with Picture in the toolbar. Graphs stay linked: edit the data and the figure updates.")}
           </p>
 
         </aside>
@@ -599,23 +601,23 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
 );
 
 export function LayoutsEmpty() {
+  useT();
   const addLayout = useStore((s) => s.addLayout);
   const nGraphs = useStore((s) => s.project.graphs.length);
   return (
     <div className="empty-state">
-      <h3>Put several graphs on one page</h3>
+      <h3>{t("Put several graphs on one page")}</h3>
       <p>
-        A layout arranges graphs into a figure with panel letters, at a
-        journal's column width. Graphs stay linked to their data.
+        {t("A layout arranges graphs into a figure with panel letters, at a journal's column width. Graphs stay linked to their data.")}
       </p>
       <button
         className="btn primary"
         onClick={() => addLayout()}
         disabled={!nGraphs}
       >
-        New layout
+        {t("New layout")}
       </button>
-      {!nGraphs && <p className="hint">Make a graph first.</p>}
+      {!nGraphs && <p className="hint">{t("Make a graph first.")}</p>}
     </div>
   );
 }

@@ -34,6 +34,10 @@ import { MAX_MM, MIN_MM, scaledFont, widthLabel, WIDTH_SNAPS, type ResizeResult 
 import { usePref } from "../ui/usePref";
 import { useUI } from "../model/ui";
 import { useFormFactor } from "../ui/formFactor";
+import { msg, t, useT } from "../i18n";
+
+/** Shown when a data set keeps a palette color that has no name. */
+const DEFAULT_COLOR = msg("default");
 
 function Seg<T extends string>({
   value,
@@ -57,7 +61,7 @@ function Seg<T extends string>({
           onClick={() => onChange(o.v)}
         >
           {o.pict}
-          <span>{o.label}</span>
+          <span>{t(o.label)}</span>
         </button>
       ))}
     </div>
@@ -94,6 +98,7 @@ export const GraphView = forwardRef<
   SVGSVGElement,
   { graph: Graph; table: DataTable }
 >(function GraphView({ graph, table }, ref) {
+  useT();
   const { project, updateGraph } = useStore();
   const o = graph.options;
   const set = (patch: Partial<Graph["options"]>, key?: string) =>
@@ -398,13 +403,13 @@ export const GraphView = forwardRef<
     const note = notes.find((n) => n.id === noteEl?.dataset.id);
     if (note)
       return [
-        { label: "Edit text…", primary: true, run: () => openFormat("notes", `note-${note.id}`) },
-        { label: "Bold", role: "checkbox", checked: !!note.bold, run: () => setNote(note.id, { bold: !note.bold }) },
+        { label: msg("Edit text…"), primary: true, run: () => openFormat("notes", `note-${note.id}`) },
+        { label: msg("Bold"), role: "checkbox", checked: !!note.bold, run: () => setNote(note.id, { bold: !note.bold }) },
         note.arrow
-          ? { label: "Remove the arrow", run: () => setNote(note.id, { arrow: undefined }) }
-          : { label: "Add an arrow", run: () => setNote(note.id, { arrow: { x: Math.min(0.95, note.x + 0.1), y: Math.min(0.95, note.y + 0.15) } }) },
+          ? { label: msg("Remove the arrow"), run: () => setNote(note.id, { arrow: undefined }) }
+          : { label: msg("Add an arrow"), run: () => setNote(note.id, { arrow: { x: Math.min(0.95, note.x + 0.1), y: Math.min(0.95, note.y + 0.15) } }) },
         SEP,
-        { label: "Delete text", run: () => setNote(note.id, null) },
+        { label: msg("Delete text"), run: () => setNote(note.id, null) },
       ];
     const clickAt = "clientX" in e ? toGraph(e.clientX, e.clientY) : null;
     const tgt = graphTarget(e.target);
@@ -417,12 +422,12 @@ export const GraphView = forwardRef<
       if (items) return items;
     }
     return [
-      { label: "Format graph…", primary: true, run: () => openFormat() },
-      { label: "Add text here", run: () => addNote(clickAt ?? undefined) },
-      { label: "Copy format", run: () => (copiedLook = { graph, table }) },
+      { label: msg("Format graph…"), primary: true, run: () => openFormat() },
+      { label: msg("Add text here"), run: () => addNote(clickAt ?? undefined) },
+      { label: msg("Copy format"), run: () => (copiedLook = { graph, table }) },
       {
-        label: "Paste format",
-        disabled: !copiedLook && "Copy the format of a graph first",
+        label: msg("Paste format"),
+        disabled: !copiedLook && msg("Copy the format of a graph first"),
         run: () => copiedLook && set(lookFrom(copiedLook.graph, copiedLook.table, table)),
       },
       SEP,
@@ -432,13 +437,13 @@ export const GraphView = forwardRef<
       !NO_ERROR_BARS.has(o.style) &&
         hasErrorBars && {
           kind: "sub",
-          label: "Error bars",
+          label: msg("Error bars"),
           items: (
             [
-              ["sd", "SD"],
-              ["sem", "SEM"],
+              ["sd", msg("SD")],
+              ["sem", msg("SEM")],
               ["ci95", "95% CI"],
-              ["none", "None"],
+              ["none", msg("None")],
             ] as const
           ).map(([v, label]) => ({
             label,
@@ -448,20 +453,20 @@ export const GraphView = forwardRef<
           })),
         },
       (isColumn || isXY || isGrouped) && {
-        label: "Start the Y axis at zero",
+        label: msg("Start the Y axis at zero"),
         role: "checkbox",
         checked: o.yFromZero,
         run: () => set({ yFromZero: !o.yFromZero }),
       },
       isXY && !table.xDate && {
-        label: "Logarithmic X axis",
+        label: msg("Logarithmic X axis"),
         role: "checkbox",
         checked: !!o.xLog,
         run: () => set({ xLog: !o.xLog }),
       },
       (isXY || isGrouped || k === "survival") &&
         table.datasets.length > 1 && {
-          label: "Show the legend",
+          label: msg("Show the legend"),
           role: "checkbox",
           checked: o.legend !== false,
           run: () => set({ legend: o.legend === false }),
@@ -512,7 +517,7 @@ export const GraphView = forwardRef<
               if (hit) choose(hit);
             }}
             tabIndex={0}
-            aria-label="Graph. Use the arrow keys to move between its parts and Shift+F10 for a part's menu."
+            aria-label={t("Graph. Use the arrow keys to move between its parts and Shift+F10 for a part's menu.")}
             onKeyDown={(e) => {
               onCanvasKey(e);
               if (e.defaultPrevented) return;
@@ -569,7 +574,7 @@ export const GraphView = forwardRef<
       {canvas.control}
       </div>
 
-      <aside className="format" aria-label="Format graph" ref={formatPanel} data-sheet={phone ? sheet : undefined}>
+      <aside className="format" aria-label={t("Format graph")} ref={formatPanel} data-sheet={phone ? sheet : undefined}>
         {phone && (
           <button
             type="button"
@@ -579,10 +584,10 @@ export const GraphView = forwardRef<
             onClick={() => setSheet(sheet === "min" ? "peek" : sheet === "peek" ? "full" : "min")}
           />
         )}
-        <h3>Format graph</h3>
-        <nav className="sel-crumb" aria-label="Selection" aria-live="polite">
+        <h3>{t("Format graph")}</h3>
+        <nav className="sel-crumb" aria-label={t("Selection")} aria-live="polite">
           <button type="button" className={sel ? "" : "on"} onClick={() => choose(null)}>
-            Whole graph
+            {t("Whole graph")}
           </button>
           {sel && selGroup(sel) && (
             <>
@@ -599,7 +604,7 @@ export const GraphView = forwardRef<
         </nav>
         {project.graphs.length > 1 && (
           <label className="field match-look">
-            <span>Match the look of</span>
+            <span>{t("Match the look of")}</span>
             <select
               value=""
               onChange={(e) => {
@@ -607,7 +612,7 @@ export const GraphView = forwardRef<
                 if (src) set(lookFrom(src, project.tables.find((t) => t.id === src.tableId), table));
               }}
             >
-              <option value="">Choose a graph…</option>
+              <option value="">{t("Choose a graph…")}</option>
               {project.graphs
                 .filter((g) => g.id !== graph.id)
                 .map((g) => (
@@ -620,30 +625,30 @@ export const GraphView = forwardRef<
         )}
 
         <fieldset data-section="type">
-          <legend>Graph type</legend>
-          <div className="type-grid" role="radiogroup" aria-label="Graph type">
+          <legend>{t("Graph type")}</legend>
+          <div className="type-grid" role="radiogroup" aria-label={t("Graph type")}>
             {typeChoices.map((c) => (
               <button
                 key={c.id}
                 role="radio"
                 aria-checked={curType?.id === c.id}
                 className={curType?.id === c.id ? "on" : ""}
-                title={c.note}
+                title={t(c.note)}
                 onClick={() => set(choicePatch(c))}
               >
                 {typeIcon(c.icon)}
-                <span>{c.name}</span>
+                <span>{t(c.name)}</span>
               </button>
             ))}
           </div>
-          {k === "survival" && <p className="hint">Kaplan-Meier staircase. Censored subjects show as tick marks.</p>}
+          {k === "survival" && <p className="hint">{t("Kaplan-Meier staircase. Censored subjects show as tick marks.")}</p>}
         </fieldset>
 
         {o.style === "forest" && (
           <fieldset>
-            <legend>Reference line</legend>
+            <legend>{t("Reference line")}</legend>
             <label className="field inline">
-              <span>No effect at</span>
+              <span>{t("No effect at")}</span>
               <input
                 type="number"
                 step="any"
@@ -651,19 +656,19 @@ export const GraphView = forwardRef<
                 onChange={(e) => set({ refLine: e.target.value === "" ? null : +e.target.value }, `ref-${graph.id}`)}
               />
             </label>
-            <p className="hint">Use 0 for differences and 1 for ratios. Each row shows its mean and error bar; choose 95% CI below.</p>
+            <p className="hint">{t("Use 0 for differences and 1 for ratios. Each row shows its mean and error bar; choose 95% CI below.")}</p>
           </fieldset>
         )}
         {o.style === "histogram" && (
           <fieldset>
-            <legend>Bins</legend>
+            <legend>{t("Bins")}</legend>
             <label className="field inline">
-              <span>Bin width</span>
+              <span>{t("Bin width")}</span>
               <input
                 type="number"
                 min="0"
                 step="any"
-                placeholder="Auto"
+                placeholder={t("Auto")}
                 value={o.binWidth ?? ""}
                 onChange={(e) => {
                   const v = Number(e.target.value);
@@ -671,23 +676,23 @@ export const GraphView = forwardRef<
                 }}
               />
             </label>
-            <p className="hint">Leave empty for an automatic width (Freedman-Diaconis).</p>
+            <p className="hint">{t("Leave empty for an automatic width (Freedman-Diaconis).")}</p>
           </fieldset>
         )}
 
         {o.style === "heatmap" && (
           <fieldset>
-            <legend>Cells</legend>
+            <legend>{t("Cells")}</legend>
             <label className="check">
               <input type="checkbox" checked={o.cellValues !== false} onChange={(e) => set({ cellValues: e.target.checked })} />
-              Write each cell's value inside it
+              {t("Write each cell's value inside it")}
             </label>
-            <p className="hint">Each cell is shaded by its mean, light for low and dark for high. The Y range sets the ends of the scale.</p>
+            <p className="hint">{t("Each cell is shaded by its mean, light for low and dark for high. The Y range sets the ends of the scale.")}</p>
           </fieldset>
         )}
         {o.style === "bubble" && k === "multi" && (
           <fieldset>
-            <legend>Variables</legend>
+            <legend>{t("Variables")}</legend>
             {(["x", "y", "size"] as const).map((axis) => {
               const cur = o.bubble ?? { x: 0, y: 1, size: 2 };
               return (
@@ -696,19 +701,19 @@ export const GraphView = forwardRef<
                   <select value={cur[axis]} onChange={(e) => set({ bubble: { ...cur, [axis]: +e.target.value } })}>
                     {table.datasets.map((d, i) => (
                       <option key={d.id} value={i}>
-                        {d.title || `Variable ${i + 1}`}
+                        {d.title || t("Variable {n}", { n: i + 1 })}
                       </option>
                     ))}
                   </select>
                 </label>
               );
             })}
-            <p className="hint">A bubble's area, not its width, stands for its size, so sizes must be zero or more.</p>
+            <p className="hint">{t("A bubble's area, not its width, stands for its size, so sizes must be zero or more.")}</p>
           </fieldset>
         )}
         {o.style === "volcano" && k === "multi" && (
           <fieldset>
-            <legend>Volcano</legend>
+            <legend>{t("Volcano")}</legend>
             {(() => {
               const cur = { fc: 0, p: 1, fcCut: 1, pCut: 0.05, ...o.volcano };
               const pick = (key: "fc" | "p", label: string) => (
@@ -717,7 +722,7 @@ export const GraphView = forwardRef<
                   <select value={cur[key]} onChange={(e) => set({ volcano: { ...cur, [key]: +e.target.value } })}>
                     {table.datasets.map((d, i) => (
                       <option key={d.id} value={i}>
-                        {d.title || `Variable ${i + 1}`}
+                        {d.title || t("Variable {n}", { n: i + 1 })}
                       </option>
                     ))}
                   </select>
@@ -725,17 +730,17 @@ export const GraphView = forwardRef<
               );
               return (
                 <>
-                  {pick("fc", "Change")}
-                  {pick("p", "P value")}
+                  {pick("fc", t("Change"))}
+                  {pick("p", t("P value"))}
                   <label className="field inline">
-                    <span>Notable change of at least</span>
+                    <span>{t("Notable change of at least")}</span>
                     <input type="number" min="0" step="any" value={cur.fcCut} onChange={(e) => e.target.value !== "" && +e.target.value >= 0 && set({ volcano: { ...cur, fcCut: +e.target.value } }, `vfc-${graph.id}`)} />
                   </label>
                   <label className="field inline">
-                    <span>with P below</span>
+                    <span>{t("with P below")}</span>
                     <input type="number" min="0" max="1" step="any" value={cur.pCut} onChange={(e) => e.target.value !== "" && +e.target.value > 0 && +e.target.value <= 1 && set({ volcano: { ...cur, pCut: +e.target.value } }, `vp-${graph.id}`)} />
                   </label>
-                  <p className="hint">Enter the change as log2 fold change (1 means doubled). Rows above both cut-offs are marked up or down; the dashed lines show the cut-offs.</p>
+                  <p className="hint">{t("Enter the change as log2 fold change (1 means doubled). Rows above both cut-offs are marked up or down; the dashed lines show the cut-offs.")}</p>
                 </>
               );
             })()}
@@ -743,21 +748,21 @@ export const GraphView = forwardRef<
         )}
         {!NO_ERROR_BARS.has(o.style) && hasErrorBars && (
           <fieldset>
-            <legend>Error bars</legend>
+            <legend>{t("Error bars")}</legend>
             <Seg<ErrorBarKind>
-              label="Error bars"
+              label={t("Error bars")}
               value={o.errorBar}
               onChange={(v) => set({ errorBar: v })}
               options={[
-                { v: "sd", label: "SD" },
-                { v: "sem", label: "SEM" },
-                { v: "ci95", label: "95% CI" },
-                { v: "none", label: "None" },
+                { v: "sd", label: msg("SD") },
+                { v: "sem", label: msg("SEM") },
+                { v: "ci95", label: msg("95% CI") },
+                { v: "none", label: msg("None") },
               ]}
             />
             {isXY && o.errorBar === "none" && !isSummary(table) && (
               <p className="hint">
-                With no error bars, every replicate is plotted.
+                {t("With no error bars, every replicate is plotted.")}
               </p>
             )}
             {isSummary(table) &&
@@ -765,8 +770,7 @@ export const GraphView = forwardRef<
                 .hasN &&
               o.errorBar !== "none" && (
                 <p className="hint">
-                  This table has no n, so error bars show the error values as
-                  entered.
+                  {t("This table has no n, so error bars show the error values as entered.")}
                 </p>
               )}
           </fieldset>
@@ -780,8 +784,8 @@ export const GraphView = forwardRef<
               onChange={(e) => set({ showPoints: e.target.checked })}
             />
             {isXY
-              ? "Show replicates when error bars are off"
-              : "Show every value"}
+              ? t("Show replicates when error bars are off")
+              : t("Show every value")}
           </label>
         )}
         {(isColumn || isXY || isGrouped) && o.style !== "heatmap" && o.style !== "bubble" && o.style !== "volcano" && (
@@ -791,7 +795,7 @@ export const GraphView = forwardRef<
               checked={o.yFromZero}
               onChange={(e) => set({ yFromZero: e.target.checked })}
             />
-            Start the Y axis at zero
+            {t("Start the Y axis at zero")}
           </label>
         )}
         {isXY && !table.xDate && (
@@ -801,54 +805,54 @@ export const GraphView = forwardRef<
               checked={!!o.xLog}
               onChange={(e) => set({ xLog: e.target.checked })}
             />
-            Logarithmic X axis
+            {t("Logarithmic X axis")}
           </label>
         )}
         {isXY && table.xErr && (
           <label className="check">
             <input type="checkbox" checked={o.xErrorBars !== false} onChange={(e) => set({ xErrorBars: e.target.checked })} />
-            Show X error bars
+            {t("Show X error bars")}
           </label>
         )}
 
         <fieldset data-section="titles">
-          <legend>Titles</legend>
+          <legend>{t("Titles")}</legend>
           <label className="field">
-            <span>Graph</span>
+            <span>{t("Graph")}</span>
             <RichField data-field="graph-title" value={o.title} onValue={(v) => set({ title: v }, `t-${graph.id}`)} />
           </label>
           <label className="field">
-            <span>Y axis</span>
-            <RichField data-field="y-title" value={o.yTitle} placeholder="e.g. Dry weight (g)" onValue={(v) => set({ yTitle: v }, `y-${graph.id}`)} />
+            <span>{t("Y axis")}</span>
+            <RichField data-field="y-title" value={o.yTitle} placeholder={t("e.g. Dry weight (g)")} onValue={(v) => set({ yTitle: v }, `y-${graph.id}`)} />
           </label>
           {isXY && table.datasets.some((d) => o.series?.[d.id]?.rightAxis) && (
             <label className="field">
-              <span>Right Y axis</span>
+              <span>{t("Right Y axis")}</span>
               <RichField data-field="y2-title" value={o.y2Title ?? ""} onValue={(v) => set({ y2Title: v }, `y2-${graph.id}`)} />
             </label>
           )}
           <label className="field">
-            <span>X axis</span>
+            <span>{t("X axis")}</span>
             <RichField data-field="x-title" value={o.xTitle} onValue={(v) => set({ xTitle: v }, `x-${graph.id}`)} />
           </label>
           {o.moved && Object.keys(o.moved).length > 0 && (
             <button type="button" className="btn ghost small" onClick={() => set({ moved: undefined })}>
-              Put moved labels back in place
+              {t("Put moved labels back in place")}
             </button>
           )}
-          <p className="hint">Drag the title, legend, axis titles or brackets on the graph to move them. Double-click a title or a legend entry to type in place. Select part of a title and use the B, I, x² and x₂ buttons (or Ctrl+B, Ctrl+I, Ctrl+. and Ctrl+,) for bold, italic, superscript and subscript.</p>
+          <p className="hint">{t("Drag the title, legend, axis titles or brackets on the graph to move them. Double-click a title or a legend entry to type in place. Select part of a title and use the B, I, x² and x₂ buttons (or Ctrl+B, Ctrl+I, Ctrl+. and Ctrl+,) for bold, italic, superscript and subscript.")}</p>
         </fieldset>
 
         <fieldset data-section="axes">
-          <legend>Axes and text</legend>
+          <legend>{t("Axes and text")}</legend>
           {k !== "parts" && k !== "survival" && (
             <div className="size-row">
               <label className="field">
-                <span>Y minimum</span>
+                <span>{t("Y minimum")}</span>
                 <input
                   data-field="y-min"
                   type="number"
-                  placeholder="Auto"
+                  placeholder={t("Auto")}
                   value={o.yMin ?? ""}
                   onChange={(e) =>
                     set(
@@ -859,10 +863,10 @@ export const GraphView = forwardRef<
                 />
               </label>
               <label className="field">
-                <span>Y maximum</span>
+                <span>{t("Y maximum")}</span>
                 <input
                   type="number"
-                  placeholder="Auto"
+                  placeholder={t("Auto")}
                   value={o.yMax ?? ""}
                   onChange={(e) =>
                     set(
@@ -877,11 +881,11 @@ export const GraphView = forwardRef<
           {k !== "parts" && k !== "survival" && (
             <div className="size-row">
               <label className="field">
-                <span>Y tick every</span>
+                <span>{t("Y tick every")}</span>
                 <input
                   type="number"
                   min={0}
-                  placeholder="Auto"
+                  placeholder={t("Auto")}
                   disabled={!!o.yLog}
                   value={o.yStep ?? ""}
                   onChange={(e) =>
@@ -898,7 +902,7 @@ export const GraphView = forwardRef<
                   checked={!!o.yLog}
                   onChange={(e) => set({ yLog: e.target.checked })}
                 />
-                Log Y
+                {t("Log Y")}
               </label>
             </div>
           )}
@@ -919,32 +923,32 @@ export const GraphView = forwardRef<
           {isXY && !table.xDate && (
             <div className="size-row three">
               <label className="field">
-                <span>X minimum</span>
+                <span>{t("X minimum")}</span>
                 <input
                   data-field="x-min"
                   type="number"
-                  placeholder="Auto"
+                  placeholder={t("Auto")}
                   disabled={!!o.xLog}
                   value={o.xMin ?? ""}
                   onChange={(e) => set({ xMin: e.target.value === "" ? null : +e.target.value }, `xmin-${graph.id}`)}
                 />
               </label>
               <label className="field">
-                <span>X maximum</span>
+                <span>{t("X maximum")}</span>
                 <input
                   type="number"
-                  placeholder="Auto"
+                  placeholder={t("Auto")}
                   disabled={!!o.xLog}
                   value={o.xMax ?? ""}
                   onChange={(e) => set({ xMax: e.target.value === "" ? null : +e.target.value }, `xmax-${graph.id}`)}
                 />
               </label>
               <label className="field">
-                <span>X tick every</span>
+                <span>{t("X tick every")}</span>
                 <input
                   type="number"
                   min={0}
-                  placeholder="Auto"
+                  placeholder={t("Auto")}
                   disabled={!!o.xLog}
                   value={o.xStep ?? ""}
                   onChange={(e) => set({ xStep: e.target.value === "" || +e.target.value <= 0 ? null : +e.target.value }, `xstep-${graph.id}`)}
@@ -953,7 +957,7 @@ export const GraphView = forwardRef<
             </div>
           )}
           {o.yLog && (
-            <p className="hint">A log axis needs every value above zero; otherwise the axis stays linear.</p>
+            <p className="hint">{t("A log axis needs every value above zero; otherwise the axis stays linear.")}</p>
           )}
           {(isColumn || isGrouped || isXY) && !["histogram", "forest", "hbar", "heatmap", "bubble", "volcano"].includes(o.style) && (
             <div data-section="y-break">
@@ -964,12 +968,12 @@ export const GraphView = forwardRef<
                   disabled={!!o.yLog}
                   onChange={(e) => set({ yBreak: e.target.checked ? suggestBreak(table) : null })}
                 />
-                Break the Y axis
+                {t("Break the Y axis")}
               </label>
               {o.yBreak && (
                 <div className="size-row three">
                   <label className="field">
-                    <span>Leave out from</span>
+                    <span>{t("Leave out from")}</span>
                     <input
                       type="number"
                       data-field="break-from"
@@ -978,7 +982,7 @@ export const GraphView = forwardRef<
                     />
                   </label>
                   <label className="field">
-                    <span>to</span>
+                    <span>{t("to")}</span>
                     <input
                       type="number"
                       value={o.yBreak.to}
@@ -986,15 +990,15 @@ export const GraphView = forwardRef<
                     />
                   </label>
                   <label className="field">
-                    <span>Lower part</span>
+                    <span>{t("Lower part")}</span>
                     <select
                       value={o.yBreak.lowerShare ?? 0.66}
                       onChange={(e) => set({ yBreak: { ...o.yBreak!, lowerShare: +e.target.value } })}
                     >
-                      <option value={0.33}>One third</option>
-                      <option value={0.5}>Half</option>
-                      <option value={0.66}>Two thirds</option>
-                      <option value={0.8}>Most</option>
+                      <option value={0.33}>{t("One third")}</option>
+                      <option value={0.5}>{t("Half")}</option>
+                      <option value={0.66}>{t("Two thirds")}</option>
+                      <option value={0.8}>{t("Most")}</option>
                     </select>
                   </label>
                 </div>
@@ -1002,43 +1006,43 @@ export const GraphView = forwardRef<
             </div>
           )}
           <label className="field">
-            <span>Text size</span>
+            <span>{t("Text size")}</span>
             <select
               value={o.fontPt ?? 8}
               onChange={(e) => set({ fontPt: +e.target.value })}
             >
-              <option value={6}>6 pt, for small panels</option>
-              <option value={7}>7 pt</option>
-              <option value={8}>8 pt (default)</option>
-              <option value={10}>10 pt</option>
-              <option value={12}>12 pt, for slides</option>
+              <option value={6}>{t("6 pt, for small panels")}</option>
+              <option value={7}>{t("7 pt")}</option>
+              <option value={8}>{t("8 pt (default)")}</option>
+              <option value={10}>{t("10 pt")}</option>
+              <option value={12}>{t("12 pt, for slides")}</option>
             </select>
           </label>
           {k !== "parts" && (
             <label className="field">
-              <span>Axis numbers</span>
+              <span>{t("Axis numbers")}</span>
               <select
                 data-field="num-format"
                 value={o.numFormat ?? "auto"}
                 onChange={(e) => set({ numFormat: e.target.value as "auto" | "thousands" | "sci" })}
               >
-                <option value="auto">Plain (12500)</option>
-                <option value="thousands">Thousands separators (12,500)</option>
-                <option value="sci">Scientific (1.25×10⁴)</option>
+                <option value="auto">{t("Plain (12500)")}</option>
+                <option value="thousands">{t("Thousands separators (12,500)")}</option>
+                <option value="sci">{t("Scientific (1.25×10⁴)")}</option>
               </select>
             </label>
           )}
           {k !== "parts" && k !== "contingency" && (
             <div className="field">
-              <span>Marker size</span>
+              <span>{t("Marker size")}</span>
               <Seg<string>
-                label="Marker size"
+                label={t("Marker size")}
                 value={String(o.markerScale ?? 1)}
                 onChange={(v) => set({ markerScale: +v })}
                 options={[
-                  { v: "0.7", label: "Small" },
-                  { v: "1", label: "Medium" },
-                  { v: "1.5", label: "Large" },
+                  { v: "0.7", label: msg("Small") },
+                  { v: "1", label: msg("Medium") },
+                  { v: "1.5", label: msg("Large") },
                 ]}
               />
             </div>
@@ -1052,16 +1056,16 @@ export const GraphView = forwardRef<
                     checked={o.legend !== false}
                     onChange={(e) => set({ legend: e.target.checked })}
                   />
-                  Show the legend
+                  {t("Show the legend")}
                 </label>
                 {o.legend !== false && (
                   <Seg<string>
-                    label="Legend position"
+                    label={t("Legend position")}
                     value={o.legendPos ?? "right"}
                     onChange={(v) => set({ legendPos: v as "right" | "top" })}
                     options={[
-                      { v: "right", label: "Right" },
-                      { v: "top", label: "Above" },
+                      { v: "right", label: msg("Right") },
+                      { v: "top", label: msg("Above") },
                     ]}
                   />
                 )}
@@ -1071,7 +1075,7 @@ export const GraphView = forwardRef<
 
         {k !== "parts" && (
           <fieldset data-section="datasets">
-            <legend>Data sets</legend>
+            <legend>{t("Data sets")}</legend>
             {table.datasets.map((ds, i) => {
               const st = seriesStyle(graph, table, i);
               const usedShapes = table.datasets.map((_, j) => (j !== i && !seriesStyle(graph, table, j).hidden ? seriesStyle(graph, table, j).shape : null));
@@ -1079,75 +1083,75 @@ export const GraphView = forwardRef<
               return (
                 <div className="ds-row" key={ds.id}>
                   <span className="ds-swatch" style={{ background: st.color }} aria-hidden />
-                  <span className="ds-name" title={ds.title}>{ds.title || `Data set ${i + 1}`}</span>
+                  <span className="ds-name" title={ds.title}>{ds.title || t("Data set {n}", { n: i + 1 })}</span>
                   <select
                     data-field={`ds-${i}`}
-                    aria-label={`Color of ${ds.title}`}
+                    aria-label={t("Color of {name}", { name: ds.title })}
                     value={NAMED_COLORS.some((c) => c.color.toUpperCase() === (o.series?.[ds.id]?.color ?? "").toUpperCase()) ? o.series![ds.id]!.color : ""}
                     onChange={(e) => setSeries(i, { color: e.target.value || undefined })}
                   >
-                    <option value="">Palette ({NAMED_COLORS.find((c) => c.color.toUpperCase() === colorFor(o.palette, i).toUpperCase())?.name ?? "default"})</option>
+                    <option value="">{t("Palette ({name})", { name: t(NAMED_COLORS.find((c) => c.color.toUpperCase() === colorFor(o.palette, i).toUpperCase())?.name ?? DEFAULT_COLOR) })}</option>
                     {NAMED_COLORS.map((c) => (
                       <option key={c.color} value={c.color}>
-                        {c.name}
+                        {t(c.name)}
                       </option>
                     ))}
                   </select>
                   {markers && (
                     <select
-                      aria-label={`Marker shape of ${ds.title}`}
+                      aria-label={t("Marker shape of {name}", { name: ds.title })}
                       value={st.shape}
                       onChange={(e) => setSeries(i, { shape: e.target.value === SHAPES[i % SHAPES.length] ? undefined : (e.target.value as SeriesStyle["shape"]) })}
                     >
                       {SHAPES.map((sh) => (
                         <option key={sh} value={sh} disabled={usedShapes.includes(sh) && st.shape !== sh}>
-                          {SHAPE_NAMES[sh]}
+                          {t(SHAPE_NAMES[sh])}
                         </option>
                       ))}
                     </select>
                   )}
                   {markers && (
-                    <label className="check mini" title="Open (outlined) markers">
+                    <label className="check mini" title={t("Open (outlined) markers")}>
                       <input type="checkbox" checked={st.open} onChange={(e) => setSeries(i, { open: e.target.checked })} />
-                      Open
+                      {t("Open")}
                     </label>
                   )}
                   {(o.style === "bar" || o.style === "stacked") && (
                     <select
-                      aria-label={`Fill of ${ds.title}`}
+                      aria-label={t("Fill of {name}", { name: ds.title })}
                       value={o.series?.[ds.id]?.pattern ?? ""}
                       onChange={(e) => setSeries(i, { pattern: (e.target.value || undefined) as SeriesStyle["pattern"] })}
                     >
-                      <option value="">Solid fill</option>
-                      <option value="hatch">Hatched</option>
-                      <option value="crosshatch">Cross-hatched</option>
-                      <option value="dots">Dotted</option>
+                      <option value="">{t("Solid fill")}</option>
+                      <option value="hatch">{t("Hatched")}</option>
+                      <option value="crosshatch">{t("Cross-hatched")}</option>
+                      <option value="dots">{t("Dotted")}</option>
                     </select>
                   )}
                   {isXY && table.datasets.length > 1 && (
-                    <label className="check mini" title="Draw this data set against a second Y axis on the right">
+                    <label className="check mini" title={t("Draw this data set against a second Y axis on the right")}>
                       <input type="checkbox" checked={!!o.series?.[ds.id]?.rightAxis} onChange={(e) => setSeries(i, { rightAxis: e.target.checked })} />
-                      Right axis
+                      {t("Right axis")}
                     </label>
                   )}
-                  <label className="check mini" title="Leave this data set off the graph">
+                  <label className="check mini" title={t("Leave this data set off the graph")}>
                     <input
                       type="checkbox"
                       checked={!st.hidden}
                       disabled={!st.hidden && table.datasets.filter((_, j) => !seriesStyle(graph, table, j).hidden).length <= 1}
                       onChange={(e) => setSeries(i, { hidden: !e.target.checked })}
                     />
-                    Show
+                    {t("Show")}
                   </label>
                 </div>
               );
             })}
-            <p className="hint">Colors come from the colorblind-checked palettes, and every data set keeps its own marker shape.</p>
+            <p className="hint">{t("Colors come from the colorblind-checked palettes, and every data set keeps its own marker shape.")}</p>
           </fieldset>
         )}
 
         <fieldset>
-          <legend>Colors</legend>
+          <legend>{t("Colors")}</legend>
           <div className="palettes">
             {(Object.keys(PALETTES) as PaletteName[]).map((k) => (
               <button
@@ -1161,7 +1165,7 @@ export const GraphView = forwardRef<
                     <i key={i} style={{ background: c }} />
                   ))}
                 </span>
-                {PALETTES[k].label}
+                {t(PALETTES[k].label)}
               </button>
             ))}
           </div>
@@ -1169,16 +1173,16 @@ export const GraphView = forwardRef<
 
         {isColumn ? (
           <fieldset data-section="significance">
-            <legend>Significance</legend>
+            <legend>{t("Significance")}</legend>
             <label className="field">
-              <span>Show comparisons from</span>
+              <span>{t("Show comparisons from")}</span>
               <select
                 value={o.comparisonsFrom ?? ""}
                 onChange={(e) =>
                   set({ comparisonsFrom: e.target.value || null })
                 }
               >
-                <option value="">None</option>
+                <option value="">{t("None")}</option>
                 {related
                   .filter((a) => draws(a.type) === "comparisons")
                   .map((a) => (
@@ -1194,45 +1198,44 @@ export const GraphView = forwardRef<
                 checked={o.showNs}
                 onChange={(e) => set({ showNs: e.target.checked })}
               />
-              Also mark non-significant pairs (ns)
+              {t("Also mark non-significant pairs (ns)")}
             </label>
             {o.comparisonsFrom && (
               <div className="field">
-                <span>Label brackets with</span>
+                <span>{t("Label brackets with")}</span>
                 <Seg<string>
-                  label="Bracket labels"
+                  label={t("Bracket labels")}
                   value={o.pLabel ?? "stars"}
                   onChange={(v) => set({ pLabel: v as "stars" | "p" })}
                   options={[
-                    { v: "stars", label: "Stars" },
-                    { v: "p", label: "P values" },
+                    { v: "stars", label: msg("Stars") },
+                    { v: "p", label: msg("P values") },
                   ]}
                 />
               </div>
             )}
             {(o.hiddenPairs?.length ?? 0) > 0 && (
               <button className="btn ghost small" onClick={() => set({ hiddenPairs: [] })}>
-                Show {o.hiddenPairs!.length} hidden comparison{o.hiddenPairs!.length > 1 ? "s" : ""}
+                {o.hiddenPairs!.length > 1 ? t("Show {n} hidden comparisons", { n: o.hiddenPairs!.length }) : t("Show 1 hidden comparison")}
               </button>
             )}
-            <p className="hint">Right-click a bracket to hide it.</p>
+            <p className="hint">{t("Right-click a bracket to hide it.")}</p>
             {!related.some((a) => draws(a.type) === "comparisons") && (
               <p className="hint">
-                Run a t test or ANOVA on this table to add significance
-                brackets.
+                {t("Run a t test or ANOVA on this table to add significance brackets.")}
               </p>
             )}
           </fieldset>
         ) : isXY ? (
           <fieldset>
-            <legend>Fitted curve</legend>
+            <legend>{t("Fitted curve")}</legend>
             <label className="field">
-              <span>Draw the curve from</span>
+              <span>{t("Draw the curve from")}</span>
               <select
                 value={o.fitFrom ?? ""}
                 onChange={(e) => set({ fitFrom: e.target.value || null })}
               >
-                <option value="">None</option>
+                <option value="">{t("None")}</option>
                 {related
                   .filter((a) => draws(a.type) === "curve")
                   .map((a) => (
@@ -1250,7 +1253,7 @@ export const GraphView = forwardRef<
                     checked={!!o.fitEquation}
                     onChange={(e) => set({ fitEquation: e.target.checked })}
                   />
-                  Show the equation and R²
+                  {t("Show the equation and R²")}
                 </label>
                 {fitOut?.curves?.some((c) => c.band) && (
                   <label className="check">
@@ -1259,7 +1262,7 @@ export const GraphView = forwardRef<
                       checked={!!o.fitBand}
                       onChange={(e) => set({ fitBand: e.target.checked })}
                     />
-                    Shade the 95% confidence band
+                    {t("Shade the 95% confidence band")}
                   </label>
                 )}
               </>
@@ -1268,13 +1271,13 @@ export const GraphView = forwardRef<
         ) : null}
 
         <fieldset data-section="notes">
-          <legend>Text and arrows</legend>
+          <legend>{t("Text and arrows")}</legend>
           {notes.map((n) => (
             <div className="note-row" key={n.id}>
-              <RichField data-field={`note-${n.id}`} aria-label="Text" value={n.text} onValue={(v) => setNote(n.id, { text: v }, `note-${n.id}`)} />
+              <RichField data-field={`note-${n.id}`} aria-label={t("Text")} value={n.text} onValue={(v) => setNote(n.id, { text: v }, `note-${n.id}`)} />
               <label className="check mini">
                 <input type="checkbox" checked={!!n.bold} onChange={(e) => setNote(n.id, { bold: e.target.checked })} />
-                Bold
+                {t("Bold")}
               </label>
               <label className="check mini">
                 <input
@@ -1284,24 +1287,24 @@ export const GraphView = forwardRef<
                     setNote(n.id, { arrow: e.target.checked ? { x: Math.min(0.95, n.x + 0.1), y: Math.min(0.95, n.y + 0.15) } : undefined })
                   }
                 />
-                Arrow
+                {t("Arrow")}
               </label>
-              <button className="mini-btn" aria-label={`Delete "${n.text}"`} onClick={() => setNote(n.id, null)}>
-                Delete
+              <button className="mini-btn" aria-label={t("Delete “{name}”", { name: n.text })} onClick={() => setNote(n.id, null)}>
+                {t("Delete")}
               </button>
             </div>
           ))}
           <button className="btn small" onClick={() => addNote()}>
-            Add text
+            {t("Add text")}
           </button>
-          <p className="hint">Drag text, or an arrow's tip, on the graph to move it. Right-click the graph to add text where you click.</p>
+          <p className="hint">{t("Drag text, or an arrow's tip, on the graph to move it. Right-click the graph to add text where you click.")}</p>
         </fieldset>
 
         <fieldset data-section="size">
-          <legend>Size (mm)</legend>
+          <legend>{t("Size (mm)")}</legend>
           <div className="size-row">
             <label className="field">
-              <span>Width</span>
+              <span>{t("Width")}</span>
               <input
                 type="number"
                 min={30}
@@ -1321,7 +1324,7 @@ export const GraphView = forwardRef<
               />
             </label>
             <label className="field">
-              <span>Height</span>
+              <span>{t("Height")}</span>
               <input
                 type="number"
                 min={30}
@@ -1344,16 +1347,16 @@ export const GraphView = forwardRef<
           {plotMm && (
             <div className="size-row">
               <label className="field">
-                <span>Plot area width</span>
+                <span>{t("Plot area width")}</span>
                 <input type="number" min={10} step={1} value={plotMm.w} onChange={(e) => +e.target.value >= 10 && resizePlotTo(+e.target.value, plotMm.h)} />
               </label>
               <label className="field">
-                <span>Plot area height</span>
+                <span>{t("Plot area height")}</span>
                 <input type="number" min={10} step={1} value={plotMm.h} onChange={(e) => +e.target.value >= 10 && resizePlotTo(plotMm.w, +e.target.value)} />
               </label>
             </div>
           )}
-          <div className="size-presets" role="group" aria-label="Journal widths">
+          <div className="size-presets" role="group" aria-label={t("Journal widths")}>
             {WIDTH_SNAPS.map((p) => (
               <button
                 key={p.mm}
@@ -1366,37 +1369,34 @@ export const GraphView = forwardRef<
                 }}
               >
                 <b>{p.mm} mm</b>
-                <span>{p.label}</span>
+                <span>{t(p.label)}</span>
               </button>
             ))}
           </div>
           <div className="size-opts">
-            <span>Corners</span>
+            <span>{t("Corners")}</span>
             <Seg<"lock" | "free">
-              label="Dragging a corner"
+              label={t("Dragging a corner")}
               value={lockAspect ? "lock" : "free"}
               onChange={(v) => setLockAspect(v === "lock")}
               options={[
-                { v: "lock", label: "Keep shape" },
-                { v: "free", label: "Free" },
+                { v: "lock", label: msg("Keep shape") },
+                { v: "free", label: msg("Free") },
               ]}
             />
-            <span>Text</span>
+            <span>{t("Text")}</span>
             <Seg<"keep" | "scale">
-              label="Text when resizing"
+              label={t("Text when resizing")}
               value={scaleText ? "scale" : "keep"}
               onChange={(v) => setScaleText(v === "scale")}
               options={[
-                { v: "keep", label: `Stays ${o.fontPt ?? 8} pt` },
-                { v: "scale", label: "Scales" },
+                { v: "keep", label: t("Stays {n} pt", { n: o.fontPt ?? 8 }) },
+                { v: "scale", label: msg("Scales") },
               ]}
             />
           </div>
           <p className="hint">
-            Click an empty part of the graph to show its handles, then drag a corner or side. Shift
-            switches the shape lock for one drag, Alt turns off snapping to journal widths. Click
-            empty space inside the axes to resize only the plot area; the labels keep their size
-            and the graph grows around it.
+            {t("Click an empty part of the graph to show its handles, then drag a corner or side. Shift switches the shape lock for one drag, Alt turns off snapping to journal widths. Click empty space inside the axes to resize only the plot area; the labels keep their size and the graph grows around it.")}
           </p>
         </fieldset>
       </aside>

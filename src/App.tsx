@@ -37,7 +37,7 @@ import { isSummary, Y_FORMATS } from './model/summary';
 import type { YFormat } from './model/types';
 import { QuickSwitch } from './components/QuickSwitch';
 import { useFormFactor } from './ui/formFactor';
-import { msg, t, t as tr } from './i18n';
+import { msg, t, t as tr, useT } from './i18n';
 import { PhoneBar } from './components/mobile/PhoneBar';
 import { PhoneNav } from './components/mobile/PhoneNav';
 import { TabletRail } from './components/mobile/TabletRail';
@@ -68,6 +68,7 @@ function kindLabelFor(k: TableKind, reps: number, entered?: string): string {
 }
 
 export default function App() {
+  useT();
   const s = useStore();
   const { project, current } = s;
   const [dialog, setDialog] = useState<Dialog>(null);

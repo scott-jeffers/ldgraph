@@ -69,7 +69,9 @@ export function t(en: string, vars?: Record<string, string | number>): string {
 
 /** t for components: re-renders when the language changes. */
 export function useT(): typeof t {
-  useSyncExternalStore(useLang.subscribe, () => useLang.getState().lang);
+  const snap = () => useLang.getState().lang;
+  // The second snapshot lets static rendering (exports, reports) use translated components.
+  useSyncExternalStore(useLang.subscribe, snap, snap);
   return t;
 }
 
