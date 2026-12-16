@@ -27,7 +27,8 @@ const STEPS: Step[] = [
 
 export function Tour() {
   const { step, offer, set, dismiss } = useTour();
-  const hasTable = useStore((s) => s.projectId !== null && s.current.kind === 'table');
+  // Not over a shared project someone is only viewing: the tour teaches editing.
+  const hasTable = useStore((s) => s.projectId !== null && !s.viewOnly && s.current.kind === 'table');
   const [box, setBox] = useState<DOMRect | null>(null);
   useT();
 

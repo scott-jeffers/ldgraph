@@ -173,6 +173,10 @@ body {
   .toolbar .tb.analyze:disabled {
     opacity: 0.45;
   }
+  /* The toolbar has no room to spare at tablet widths: Share is in the File menu there. */
+  .toolbar .tb.share-btn {
+    display: none;
+  }
   .toolbar .tb.analyze:not(:disabled):hover {
     background: var(--accent-strong);
   }
@@ -993,5 +997,23 @@ body {
   .cm,
   .modal {
     animation: none !important;
+  }
+}
+
+/* Phone: the shared-project band stays one line, so the table keeps its room. */
+@media (max-width: 599px) {
+  .shared-banner {
+    flex-wrap: nowrap;
+    padding: 6px 8px 6px 14px;
+    font-size: 12.5px;
+  }
+  .shared-banner p {
+    min-width: 0;
+  }
+  .shared-banner p span {
+    display: none;
+  }
+  .shared-banner-actions .btn {
+    min-height: 36px;
   }
 }

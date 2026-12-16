@@ -8,13 +8,19 @@ import { t } from '../i18n';
  * in this browser. Red: this browser couldn't save, so download a copy now.
  */
 export function SaveStatus() {
-  const { project, file, fileSaved, saveState } = useStore();
+  const { project, file, fileSaved, saveState, viewOnly } = useStore();
   const title = project.info.title || t('Untitled project');
   const unsaved = hasUnsavedWork({ project, file, fileSaved });
   const save = () => void saveProject();
 
   let chip: React.ReactNode;
-  if (saveState === 'failed') {
+  if (viewOnly) {
+    chip = (
+      <span className="save-chip shared" title={t('Opened from a share link. Save a copy to keep and edit it.')}>
+        {t('View only')}
+      </span>
+    );
+  } else if (saveState === 'failed') {
     chip = (
       <button className="save-chip bad" onClick={save} title={canSaveInPlace ? t("This browser couldn't keep your latest changes, so they exist only in this tab. Click to save them to a file now.") : t("This browser couldn't keep your latest changes, so they exist only in this tab. Click to download a copy now.")}>
         {t("Can't save here")}

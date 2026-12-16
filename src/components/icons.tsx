@@ -162,3 +162,10 @@ export const IconMore = (p: P) => (
     <circle cx="12.5" cy="8" r="1.1" />
   </svg>
 );
+/** Share: a link of two rounded loops. */
+export const IconShare = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 0 0-3.7-3.7l-.9.9" />
+    <path d="M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9" />
+  </svg>
+);

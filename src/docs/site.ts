@@ -77,6 +77,8 @@ const GUIDES: Guide[] = [
       <p>${APP_NAME} saves every change in your browser on this computer as you work. The chip under the app name tells you where the project stands: kept in this browser only, saved to a file, or changed since the file was saved.</p>
       <h2>Projects</h2>
       <p>File, Save writes the whole project (tables, results, graphs and layouts) to one <code>.ldgraph</code> file. In browsers that allow it, later saves go straight back to the same file; elsewhere each save downloads a fresh copy.</p>
+      <h2>Sharing a project</h2>
+      <p>Share makes a link that holds the whole project, packed and compressed after the <code>#</code> of the address. Browsers never send that part to a server, so nothing is uploaded: whoever opens the link sees every table, result, graph and layout, view only, and can choose Save a copy to keep and edit it. Bigger projects make longer links. The Share window shows how long yours is and where it will travel; when a link is too long, send the <code>.ldgraph</code> file instead.</p>
       <h2>Back up everything</h2>
       <p>The start screen shows when you last backed up and how much room the browser gives ${APP_NAME}. Back up writes every project into one <code>.zip</code>. Restore, or opening that zip, adds its projects alongside yours and never replaces anything.</p>
       <h2>Bringing data in</h2>

@@ -13,7 +13,7 @@ import { useMenu } from '../menu/menu';
 import { canDeleteSheet, deleteSheet } from '../menu/sheets';
 import { install, isInstalled, updateNow } from '../pwa';
 import { t, useT } from '../i18n';
-import { IconHome, IconInstall, IconMore, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
+import { IconHome, IconInstall, IconShare, IconMore, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
 
 interface Props {
   onNewTable: () => void;
@@ -122,6 +122,9 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
             }
           >
             <IconSave /> {canSaveInPlace ? t('Save') : t('Download')}
+          </button>
+          <button className="tb share-btn" onClick={() => useUI.getState().setShareOpen(true)} aria-label={t('Share')} title={t('Make a link that holds the whole project, for anyone to view')}>
+            <IconShare /> <span className="tb-text">{t('Share')}</span>
           </button>
           <input
             ref={fileRef}

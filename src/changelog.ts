@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.68.0',
+    date: '2026-12-16',
+    notes: [
+      'Share a whole project as a link. The project is packed into the link itself, so nothing is uploaded and there is no server to keep it. Whoever opens it sees every table, result, graph and layout, view only, and can save their own copy to edit.',
+      'The Share window shows how long the link is and where it will travel: anywhere, email and chat, or only email and a browser. When a project is too big for a link, Send the file shares the .ldgraph file through the share sheet or downloads it to attach.',
+    ],
+  },
+  {
     version: '0.67.0',
     date: '2026-12-16',
     notes: [

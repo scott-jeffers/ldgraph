@@ -3,6 +3,8 @@ import { create } from 'zustand';
 import type { Analysis, Cell, DataTable, GraphOptions, Layout, Project, ProjectInfo, SheetRef, TableKind } from './types';
 import { emptyDataSet, emptyProject, newGraph, newTable } from './factory';
 import { uid } from './ids';
+import { t } from '../i18n';
+import { useUI } from './ui';
 import { schedulePersist as persist, type ProjectFile } from '../io/library';
 
 const HISTORY_LIMIT = 200;
@@ -14,6 +16,8 @@ export interface State {
   current: SheetRef;
   past: Project[];
   future: Project[];
+  /** A project opened from a share link: shown, never saved here, and not editable until saved as a copy. */
+  viewOnly: boolean;
   /** Whether the last save in this browser worked. 'failed' means the work exists only in this tab. */
   saveState: 'saved' | 'failed';
   /** The file this project was opened from or last saved to. A handle is present where the browser can write back to it. */
@@ -28,7 +32,7 @@ export interface State {
   redo: () => void;
   select: (ref: SheetRef) => void;
   /** Show a project (see io/library.ts, which keeps the library). Clears undo. */
-  loadProject: (id: string, p: Project, file?: ProjectFile | null, fileSaved?: Project | null) => void;
+  loadProject: (id: string, p: Project, file?: ProjectFile | null, fileSaved?: Project | null, viewOnly?: boolean) => void;
   /** Back to the welcome screen. */
   unloadProject: () => void;
   // Convenience actions
@@ -64,6 +68,14 @@ export interface State {
 
 export type { ProjectFile } from '../io/library';
 export { hasUnsavedWork, keepWorkForReload, restoreSession } from '../io/library';
+
+/** Edits to a shared project are refused with a short note, at most every few seconds. */
+let lastNotice = 0;
+function viewOnlyNotice(): void {
+  if (Date.now() - lastNotice < 4000) return;
+  lastNotice = Date.now();
+  useUI.getState().toast(t('This shared project is view only. Choose Save a copy to edit it.'));
+}
 
 let lastCoalesce: { key: string; at: number } | null = null;
 
@@ -119,6 +131,7 @@ export const useStore = create<State>((set, get) => ({
   current: { kind: 'info' },
   past: [],
   future: [],
+  viewOnly: false,
   saveState: 'saved',
   file: null,
   fileSaved: null,
@@ -128,6 +141,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   update(fn, coalesceKey) {
+    if (get().viewOnly) return viewOnlyNotice();
     const prev = get().project;
     const next = fn(prev);
     if (next === prev) return;
@@ -160,9 +174,10 @@ export const useStore = create<State>((set, get) => ({
   select(ref) {
     set({ current: ref });
   },
-  loadProject(id, p, file = null, fileSaved) {
+  loadProject(id, p, file = null, fileSaved, viewOnly = false) {
     set({
       projectId: id,
+      viewOnly,
       project: p,
       past: [],
       future: [],
@@ -174,7 +189,7 @@ export const useStore = create<State>((set, get) => ({
     persist();
   },
   unloadProject() {
-    set({ projectId: null, project: emptyProject(), past: [], future: [], file: null, fileSaved: null, saveState: 'saved', current: { kind: 'info' } });
+    set({ projectId: null, viewOnly: false, project: emptyProject(), past: [], future: [], file: null, fileSaved: null, saveState: 'saved', current: { kind: 'info' } });
   },
 
   addTable(kind, name, table) {

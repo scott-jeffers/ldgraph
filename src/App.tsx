@@ -42,6 +42,8 @@ import { PhoneBar } from './components/mobile/PhoneBar';
 import { PhoneNav } from './components/mobile/PhoneNav';
 import { TabletRail } from './components/mobile/TabletRail';
 import { IconAnalyze } from './components/icons';
+import { ShareDialog } from './components/ShareDialog';
+import { SharedBanner } from './components/SharedBanner';
 
 type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | { kind: 'goto' } | null;
 
@@ -78,6 +80,7 @@ export default function App() {
 
   const toast = useUI((u) => u.toast);
   const home = useUI((u) => u.home);
+  const shareOpen = useUI((u) => u.shareOpen);
   // Opening or starting any project leaves the start screen.
   useEffect(() => useUI.getState().setHome(false), [s.projectId]);
   useEffect(() => {
@@ -272,6 +275,7 @@ export default function App() {
     <>
       <Toasts />
       <ContextMenu />
+      {shareOpen && s.projectId && <ShareDialog />}
       {dialog?.kind === 'newTable' && (
         <NewTableDialog first={dialog.first} initialKind={dialog.initialKind} onClose={() => setDialog(null)} onExamples={() => setDialog({ kind: 'examples' })} />
       )}
@@ -346,6 +350,7 @@ export default function App() {
           return ff === 'tablet' ? <TabletRail navigator={nav} /> : nav;
         })()}
       <main className="sheet">
+        <SharedBanner />
         <div className="sheet-head" onContextMenu={menuHandler(title || 'Sheet', () => sheetMenu(current, { open: false }))}>
           <div className="sheet-title">
             {editableTitle ? (

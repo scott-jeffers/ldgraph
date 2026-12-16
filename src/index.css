@@ -3753,3 +3753,166 @@ input.sheet-name:focus {
 .nav-foot .nav-theme + .nav-theme {
   margin-top: 8px;
 }
+
+/* ---------- Share ---------- */
+.save-chip.shared {
+  color: var(--nav-fg);
+  background: var(--nav-bg);
+  border-color: var(--nav-bg);
+}
+.share {
+  padding: 16px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.share-lede {
+  margin: 0;
+  line-height: 1.5;
+  max-width: 62ch;
+}
+.share-url {
+  width: 100%;
+  font: inherit;
+  font-size: 12.5px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--muted);
+  text-overflow: ellipsis;
+}
+.share-url:focus {
+  outline: none;
+  box-shadow: var(--focus);
+  color: var(--text);
+}
+.share-meter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.share-meter-head strong {
+  color: var(--text);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.share-track {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 10px;
+}
+.share-seg {
+  flex-basis: 0;
+  border-radius: 2px;
+}
+.share-seg.s-anywhere {
+  background: var(--ok-line);
+}
+.share-seg.s-email {
+  background: var(--info-line);
+}
+.share-seg.s-long {
+  background: var(--warn-line);
+}
+/* How far along the scale this link reaches, in the color of the zone it ends in. */
+.share-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  min-width: 6px;
+  border-radius: 2px;
+  background: var(--ok);
+  transition: width 0.3s ease-out;
+}
+.t-email .share-fill {
+  background: var(--info);
+}
+.t-long .share-fill {
+  background: var(--warn);
+}
+.t-too-long .share-fill {
+  background: var(--bad);
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-fill {
+    transition: none;
+  }
+}
+.share-scale {
+  display: flex;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.share-scale span {
+  flex-basis: 0;
+  min-width: 0;
+}
+.share-scale span.on {
+  color: var(--text);
+  font-weight: 600;
+}
+.share-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.t-long .share-note {
+  color: var(--warn);
+}
+.t-too-long .share-note {
+  color: var(--bad);
+  font-weight: 600;
+}
+.modal > footer .share-file {
+  margin-right: auto;
+}
+
+/* A project opened from a share link: an ink band says it is view only. */
+.shared-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 14px 8px 22px;
+  background: var(--nav-bg);
+  color: var(--nav-fg);
+  font-size: 13px;
+}
+.shared-banner p {
+  margin: 0;
+}
+.shared-banner strong {
+  color: var(--nav-strong);
+}
+.shared-banner-actions {
+  display: flex;
+  gap: 6px;
+}
+.shared-banner .btn.primary {
+  background: var(--nav-active-bg);
+  border-color: var(--nav-active-bg);
+  color: var(--nav-active-fg);
+}
+.shared-banner .btn.primary:not(:disabled):hover {
+  background: var(--nav-fg);
+}
+.shared-banner .btn.ghost {
+  background: transparent;
+  border-color: var(--nav-rule);
+  color: var(--nav-fg);
+}
+.shared-banner .btn.ghost:hover {
+  background: var(--nav-hover);
+}
+.shared-banner .btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}

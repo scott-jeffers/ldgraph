@@ -16,6 +16,7 @@ import { fixSelection, useStore, type State } from '../model/store';
 import type { DataTable, Project, SheetRef, TableKind } from '../model/types';
 import { download, safeName } from '../graph/exportGraph';
 import { getItem, LEGACY_PROJECT_KEY, removeItem, setItem } from './storage';
+import { decodeProject, isShareHash } from './shareLink';
 
 export interface ProjectFile {
   name: string;
@@ -40,6 +41,8 @@ const INDEX_KEY = 'library';
 const OPEN_KEY = 'open';
 const SESSION_KEY = 'session';
 const projectKey = (id: string) => `project:${id}`;
+/** The id a shared project is shown under. It is never written to the library. */
+const SHARED_ID = 'shared';
 /** Set for the life of the tab, so a reload reopens the project and a fresh visit shows the welcome screen. */
 const TAB_KEY = 'ldgraph.tab-open';
 
@@ -121,7 +124,7 @@ export async function writeNow(): Promise<boolean> {
   clearTimeout(saveTimer);
   const st = useStore.getState();
   const id = st.projectId;
-  if (!id) return true;
+  if (!id || st.viewOnly) return true;
   const dirty = st.project !== st.fileSaved;
   if (lastWritten && lastWritten.id === id && lastWritten.project === st.project && lastWritten.file === st.file && lastWritten.dirty === dirty) return true;
   const ok = await setItem(projectKey(id), st.project);
@@ -198,6 +201,7 @@ export async function loadLibrary(): Promise<void> {
     /* no session storage: always start on the welcome screen */
   }
   const openId = await getItem<string | null>(OPEN_KEY);
+  if (typeof location !== 'undefined' && isShareHash(location.hash)) return;
   if (reload && openId && entries.some((e) => e.id === openId)) await openLibraryProject(openId, false);
 }
 
@@ -209,6 +213,12 @@ export async function loadLibrary(): Promise<void> {
  */
 async function leaveProject(): Promise<void> {
   const st = useStore.getState();
+  if (st.viewOnly) {
+    // A shared project was only ever shown: nothing to keep.
+    clearTimeout(saveTimer);
+    clearShareHash();
+    return;
+  }
   if (st.projectId && !st.file && !hasUnsavedWork(st) && st.project.info.title === emptyProject().info.title) {
     clearTimeout(saveTimer);
     await removeItem(projectKey(st.projectId));
@@ -262,6 +272,41 @@ export async function openProjectFromFile(p: Project, file: ProjectFile): Promis
     }
   }
   await newProject(p, file);
+}
+
+// ---- Shared projects (from a link) ----------------------------------------------------------
+
+/** Take the project out of the address, so a reload or a bookmark doesn't bring the shared copy back. */
+function clearShareHash(): void {
+  if (typeof location !== 'undefined' && isShareHash(location.hash)) history.replaceState(history.state, '', location.pathname + location.search);
+}
+
+/** Show a project from a share link, view only. It is not added to the library until saved as a copy. */
+export async function viewSharedProject(p: Project): Promise<void> {
+  if (!useStore.getState().viewOnly) await leaveProject();
+  lastWritten = null;
+  useStore.getState().loadProject(SHARED_ID, p, null, null, true);
+}
+
+/** Open the project in the address's share link, if there is one. Returns a message when the link can't be read. */
+export async function openShareFromAddress(): Promise<string | null> {
+  if (typeof location === 'undefined' || !isShareHash(location.hash)) return null;
+  try {
+    await viewSharedProject(decodeProject(location.hash));
+    return null;
+  } catch (e) {
+    clearShareHash();
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+/** Keep the shared project being viewed as a new project in this browser, ready to edit. */
+export async function saveSharedCopy(): Promise<void> {
+  const st = useStore.getState();
+  if (!st.viewOnly) return;
+  const current = st.current;
+  await newProject(st.project);
+  if (current.kind !== 'info') useStore.getState().select(current);
 }
 
 /** Save, then go back to the welcome screen. */
