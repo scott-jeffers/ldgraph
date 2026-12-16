@@ -138,6 +138,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   );
   const [welch, setWelch] = useState(o0.tKind === "welch");
   const [multiMW, setMultiMW] = useState(!!o0.multiNonparam);
+  const [rowScope, setRowScope] = useState<"each" | "all">(o0.rowScope ?? "each");
   const [diag, setDiag] = useState(!!o0.diagnostic);
   const [contTest, setContTest] = useState<"fisher" | "chisq" | "mcnemar">(
     o0.contTest ?? "fisher",
@@ -293,6 +294,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                             unequalVar: uneq,
                             ...(uneq ? { postHoc: uneqTest } : {}),
                           }
+                        : type === "rowstats"
+                          ? { rowScope }
                         : type === "outliers"
                           ? { outlierAlpha: Number(outAlpha), outlierIterate: outIterate }
                         : type === "onesample"
@@ -315,6 +318,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                             : type === "anova2"
                               ? {
                                   rm2: isSummary(table) ? "none" : rm2,
+                                  sphericity,
                                   family2: fam2,
                                   vsControl: ctl2,
                                   postHoc: post2 || undefined,
@@ -910,6 +914,19 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               </p>
             </>
           )}
+          {type === "rowstats" && (
+            <fieldset>
+              <legend>Summarize</legend>
+              <label className="radio">
+                <input type="radio" name="rowscope" checked={rowScope === "each"} onChange={() => setRowScope("each")} />
+                <span>Each data set separately<small>Mean, SD and n of that data set's replicates in each row.</small></span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="rowscope" checked={rowScope === "all"} onChange={() => setRowScope("all")} />
+                <span>All chosen data sets together<small>Every value in the row counts.</small></span>
+              </label>
+            </fieldset>
+          )}
           {type === "outliers" && (
             <fieldset>
               <legend>Grubbs test</legend>
@@ -1342,10 +1359,20 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     </label>
                   ))}
                   {rmOn && (
-                    <p className="hint">
-                      Subjects with a blank cell are left out. Sphericity is
-                      assumed.
-                    </p>
+                    <>
+                      <label className="check sub">
+                        <input
+                          type="checkbox"
+                          checked={sphericity}
+                          onChange={(e) => setSphericity(e.target.checked)}
+                        />
+                        Assume sphericity (equal variability of differences)
+                      </label>
+                      <p className="hint">
+                        Subjects with a blank cell are left out.
+                        {sphericity ? "" : " The Geisser-Greenhouse correction is applied to each repeated factor."}
+                      </p>
+                    </>
                   )}
                 </fieldset>
               )}

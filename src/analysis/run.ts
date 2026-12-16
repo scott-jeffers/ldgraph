@@ -1,4 +1,5 @@
-import { blandAltmanAnalysis, gofAnalysis, outliers, rocAnalysis } from "./column3";
+import { blandAltmanAnalysis, gofAnalysis, outliers, rocAnalysis, rowStats } from "./column3";
+import { runsTest } from "../stats/runs";
 import { compareRegressions } from "../stats/regressionCompare";
 import type { Analysis, DataTable, YFormat } from "../model/types";
 import { flatValues } from "../model/factory";
@@ -166,6 +167,8 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
         return blandAltmanAnalysis(a, t, idx);
       case "gof":
         return gofAnalysis(a, t, idx);
+      case "rowstats":
+        return rowStats(a, t, idx);
       case "transform":
       case "normalize":
         return { tabs: [], error: "This makes a new data table rather than results." };
@@ -623,6 +626,27 @@ function flatCell(t: DataTable, i: number, r: number): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
+/** Residuals in X order and the runs test for deviation from a straight line. */
+function residualsTab(sets: [number, number][][], fits: LinearRegressionResult[], names: string[]): AnalysisOutput["tabs"][number] {
+  const res = sets.map((pts, k) =>
+    [...pts].sort((a, b) => a[0] - b[0]).map(([x, y]) => ({ x, r: y - (fits[k].intercept + fits[k].slope * x) })),
+  );
+  const runs = res.map((r) => runsTest(r.map((v) => v.r)));
+  const rows: KVRow[] = [
+    { label: "Runs test", section: true },
+    { label: "Points above the line", values: runs.map((r) => (r ? String(r.above) : "")) },
+    { label: "Points below the line", values: runs.map((r) => (r ? String(r.below) : "")) },
+    { label: "Number of runs", values: runs.map((r) => (r ? String(r.runs) : "")) },
+    { label: "P value (exact, too few runs)", values: runs.map((r) => (r ? formatP(r.p) : "")) },
+    { label: "Deviation from linearity", values: runs.map((r) => (r ? (r.p < 0.05 ? "Significant" : "Not significant") : "Not tested")) },
+    { label: "Residuals (Y − line), in order of X", section: true },
+  ];
+  const longest = Math.max(...res.map((r) => r.length));
+  for (let i = 0; i < longest; i++)
+    rows.push({ label: String(i + 1), values: res.map((r) => (r[i] ? `${fmt(r[i].r)} at X=${fmt(r[i].x)}` : "")) });
+  return { name: "Residuals", columns: names, rows };
+}
+
 /** With two or more lines, test whether slopes, then intercepts, differ (Zar 2010, ch. 18). */
 function compareLinesTab(sets: [number, number][][]): AnalysisOutput["tabs"] {
   if (sets.length < 2 || sets.some((s) => s.length < 3)) return [];
@@ -710,6 +734,7 @@ function linreg(t: DataTable, idx: number[]): AnalysisOutput {
           row("Total number of values", (r) => String(r.n)),
         ],
       },
+      residualsTab(allPts, results, idx.map((i) => label(t, i))),
       ...compareLinesTab(allPts),
     ],
     fits,

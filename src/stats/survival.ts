@@ -69,6 +69,9 @@ export interface SurvivalComparison {
   p: number;
   observed: number[];
   expected: number[];
+  /** Score (observed − expected, weighted) and its covariance, for trend tests. */
+  U: number[];
+  V: number[][];
 }
 
 /** Solve a small symmetric system by Gaussian elimination. */
@@ -125,7 +128,21 @@ export function compareSurvival(groups: readonly (readonly Subject[])[], weight:
   const Vr = V.slice(0, k - 1).map((r) => r.slice(0, k - 1));
   const x = solve(Vr, Ur);
   const chi2 = Ur.reduce((s, u, i) => s + u * x[i], 0);
-  return { chi2, df: k - 1, p: chiSqUpper(chi2, k - 1), observed: O, expected: E };
+  return { chi2, df: k - 1, p: chiSqUpper(chi2, k - 1), observed: O, expected: E, U, V };
+}
+
+/**
+ * Log-rank test for trend (Collett, Modelling Survival Data in Medical Research, 3rd ed.,
+ * 2015, section 2.6): groups in order, scored 1, 2, 3 and so on. χ² = (Σ w·U)² / wᵀVw, 1 df.
+ */
+export function logrankTrend(groups: readonly (readonly Subject[])[]): { chi2: number; p: number } {
+  const r = compareSurvival(groups);
+  const w = groups.map((_, i) => i + 1);
+  const num = w.reduce((a, wi, i) => a + wi * r.U[i], 0);
+  let den = 0;
+  for (let i = 0; i < w.length; i++) for (let j = 0; j < w.length; j++) den += w[i] * w[j] * r.V[i][j];
+  const chi2 = den > 0 ? (num * num) / den : 0;
+  return { chi2, p: chiSqUpper(chi2, 1) };
 }
 
 /** Mantel-Haenszel hazard ratio of group a relative to group b, with its confidence interval. */

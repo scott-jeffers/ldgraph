@@ -187,7 +187,7 @@ suite("repeated-measures two-way ANOVA vs statsmodels", () => {
       ]),
     );
     const t = grouped(cells, 6);
-    const r = twoWayCompute(analysis(t, { rm2: "both" }), t, all(t));
+    const r = twoWayCompute(analysis(t, { rm2: "both", sphericity: true }), t, all(t));
     close(
       r.summaryTerms.find((x) => x.name === "Interaction")!.p,
       B.AB.p,

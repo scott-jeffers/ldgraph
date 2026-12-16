@@ -692,6 +692,54 @@ out["fitBand"] = {
     "decay": {"x": _bxd, "half": [_band(_gd, x, cd_, len(EX) - 3) for x in _bxd]},
 }
 
+
+# ---- runs test (exact, by enumeration), log-rank test for trend (Collett 2015, 2.6), row statistics
+import itertools
+def runs_count(seq):
+    return 1 + sum(1 for a, b in zip(seq, seq[1:]) if a != b)
+RUN_RES = [0.3, 0.5, -0.2, -0.4, -0.1, 0.2, 0.6, 0.4, -0.3, -0.5, -0.2, 0.1, 0.3]
+signs = [r > 0 for r in RUN_RES]
+n1 = sum(signs); nn = len(signs); R0 = runs_count(signs)
+cnt = tot = 0
+for pos in itertools.combinations(range(nn), n1):
+    seq = [False] * nn
+    for i in pos: seq[i] = True
+    tot += 1; cnt += runs_count(seq) <= R0
+# log-rank trend: three ordered groups
+LT = [[(4, 1), (7, 1), (9, 0), (12, 1), (15, 0), (20, 1), (24, 0), (30, 0)],
+      [(3, 1), (5, 1), (6, 1), (10, 0), (11, 1), (16, 1), (19, 0), (22, 1)],
+      [(1, 1), (2, 1), (2, 1), (4, 1), (6, 0), (8, 1), (9, 1), (13, 1)]]
+times = sorted({t for g in LT for t, e in g if e})
+k = len(LT); U = np.zeros(k); V = np.zeros((k, k))
+for t in times:
+    n = np.array([sum(1 for tt, _ in g if tt >= t) for g in LT], float)
+    d = np.array([sum(1 for tt, e in g if tt == t and e) for g in LT], float)
+    N = n.sum(); D = d.sum()
+    U += d - D * n / N
+    if N > 1:
+        f = D * (N - D) / (N * N * (N - 1))
+        V += f * (np.diag(n * N) - np.outer(n, n))
+w = np.arange(1, k + 1, dtype=float)
+lt_chi2 = float((w @ U) ** 2 / (w @ V @ w))
+RS = [[1.0, 2.0, 4.5], [3.2, None, 2.8], [5.0, 6.5, 7.1, 6.0]]
+rs = [{"mean": float(np.mean([v for v in r if v is not None])), "sd": float(np.std([v for v in r if v is not None], ddof=1)),
+       "n": len([v for v in r if v is not None])} for r in RS]
+out["more2"] = {"runsRes": RUN_RES, "runs": R0, "runsP": cnt / tot,
+                "lt": LT, "ltChi2": lt_chi2, "ltP": float(stats.chi2.sf(lt_chi2, 1)), "rows": RS, "rowStats": rs}
+
+
+# ---- Geisser-Greenhouse epsilon for two-way RM, by the double-centred covariance route (Greenhouse & Geisser 1959)
+def gg_dc(S):
+    S = np.asarray(S); k = S.shape[0]
+    rm = S.mean(axis=1); D = S - rm[:, None] - rm[None, :] + rm.mean()
+    return float(np.trace(D) ** 2 / ((k - 1) * np.sum(D * D)))
+Bn = np.array(BOTH)  # subject x row x col
+gg_col = gg_dc(np.cov(Bn.mean(axis=1), rowvar=False))
+gg_int = gg_dc(np.cov(Bn[:, 0, :] - Bn[:, 1, :], rowvar=False))  # two rows: interaction = column pattern of row differences
+pooled = sum((len(g) - 1) * np.cov(np.array(g), rowvar=False) for g in MIX) / sum(len(g) - 1 for g in MIX)
+gg_mix = gg_dc(pooled)
+out["gg2"] = {"bothCol": gg_col, "bothInt": gg_int, "mixed": gg_mix}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.28.0',
+    date: '2026-12-16',
+    notes: [
+      'Linear regression has a Residuals tab with every residual and the runs test for deviation from a straight line; nonlinear fits report the runs test too.',
+      'Row statistics (Grouped and XY tables): mean, SD, SEM and n of each row, per data set or across them.',
+      'Survival curves with three or more groups add the log-rank test for trend.',
+      'Two-way repeated-measures ANOVA reports the Geisser-Greenhouse epsilon and, unless you assume sphericity, corrects the P values.',
+    ],
+  },
+  {
     version: '0.27.0',
     date: '2026-12-16',
     notes: [

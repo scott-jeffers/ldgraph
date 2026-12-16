@@ -3,7 +3,7 @@ import type { Analysis, DataTable } from '../model/types';
 import { fmt, fmtDf, formatP, pStars } from '../stats/format';
 import { twoWayAnova } from '../stats/anova2';
 import { multipleTTests } from '../stats/multiple';
-import { compareSurvival, hazardRatio, kaplanMeier, type Subject } from '../stats/survival';
+import { compareSurvival, hazardRatio, kaplanMeier, logrankTrend, type Subject } from '../stats/survival';
 import { chiSquare, diagnostic, fisherExact, mcnemar, riskMeasures, trendChi } from '../stats/contingency';
 import { clopperPearson } from '../stats/columnExtras';
 import { mannWhitney } from '../stats/nonparametric';
@@ -176,6 +176,17 @@ export function survival(t: DataTable, idx: number[]): AnalysisOutput {
       { label: 'P value summary', value: pStars(gb.p) },
       { label: 'Are the survival curves sig different?', value: sig(gb.p) },
     );
+    if (groups.length >= 3) {
+      const tr = logrankTrend(groups);
+      rows.push(
+        { label: 'Log-rank test for trend', section: true },
+        { label: 'Chi square', value: fmt(tr.chi2) },
+        { label: 'df', value: '1' },
+        { label: 'P value', value: formatP(tr.p) },
+        { label: 'P value summary', value: pStars(tr.p) },
+        { label: 'Sig. trend across groups, in column order?', value: sig(tr.p) },
+      );
+    }
     if (groups.length === 2) {
       const hr = hazardRatio(groups[0], groups[1]);
       rows.push(

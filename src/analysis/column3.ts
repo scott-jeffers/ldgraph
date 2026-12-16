@@ -1,7 +1,7 @@
 /** Outliers, ROC curves and Bland-Altman agreement for Column tables. */
 import type { Analysis, DataTable } from "../model/types";
 import { flatValues } from "../model/factory";
-import { clean } from "../stats/descriptive";
+import { clean, describe } from "../stats/descriptive";
 import { fmt, formatP, pStars } from "../stats/format";
 import { blandAltman, grubbs, roc } from "../stats/columnExtras";
 import { goodnessOfFit } from "../stats/contingency";
@@ -179,5 +179,40 @@ export function gofAnalysis(_a: Analysis, t: DataTable, idx: number[]): Analysis
       { name: "Observed vs. expected", rows: cats },
     ],
     summary: `The observed counts ${g.p < 0.05 ? "differ significantly" : "do not differ significantly"} from the expected distribution (chi-square goodness of fit, ${pEq(g.p)}).`,
+  };
+}
+
+/** Row statistics: mean, SD, SEM and n of each row, either per data set (its replicates) or across all chosen data sets. */
+export function rowStats(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
+  if (!idx.length) throw new Error("Choose at least one data set.");
+  const across = a.options.rowScope === "all";
+  const n = Math.max(0, ...idx.map((i) => t.datasets[i].values.length));
+  const rowName = (r: number) => (t.kind === "xy" ? (t.x[r] == null ? `Row ${r + 1}` : `X = ${fmt(t.x[r]!)}`) : t.rowTitles?.[r] || `Row ${r + 1}`);
+  const vals = (i: number, r: number) => (t.datasets[i].values[r] ?? []).filter((v): v is number => v != null && Number.isFinite(v));
+  const cell = (xs: number[]) => {
+    if (!xs.length) return ["", "", "", "0"];
+    const d = describe(xs);
+    return [fmt(d.mean), d.n > 1 ? fmt(d.sd) : "", d.n > 1 ? fmt(d.sem) : "", String(d.n)];
+  };
+  const rows: KVRow[] = [];
+  if (across) {
+    rows.push({ label: "Row", section: true, values: ["Mean", "SD", "SEM", "N"] });
+    for (let r = 0; r < n; r++) {
+      const xs = idx.flatMap((i) => vals(i, r));
+      if (xs.length) rows.push({ label: rowName(r), values: cell(xs) });
+    }
+  } else {
+    for (const i of idx) {
+      rows.push({ label: label(t, i), section: true, values: ["Mean", "SD", "SEM", "N"] });
+      for (let r = 0; r < n; r++) {
+        const xs = vals(i, r);
+        if (xs.length) rows.push({ label: rowName(r), values: cell(xs) });
+      }
+    }
+  }
+  if (!rows.some((r) => !r.section)) throw new Error("Enter some values to summarize.");
+  return {
+    tabs: [{ name: "Row statistics", rows, columns: ["", "", "", ""] }],
+    summary: across ? "Mean, SD, SEM and n of every row, across all chosen data sets." : "Mean, SD, SEM and n of the replicates in every row of each data set.",
   };
 }

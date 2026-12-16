@@ -6,6 +6,7 @@ import type { Analysis, AnalysisOptions, DataTable } from "../model/types";
 import { fmt, fmtDf, formatP, pStars } from "../stats/format";
 import { twoWayAnova } from "../stats/anova2";
 import {
+  applyGG,
   bothRMAnova,
   mixedAnova,
   withinCellError,
@@ -246,7 +247,7 @@ export function twoWayCompute(a: Analysis, t: DataTable, idx: number[]) {
       );
       if (m.every((row) => row.every(num))) subjects.push(m as number[][]);
     }
-    const res = bothRMAnova(subjects);
+    const res = applyGG(bothRMAnova(subjects), !!o.sphericity);
     means = res.means;
     pushRM(main, res, "Both factors", subjects.length, R, C);
     summaryTerms = res.terms
@@ -292,7 +293,7 @@ export function twoWayCompute(a: Analysis, t: DataTable, idx: number[]) {
       }
       groups.push(subs);
     }
-    const res = mixedAnova(groups);
+    const res = applyGG(mixedAnova(groups), !!o.sphericity);
     // Cell means as [row][col].
     means = Array.from({ length: R }, (_, i) =>
       Array.from({ length: C }, (_, j) =>
@@ -598,7 +599,13 @@ function pushRM(
   main.push(
     { label: "Two-way ANOVA", value: "Repeated measures" },
     { label: "Repeated measures by", value: which },
-    { label: "Assume sphericity?", value: "Yes" },
+    {
+      label: "Assume sphericity?",
+      value: res.sphericity ? "Yes" : "No. Geisser-Greenhouse correction",
+    },
+    ...named
+      .filter((x) => x.epsilon !== undefined)
+      .map((x) => ({ label: `Geisser-Greenhouse epsilon, ${x.name}`, value: fmt(x.epsilon!) })),
     {
       label: "Source of Variation",
       section: true,
@@ -631,7 +638,11 @@ function pushRM(
         fmt(x.ss),
         String(x.df),
         fmt(x.ms),
-        x.F !== undefined ? `F (${x.df}, ${x.dfError}) = ${fmt(x.F)}` : "",
+        x.F !== undefined
+          ? x.epsilon !== undefined && !res.sphericity
+            ? `F (${fmt(x.df * x.epsilon)}, ${fmt(x.dfError! * x.epsilon)}) = ${fmt(x.F)}`
+            : `F (${x.df}, ${x.dfError}) = ${fmt(x.F)}`
+          : "",
         x.p !== undefined ? pEq(x.p) : "",
       ],
     })),

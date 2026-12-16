@@ -25,6 +25,8 @@ export interface RMTerm {
   /** The error term this effect is tested against. */
   errorName?: string;
   dfError?: number;
+  /** Geisser-Greenhouse epsilon of a repeated-measures effect. */
+  epsilon?: number;
 }
 
 export interface MixedResult {
@@ -42,6 +44,7 @@ export interface MixedResult {
   dfError: number;
   /** Complete subjects used: data[group][subject][level]. */
   data: number[][][];
+  sphericity?: boolean;
 }
 
 export interface BothRMResult {
@@ -54,6 +57,7 @@ export interface BothRMResult {
   means: number[][];
   /** Complete subjects used: data[subject][row][col]. */
   data: number[][][];
+  sphericity?: boolean;
 }
 
 const sq = (x: number) => x * x;
@@ -258,4 +262,84 @@ export function withinCellError(r: MixedResult): { ms: number; df: number } {
   const ms = (a + b) / w;
   const df = sq(a + b) / (sq(a) / r.dfSubjects + sq(b) / r.dfError);
   return { ms, df };
+}
+
+// ------------------------------------------------------------------ Geisser-Greenhouse
+
+/** Normalized Helmert contrasts: (k − 1) orthonormal rows, each orthogonal to the constant. */
+function helmert(k: number): number[][] {
+  return Array.from({ length: k - 1 }, (_, i) => {
+    const r = i + 1;
+    const norm = Math.sqrt(r * (r + 1));
+    return Array.from({ length: k }, (_, j) => (j < r ? 1 : j === r ? -r : 0) / norm);
+  });
+}
+
+function kron(a: number[][], b: number[][]): number[][] {
+  return a.flatMap((ra) => b.map((rb) => ra.flatMap((x) => rb.map((y) => x * y))));
+}
+
+/**
+ * Greenhouse & Geisser (1959) epsilon for an effect with orthonormal contrasts M on a
+ * covariance matrix S: ε = tr(MSMᵀ)² / (q · tr((MSMᵀ)²)), q = rows of M.
+ */
+export function ggEpsilon(S: number[][], M: number[][]): number {
+  const q = M.length;
+  if (q < 2) return 1;
+  const MS = M.map((r) => S[0].map((_, j) => r.reduce((s, v, k) => s + v * S[k][j], 0)));
+  const T = MS.map((r) => M.map((m) => r.reduce((s, v, k) => s + v * m[k], 0)));
+  let tr = 0;
+  let tr2 = 0;
+  for (let i = 0; i < q; i++) {
+    tr += T[i][i];
+    for (let j = 0; j < q; j++) tr2 += T[i][j] * T[j][i];
+  }
+  return tr2 > 0 ? Math.min(1, (tr * tr) / (q * tr2)) : 1;
+}
+
+function covariance(rows: number[][], groupOf?: number[]): number[][] {
+  // Pooled within-group covariance when groups are given (split-plot designs).
+  const k = rows[0].length;
+  const groups = groupOf ? [...new Set(groupOf)] : [0];
+  const S = Array.from({ length: k }, () => new Array<number>(k).fill(0));
+  let df = 0;
+  for (const g of groups) {
+    const rs = rows.filter((_, i) => (groupOf ? groupOf[i] === g : true));
+    if (rs.length < 2) continue;
+    const m = Array.from({ length: k }, (_, j) => mean(rs.map((r) => r[j])));
+    for (const r of rs) for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) S[i][j] += (r[i] - m[i]) * (r[j] - m[j]);
+    df += rs.length - 1;
+  }
+  return S.map((r) => r.map((v) => v / df));
+}
+
+/**
+ * Adds each repeated-measures effect's Geisser-Greenhouse epsilon and, unless sphericity
+ * is assumed, corrects its degrees of freedom and P value (Maxwell & Delaney 2004, ch. 12;
+ * mixed designs use the pooled within-group covariance matrix).
+ */
+export function applyGG<T extends MixedResult | BothRMResult>(res: T, sphericity: boolean): T {
+  const eps = new Map<string, number>();
+  if (res.kind === "mixed") {
+    const rows = res.data.flat();
+    const groupOf = res.data.flatMap((s, g) => s.map(() => g));
+    const e = ggEpsilon(covariance(rows, groupOf), helmert(res.levels));
+    eps.set("Within-subjects factor", e);
+    eps.set("Interaction", e);
+  } else {
+    const rows = res.data.map((s) => s.flat());
+    const S = covariance(rows);
+    const R = res.rows;
+    const C = res.cols;
+    const one = (k: number) => [Array.from({ length: k }, () => 1 / Math.sqrt(k))];
+    eps.set("Row Factor", ggEpsilon(S, kron(helmert(R), one(C))));
+    eps.set("Column Factor", ggEpsilon(S, kron(one(R), helmert(C))));
+    eps.set("Interaction", ggEpsilon(S, kron(helmert(R), helmert(C))));
+  }
+  const terms = res.terms.map((x) => {
+    const e = eps.get(x.name);
+    if (e === undefined || x.F === undefined) return x;
+    return sphericity ? { ...x, epsilon: e } : { ...x, epsilon: e, p: fUpper(x.F, x.df * e, x.dfError! * e) };
+  });
+  return { ...res, terms, sphericity };
 }

@@ -72,12 +72,15 @@ export type AnalysisType =
   | 'outliers'
   | 'roc'
   | 'blandaltman'
-  | 'gof';
+  | 'gof'
+  | 'rowstats';
 
 export interface AnalysisOptions {
   tKind?: 'unpaired' | 'welch' | 'paired';
   /** Multiple comparisons per row: Mann-Whitney tests instead of t tests. */
   multiNonparam?: boolean;
+  /** Row statistics: each data set's replicates, or all chosen data sets together. */
+  rowScope?: 'each' | 'all';
   /** Rank tests: matched rows (Wilcoxon, Friedman) instead of independent groups (Mann-Whitney, Kruskal-Wallis). */
   paired?: boolean;
   /** Normality tests on log-transformed values (lognormality). */

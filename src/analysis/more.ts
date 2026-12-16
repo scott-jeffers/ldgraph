@@ -2,6 +2,7 @@
 import { compareModels, fitGlobal } from '../stats/globalFit';
 import type { Analysis, DataTable } from '../model/types';
 import { flatValues } from '../model/factory';
+import { runsTest } from '../stats/runs';
 import { describe } from '../stats/descriptive';
 import { fmt, formatP, pStars } from '../stats/format';
 import { friedman, kruskalWallis, mannWhitney, wilcoxon } from '../stats/nonparametric';
@@ -300,7 +301,10 @@ function fitsFor(a: Analysis, t: DataTable, idx: number[]) {
   return { m, logX, fits };
 }
 
-function curveRows(m: ReturnType<typeof model>, fits: { fit?: FitResult; error?: string }[], logX: boolean): KVRow[] {
+function curveRows(m: ReturnType<typeof model>, fits: { fit?: FitResult; error?: string; pts?: [number, number][] }[], logX: boolean): KVRow[] {
+  const runs = fits.map((f) =>
+    f.fit && f.pts ? runsTest([...f.pts].sort((a, b) => a[0] - b[0]).map(([x, y]) => y - m.f(x, f.fit!.params))) : null,
+  );
   const ok = (f: { fit?: FitResult; error?: string }, g: (r: FitResult) => string) => (f.fit ? g(f.fit) : f.error ?? '');
   const derivedNames = fits.find((f) => f.fit)?.fit?.derived.map((d) => d.name) ?? [];
   return [
@@ -322,6 +326,11 @@ function curveRows(m: ReturnType<typeof model>, fits: { fit?: FitResult; error?:
     { label: 'Sum of Squares', values: fits.map((f) => ok(f, (r) => fmt(r.ss))) },
     { label: 'Sy.x', values: fits.map((f) => ok(f, (r) => fmt(r.syx))) },
     { label: 'Fit status', values: fits.map((f) => ok(f, (r) => (r.ambiguous ? 'Ambiguous' : r.converged ? 'Converged' : 'Did not converge'))) },
+    { label: 'Runs test', section: true },
+    { label: 'Points above / below the curve', values: runs.map((r) => (r ? `${r.above} / ${r.below}` : '')) },
+    { label: 'Number of runs', values: runs.map((r) => (r ? String(r.runs) : '')) },
+    { label: 'P value (exact, too few runs)', values: runs.map((r) => (r ? formatP(r.p) : '')) },
+    { label: 'Deviation from model', values: runs.map((r) => (r ? (r.p < 0.05 ? 'Significant' : 'Not significant') : '')) },
     { label: 'Data', section: true },
     { label: 'X values', values: fits.map(() => (logX ? 'log10 of the entered X' : 'As entered')) },
     { label: 'Number of points analyzed', values: fits.map((f) => ok(f, (r) => String(r.n))) },
