@@ -152,6 +152,34 @@ export interface GraphOptions {
   markerScale?: number;
   /** Show the legend when there are several data sets. Default true. */
   legend?: boolean;
+  /** Where the legend sits: right of the plot (default) or in a row above it. */
+  legendPos?: 'right' | 'top';
+  /** Per-data-set overrides, keyed by data set id. */
+  series?: Record<string, SeriesStyle>;
+  /** Logarithmic (base 10) Y axis. Falls back to linear if any value is zero or below. */
+  yLog?: boolean;
+  /** Distance between Y ticks; null or absent means automatic. */
+  yStep?: number | null;
+  /** X axis range and tick distance for XY graphs; null or absent means automatic. */
+  xMin?: number | null;
+  xMax?: number | null;
+  xStep?: number | null;
+  /** Comparison brackets the person hid, as "a-b" data set index pairs. */
+  hiddenPairs?: string[];
+  /** Label brackets with stars (default) or the P value. */
+  pLabel?: 'stars' | 'p';
+}
+
+/** How one data set is drawn, when it differs from the palette's defaults. */
+export interface SeriesStyle {
+  /** A color from one of the validated palettes. */
+  color?: string;
+  /** Marker shape; every data set keeps a distinct one. */
+  shape?: 'circle' | 'square' | 'triangle' | 'diamond' | 'triangle-down' | 'hexagon';
+  /** Open (outlined) markers instead of filled. */
+  open?: boolean;
+  /** Left off the graph (still analyzed). */
+  hidden?: boolean;
 }
 
 export interface Graph {

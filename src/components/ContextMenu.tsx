@@ -1,3 +1,4 @@
+import { uiScale } from '../ui/zoom';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useMenu } from '../menu/menu';
@@ -141,7 +142,7 @@ function Panel({
         className={`cm${level ? ' cm-sub' : ''}`}
         role="menu"
         aria-label={label}
-        style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden', left: 0, top: 0 }}
+        style={pos ? { left: pos.left / uiScale(), top: pos.top / uiScale() } : { visibility: 'hidden', left: 0, top: 0 }}
         onKeyDown={onKey}
         onContextMenu={(e) => e.preventDefault()}
       >

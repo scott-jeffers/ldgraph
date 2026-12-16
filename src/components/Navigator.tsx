@@ -1,3 +1,4 @@
+import { uiScale } from '../ui/zoom';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type React from 'react';
 import { familyTableId, useStore } from '../model/store';
@@ -409,11 +410,11 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Pro
           const startW = prefs.width;
           const el = e.currentTarget;
           el.setPointerCapture(e.pointerId);
-          const move = (ev: PointerEvent) => document.documentElement.style.setProperty('--nav-w', `${clampW(startW + ev.clientX - startX)}px`);
+          const move = (ev: PointerEvent) => document.documentElement.style.setProperty('--nav-w', `${clampW(startW + (ev.clientX - startX) / uiScale())}px`);
           const up = (ev: PointerEvent) => {
             el.removeEventListener('pointermove', move);
             el.removeEventListener('pointerup', up);
-            savePrefs({ width: clampW(startW + ev.clientX - startX) });
+            savePrefs({ width: clampW(startW + (ev.clientX - startX) / uiScale()) });
           };
           el.addEventListener('pointermove', move);
           el.addEventListener('pointerup', up);
