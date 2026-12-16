@@ -10,7 +10,7 @@
  * chapters 21 to 24 and 30.
  */
 import { fUpper } from './distributions';
-import { model, type ModelId } from './nonlinear';
+import { model, type Model, type ModelId } from './nonlinear';
 import { solve as linalgSolve } from './linalg';
 
 export interface GlobalFit {
@@ -28,8 +28,8 @@ export interface GlobalFit {
  * Least squares fit of every data set at once. shared[j] makes parameter j one value
  * for all data sets. Levenberg-Marquardt with a numeric Jacobian (Marquardt 1963).
  */
-export function fitGlobal(id: ModelId, sets: { x: number[]; y: number[] }[], shared: boolean[], init: number[][]): GlobalFit {
-  const m = model(id);
+export function fitGlobal(id: ModelId | Model, sets: { x: number[]; y: number[] }[], shared: boolean[], init: number[][]): GlobalFit {
+  const m = typeof id === 'string' ? model(id) : id;
   const P = m.params.length;
   const D = sets.length;
   // Map from the free vector to each data set's parameters.

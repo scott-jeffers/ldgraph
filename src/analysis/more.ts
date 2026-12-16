@@ -11,7 +11,8 @@ import { friedman, kruskalWallis, mannWhitney, wilcoxon } from '../stats/nonpara
 import { andersonDarling, dagostinoPearson, kolmogorovSmirnov, shapiroWilk, type NormalityTest } from '../stats/normality';
 import { kendall, pearson, spearman, type CorrelationResult } from '../stats/correlation';
 import { areaUnderCurve } from '../stats/auc';
-import { fitBand, fitModel, interpolateX, model, type FitResult } from '../stats/nonlinear';
+import { fitBand, fitWith, interpolateX, model, type FitResult, type Model } from '../stats/nonlinear';
+import { compileEquation } from '../stats/expr';
 import { label, pEq, pIs, sig, type AnalysisOutput, type Curve, type KVRow } from './output';
 
 // ---------- Normality ----------
@@ -298,13 +299,32 @@ export function auc(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
 
 // ---------- Nonlinear regression ----------
 
+/** The equation to fit: a built-in model, or the user's own compiled from text. */
+export function modelFor(a: Analysis): Model {
+  if (a.options.model !== 'custom') return model(a.options.model ?? 'agonist4');
+  const eq = compileEquation(a.options.customEq ?? '');
+  const init = a.options.customInit ?? {};
+  return {
+    id: 'custom',
+    name: 'User-defined equation',
+    group: 'Your own',
+    equation: `Y = ${eq.text}`,
+    params: eq.params,
+    f: eq.f,
+    guess: () => eq.params.map((p) => (Number.isFinite(init[p]) ? init[p] : 1)),
+  };
+}
+
 function fitsFor(a: Analysis, t: DataTable, idx: number[]) {
-  const m = model(a.options.model ?? 'agonist4');
+  const m = modelFor(a);
   const logX = !!a.options.logX && !!m.logX;
+  const fixedByName = a.options.fixedParams ?? {};
+  const fixed = m.params.map((p) => (Number.isFinite(fixedByName[p]) ? fixedByName[p] : undefined));
+  const weight = a.options.fitWeight ?? 'none';
   const fits = idx.map((i) => {
     const pts = xyPoints(t, i, logX);
     try {
-      return { i, fit: fitModel(m.id, pts.map((p) => p[0]), pts.map((p) => p[1])), pts };
+      return { i, fit: fitWith(m, pts.map((p) => p[0]), pts.map((p) => p[1]), { weight, fixed }), pts };
     } catch (e) {
       return { i, error: e instanceof Error ? e.message : String(e), pts };
     }
@@ -334,9 +354,9 @@ function curveRows(m: ReturnType<typeof model>, fits: { fit?: FitResult; error?:
     ...m.params.map((p, j) => ({ label: p, values: fits.map((f) => ok(f, (r) => fmt(r.params[j]))) })),
     ...derivedNames.map((n, j) => ({ label: n, values: fits.map((f) => ok(f, (r) => fmt(r.derived[j].value))) })),
     { label: 'Std. Error', section: true },
-    ...m.params.map((p, j) => ({ label: p, values: fits.map((f) => ok(f, (r) => fmt(r.se[j]))) })),
+    ...m.params.map((p, j) => ({ label: p, values: fits.map((f) => ok(f, (r) => (r.fixed[j] ? 'Constant' : fmt(r.se[j])))) })),
     { label: '95% CI (symmetrical)', section: true },
-    ...m.params.map((p, j) => ({ label: p, values: fits.map((f) => ok(f, (r) => `${fmt(r.ci[j][0])} to ${fmt(r.ci[j][1])}`)) })),
+    ...m.params.map((p, j) => ({ label: p, values: fits.map((f) => ok(f, (r) => (r.fixed[j] ? 'Constant' : `${fmt(r.ci[j][0])} to ${fmt(r.ci[j][1])}`))) })),
     ...derivedNames.map((n, j) => ({
       label: n,
       values: fits.map((f) => ok(f, (r) => (r.derived[j].ci ? `${fmt(r.derived[j].ci![0])} to ${fmt(r.derived[j].ci![1])}` : '—'))),
@@ -344,12 +364,12 @@ function curveRows(m: ReturnType<typeof model>, fits: { fit?: FitResult; error?:
     { label: '95% CI (profile likelihood)', section: true },
     ...m.params.map((p, j) => ({
       label: p,
-      values: fits.map((f, i) => ok(f, () => (profiles[i] ? `${lim(profiles[i]![j][0])} to ${lim(profiles[i]![j][1])}` : '—'))),
+      values: fits.map((f, i) => ok(f, (r) => (r.fixed[j] ? 'Constant' : profiles[i] ? `${lim(profiles[i]![j][0])} to ${lim(profiles[i]![j][1])}` : '—'))),
     })),
     { label: 'Goodness of Fit', section: true },
     { label: 'Degrees of Freedom', values: fits.map((f) => ok(f, (r) => String(r.df))) },
     { label: 'R squared', values: fits.map((f) => ok(f, (r) => fmt(r.rSquared))) },
-    { label: 'Sum of Squares', values: fits.map((f) => ok(f, (r) => fmt(r.ss))) },
+    { label: fits.some((f) => f.fit && f.fit.weight !== 'none') ? 'Weighted Sum of Squares' : 'Sum of Squares', values: fits.map((f) => ok(f, (r) => fmt(r.ss))) },
     { label: 'Sy.x', values: fits.map((f) => ok(f, (r) => fmt(r.syx))) },
     { label: 'Fit status', values: fits.map((f) => ok(f, (r) => (r.ambiguous ? 'Ambiguous' : r.converged ? 'Converged' : 'Did not converge'))) },
     { label: 'Runs test', section: true },
@@ -359,6 +379,8 @@ function curveRows(m: ReturnType<typeof model>, fits: { fit?: FitResult; error?:
     { label: 'Deviation from model', values: runs.map((r) => (r ? (r.p < 0.05 ? 'Significant' : 'Not significant') : '')) },
     { label: 'Data', section: true },
     { label: 'X values', values: fits.map(() => (logX ? 'log10 of the entered X' : 'As entered')) },
+    { label: 'Weighting', values: fits.map((f) => ok(f, (r) => (r.weight === 'y' ? '1/Y' : r.weight === 'y2' ? '1/Y²' : 'None (ordinary least squares)'))) },
+    ...(m.id === 'custom' ? [{ label: 'Equation', values: fits.map(() => m.equation) }] : []),
     { label: 'Number of points analyzed', values: fits.map((f) => ok(f, (r) => String(r.n))) },
   ];
 }
@@ -380,8 +402,8 @@ export function nonlin(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput
     const j = m.params.indexOf(cmp);
     if (cmp !== 'oneCurve' && j < 0) throw new Error(`${m.name} has no parameter called ${cmp}.`);
     const shared = m.params.map((_, k) => cmp === 'oneCurve' || k === j);
-    const complex = fitGlobal(m.id, sets, m.params.map(() => false), init);
-    const simple = fitGlobal(m.id, sets, shared, init);
+    const complex = fitGlobal(m, sets, m.params.map(() => false), init);
+    const simple = fitGlobal(m, sets, shared, init);
     const c = compareModels(simple, complex);
     const nullH = cmp === 'oneCurve' ? 'One curve for all data sets' : `${cmp} is the same for all data sets`;
     const altH = cmp === 'oneCurve' ? 'A different curve for each data set' : `${cmp} differs between data sets`;
@@ -410,6 +432,9 @@ export function nonlin(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput
         { label: 'Parameters fitted', values: [String(c.simpler.k), String(c.complex.k)] },
         ...(cmp !== 'oneCurve' ? [{ label: `Shared ${cmp}`, values: [fmt(c.simpler.params[0][j]), ''] }] : []),
         { label: 'Method', value: 'Extra sum-of-squares F test and AICc (Motulsky and Christopoulos 2004)' },
+        ...((a.options.fitWeight ?? 'none') !== 'none' || Object.keys(a.options.fixedParams ?? {}).length
+          ? [{ label: 'Note', value: 'The comparison fits every parameter without weighting, whatever is set for the individual fits.' }]
+          : []),
       ],
     });
     cmpSummary = ` Comparison: ${c.p < 0.05 ? altH : `${cmp === 'oneCurve' ? 'one curve for all data sets' : nullH} is adequate`} (extra sum-of-squares F test, ${pEq(c.p)}).`;

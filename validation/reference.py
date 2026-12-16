@@ -229,6 +229,18 @@ for name, (f, x, ptrue, sd, p0) in CASES.items():
                     "ss": float(np.sum((yy - f(xx, *pp)) ** 2))}
 more["curves"] = curves
 
+# Weighted and constrained fits (curve_fit with relative sigma; fixed parameter via a closure).
+_h = curves["hill"]; _hx, _hy = np.asarray(_h["x"]), np.asarray(_h["y"])
+def _cf(f, x, y, p0, sigma=None):
+    pp, cc = curve_fit(f, x, y, p0=p0, sigma=sigma, absolute_sigma=False, ftol=1e-15, xtol=1e-15, gtol=1e-15, maxfev=100000)
+    return {"p": pp.tolist(), "se": np.sqrt(np.diag(cc)).tolist()}
+more["fitOpts"] = {
+    "w_y2": _cf(hill, _hx, _hy, [120, 5, 1], sigma=np.abs(_hy)),
+    "w_y": _cf(hill, _hx, _hy, [120, 5, 1], sigma=np.sqrt(np.abs(_hy))),
+    "fixed_h": _cf(lambda x, bm, kd: hill(x, bm, kd, 1.5), _hx, _hy, [120, 5]),
+    "custom": _cf(lambda x, b, t, v, sl: b + (t - b) / (1 + np.exp((v - x) / sl)), np.asarray(curves["boltzmann"]["x"]), np.asarray(curves["boltzmann"]["y"]), [0, 100, -30, 10]),
+}
+
 # Profile-likelihood CIs (Venzon & Moolgavkar 1988): refit with one parameter fixed and find
 # where SS = SS_best * (1 + F(0.05; 1, df) / df).
 from scipy.optimize import least_squares, brentq

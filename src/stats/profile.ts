@@ -6,30 +6,31 @@
  * SS_best × (1 + F(α; 1, df) / df).
  */
 import { qt } from './distributions';
-import { model, type FitResult, type ModelId } from './nonlinear';
+import { pointWeights, type FitResult, type ModelId } from './nonlinear';
 
 type F = (x: number, p: number[]) => number;
 
 /** Levenberg-Marquardt minimization of the sum of squares; returns the minimum SS. */
-function minSS(f: F, xs: number[], ys: number[], p0: number[]): { ss: number; p: number[] } {
+function minSS(f: F, xs: number[], ys: number[], p0: number[], w: number[]): { ss: number; p: number[] } {
   const k = p0.length;
   let p = [...p0];
-  const sse = (q: number[]) => xs.reduce((s, x, i) => s + (ys[i] - f(x, q)) ** 2, 0);
+  const sw = w.map(Math.sqrt);
+  const sse = (q: number[]) => xs.reduce((s, x, i) => s + w[i] * (ys[i] - f(x, q)) ** 2, 0);
   let cur = sse(p);
   if (k === 0) return { ss: cur, p };
   let lambda = 1e-3;
   for (let it = 0; it < 500; it++) {
-    const J = xs.map((x) =>
+    const J = xs.map((x, i) =>
       p.map((v, j) => {
         const h = 1e-7 * (Math.abs(v) + 1e-7);
         const a = [...p];
         const b = [...p];
         a[j] += h;
         b[j] -= h;
-        return (f(x, a) - f(x, b)) / (2 * h);
+        return (sw[i] * (f(x, a) - f(x, b))) / (2 * h);
       }),
     );
-    const r = xs.map((x, i) => ys[i] - f(x, p));
+    const r = xs.map((x, i) => sw[i] * (ys[i] - f(x, p)));
     const JTJ = p.map((_, a) => p.map((_, b) => J.reduce((s, row) => s + row[a] * row[b], 0)));
     const JTr = p.map((_, a) => J.reduce((s, row, i) => s + row[a] * r[i], 0));
     let improved = false;
@@ -75,18 +76,26 @@ function gauss(A: number[][], b: number[]): number[] | null {
   return M.map((r, i) => r[n] / r[i]);
 }
 
-/** Profile-likelihood CI of every parameter; a side that never reaches the threshold is Infinity. */
-export function profileCIs(id: ModelId, xs: number[], ys: number[], fit: FitResult, confidence = fit.confidence): [number, number][] {
-  const m = model(id);
+/** Profile-likelihood CI of every parameter; a side that never reaches the threshold is Infinity. Constant parameters get [value, value]. */
+export function profileCIs(_id: ModelId, xs: number[], ys: number[], fit: FitResult, confidence = fit.confidence): [number, number][] {
+  const w = pointWeights(ys, fit.weight);
   // F(α; 1, df) is the square of the two-tailed t critical value.
   const F1 = qt(1 - (1 - confidence) / 2, fit.df) ** 2;
   const target = fit.ss * (1 + F1 / fit.df);
+  const free = fit.params.map((_, i) => i).filter((i) => !fit.fixed[i]);
   return fit.params.map((best, j) => {
-    const others = fit.params.filter((_, i) => i !== j);
-    const withFixed = (v: number): F => (x, q) => m.f(x, [...q.slice(0, j), v, ...q.slice(j)]);
+    if (fit.fixed[j]) return [best, best] as [number, number];
+    const freeOthers = free.filter((i) => i !== j);
+    const others = freeOthers.map((i) => fit.params[i]);
+    const withFixed = (v: number): F => (x, q) => {
+      const p = [...fit.params];
+      p[j] = v;
+      freeOthers.forEach((i, k) => (p[i] = q[k]));
+      return fit.f(x, p);
+    };
     let start = others;
     const ssAt = (v: number) => {
-      const r = minSS(withFixed(v), xs, ys, start);
+      const r = minSS(withFixed(v), xs, ys, start, w);
       if (Number.isFinite(r.ss)) start = r.p;
       return r.ss;
     };

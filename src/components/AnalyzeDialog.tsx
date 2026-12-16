@@ -1,5 +1,5 @@
 import { goalsFor, type Goal } from "../analysis/guide";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Modal } from "./Modal";
 import { useStore } from "../model/store";
 import { ANALYSES, PLANNED, analysisDef } from "../analysis/registry";
@@ -15,6 +15,7 @@ import {
   type YTransform,
 } from "../model/transform";
 import { MODELS, model as getModel, type ModelId } from "../stats/nonlinear";
+import { compileEquation } from "../stats/expr";
 import type {
   Analysis,
   AnalysisOptions,
@@ -142,6 +143,30 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     o0.model ?? (spans ? "agonist4" : "decay1"),
   );
   const [logX, setLogX] = useState(o0.logX ?? spans);
+  const [customEq, setCustomEq] = useState(o0.customEq ?? "Y = Bottom + (Top - Bottom) / (1 + exp(-K*X))");
+  const [customInit, setCustomInit] = useState<Record<string, string>>(
+    Object.fromEntries(Object.entries(o0.customInit ?? {}).map(([k, v]) => [k, String(v)])),
+  );
+  const [fixedOn, setFixedOn] = useState<Record<string, boolean>>(
+    Object.fromEntries(Object.keys(o0.fixedParams ?? {}).map((k) => [k, true])),
+  );
+  const [fixedVal, setFixedVal] = useState<Record<string, string>>(
+    Object.fromEntries(Object.entries(o0.fixedParams ?? {}).map(([k, v]) => [k, String(v)])),
+  );
+  const [fitWeight, setFitWeight] = useState<"none" | "y" | "y2">(o0.fitWeight ?? "none");
+  // The equation being set up: a built-in model, or the user's own (null while it doesn't parse).
+  let eqError = "";
+  let curModel: { params: string[]; logX?: boolean; equation: string } | null = null;
+  if (modelId === "custom") {
+    try {
+      const c = compileEquation(customEq);
+      curModel = { params: c.params, equation: `Y = ${c.text}` };
+    } catch (e) {
+      eqError = e instanceof Error ? e.message : String(e);
+    }
+  } else curModel = getModel(modelId);
+  const curParams = curModel?.params ?? [];
+  const badEq = (type === "nonlin" || type === "interpolate") && modelId === "custom" && !!eqError;
   const [correction, setCorrection] = useState<"holm-sidak" | "fdr">(
     o0.correction ?? "holm-sidak",
   );
@@ -248,7 +273,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     : uneqTests[0][0];
 
   function run() {
-    if (tooFew || tooMany) return;
+    if (tooFew || tooMany || badEq) return;
     if (def.makesTable) {
       const made =
         type === "transform"
@@ -283,14 +308,28 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 : type === "nonlin" || type === "interpolate"
                   ? {
                       model: modelId,
-                      logX: logX && !!getModel(modelId).logX,
+                      logX: logX && !!curModel?.logX,
+                      fitWeight: fitWeight === "none" ? undefined : fitWeight,
+                      ...(() => {
+                        const fx: Record<string, number> = {};
+                        for (const p of curParams) if (fixedOn[p] && Number.isFinite(Number(fixedVal[p])) && (fixedVal[p] ?? "").trim() !== "") fx[p] = Number(fixedVal[p]);
+                        return Object.keys(fx).length ? { fixedParams: fx } : {};
+                      })(),
+                      ...(modelId === "custom"
+                        ? {
+                            customEq,
+                            customInit: Object.fromEntries(
+                              curParams.map((p) => [p, Number.isFinite(Number(customInit[p])) && (customInit[p] ?? "").trim() !== "" ? Number(customInit[p]) : 1]),
+                            ),
+                          }
+                        : {}),
                       ...(type === "nonlin" && compareFit !== "none"
                         ? {
                             compareFit:
                               compareFit === "oneCurve" ||
-                              getModel(modelId).params.includes(compareFit)
+                              curParams.includes(compareFit)
                                 ? compareFit
-                                : getModel(modelId).params[0],
+                                : curParams[0],
                           }
                         : {}),
                     }
@@ -428,14 +467,16 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               ? `Choose at least ${def.minSets} data set${def.minSets > 1 ? "s" : ""}.`
               : tooMany
                 ? `Choose exactly ${def.maxSets} data sets.`
-                : ""}
+                : badEq
+                  ? "Fix the equation first."
+                  : ""}
           </span>
           <button className="btn ghost" onClick={onClose}>
             Cancel
           </button>
           <button
             className="btn primary"
-            disabled={tooFew || tooMany}
+            disabled={tooFew || tooMany || badEq}
             onClick={run}
           >
             {existing
@@ -1228,10 +1269,36 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       ))}
                     </optgroup>
                   ))}
+                  <optgroup label="Your own">
+                    <option value="custom">User-defined equation</option>
+                  </optgroup>
                 </select>
               </label>
-              <p className="equation">{getModel(modelId).equation}</p>
-              {getModel(modelId).logX && (
+              {modelId === "custom" ? (
+                <>
+                  <label className="field">
+                    <span>Equation, using X and names of your choice for the parameters</span>
+                    <textarea
+                      className="eq-input"
+                      rows={2}
+                      spellCheck={false}
+                      value={customEq}
+                      onChange={(e) => setCustomEq(e.target.value)}
+                      aria-invalid={!!eqError}
+                    />
+                  </label>
+                  {eqError ? (
+                    <p className="hint eq-error" role="alert">{eqError}</p>
+                  ) : (
+                    <p className="hint">
+                      Use + − * / ^ and exp, ln, log, sqrt, abs, sin, cos, min, max. Parameters found: {curParams.join(", ")}.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="equation">{curModel?.equation}</p>
+              )}
+              {curModel?.logX && (
                 <label className="check">
                   <input
                     type="checkbox"
@@ -1247,6 +1314,69 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   on rows with an empty X.
                 </p>
               )}
+            </fieldset>
+          )}
+          {(type === "nonlin" || type === "interpolate") && curParams.length > 0 && (
+            <fieldset>
+              <legend>Parameters</legend>
+              <div className={`param-grid${modelId === "custom" ? " with-init" : ""}`} role="group" aria-label="Parameter settings">
+                <span className="pg-head">Parameter</span>
+                {modelId === "custom" && <span className="pg-head">Initial value</span>}
+                <span className="pg-head">Hold constant at</span>
+                {curParams.map((p) => (
+                  <Fragment key={p}>
+                    <span className="pg-name">{p}</span>
+                    {modelId === "custom" && (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        aria-label={`Initial value of ${p}`}
+                        placeholder="1"
+                        value={customInit[p] ?? ""}
+                        onChange={(e) => setCustomInit({ ...customInit, [p]: e.target.value })}
+                      />
+                    )}
+                    <span className="pg-fix">
+                      <input
+                        type="checkbox"
+                        aria-label={`Hold ${p} constant`}
+                        checked={!!fixedOn[p]}
+                        onChange={(e) => setFixedOn({ ...fixedOn, [p]: e.target.checked })}
+                      />
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        aria-label={`Constant value of ${p}`}
+                        disabled={!fixedOn[p]}
+                        value={fixedVal[p] ?? ""}
+                        onChange={(e) => setFixedVal({ ...fixedVal, [p]: e.target.value })}
+                      />
+                    </span>
+                  </Fragment>
+                ))}
+              </div>
+              <p className="hint">
+                {modelId === "custom"
+                  ? "Starting values only need to be roughly right; the fit refines them."
+                  : "For example, hold Bottom at 0 when the data are normalized to start there."}
+              </p>
+            </fieldset>
+          )}
+          {(type === "nonlin" || type === "interpolate") && (
+            <fieldset>
+              <legend>Weighting</legend>
+              <label className="radio">
+                <input type="radio" name="fitw" checked={fitWeight === "none"} onChange={() => setFitWeight("none")} />
+                <span>No weighting<small>Ordinary least squares: every point counts equally.</small></span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="fitw" checked={fitWeight === "y2"} onChange={() => setFitWeight("y2")} />
+                <span>Weight by 1/Y²<small>When the scatter grows in proportion to Y (a constant percent error).</small></span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="fitw" checked={fitWeight === "y"} onChange={() => setFitWeight("y")} />
+                <span>Weight by 1/Y<small>When the scatter grows with the square root of Y, as in counts.</small></span>
+              </label>
             </fieldset>
           )}
           {type === "nonlin" && (
@@ -1282,8 +1412,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   checked={compareFit !== "none" && compareFit !== "oneCurve"}
                   onChange={() =>
                     setCompareFit(
-                      getModel(modelId).params.find((p) => /log/i.test(p)) ??
-                        getModel(modelId).params[0],
+                      curParams.find((p) => /log/i.test(p)) ??
+                        curParams[0],
                     )
                   }
                 />
@@ -1294,13 +1424,13 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   <span>Parameter</span>
                   <select
                     value={
-                      getModel(modelId).params.includes(compareFit)
+                      curParams.includes(compareFit)
                         ? compareFit
-                        : getModel(modelId).params[0]
+                        : curParams[0]
                     }
                     onChange={(e) => setCompareFit(e.target.value)}
                   >
-                    {getModel(modelId).params.map((p) => (
+                    {curParams.map((p) => (
                       <option key={p} value={p}>
                         {p}
                       </option>

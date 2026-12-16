@@ -26,7 +26,9 @@ export type ModelId =
   | 'hill'
   | 'totalbind'
   | 'power'
-  | 'poly3';
+  | 'poly3'
+  /** A user-defined equation, compiled from text (see expr.ts). */
+  | 'custom';
 
 export interface Model {
   id: ModelId;
@@ -371,6 +373,30 @@ export interface FitResult {
   /** Covariance matrix of the parameters (residual variance × (JᵀJ)⁻¹), or null when singular. */
   cov: number[][] | null;
   confidence: number;
+  /** The curve's function (needed for user-defined equations). */
+  f: Model['f'];
+  /** Parameters held at a constant value rather than fitted. */
+  fixed: boolean[];
+  /** Weighting used: none, 1/Y or 1/Y². */
+  weight: FitWeight;
+}
+
+export type FitWeight = 'none' | 'y' | 'y2';
+
+export interface FitOptions {
+  init?: number[];
+  confidence?: number;
+  /** Relative weights from the Y values: 1/|Y| or 1/Y² (Motulsky & Christopoulos 2004, ch. 14). */
+  weight?: FitWeight;
+  /** Constant values for parameters; undefined or NaN entries are fitted. */
+  fixed?: (number | undefined)[];
+}
+
+/** Point weights for a weighting scheme, from the Y values. */
+export function pointWeights(ys: readonly number[], weight: FitWeight = 'none'): number[] {
+  if (weight === 'none') return ys.map(() => 1);
+  if (ys.some((y) => y === 0)) throw new Error('Weighting by 1/Y or 1/Y² needs every Y value to be non-zero.');
+  return ys.map((y) => (weight === 'y' ? 1 / Math.abs(y) : 1 / (y * y)));
 }
 
 /** Solve A x = b for a small symmetric positive system (Gaussian elimination with partial pivoting). */
@@ -418,19 +444,43 @@ function jacobian(f: Model['f'], x: number[], p: number[]): number[][] {
 }
 
 export function fitModel(id: ModelId, xs: number[], ys: number[], init?: number[], confidence = 0.95): FitResult {
-  const m = model(id);
-  const k = m.params.length;
+  return fitWith(model(id), xs, ys, { init, confidence });
+}
+
+/**
+ * Weighted least squares fit of any model, with optional constant parameters.
+ * Minimizes Σ wᵢ(yᵢ − f(xᵢ))² by Levenberg-Marquardt (Marquardt 1963); the covariance is
+ * s²(JᵀWJ)⁻¹ over the fitted parameters, with s² = weighted SS / (n − fitted parameters).
+ */
+export function fitWith(m: Model, xs: number[], ys: number[], opts: FitOptions = {}): FitResult {
+  const confidence = opts.confidence ?? 0.95;
+  const weight = opts.weight ?? 'none';
+  const fixedVals = m.params.map((_, j) => opts.fixed?.[j]);
+  const isFixed = fixedVals.map((v) => typeof v === 'number' && Number.isFinite(v));
+  const free = m.params.map((_, j) => j).filter((j) => !isFixed[j]);
+  const k = free.length;
   const n = xs.length;
-  if (n <= k) throw new Error(`This model has ${k} parameters, so it needs more than ${k} points.`);
-  let p = init ?? m.guess(xs, ys);
-  const sse = (q: number[]) => xs.reduce((s, x, i) => s + (ys[i] - m.f(x, q)) ** 2, 0);
-  let cur = sse(p);
+  if (k === 0) throw new Error('Every parameter is held constant, so there is nothing to fit.');
+  if (n <= k) throw new Error(`This model has ${k} parameters to fit, so it needs more than ${k} points.`);
+  const w = pointWeights(ys, weight);
+  const sw = w.map(Math.sqrt);
+  const start = opts.init ?? m.guess(xs, ys);
+  const full = (q: readonly number[]) => {
+    const p = fixedVals.map((v, j) => (isFixed[j] ? (v as number) : start[j]));
+    free.forEach((j, i) => (p[j] = q[i]));
+    return p;
+  };
+  const fq = (x: number, q: readonly number[]) => m.f(x, full(q));
+  let q = free.map((j) => start[j]);
+  const sse = (qq: number[]) => xs.reduce((s, x, i) => s + w[i] * (ys[i] - fq(x, qq)) ** 2, 0);
+  let cur = sse(q);
   if (!Number.isFinite(cur)) throw new Error('The initial values give an undefined curve. Check the data.');
+  const wJ = (qq: number[]) => jacobian(fq, xs, qq).map((row, i) => row.map((v) => v * sw[i]));
   let lambda = 1e-3;
   let converged = false;
   for (let it = 0; it < 2000; it++) {
-    const J = jacobian(m.f, xs, p);
-    const r = xs.map((x, i) => ys[i] - m.f(x, p));
+    const J = wJ(q);
+    const r = xs.map((x, i) => sw[i] * (ys[i] - fq(x, q)));
     const JTJ = Array.from({ length: k }, (_, a) => Array.from({ length: k }, (_, b) => J.reduce((s, row) => s + row[a] * row[b], 0)));
     const JTr = Array.from({ length: k }, (_, a) => J.reduce((s, row, i) => s + row[a] * r[i], 0));
     let improved = false;
@@ -441,13 +491,13 @@ export function fitModel(id: ModelId, xs: number[], ys: number[], init?: number[
         lambda *= 10;
         continue;
       }
-      const next = p.map((v, j) => v + step[j]);
-      const s = sse(next);
-      if (Number.isFinite(s) && s <= cur) {
-        const rel = (cur - s) / Math.max(cur, 1e-300);
-        const stepSmall = step.every((d, j) => Math.abs(d) <= 1e-10 * (Math.abs(p[j]) + 1e-10));
-        p = next;
-        cur = s;
+      const next = q.map((v, j) => v + step[j]);
+      const s2 = sse(next);
+      if (Number.isFinite(s2) && s2 <= cur) {
+        const rel = (cur - s2) / Math.max(cur, 1e-300);
+        const stepSmall = step.every((d, j) => Math.abs(d) <= 1e-10 * (Math.abs(q[j]) + 1e-10));
+        q = next;
+        cur = s2;
         lambda = Math.max(lambda / 10, 1e-15);
         improved = true;
         if (rel < 1e-14 || stepSmall) converged = true;
@@ -461,18 +511,27 @@ export function fitModel(id: ModelId, xs: number[], ys: number[], init?: number[
     }
     if (converged) break;
   }
+  const p = full(q);
   const df = n - k;
   const s2 = cur / df;
-  const J = jacobian(m.f, xs, p);
+  const J = wJ(q);
   const JTJ = Array.from({ length: k }, (_, a) => Array.from({ length: k }, (_, b) => J.reduce((s, row) => s + row[a] * row[b], 0)));
-  const cov = invert(JTJ);
-  const se = p.map((_, j) => (cov && cov[j][j] > 0 ? Math.sqrt(s2 * cov[j][j]) : NaN));
+  const covFree = invert(JTJ);
+  const cov: number[][] | null = covFree
+    ? m.params.map((_, a) => m.params.map((_, b) => {
+        const ia = free.indexOf(a);
+        const ib = free.indexOf(b);
+        return ia < 0 || ib < 0 ? 0 : covFree[ia][ib] * s2;
+      }))
+    : null;
+  const se = p.map((_, j) => (isFixed[j] ? 0 : cov && cov[j][j] > 0 ? Math.sqrt(cov[j][j]) : NaN));
   const tc = qt(1 - (1 - confidence) / 2, df);
   const ci = p.map((v, j) => [v - tc * se[j], v + tc * se[j]] as [number, number]);
-  const my = mean(ys);
-  const sst = ys.reduce((s, y) => s + (y - my) ** 2, 0);
+  const wsum = w.reduce((a, b) => a + b, 0);
+  const my = ys.reduce((s, y, i) => s + w[i] * y, 0) / wsum;
+  const sst = ys.reduce((s, y, i) => s + w[i] * (y - my) ** 2, 0);
   return {
-    model: id,
+    model: m.id,
     params: p,
     se,
     ci,
@@ -483,9 +542,12 @@ export function fitModel(id: ModelId, xs: number[], ys: number[], init?: number[
     syx: Math.sqrt(s2),
     derived: m.derived ? m.derived(p, ci) : [],
     converged,
-    ambiguous: se.some((v) => !Number.isFinite(v)),
-    cov: cov ? cov.map((row) => row.map((v) => v * s2)) : null,
+    ambiguous: se.some((v, j) => !isFixed[j] && !Number.isFinite(v)),
+    cov,
     confidence,
+    f: m.f,
+    fixed: isFixed,
+    weight,
   };
 }
 
@@ -497,7 +559,7 @@ export function fitModel(id: ModelId, xs: number[], ys: number[], init?: number[
  */
 export function fitBand(fit: FitResult, x: number): number {
   if (!fit.cov || fit.ambiguous) return NaN;
-  const f = model(fit.model).f;
+  const f = fit.f;
   const g = jacobian(f, [x], fit.params)[0];
   let v = 0;
   for (let a = 0; a < g.length; a++) for (let b = 0; b < g.length; b++) v += g[a] * fit.cov[a][b] * g[b];
@@ -509,7 +571,7 @@ export function fitBand(fit: FitResult, x: number): number {
  * Returns NaN when Y is outside the curve's range there.
  */
 export function interpolateX(fit: FitResult, y: number, lo: number, hi: number): number {
-  const f = (x: number) => model(fit.model).f(x, fit.params) - y;
+  const f = (x: number) => fit.f(x, fit.params) - y;
   const N = 400;
   let prevX = lo;
   let prev = f(lo);
