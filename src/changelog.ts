@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.75.0',
+    date: '2026-12-16',
+    notes: [
+      'Use LDGraph from Claude: add LDGraph as a connector in Claude, describe your data, and get back the results, pictures of the graphs and a link that opens the whole project here, live-linked. Claude can also read a link you send it and hand back a changed one. The app itself still uploads nothing; see Use LDGraph from Claude in the docs for what the connector does with your data.',
+    ],
+  },
+  {
     version: '0.74.1',
     date: '2026-12-16',
     notes: ['A Share link pasted into a tab that already shows the ldgraph.com front page now opens the project in the app.'],

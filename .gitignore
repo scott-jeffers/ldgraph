@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 test-results/
 playwright-report/
+
+# API server (server/): Wrangler's local state and dry-run bundles
+.wrangler/
