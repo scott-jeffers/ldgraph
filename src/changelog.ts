@@ -1,12 +1,24 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
-    version: '0.40.0',
+    version: '0.42.0',
     date: '2026-12-16',
     notes: [
       'Free-form layouts snap to even spacing: drag an item between two others, or one usual space away from a neighbour, and the equal spaces show with their size in mm.',
       'Millimetre rulers along the top and left of a free-form page, with the chosen items shaded on them. Turn them off under Rulers and spacing.',
       'Resize only the plot area: click empty space inside the axes and drag a handle, or type the plot area’s width and height under Size. The labels keep their size and the graph grows around the plot, so plots line up across figures.',
+    ],
+  },
+  {
+    version: '0.41.0',
+    date: '2026-12-16',
+    notes: [
+      'Find and replace in a data table: press Ctrl+F (or Ctrl+H to replace), or right-click the table. Numbers match by value, so 1.50 finds 1.5, and Replace all is one step to undo.',
+      'Decimal commas: where your browser\'s language writes two and a half as 2,5, typing or pasting 2,5 stores 2.5, and 1.234,5 is read as one thousand two hundred thirty-four and a half.',
+      'Back up and restore: the start screen shows when you last backed up every project and how much room this browser gives LDGraph, and turns amber after two weeks without a backup. Restore from a backup (or open the backup .zip) adds its projects alongside yours without replacing anything.',
+      'File, Export data tables as an Excel workbook: every table on its own sheet, ready for R, Python or a spreadsheet.',
+      'Import data takes several files at once, one table (or more) from each.',
+      'Examples open with tables named after the example instead of "Data 1".',
     ],
   },
   {

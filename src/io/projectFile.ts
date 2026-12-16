@@ -97,7 +97,7 @@ export async function openWithPicker(fallback: () => void): Promise<void> {
   try {
     [handle] = await w.showOpenFilePicker({
       id: 'ldgraph-project',
-      types: [{ description: `${APP_NAME} projects and data`, accept: { 'application/octet-stream': [FILE_EXTENSION, '.json', ...DATA_EXTENSIONS] } }],
+      types: [{ description: `${APP_NAME} projects, backups and data`, accept: { 'application/octet-stream': [FILE_EXTENSION, '.json', '.zip', ...DATA_EXTENSIONS] } }],
     });
   } catch (e) {
     if (!isAbort(e)) fallback();
@@ -126,13 +126,15 @@ export function importWithPicker(): void {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = DATA_EXTENSIONS.join(',');
+  // Several files at once: each becomes its own table (or tables), one after another.
+  input.multiple = true;
   input.onchange = async () => {
-    const f = input.files?.[0];
-    if (!f) return;
-    try {
-      toast(await importDataFile(f));
-    } catch (e) {
-      toast(e instanceof Error ? e.message : String(e));
+    for (const f of Array.from(input.files ?? [])) {
+      try {
+        toast(await importDataFile(f));
+      } catch (e) {
+        toast(e instanceof Error ? e.message : String(e));
+      }
     }
   };
   input.click();

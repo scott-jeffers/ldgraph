@@ -66,6 +66,8 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: 'Mod+Down', alt: 'Mod+Up', label: 'Jump to the end or start of the values in a column' },
       { keys: 'PageDown', alt: 'PageUp', label: 'Move a screenful down or up' },
       { keys: 'Mod+End', alt: 'Mod+Home', label: 'Last value or first cell of the table' },
+      { keys: 'Mod+F', label: 'Find in this table' },
+      { keys: 'Mod+H', label: 'Find and replace in this table' },
       { keys: 'Tab', alt: 'Shift+Tab', label: 'Next or previous cell' },
       { keys: 'Enter', alt: 'F2', label: 'Edit the cell' },
       { keys: 'Esc', label: 'Cancel the edit' },
