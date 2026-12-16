@@ -1,7 +1,8 @@
 import type { Analysis, DataTable } from '../model/types';
 import { flatValues } from '../model/factory';
+import { anova2, contingency, fraction, multiT, nested, survival } from './tables';
 import { auc, correlation, interpolate, nonlin, nonparam, normality } from './more';
-import { label, sig, type AnalysisOutput, type KVRow } from './output';
+import { label, pEq, sig, type AnalysisOutput, type KVRow } from './output';
 export type { AnalysisOutput, KVRow, ResultTab, Comparison, Curve } from './output';
 import { describe } from '../stats/descriptive';
 import { tTest } from '../stats/ttest';
@@ -34,6 +35,18 @@ export function runAnalysis(a: Analysis, t: DataTable | undefined): AnalysisOutp
         return nonlin(a, t, idx);
       case 'interpolate':
         return interpolate(a, t, idx);
+      case 'anova2':
+        return anova2(t, idx);
+      case 'multit':
+        return multiT(a, t, idx);
+      case 'survival':
+        return survival(t, idx);
+      case 'contingency':
+        return contingency(a, t, idx);
+      case 'fraction':
+        return fraction(t, idx);
+      case 'nested':
+        return nested(t, idx);
     }
   } catch (e) {
     return { tabs: [], error: e instanceof Error ? e.message : String(e) };
@@ -165,7 +178,7 @@ function anova(t: DataTable, idx: number[]): AnalysisOutput {
     { label: 'ANOVA table', section: true, values: ['SS', 'DF', 'MS', 'F (DFn, DFd)', 'P value'] },
     {
       label: 'Treatment (between columns)',
-      values: [fmt(r.between.ss), String(r.between.df), fmt(r.between.ms), `F (${r.between.df}, ${r.within.df}) = ${fmt(r.F)}`, `P=${formatP(r.p)}`],
+      values: [fmt(r.between.ss), String(r.between.df), fmt(r.between.ms), `F (${r.between.df}, ${r.within.df}) = ${fmt(r.F)}`, pEq(r.p)],
     },
     { label: 'Residual (within columns)', values: [fmt(r.within.ss), String(r.within.df), fmt(r.within.ms), '', ''] },
     { label: 'Total', values: [fmt(r.total.ss), String(r.total.df), '', '', ''] },

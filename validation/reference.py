@@ -190,6 +190,113 @@ MX = np.array([0.5, 1, 2, 4, 8, 16, 32], float)
 MY = np.array([0.9, 1.5, 2.6, 3.6, 4.4, 5.1, 5.3])
 pm, cm = curve_fit(lambda x, v, k: v * x / (k + x), MX, MY, p0=[5, 3], ftol=1e-15, xtol=1e-15, gtol=1e-15)
 more["mm"] = {"x": MX.tolist(), "y": MY.tolist(), "p": pm.tolist(), "se": np.sqrt(np.diag(cm)).tolist()}
+
+# ---------- Survival, contingency, two-way ANOVA, multiple t tests, nested (v0.5) ----------
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+from statsmodels.duration.survfunc import SurvfuncRight, survdiff
+from statsmodels.stats.multitest import multipletests
+
+AML_M = [[9, 1], [13, 1], [13, 0], [18, 1], [23, 1], [28, 0], [31, 1], [34, 1], [45, 0], [48, 1], [161, 0]]
+AML_N = [[5, 1], [5, 1], [8, 1], [8, 1], [12, 1], [16, 0], [23, 1], [27, 1], [30, 1], [33, 1], [43, 1], [45, 1]]
+AML_3 = [[3, 1], [7, 1], [10, 0], [15, 1], [22, 1], [40, 0], [41, 1]]
+def km(g):
+    sf = SurvfuncRight([t for t, e in g], [e for t, e in g])
+    return {"times": sf.surv_times.tolist(), "surv": sf.surv_prob.tolist(), "se": sf.surv_prob_se.tolist(), "median": float(sf.quantile(0.5))}
+def sd(groups, weight=None):
+    t = [x for g in groups for x, e in g]; e = [x for g in groups for _, x in g]
+    gr = [i for i, g in enumerate(groups) for _ in g]
+    chi, p = survdiff(t, e, gr, weight_type=weight)
+    return [float(chi), float(p)]
+more["surv"] = {"m": AML_M, "n": AML_N, "g3": AML_3, "kmM": km(AML_M), "kmN": km(AML_N),
+                "logrank": sd([AML_M, AML_N]), "gehan": sd([AML_M, AML_N], "gb"), "logrank3": sd([AML_M, AML_N, AML_3])}
+
+ASP = [[104, 10933], [189, 10845]]
+SMALL = [[3, 9], [10, 4]]
+R3 = [[12, 30, 18], [20, 25, 9]]
+from scipy.stats.contingency import relative_risk, odds_ratio
+def cont(t):
+    c = stats.chi2_contingency(t, correction=False)
+    cy = stats.chi2_contingency(t, correction=True)
+    f = stats.fisher_exact(t)
+    rr = relative_risk(t[0][0], t[0][0] + t[0][1], t[1][0], t[1][0] + t[1][1])
+    rrci = rr.confidence_interval(0.95)
+    orr = odds_ratio(t, kind="sample")
+    orci = orr.confidence_interval(0.95)
+    return {"t": t, "chi2": float(c.statistic), "p": float(c.pvalue), "chi2y": float(cy.statistic), "py": float(cy.pvalue),
+            "fisher": float(f.pvalue), "rr": float(rr.relative_risk), "rrci": [float(rrci.low), float(rrci.high)],
+            "or": float(orr.statistic), "orci": [float(orci.low), float(orci.high)]}
+more["cont_aspirin"] = cont(ASP)
+more["cont_small"] = cont(SMALL)
+c3 = stats.chi2_contingency(R3, correction=False)
+more["cont_r3"] = {"t": R3, "chi2": float(c3.statistic), "p": float(c3.pvalue), "df": int(c3.dof)}
+
+TG_OJ = [[15.2, 21.5, 17.6, 9.7, 14.5, 10, 8.2, 9.4, 16.5, 9.7], [19.7, 23.3, 23.6, 26.4, 20, 25.2, 25.8, 21.2, 14.5, 27.3], [25.5, 26.4, 22.4, 24.5, 24.8, 30.9, 26.4, 27.3, 29.4, 23]]
+TG_VC = [[4.2, 11.5, 7.3, 5.8, 6.4, 10, 11.2, 11.2, 5.2, 7], [16.5, 16.5, 15.2, 17.3, 22.5, 17.3, 13.6, 14.5, 18.8, 15.5], [23.6, 18.5, 33.9, 25.5, 26.4, 32.5, 26.7, 21.5, 23.3, 29.5]]
+def anova2(cells):
+    rows = []
+    for i, r in enumerate(cells):
+        for j, c in enumerate(r):
+            for v in c:
+                rows.append({"y": v, "r": str(i), "c": str(j)})
+    df = pd.DataFrame(rows)
+    m = smf.ols("y ~ C(r, Sum) * C(c, Sum)", data=df).fit()
+    a = sm.stats.anova_lm(m, typ=3)
+    return {"cells": cells, "inter": [float(a.loc["C(r, Sum):C(c, Sum)", "F"]), float(a.loc["C(r, Sum):C(c, Sum)", "PR(>F)"]), float(a.loc["C(r, Sum):C(c, Sum)", "sum_sq"])],
+            "row": [float(a.loc["C(r, Sum)", "F"]), float(a.loc["C(r, Sum)", "PR(>F)"]), float(a.loc["C(r, Sum)", "sum_sq"])],
+            "col": [float(a.loc["C(c, Sum)", "F"]), float(a.loc["C(c, Sum)", "PR(>F)"]), float(a.loc["C(c, Sum)", "sum_sq"])],
+            "res": [float(a.loc["Residual", "sum_sq"]), float(a.loc["Residual", "df"])]}
+tooth = [[TG_OJ[i], TG_VC[i]] for i in range(3)]
+more["anova2_tooth"] = anova2(tooth)
+# Šídák comparisons within each row (pooled MS residual)
+r2 = more["anova2_tooth"]; msr = r2["res"][0] / r2["res"][1]; dfr = r2["res"][1]
+sid = []
+for i in range(3):
+    d = np.mean(TG_OJ[i]) - np.mean(TG_VC[i]); se = np.sqrt(msr * (1 / 10 + 1 / 10)); t = d / se
+    p = 2 * stats.t.sf(abs(t), dfr); sid.append({"diff": float(d), "p": float(1 - (1 - p) ** 3)})
+more["anova2_tooth"]["sidak"] = sid
+unb = [[[5.1, 6.2, 5.8], [7.9, 8.4]], [[6.0, 6.6, 7.1, 6.3], [9.8, 10.4, 9.9]], [[5.5, 4.9], [8.1, 8.8, 7.7]]]
+more["anova2_unbalanced"] = anova2(unb)
+three = [[[5.1, 6.2, 5.8], [7.9, 8.4, 8.0], [6.5, 6.9, 7.2]], [[6.0, 6.6, 7.1], [9.8, 10.4, 9.9], [7.0, 7.7, 7.1]]]
+more["anova2_three"] = anova2(three)
+msr3 = more["anova2_three"]["res"][0] / more["anova2_three"]["res"][1]; df3 = more["anova2_three"]["res"][1]
+tk = []
+for i in range(2):
+    for a in range(3):
+        for b in range(a + 1, 3):
+            d = np.mean(three[i][a]) - np.mean(three[i][b]); q = abs(d) / np.sqrt(msr3 / 2 * (2 / 3))
+            tk.append(float(stats.studentized_range.sf(q, 3, df3)))
+more["anova2_three"]["tukey"] = tk
+# single value per cell: additive model
+single = [[[5.1], [7.9], [6.6]], [[6.0], [9.8], [7.2]], [[5.5], [8.1], [6.1]], [[6.4], [8.8], [7.5]]]
+rows_ = [{"y": c[0], "r": str(i), "c": str(j)} for i, r in enumerate(single) for j, c in enumerate(r)]
+ma = smf.ols("y ~ C(r, Sum) + C(c, Sum)", data=pd.DataFrame(rows_)).fit(); aa = sm.stats.anova_lm(ma, typ=3)
+more["anova2_single"] = {"cells": single, "row": [float(aa.loc["C(r, Sum)", "F"]), float(aa.loc["C(r, Sum)", "PR(>F)"])], "col": [float(aa.loc["C(c, Sum)", "F"]), float(aa.loc["C(c, Sum)", "PR(>F)"])]}
+
+MT = [([12.1, 13.4, 11.8, 12.9], [15.3, 16.1, 14.8, 15.9]), ([8.2, 9.1, 7.7, 8.8], [8.9, 9.5, 8.1, 9.0]), ([20.1, 22.4, 19.8, 21.5], [25.2, 27.0, 24.1, 26.3]),
+      ([5.5, 6.1, 5.2, 5.9], [5.7, 6.0, 5.4, 6.2]), ([30.2, 28.9, 31.5, 29.7], [33.1, 34.0, 32.2, 33.8]), ([1.1, 1.4, 0.9, 1.3], [1.6, 1.9, 1.5, 1.8])]
+ps = [float(stats.ttest_ind(a, b).pvalue) for a, b in MT]
+hs = multipletests(ps, alpha=0.05, method="holm-sidak")
+bky = multipletests(ps, alpha=0.01, method="fdr_tsbky")
+more["multi_t"] = {"rows": [[a, b] for a, b in MT], "p": ps, "holm": hs[1].tolist(), "holmRej": [bool(x) for x in hs[0]], "q": bky[1].tolist(), "disc": [bool(x) for x in bky[0]]}
+
+WT = [[21.3, 19.8, 22.6, 20.4, 21.9], [18.2, 17.5, 19.1, 16.8, 18.7], [24.1, 22.9, 25.3, 23.6, 24.8]]
+KO = [[26.1, 24.7, 27.3, 25.2, 26.8], [22.4, 21.9, 23.6, 20.8, 22.9], [29.8, 28.2, 30.4, 29.1, 31.0]]
+def nested(groups):
+    rows = []
+    sid = 0
+    for g, subs in enumerate(groups):
+        for sub in subs:
+            for v in sub:
+                rows.append({"y": v, "g": str(g), "s": f"s{sid}"})
+            sid += 1
+    df = pd.DataFrame(rows)
+    m = smf.mixedlm("y ~ C(g)", df, groups=df["s"]).fit(reml=True)
+    names = [n for n in m.fe_params.index if n.startswith("C(g)")]
+    return {"groups": groups, "diff": [float(m.fe_params[n]) for n in names], "se": [float(m.bse_fe[n]) for n in names],
+            "sigma2": float(m.scale), "subj2": float(m.cov_re.iloc[0, 0])}
+more["nested_bal"] = nested([WT, KO])
+more["nested_unb"] = nested([[[5.1, 5.6, 4.9], [6.3, 6.0], [5.4, 5.9, 5.2, 5.7]], [[7.2, 6.8, 7.5], [8.1, 7.6, 7.9], [6.9, 7.3]], [[6.0, 6.4], [5.8, 6.1, 6.3], [6.6, 6.2, 6.9]]])
 out["more"] = more
 
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}

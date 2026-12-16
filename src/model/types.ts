@@ -1,6 +1,6 @@
 export type Cell = number | null;
 
-export type TableKind = 'xy' | 'column';
+export type TableKind = 'xy' | 'column' | 'grouped' | 'contingency' | 'survival' | 'parts' | 'multi' | 'nested';
 
 export interface DataSet {
   id: string;
@@ -16,8 +16,10 @@ export interface DataTable {
   /** Y replicates per row (side-by-side subcolumns). Column tables always use 1. */
   replicates: number;
   xTitle: string;
-  /** X values (XY tables only). */
+  /** X values (XY and Survival tables). */
   x: Cell[];
+  /** Row titles (Grouped, Contingency and Parts of whole tables). */
+  rowTitles?: string[];
   datasets: DataSet[];
   /** Where the data came from, when it was opened from the Examples gallery. Kept so credit travels with the data. */
   credit?: TableCredit;
@@ -42,7 +44,13 @@ export type AnalysisType =
   | 'correlation'
   | 'auc'
   | 'nonlin'
-  | 'interpolate';
+  | 'interpolate'
+  | 'anova2'
+  | 'multit'
+  | 'survival'
+  | 'contingency'
+  | 'fraction'
+  | 'nested';
 
 export interface AnalysisOptions {
   tKind?: 'unpaired' | 'welch' | 'paired';
@@ -57,6 +65,11 @@ export interface AnalysisOptions {
   model?: import('../stats/nonlinear').ModelId;
   /** Take log10 of X before fitting (X entered as concentrations). */
   logX?: boolean;
+  /** Multiple t tests: how to correct for multiple comparisons. */
+  correction?: 'holm-sidak' | 'fdr';
+  /** 2×2 contingency tables: Fisher's exact test (default) or chi-square. */
+  contTest?: 'fisher' | 'chisq';
+  yates?: boolean;
 }
 
 export interface Analysis {
@@ -70,11 +83,12 @@ export interface Analysis {
 
 export type ColumnGraphStyle = 'scatter' | 'bar' | 'box';
 export type XYGraphStyle = 'points' | 'points-line';
+export type PartsGraphStyle = 'pie' | 'donut';
 export type ErrorBarKind = 'sd' | 'sem' | 'ci95' | 'none';
 export type PaletteName = 'stain' | 'mono' | 'contrast';
 
 export interface GraphOptions {
-  style: ColumnGraphStyle | XYGraphStyle;
+  style: ColumnGraphStyle | XYGraphStyle | PartsGraphStyle;
   errorBar: ErrorBarKind;
   showPoints: boolean;
   title: string;

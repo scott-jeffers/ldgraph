@@ -18,6 +18,7 @@ import { installHelp, VERSION } from './pwa';
 import { RELEASES } from './changelog';
 import { APP_NAME } from './brand';
 import type { DataTable } from './model/types';
+import { kindLabel as kindLabelFor } from './model/kinds';
 
 type Dialog = { kind: 'newTable'; first?: boolean } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | null;
 
@@ -58,7 +59,7 @@ export default function App() {
     const t = project.tables.find((x) => x.id === current.id);
     if (t) {
       title = t.name;
-      kindLabel = t.kind === 'xy' ? `XY table${t.replicates > 1 ? `, ${t.replicates} replicates` : ''}` : 'Column table';
+      kindLabel = kindLabelFor(t.kind, t.replicates);
       body = <DataGrid key={t.id} table={t} />;
       credited = t;
     }

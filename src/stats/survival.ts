@@ -1,0 +1,152 @@
+/**
+ * Kaplan-Meier survival curves, the log-rank (Mantel-Cox) and Gehan-Breslow-Wilcoxon
+ * tests, and the Mantel-Haenszel hazard ratio. Checked against statsmodels.
+ */
+import { chiSqUpper, qnorm } from './distributions';
+
+export interface Subject {
+  time: number;
+  /** true = event (death), false = censored. */
+  event: boolean;
+}
+
+export interface KMStep {
+  time: number;
+  atRisk: number;
+  events: number;
+  censored: number;
+  /** Survival fraction just after this time. */
+  survival: number;
+  /** Greenwood standard error of the survival fraction. */
+  se: number;
+}
+
+export interface KMCurve {
+  n: number;
+  events: number;
+  steps: KMStep[];
+  /** Median survival (R's convention when the curve sits exactly at 50%); Infinity when undefined. */
+  median: number;
+}
+
+export function kaplanMeier(subjects: readonly Subject[]): KMCurve {
+  const sorted = [...subjects].sort((a, b) => a.time - b.time);
+  const times = [...new Set(sorted.map((s) => s.time))];
+  let atRisk = sorted.length;
+  let S = 1;
+  let gw = 0;
+  const steps: KMStep[] = [];
+  for (const t of times) {
+    const here = sorted.filter((s) => s.time === t);
+    const d = here.filter((s) => s.event).length;
+    const c = here.length - d;
+    if (d > 0) {
+      S *= 1 - d / atRisk;
+      if (atRisk > d) gw += d / (atRisk * (atRisk - d));
+    }
+    steps.push({ time: t, atRisk, events: d, censored: c, survival: S, se: S * Math.sqrt(gw) });
+    atRisk -= here.length;
+  }
+  // Median: first time the curve drops below 0.5; if it sits exactly at 0.5, the midpoint to the next drop.
+  let median = Infinity;
+  const ev = steps.filter((s) => s.events > 0);
+  for (let i = 0; i < ev.length; i++) {
+    if (Math.abs(ev[i].survival - 0.5) < 1e-12) {
+      median = i + 1 < ev.length ? (ev[i].time + ev[i + 1].time) / 2 : ev[i].time;
+      break;
+    }
+    if (ev[i].survival < 0.5) {
+      median = ev[i].time;
+      break;
+    }
+  }
+  return { n: subjects.length, events: subjects.filter((s) => s.event).length, steps, median };
+}
+
+export interface SurvivalComparison {
+  chi2: number;
+  df: number;
+  p: number;
+  observed: number[];
+  expected: number[];
+}
+
+/** Solve a small symmetric system by Gaussian elimination. */
+function solve(A: number[][], b: number[]): number[] {
+  const n = b.length;
+  const M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+    [M[c], M[piv]] = [M[piv], M[c]];
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = M[r][c] / M[c][c];
+      for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+
+/**
+ * Weighted log-rank family. weight 'logrank' = 1 (Mantel-Cox); 'gehan' = number at risk
+ * (Gehan-Breslow-Wilcoxon).
+ */
+export function compareSurvival(groups: readonly (readonly Subject[])[], weight: 'logrank' | 'gehan' = 'logrank'): SurvivalComparison {
+  const k = groups.length;
+  if (k < 2) throw new Error('Compare at least two groups.');
+  const all = groups.flatMap((g, gi) => g.map((s) => ({ ...s, g: gi })));
+  const times = [...new Set(all.filter((s) => s.event).map((s) => s.time))].sort((a, b) => a - b);
+  const O = new Array<number>(k).fill(0);
+  const E = new Array<number>(k).fill(0);
+  const U = new Array<number>(k).fill(0);
+  const V = Array.from({ length: k }, () => new Array<number>(k).fill(0));
+  for (const t of times) {
+    const n = groups.map((g) => g.filter((s) => s.time >= t).length);
+    const d = groups.map((g) => g.filter((s) => s.time === t && s.event).length);
+    const N = n.reduce((a, b) => a + b, 0);
+    const D = d.reduce((a, b) => a + b, 0);
+    if (N === 0) continue;
+    const w = weight === 'gehan' ? N : 1;
+    for (let i = 0; i < k; i++) {
+      const e = (D * n[i]) / N;
+      O[i] += d[i];
+      E[i] += e;
+      U[i] += w * (d[i] - e);
+      if (N > 1)
+        for (let j = 0; j < k; j++) {
+          const v = (D * (N - D)) / (N * N * (N - 1));
+          V[i][j] += w * w * v * (i === j ? n[i] * (N - n[i]) : -n[i] * n[j]);
+        }
+    }
+  }
+  // Drop the last group (the covariance matrix is singular).
+  const Ur = U.slice(0, k - 1);
+  const Vr = V.slice(0, k - 1).map((r) => r.slice(0, k - 1));
+  const x = solve(Vr, Ur);
+  const chi2 = Ur.reduce((s, u, i) => s + u * x[i], 0);
+  return { chi2, df: k - 1, p: chiSqUpper(chi2, k - 1), observed: O, expected: E };
+}
+
+/** Mantel-Haenszel hazard ratio of group a relative to group b, with its confidence interval. */
+export function hazardRatio(a: readonly Subject[], b: readonly Subject[], confidence = 0.95) {
+  const r = compareSurvival([a, b]);
+  // Variance of O − E for group a under the log-rank test.
+  const times = [...new Set([...a, ...b].filter((s) => s.event).map((s) => s.time))];
+  let V = 0;
+  for (const t of times) {
+    const n1 = a.filter((s) => s.time >= t).length;
+    const n2 = b.filter((s) => s.time >= t).length;
+    const N = n1 + n2;
+    const D = [...a, ...b].filter((s) => s.time === t && s.event).length;
+    if (N > 1) V += (D * (N - D) * n1 * n2) / (N * N * (N - 1));
+  }
+  const L = (r.observed[0] - r.expected[0]) / V;
+  const z = qnorm(1 - (1 - confidence) / 2);
+  return {
+    mantelHaenszel: Math.exp(L),
+    ciLow: Math.exp(L - z / Math.sqrt(V)),
+    ciHigh: Math.exp(L + z / Math.sqrt(V)),
+    logrank: r.observed[0] / r.expected[0] / (r.observed[1] / r.expected[1]),
+  };
+}

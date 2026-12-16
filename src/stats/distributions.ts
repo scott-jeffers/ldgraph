@@ -3,6 +3,7 @@
  * Pure TypeScript, double precision. Each function is checked against
  * SciPy reference values in tests/stats (see validation/reference.py).
  */
+/* eslint-disable no-loss-of-precision -- published coefficients are kept exactly as printed. */
 
 const LANCZOS = [
   0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,

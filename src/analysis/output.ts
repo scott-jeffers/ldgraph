@@ -56,3 +56,9 @@ export function pIs(p: number): string {
   const s = formatP(p);
   return s.startsWith('<') || s.startsWith('>') ? `P ${s}` : `P = ${s}`;
 }
+
+/** "P=0.0123" or "P<0.0001", for table cells. */
+export function pEq(p: number): string {
+  const s = formatP(p);
+  return s.startsWith('<') || s.startsWith('>') ? `P${s}` : `P=${s}`;
+}

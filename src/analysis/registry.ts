@@ -109,14 +109,92 @@ export const ANALYSES: AnalysisDef[] = [
     tables: ['xy'],
     minSets: 1,
   },
+  {
+    type: 'anova2',
+    name: 'Two-way ANOVA',
+    group: 'Grouped analyses',
+    blurb: 'Tests the row factor, the column factor and their interaction, then compares columns within each row (Šídák for two columns, Tukey for more).',
+    tables: ['grouped'],
+    minSets: 2,
+  },
+  {
+    type: 'multit',
+    name: 'Multiple t tests',
+    group: 'Grouped analyses',
+    blurb: 'One t test per row comparing two columns, corrected for multiple comparisons.',
+    tables: ['grouped'],
+    minSets: 2,
+    maxSets: 2,
+  },
+  {
+    type: 'survival',
+    name: 'Kaplan-Meier with log-rank',
+    group: 'Survival analyses',
+    blurb: 'Survival curves, median survival, the log-rank and Gehan-Breslow-Wilcoxon tests, and the hazard ratio.',
+    tables: ['survival'],
+    minSets: 1,
+  },
+  {
+    type: 'contingency',
+    name: "Chi-square and Fisher's exact test",
+    group: 'Contingency analyses',
+    blurb: "Does the outcome depend on the group? Fisher's exact test or chi-square, with relative risk and odds ratio for 2×2 tables.",
+    tables: ['contingency'],
+    minSets: 2,
+  },
+  {
+    type: 'fraction',
+    name: 'Fraction of total',
+    group: 'Parts of whole analyses',
+    blurb: 'Each value as a fraction and percent of its column total.',
+    tables: ['parts'],
+    minSets: 1,
+  },
+  {
+    type: 'nested',
+    name: 'Nested t test and one-way ANOVA',
+    group: 'Nested analyses',
+    blurb: 'Compares groups while treating each subcolumn (subject) as the experimental unit, using a mixed model. Two groups: nested t test. More: nested one-way ANOVA.',
+    tables: ['nested'],
+    minSets: 2,
+    draws: 'comparisons',
+  },
+  {
+    type: 'descriptive',
+    name: 'Descriptive statistics',
+    group: 'Multiple variable analyses',
+    blurb: 'Mean, SD, SEM, median, quartiles and the 95% confidence interval of each variable.',
+    tables: ['multi'],
+    minSets: 1,
+  },
+  {
+    type: 'descriptive',
+    name: 'Descriptive statistics',
+    group: 'Nested analyses',
+    blurb: 'Mean, SD, SEM, median and quartiles of all values in each group.',
+    tables: ['nested'],
+    minSets: 1,
+  },
+  {
+    type: 'correlation',
+    name: 'Correlation matrix',
+    group: 'Multiple variable analyses',
+    blurb: 'Pearson or Spearman correlation between every pair of variables, matched by row.',
+    tables: ['multi'],
+    minSets: 2,
+  },
+  {
+    type: 'normality',
+    name: 'Normality and lognormality tests',
+    group: 'Multiple variable analyses',
+    blurb: "D'Agostino-Pearson, Anderson-Darling, Shapiro-Wilk and Kolmogorov-Smirnov tests for each variable.",
+    tables: ['multi'],
+    minSets: 1,
+  },
 ];
 
 /** Listed so users can see what is coming; not yet selectable. */
-export const PLANNED: { group: string; names: string[] }[] = [
-  { group: 'Column analyses', names: ['Nested t test'] },
-  { group: 'Grouped analyses', names: ['Two-way ANOVA', 'Multiple t tests'] },
-  { group: 'Survival analyses', names: ['Kaplan-Meier with log-rank'] },
-];
+export const PLANNED: { group: string; names: string[] }[] = [];
 
 /** The definition for an analysis type; when a type works on several table kinds, the one for this kind. */
 export function analysisDef(type: AnalysisType, kind?: TableKind): AnalysisDef {

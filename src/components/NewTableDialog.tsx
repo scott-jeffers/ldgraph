@@ -3,19 +3,20 @@ import { Modal } from './Modal';
 import { useStore } from '../model/store';
 import { SAMPLES } from '../model/samples';
 import { newTable } from '../model/factory';
+import { KINDS as KIND_INFO } from '../model/kinds';
 import type { TableKind } from '../model/types';
 
-type Kind = TableKind | 'grouped' | 'contingency' | 'survival' | 'parts' | 'multi' | 'nested';
+type Kind = TableKind;
 
 const KINDS: { k: Kind; name: string; ready: boolean; what: string; example: string }[] = [
   { k: 'xy', name: 'XY', ready: true, what: 'Each row has an X value and one or more Y values.', example: 'Dose-response, time courses, standard curves.' },
   { k: 'column', name: 'Column', ready: true, what: 'Each column is a group. Each row is one replicate.', example: 'Control vs. treated, several treatments, before and after.' },
-  { k: 'grouped', name: 'Grouped', ready: false, what: 'Two grouping variables: rows and columns.', example: 'Genotype × treatment, for two-way ANOVA.' },
-  { k: 'contingency', name: 'Contingency', ready: false, what: 'Counts of subjects in each category.', example: "Chi-square and Fisher's exact test." },
-  { k: 'survival', name: 'Survival', ready: false, what: 'Time to event, with censoring.', example: 'Kaplan-Meier curves and log-rank tests.' },
-  { k: 'parts', name: 'Parts of whole', ready: false, what: 'Values that add up to a total.', example: 'Pie and stacked charts.' },
-  { k: 'multi', name: 'Multiple variables', ready: false, what: 'Each row is a case, each column a variable.', example: 'Correlation matrices, multiple regression.' },
-  { k: 'nested', name: 'Nested', ready: false, what: 'Replicates nested within subgroups.', example: 'Several cells measured from each of several animals.' },
+  { k: 'grouped', name: 'Grouped', ready: true, what: 'Two grouping variables: one in rows, one in columns.', example: 'Genotype × treatment, for two-way ANOVA or multiple t tests.' },
+  { k: 'contingency', name: 'Contingency', ready: true, what: 'Counts of subjects in each combination of group and outcome.', example: "Chi-square and Fisher's exact test, relative risk, odds ratio." },
+  { k: 'survival', name: 'Survival', ready: true, what: 'Time to an event for each subject, with censoring.', example: 'Kaplan-Meier curves and log-rank tests.' },
+  { k: 'parts', name: 'Parts of whole', ready: true, what: 'Values that add up to a total.', example: 'Fraction of total, pie charts.' },
+  { k: 'multi', name: 'Multiple variables', ready: true, what: 'Each row is a case, and each column a variable.', example: 'Correlation matrices.' },
+  { k: 'nested', name: 'Nested', ready: true, what: 'Replicate values nested within subjects, within groups.', example: 'Several cells measured from each of several animals, for a nested t test.' },
 ];
 
 function Diagram({ k }: { k: Kind }) {
@@ -46,9 +47,78 @@ function Diagram({ k }: { k: Kind }) {
         <path d="M106 59h10M122 34h10M138 45h10" style={{ stroke: 'var(--text)' }} strokeWidth="1.2" />
       </svg>
     );
+  const head = (labels: string[], x0 = 0) =>
+    labels.map((l, i) => (
+      <text key={l + i} x={x0 + 13 + i * 30} y="10" fontSize="8" textAnchor="middle" style={{ fill: 'var(--muted)' }}>
+        {l}
+      </text>
+    ));
+  const grid = (c0: number, nc: number, nr: number, tint?: number) =>
+    Array.from({ length: nr }, (_, r) => Array.from({ length: nc }, (_, c) => cell((c0 + c) * 30, 14 + r * 12, c0 + c === tint ? 'var(--x-tint)' : undefined, `${c0 + c}-${r}`)));
+  if (k === 'grouped')
+    return (
+      <svg viewBox="0 0 150 80" className="diagram" aria-hidden>
+        {head(['', 'A', 'B'])}
+        {grid(0, 3, 3, 0)}
+        <g>
+          <rect x="104" y="44" width="7" height="22" fill="#3B4BA8" />
+          <rect x="112" y="34" width="7" height="32" fill="#D23F74" />
+          <rect x="126" y="38" width="7" height="28" fill="#3B4BA8" />
+          <rect x="134" y="22" width="7" height="44" fill="#D23F74" />
+        </g>
+      </svg>
+    );
+  if (k === 'contingency')
+    return (
+      <svg viewBox="0 0 150 80" className="diagram" aria-hidden>
+        {head(['', 'Yes', 'No'])}
+        {grid(0, 3, 2, 0)}
+        <text x="44" y="23" fontSize="8" textAnchor="middle" style={{ fill: 'var(--text)' }}>12</text>
+        <text x="74" y="23" fontSize="8" textAnchor="middle" style={{ fill: 'var(--text)' }}>38</text>
+        <text x="44" y="35" fontSize="8" textAnchor="middle" style={{ fill: 'var(--text)' }}>27</text>
+        <text x="74" y="35" fontSize="8" textAnchor="middle" style={{ fill: 'var(--text)' }}>23</text>
+      </svg>
+    );
+  if (k === 'survival')
+    return (
+      <svg viewBox="0 0 150 80" className="diagram" aria-hidden>
+        {head(['X', 'A', 'B'])}
+        {grid(0, 3, 5, 0)}
+        <path d="M100 20H112V32H124V44H136V56H146" fill="none" stroke="#3B4BA8" strokeWidth="1.5" />
+        <path d="M100 20H106V40H116V60H124V72" fill="none" stroke="#D23F74" strokeWidth="1.5" />
+      </svg>
+    );
+  if (k === 'parts')
+    return (
+      <svg viewBox="0 0 150 80" className="diagram" aria-hidden>
+        {head(['', 'A'])}
+        {grid(0, 2, 4, 0)}
+        <g transform="translate(118 44)">
+          <path d="M0 0V-24A24 24 0 0 1 22.8 7.4Z" fill="#3B4BA8" />
+          <path d="M0 0L22.8 7.4A24 24 0 0 1 -14.1 19.4Z" fill="#D23F74" />
+          <path d="M0 0L-14.1 19.4A24 24 0 0 1 0 -24Z" fill="#B86E00" />
+        </g>
+      </svg>
+    );
+  if (k === 'multi')
+    return (
+      <svg viewBox="0 0 150 80" className="diagram" aria-hidden>
+        {head(['V1', 'V2', 'V3', 'V4'])}
+        {grid(0, 4, 5)}
+      </svg>
+    );
+  // Nested: subcolumns inside each group.
   return (
-    <svg viewBox="0 0 150 80" className="diagram muted" aria-hidden>
-      {[0, 1, 2, 3, 4].map((r) => [0, 1, 2, 3].map((c) => cell(c * 30, 14 + r * 12, 'var(--surface-2)')))}
+    <svg viewBox="0 0 150 80" className="diagram" aria-hidden>
+      <text x="28" y="10" fontSize="8" textAnchor="middle" style={{ fill: 'var(--muted)' }}>A</text>
+      <text x="100" y="10" fontSize="8" textAnchor="middle" style={{ fill: 'var(--muted)' }}>B</text>
+      {Array.from({ length: 5 }, (_, r) =>
+        [0, 1].map((g) =>
+          [0, 1].map((c) => (
+            <rect key={`${g}-${c}-${r}`} x={g * 72 + c * 28} y={14 + r * 12} width="26" height="12" style={{ fill: 'var(--paper)', stroke: 'var(--rule-strong)' }} />
+          )),
+        ),
+      )}
     </svg>
   );
 }
@@ -58,7 +128,9 @@ export function NewTableDialog({ onClose, first, onExamples }: { onClose: () => 
   const count = useStore((s) => s.project.tables.length);
   const [kind, setKind] = useState<Kind>('column');
   const [start, setStart] = useState<'empty' | string>('empty');
-  const [reps, setReps] = useState(1);
+  const [repsByKind, setRepsByKind] = useState<Partial<Record<Kind, number>>>({});
+  const reps = repsByKind[kind] ?? KIND_INFO[kind].defaultReps;
+  const setReps = (n: number) => setRepsByKind((m) => ({ ...m, [kind]: n }));
   const k = KINDS.find((x) => x.k === kind)!;
   const samples = SAMPLES.filter((s) => s.kind === kind);
 
@@ -68,7 +140,7 @@ export function NewTableDialog({ onClose, first, onExamples }: { onClose: () => 
       const s = SAMPLES.find((x) => x.key === start)!;
       addTable(s.kind, s.name, s.build());
     } else {
-      const t = newTable(kind as TableKind, `Data ${count + 1}`, { replicates: reps, datasets: kind === 'xy' ? 1 : 3 });
+      const t = newTable(kind, `Data ${count + 1}`, { replicates: reps });
       addTable(t.kind, t.name, t);
     }
     onClose();
@@ -125,9 +197,9 @@ export function NewTableDialog({ onClose, first, onExamples }: { onClose: () => 
                   <input type="radio" name="start" checked={start === 'empty'} onChange={() => setStart('empty')} />
                   An empty table to enter or paste data
                 </label>
-                {kind === 'xy' && start === 'empty' && (
+                {KIND_INFO[kind].allowReps && start === 'empty' && (
                   <label className="field inline">
-                    <span>Y replicates per row</span>
+                    <span>{kind === 'nested' ? 'Subcolumns (subjects) per group' : 'Y replicates per row'}</span>
                     <input type="number" min={1} max={20} value={reps} onChange={(e) => setReps(Math.max(1, Math.min(20, +e.target.value || 1)))} />
                   </label>
                 )}

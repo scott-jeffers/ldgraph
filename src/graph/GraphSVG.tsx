@@ -1,5 +1,6 @@
 import { forwardRef, useMemo } from 'react';
 import { scaleBand, scaleLinear, scaleLog } from 'd3-scale';
+import { kaplanMeier } from '../stats/survival';
 import type { DataTable, Graph } from '../model/types';
 import { flatValues } from '../model/factory';
 import { describe, type Descriptives } from '../stats/descriptive';
@@ -64,7 +65,19 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
   const H = o.heightMm * PX_PER_MM;
 
   const content = useMemo(() => {
-    return table.kind === 'column' ? columnGraph(table, graph, W, H, comparisons ?? null) : xyGraph(table, graph, W, H, fit ?? null);
+    switch (table.kind) {
+      case 'xy':
+        return xyGraph(table, graph, W, H, fit ?? null);
+      case 'grouped':
+      case 'contingency':
+        return groupedGraph(table, graph, W, H);
+      case 'survival':
+        return survivalGraph(table, graph, W, H);
+      case 'parts':
+        return partsGraph(table, graph, W, H);
+      default:
+        return columnGraph(table, graph, W, H, comparisons ?? null);
+    }
   }, [table, graph, W, H, comparisons, fit]);
 
   return (
@@ -515,6 +528,274 @@ function PowerOfTen({ v }: { v: number }) {
         {String(e).replace('-', '−')}
       </tspan>
     </>
+  );
+}
+
+// ---------------------------------------------------------------- Grouped and contingency graphs
+
+/** Clusters of bars (or dot plots): one cluster per row, one bar per data set, with a legend. */
+function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
+  const o = graph.options;
+  const num = (v: number | null | undefined): v is number => v !== null && v !== undefined && Number.isFinite(v);
+  const nRows = Math.max(0, ...table.datasets.map((d) => d.values.length));
+  const rows = Array.from({ length: nRows }, (_, r) => r).filter((r) => table.datasets.some((d) => d.values[r]?.some(num)));
+  const sets = table.datasets.map((d, i) => ({ i, title: d.title })).filter((s) => rows.some((r) => table.datasets[s.i].values[r]?.some(num)));
+  if (!rows.length || !sets.length) return <EmptyNote W={W} H={H} text="Enter data to draw this graph" />;
+  const cell = (r: number, i: number) => (table.datasets[i].values[r] ?? []).filter(num);
+  const stats = rows.map((r) => sets.map((s) => (cell(r, s.i).length ? describe(cell(r, s.i)) : null)));
+  let lo = Infinity, hi = -Infinity;
+  rows.forEach((_r, a) =>
+    sets.forEach((_s, b) => {
+      const d = stats[a][b];
+      if (!d) return;
+      const e = d.n > 1 ? errorHalf(d, o.errorBar) || 0 : 0;
+      lo = Math.min(lo, d.mean - e, o.showPoints ? d.min : Infinity);
+      hi = Math.max(hi, d.mean + e, o.showPoints ? d.max : -Infinity);
+    }),
+  );
+  const showLegend = sets.length > 1;
+  const legendW = showLegend ? Math.max(...sets.map((s) => textWidth(s.title, TICK_PT))) + 24 : 0;
+  const titleH = o.title ? LABEL_PT * PT * 1.25 + 6 : 4;
+  const labels = rows.map((r) => table.rowTitles?.[r] || `Row ${r + 1}`);
+  const xLabelH = TICK_PT * PT * 1.15 + 9;
+  const xTitleH = o.xTitle ? LABEL_PT * PT + 6 : 0;
+  const bottom = H - xLabelH - xTitleH - 4;
+  const y0 = niceY(lo, hi, o.yFromZero);
+  const left = yAxisWidth(y0, o.yTitle) + 2;
+  const right = W - 6 - legendW;
+  const y = y0.range([bottom, titleH]);
+  const outer = scaleBand<number>().domain(rows.map((_, k) => k)).range([left + 4, right]).paddingInner(0.25).paddingOuter(0.15);
+  const inner = scaleBand<number>().domain(sets.map((_, k) => k)).range([0, outer.bandwidth()]).paddingInner(0.12);
+  const bw = inner.bandwidth();
+  const rr = Math.max(1.6, Math.min(2.8, bw / 6));
+  const capW = Math.min(bw * 0.4, 8);
+  const isBar = o.style === 'bar';
+  return (
+    <g>
+      {o.title && (
+        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700}>
+          {o.title}
+        </text>
+      )}
+      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} />
+      <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      {rows.map((_, a) => {
+        const cx = outer(a)! + outer.bandwidth() / 2;
+        return (
+          <g key={a} transform={`translate(${cx},${bottom})`}>
+            <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
+              {labels[a]}
+            </text>
+          </g>
+        );
+      })}
+      {o.xTitle && (
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700}>
+          {o.xTitle}
+        </text>
+      )}
+      {rows.map((r, a) =>
+        sets.map((s, b) => {
+          const d = stats[a][b];
+          if (!d) return null;
+          const x0 = outer(a)! + inner(b)!;
+          const cx = x0 + bw / 2;
+          const color = colorFor(o.palette, s.i);
+          const shape = SHAPES[s.i % SHAPES.length];
+          const e = d.n > 1 ? errorHalf(d, o.errorBar) : 0;
+          const hasErr = o.errorBar !== 'none' && Number.isFinite(e) && e > 0;
+          const yb = y(Math.max(y.domain()[0], 0));
+          const ym = y(d.mean);
+          const pts = o.showPoints && d.n > 1 ? beeswarm(cell(r, s.i), (v) => y(v), rr, bw * 0.4) : [];
+          return (
+            <g key={`${a}-${b}`}>
+              {isBar ? (
+                <rect x={x0} width={bw} y={Math.min(yb, ym)} height={Math.abs(yb - ym)} fill={color} fillOpacity={0.22} stroke={color} strokeWidth={1.2}>
+                  <title>{`${labels[a]}, ${s.title}: mean ${+d.mean.toPrecision(4)}, n=${d.n}`}</title>
+                </rect>
+              ) : (
+                <line x1={cx - bw * 0.3} x2={cx + bw * 0.3} y1={ym} y2={ym} stroke="#000" strokeWidth={AXIS * 1.3} />
+              )}
+              {pts.map((p, j) => (
+                <path key={j} d={shapePath(shape, rr)} transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`} fill={isBar ? '#fff' : color} stroke={isBar ? color : '#fff'} strokeWidth={isBar ? 0.9 : 0.5} />
+              ))}
+              {hasErr && (
+                <g stroke="#000" strokeWidth={AXIS}>
+                  <line x1={cx} x2={cx} y1={isBar ? ym : y(d.mean - e)} y2={y(d.mean + (d.mean >= 0 ? e : -e))} />
+                  <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean + (d.mean >= 0 ? e : -e))} y2={y(d.mean + (d.mean >= 0 ? e : -e))} />
+                  {!isBar && <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean - e)} y2={y(d.mean - e)} />}
+                </g>
+              )}
+            </g>
+          );
+        }),
+      )}
+      {showLegend && (
+        <g transform={`translate(${right + 10},${titleH + 6})`}>
+          {sets.map((s, k) => (
+            <g key={s.i} transform={`translate(0,${k * (TICK_PT * PT + 6)})`}>
+              <rect x={0} y={-4} width={9} height={8} fill={colorFor(o.palette, s.i)} fillOpacity={isBar ? 0.22 : 1} stroke={colorFor(o.palette, s.i)} />
+              <text x={14} dy="0.32em" fontSize={TICK_PT * PT}>
+                {s.title}
+              </text>
+            </g>
+          ))}
+        </g>
+      )}
+    </g>
+  );
+}
+
+// ---------------------------------------------------------------- Survival graphs
+
+function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
+  const o = graph.options;
+  const curves = table.datasets
+    .map((d, i) => {
+      const subjects: { time: number; event: boolean }[] = [];
+      d.values.forEach((row, r) => {
+        const v = row[0];
+        const x = table.x[r];
+        if (v === null || v === undefined || x === null || x === undefined) return;
+        if (v === 0 || v === 1) subjects.push({ time: x, event: v === 1 });
+      });
+      return { i, title: d.title, km: subjects.length ? kaplanMeier(subjects) : null };
+    })
+    .filter((c) => c.km);
+  if (!curves.length) return <EmptyNote W={W} H={H} text="Enter times in X and 1 (event) or 0 (censored)" />;
+  const tmax = Math.max(...curves.flatMap((c) => c.km!.steps.map((s) => s.time)));
+  const showLegend = curves.length > 1;
+  const legendW = showLegend ? Math.max(...curves.map((c) => textWidth(c.title, TICK_PT))) + 26 : 0;
+  const titleH = o.title ? LABEL_PT * PT * 1.25 + 8 : 6;
+  const bottom = H - (TICK_PT * PT + 10) - (o.xTitle ? LABEL_PT * PT + 8 : 0) - 2;
+  const y0 = scaleLinear().domain([0, 100]);
+  const left = yAxisWidth(y0, o.yTitle) + 2;
+  const right = W - 6 - legendW;
+  const y = y0.range([bottom, titleH]);
+  const nt = Math.max(2, Math.min(6, Math.floor((right - left) / 38)));
+  const x = scaleLinear().domain([0, tmax || 1]).nice(nt).range([left, right]);
+  const xticks = x.ticks(nt);
+  const xstep = xticks.length > 1 ? xticks[1] - xticks[0] : 1;
+  return (
+    <g>
+      {o.title && (
+        <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700}>
+          {o.title}
+        </text>
+      )}
+      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} />
+      <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      {xticks.map((t) => (
+        <g key={t} transform={`translate(${x(t)},${bottom})`}>
+          <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+          <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
+            {fmtTick(t, xstep)}
+          </text>
+        </g>
+      ))}
+      {o.xTitle && (
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700}>
+          {o.xTitle}
+        </text>
+      )}
+      {curves.map((c, ci) => {
+        const color = colorFor(o.palette, c.i);
+        let d = `M${x(0)},${y(100)}`;
+        let S = 100;
+        const ticks: { t: number; s: number }[] = [];
+        for (const st of c.km!.steps) {
+          d += `H${x(st.time).toFixed(2)}`;
+          if (st.events > 0) {
+            S = 100 * st.survival;
+            d += `V${y(S).toFixed(2)}`;
+          }
+          if (st.censored > 0) ticks.push({ t: st.time, s: S });
+        }
+        return (
+          <g key={c.i}>
+            <path d={d} fill="none" stroke={color} strokeWidth={1.5} strokeDasharray={ci % 2 ? '4 2' : undefined}>
+              <title>{`${c.title}: median survival ${Number.isFinite(c.km!.median) ? c.km!.median : 'undefined'}`}</title>
+            </path>
+            {/* Censored subjects: short vertical ticks, plus the data set's marker shape for a non-color cue. */}
+            {ticks.map((tk, j) => (
+              <line key={j} x1={x(tk.t)} x2={x(tk.t)} y1={y(tk.s) - 3.5} y2={y(tk.s) + 3.5} stroke={color} strokeWidth={1.2} />
+            ))}
+          </g>
+        );
+      })}
+      {showLegend && (
+        <g transform={`translate(${right + 12},${titleH + 6})`}>
+          {curves.map((c, k) => (
+            <g key={c.i} transform={`translate(0,${k * (TICK_PT * PT + 6)})`}>
+              <line x1={0} x2={14} stroke={colorFor(o.palette, c.i)} strokeWidth={1.5} strokeDasharray={k % 2 ? '4 2' : undefined} />
+              <text x={19} dy="0.32em" fontSize={TICK_PT * PT}>
+                {c.title}
+              </text>
+            </g>
+          ))}
+        </g>
+      )}
+    </g>
+  );
+}
+
+// ---------------------------------------------------------------- Parts of whole
+
+function partsGraph(table: DataTable, graph: Graph, W: number, H: number) {
+  const o = graph.options;
+  const ds = table.datasets[0];
+  const parts = (ds?.values ?? [])
+    .map((row, r) => ({ r, v: row[0], label: table.rowTitles?.[r] || `Row ${r + 1}` }))
+    .filter((p): p is { r: number; v: number; label: string } => p.v !== null && p.v !== undefined && Number.isFinite(p.v) && p.v > 0);
+  if (!parts.length) return <EmptyNote W={W} H={H} text="Enter positive values for the parts" />;
+  const total = parts.reduce((s, p) => s + p.v, 0);
+  const titleH = o.title ? LABEL_PT * PT * 1.25 + 8 : 6;
+  const legendW = Math.max(...parts.map((p) => textWidth(`${p.label}  ${((100 * p.v) / total).toFixed(1)}%`, TICK_PT))) + 22;
+  const R = Math.min((W - legendW - 16) / 2, (H - titleH - 8) / 2);
+  const cx = 8 + R;
+  const cy = titleH + 4 + R;
+  const inner = o.style === 'donut' ? R * 0.55 : 0;
+  let a0 = -Math.PI / 2;
+  const arcs = parts.map((p, k) => {
+    const a1 = a0 + (2 * Math.PI * p.v) / total;
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    const pt = (rad: number, a: number) => `${(cx + rad * Math.cos(a)).toFixed(2)},${(cy + rad * Math.sin(a)).toFixed(2)}`;
+    const d =
+      parts.length === 1
+        ? `M${cx - R},${cy}a${R},${R} 0 1,0 ${2 * R},0a${R},${R} 0 1,0 ${-2 * R},0` + (inner ? `M${cx - inner},${cy}a${inner},${inner} 0 1,1 ${2 * inner},0a${inner},${inner} 0 1,1 ${-2 * inner},0` : '')
+        : inner
+          ? `M${pt(R, a0)}A${R},${R} 0 ${large} 1 ${pt(R, a1)}L${pt(inner, a1)}A${inner},${inner} 0 ${large} 0 ${pt(inner, a0)}Z`
+          : `M${cx},${cy}L${pt(R, a0)}A${R},${R} 0 ${large} 1 ${pt(R, a1)}Z`;
+    a0 = a1;
+    // More parts than palette colors fall back to grey rather than repeating a hue.
+    const fill = k < 6 ? colorFor(o.palette, k) : '#9a9a9a';
+    return (
+      <path key={p.r} d={d} fill={fill} stroke="#fff" strokeWidth={1.5} fillRule="evenodd">
+        <title>{`${p.label}: ${p.v} (${((100 * p.v) / total).toFixed(1)}%)`}</title>
+      </path>
+    );
+  });
+  return (
+    <g>
+      {o.title && (
+        <text x={W / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700}>
+          {o.title}
+        </text>
+      )}
+      {arcs}
+      <g transform={`translate(${cx + R + 14},${cy - (parts.length * (TICK_PT * PT + 6)) / 2 + 6})`}>
+        {parts.map((p, k) => (
+          <g key={p.r} transform={`translate(0,${k * (TICK_PT * PT + 6)})`}>
+            <rect x={0} y={-4} width={9} height={8} fill={k < 6 ? colorFor(o.palette, k) : '#9a9a9a'} />
+            <text x={14} dy="0.32em" fontSize={TICK_PT * PT}>
+              {p.label}
+              <tspan fill="#555">{`  ${((100 * p.v) / total).toFixed(1)}%`}</tspan>
+            </text>
+          </g>
+        ))}
+      </g>
+    </g>
   );
 }
 

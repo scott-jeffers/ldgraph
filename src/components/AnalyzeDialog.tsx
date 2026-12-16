@@ -21,7 +21,18 @@ const T_KINDS = [
 export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const { addAnalysis, updateAnalysis } = useStore();
   const available = ANALYSES.filter((a) => a.tables.includes(table.kind));
-  const [type, setType] = useState<AnalysisType>(existing?.type ?? (table.kind === 'xy' ? 'linreg' : table.datasets.length === 2 ? 'ttest' : 'anova1'));
+  const defaultType: AnalysisType =
+    {
+      xy: 'linreg',
+      column: table.datasets.length === 2 ? 'ttest' : 'anova1',
+      grouped: 'anova2',
+      contingency: 'contingency',
+      survival: 'survival',
+      parts: 'fraction',
+      multi: 'correlation',
+      nested: 'nested',
+    }[table.kind] as AnalysisType;
+  const [type, setType] = useState<AnalysisType>(existing?.type ?? defaultType);
   const def = analysisDef(type, table.kind);
   const o0 = existing?.options ?? {};
   const xsPos = table.x.filter((v): v is number => v !== null);
@@ -32,6 +43,10 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const [baseline, setBaseline] = useState(String(o0.baseline ?? 0));
   const [modelId, setModelId] = useState<ModelId>(o0.model ?? (spans ? 'agonist4' : 'decay1'));
   const [logX, setLogX] = useState(o0.logX ?? spans);
+  const [correction, setCorrection] = useState<'holm-sidak' | 'fdr'>(o0.correction ?? 'holm-sidak');
+  const [welch, setWelch] = useState(o0.tKind === 'welch');
+  const [contTest, setContTest] = useState<'fisher' | 'chisq'>(o0.contTest ?? 'fisher');
+  const [yates, setYates] = useState(!!o0.yates);
   const [chosen, setChosen] = useState<string[]>(existing?.datasetIds ?? table.datasets.map((d) => d.id));
   const [tKind, setTKind] = useState<'unpaired' | 'welch' | 'paired'>(existing?.options.tKind ?? 'unpaired');
 
@@ -54,7 +69,11 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 ? { baseline: Number(baseline) || 0 }
                 : type === 'nonlin' || type === 'interpolate'
                   ? { model: modelId, logX: logX && !!getModel(modelId).logX }
-                  : {};
+                  : type === 'multit'
+                    ? { correction, tKind: welch ? 'welch' : 'unpaired' }
+                    : type === 'contingency'
+                      ? { contTest, yates }
+                      : {};
     if (existing) {
       updateAnalysis(existing.id, { type, datasetIds: picked, options });
     } else {
@@ -78,7 +97,15 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 ? 'Nonlinear fit'
                 : type === 'interpolate'
                   ? 'Interpolation'
-                  : base;
+                  : type === 'nested'
+                    ? picked.length === 2
+                      ? 'Nested t test'
+                      : 'Nested one-way ANOVA'
+                    : type === 'survival'
+                      ? 'Survival analysis'
+                      : type === 'contingency'
+                        ? 'Contingency analysis'
+                        : base;
       addAnalysis({ type, tableId: table.id, datasetIds: picked, options, name: `${nm} of ${table.name}` });
     }
     onClose();
@@ -252,6 +279,60 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 </label>
               )}
               {type === 'interpolate' && <p className="hint">Enter standards with their X values, then unknowns as Y values on rows with an empty X.</p>}
+            </fieldset>
+          )}
+          {type === 'multit' && (
+            <>
+              <fieldset>
+                <legend>Each t test</legend>
+                <label className="radio">
+                  <input type="radio" name="mtw" checked={!welch} onChange={() => setWelch(false)} />
+                  <span>Unpaired t test, assuming equal SDs in the two columns</span>
+                </label>
+                <label className="radio">
+                  <input type="radio" name="mtw" checked={welch} onChange={() => setWelch(true)} />
+                  <span>Welch's t test, not assuming equal SDs</span>
+                </label>
+              </fieldset>
+              <fieldset>
+                <legend>Multiple comparisons</legend>
+                <label className="radio">
+                  <input type="radio" name="mtc" checked={correction === 'holm-sidak'} onChange={() => setCorrection('holm-sidak')} />
+                  <span>
+                    Holm-Šídák method (alpha = 0.05)
+                    <small>Controls the chance of any false positive among all rows.</small>
+                  </span>
+                </label>
+                <label className="radio">
+                  <input type="radio" name="mtc" checked={correction === 'fdr'} onChange={() => setCorrection('fdr')} />
+                  <span>
+                    False discovery rate (Q = 1%)
+                    <small>Two-stage step-up method of Benjamini, Krieger and Yekutieli. Reports q values.</small>
+                  </span>
+                </label>
+              </fieldset>
+            </>
+          )}
+          {type === 'contingency' && (
+            <fieldset>
+              <legend>For a 2×2 table</legend>
+              <label className="radio">
+                <input type="radio" name="ct" checked={contTest === 'fisher'} onChange={() => setContTest('fisher')} />
+                <span>
+                  Fisher's exact test
+                  <small>Exact, and right for small counts. Larger tables always use chi-square.</small>
+                </span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="ct" checked={contTest === 'chisq'} onChange={() => setContTest('chisq')} />
+                <span>Chi-square test</span>
+              </label>
+              {contTest === 'chisq' && (
+                <label className="check">
+                  <input type="checkbox" checked={yates} onChange={(e) => setYates(e.target.checked)} />
+                  Apply Yates' continuity correction
+                </label>
+              )}
             </fieldset>
           )}
           {type === 'anova1' && (

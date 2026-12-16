@@ -1,5 +1,6 @@
 import type { Cell, DataSet, DataTable, Graph, GraphOptions, Project, TableKind } from './types';
 import { uid } from './ids';
+import { KINDS } from './kinds';
 
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export function letter(i: number): string {
@@ -15,18 +16,21 @@ export function emptyDataSet(index: number, rows: number, reps: number): DataSet
 }
 
 export function newTable(kind: TableKind, name: string, opts: { datasets?: number; replicates?: number; rows?: number } = {}): DataTable {
-  const reps = kind === 'column' ? 1 : Math.max(1, opts.replicates ?? 1);
+  const info = KINDS[kind];
+  const reps = info.allowReps ? Math.max(1, opts.replicates ?? info.defaultReps) : 1;
   const rows = opts.rows ?? 0;
-  const n = opts.datasets ?? (kind === 'column' ? 3 : 1);
-  return {
+  const n = opts.datasets ?? info.defaultSets;
+  const t: DataTable = {
     id: uid('tbl'),
     name,
     kind,
     replicates: reps,
-    xTitle: 'X',
+    xTitle: info.defaultXTitle || 'X',
     x: Array.from({ length: rows }, () => null),
     datasets: Array.from({ length: n }, (_, i) => emptyDataSet(i, rows, reps)),
   };
+  if (info.hasRowTitles) t.rowTitles = Array.from({ length: rows }, () => '');
+  return t;
 }
 
 /** True when every X is positive and X covers at least three powers of ten, as in a dose-response series. */
@@ -44,20 +48,22 @@ function legendMm(t: DataTable): number {
 }
 
 export function defaultGraphOptions(table: DataTable): GraphOptions {
+  const k = table.kind;
+  const columnLike = k === 'column' || k === 'multi' || k === 'nested';
   return {
-    style: table.kind === 'column' ? 'scatter' : 'points-line',
-    errorBar: table.kind === 'column' ? 'sd' : 'sem',
-    showPoints: true,
+    style: columnLike ? 'scatter' : k === 'grouped' || k === 'contingency' ? 'bar' : k === 'parts' ? 'donut' : 'points-line',
+    errorBar: k === 'xy' ? 'sem' : k === 'contingency' ? 'none' : 'sd',
+    showPoints: k !== 'contingency',
     title: table.name,
-    xTitle: table.kind === 'xy' ? table.xTitle : '',
-    yTitle: '',
+    xTitle: k === 'xy' || k === 'survival' || k === 'grouped' ? table.xTitle : '',
+    yTitle: k === 'survival' ? 'Percent survival' : k === 'contingency' ? 'Number of subjects' : '',
     palette: 'stain',
     comparisonsFrom: null,
     showNs: false,
     fitFrom: null,
-    widthMm: table.kind === 'column' ? 70 : 85 + legendMm(table),
+    widthMm: columnLike ? 70 : k === 'parts' ? 90 : 85 + legendMm(table),
     heightMm: 65,
-    yFromZero: table.kind === 'column',
+    yFromZero: columnLike || k === 'grouped' || k === 'contingency' || k === 'survival',
     xLog: table.kind === 'xy' && spansDecades(table),
   };
 }
@@ -82,6 +88,9 @@ export function usedRows(t: DataTable): number {
   let n = 0;
   t.x.forEach((v, i) => {
     if (v !== null) n = Math.max(n, i + 1);
+  });
+  t.rowTitles?.forEach((v, i) => {
+    if (v) n = Math.max(n, i + 1);
   });
   for (const ds of t.datasets) {
     ds.values.forEach((row, i) => {

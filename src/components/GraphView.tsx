@@ -1,6 +1,6 @@
 import { forwardRef, useMemo, type ReactNode } from 'react';
 import { useStore } from '../model/store';
-import type { ColumnGraphStyle, DataTable, ErrorBarKind, Graph, PaletteName, XYGraphStyle } from '../model/types';
+import type { ColumnGraphStyle, DataTable, ErrorBarKind, Graph, PaletteName, PartsGraphStyle, XYGraphStyle } from '../model/types';
 import { GraphSVG } from '../graph/GraphSVG';
 import { runAnalysis } from '../analysis/run';
 import { draws } from '../analysis/registry';
@@ -65,7 +65,11 @@ export const GraphView = forwardRef<SVGSVGElement, { graph: Graph; table: DataTa
   const cmpOut = useMemo(() => (cmpAnalysis ? runAnalysis(cmpAnalysis, table) : null), [cmpAnalysis, table]);
   const fitOut = useMemo(() => (fitAnalysis ? runAnalysis(fitAnalysis, table) : null), [fitAnalysis, table]);
 
-  const isColumn = table.kind === 'column';
+  const k = table.kind;
+  const isColumn = k === 'column' || k === 'multi' || k === 'nested';
+  const isGrouped = k === 'grouped' || k === 'contingency';
+  const isXY = k === 'xy';
+  const hasErrorBars = isColumn || isXY || k === 'grouped';
 
   return (
     <div className="graph-view">
@@ -85,7 +89,29 @@ export const GraphView = forwardRef<SVGSVGElement, { graph: Graph; table: DataTa
 
         <fieldset>
           <legend>Style</legend>
-          {isColumn ? (
+          {k === 'parts' ? (
+            <Seg<PartsGraphStyle>
+              label="Graph style"
+              value={o.style as PartsGraphStyle}
+              onChange={(v) => set({ style: v })}
+              options={[
+                { v: 'donut', label: 'Donut' },
+                { v: 'pie', label: 'Pie' },
+              ]}
+            />
+          ) : k === 'survival' ? (
+            <p className="hint">Kaplan-Meier staircase. Censored subjects show as tick marks.</p>
+          ) : isGrouped ? (
+            <Seg<ColumnGraphStyle>
+              label="Graph style"
+              value={o.style as ColumnGraphStyle}
+              onChange={(v) => set({ style: v })}
+              options={[
+                { v: 'bar', label: 'Bars', pict: pict.bar },
+                { v: 'scatter', label: 'Dot plot', pict: pict.scatter },
+              ]}
+            />
+          ) : isColumn ? (
             <Seg<ColumnGraphStyle>
               label="Graph style"
               value={o.style as ColumnGraphStyle}
@@ -109,7 +135,7 @@ export const GraphView = forwardRef<SVGSVGElement, { graph: Graph; table: DataTa
           )}
         </fieldset>
 
-        {o.style !== 'box' && (
+        {o.style !== 'box' && hasErrorBars && (
           <fieldset>
             <legend>Error bars</legend>
             <Seg<ErrorBarKind>
@@ -123,19 +149,23 @@ export const GraphView = forwardRef<SVGSVGElement, { graph: Graph; table: DataTa
                 { v: 'none', label: 'None' },
               ]}
             />
-            {!isColumn && o.errorBar === 'none' && <p className="hint">With no error bars, every replicate is plotted.</p>}
+            {isXY && o.errorBar === 'none' && <p className="hint">With no error bars, every replicate is plotted.</p>}
           </fieldset>
         )}
 
-        <label className="check">
-          <input type="checkbox" checked={o.showPoints} onChange={(e) => set({ showPoints: e.target.checked })} />
-          {isColumn ? 'Show every value' : 'Show replicates when error bars are off'}
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={o.yFromZero} onChange={(e) => set({ yFromZero: e.target.checked })} />
-          Start the Y axis at zero
-        </label>
-        {!isColumn && (
+        {(isColumn || isXY || k === 'grouped') && (
+          <label className="check">
+            <input type="checkbox" checked={o.showPoints} onChange={(e) => set({ showPoints: e.target.checked })} />
+            {isXY ? 'Show replicates when error bars are off' : 'Show every value'}
+          </label>
+        )}
+        {(isColumn || isXY || isGrouped) && (
+          <label className="check">
+            <input type="checkbox" checked={o.yFromZero} onChange={(e) => set({ yFromZero: e.target.checked })} />
+            Start the Y axis at zero
+          </label>
+        )}
+        {isXY && (
           <label className="check">
             <input type="checkbox" checked={!!o.xLog} onChange={(e) => set({ xLog: e.target.checked })} />
             Logarithmic X axis
@@ -196,7 +226,7 @@ export const GraphView = forwardRef<SVGSVGElement, { graph: Graph; table: DataTa
             </label>
             {!related.some((a) => draws(a.type) === 'comparisons') && <p className="hint">Run a t test or ANOVA on this table to add significance brackets.</p>}
           </fieldset>
-        ) : (
+        ) : isXY ? (
           <fieldset>
             <legend>Fitted curve</legend>
             <label className="field">
@@ -213,7 +243,7 @@ export const GraphView = forwardRef<SVGSVGElement, { graph: Graph; table: DataTa
               </select>
             </label>
           </fieldset>
-        )}
+        ) : null}
 
         <fieldset>
           <legend>Size (mm)</legend>

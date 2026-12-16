@@ -1,6 +1,17 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.5.0',
+    date: '2026-12-16',
+    notes: [
+      'Every table type is here: Grouped, Contingency, Survival, Parts of whole, Multiple variables and Nested, each with sample data.',
+      'Two-way ANOVA with Šídák or Tukey comparisons, and multiple t tests with Holm-Šídák or false discovery rate.',
+      'Kaplan-Meier survival curves with log-rank and Gehan-Breslow-Wilcoxon tests and hazard ratios.',
+      "Chi-square and Fisher's exact tests with relative risk and odds ratio; fraction of total with pie and donut charts.",
+      'Nested t test and nested one-way ANOVA (mixed model), and correlation matrices.',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-16',
     notes: [

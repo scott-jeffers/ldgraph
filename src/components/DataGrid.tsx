@@ -2,8 +2,18 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useStore } from '../model/store';
 import type { Cell, DataTable } from '../model/types';
 import { letter, usedRows } from '../model/factory';
+import { KINDS } from '../model/kinds';
 
-/** One visible grid column: the X column (col = -1) or a Y subcolumn. */
+const HINTS: Partial<Record<DataTable['kind'], string>> = {
+  grouped: 'Rows are one grouping variable and columns the other. Side-by-side subcolumns hold replicates.',
+  contingency: 'Enter counts: how many subjects in each row group had each outcome.',
+  survival: "Each row is one subject. Enter the time in X, then 1 for an event (death) or 0 for censored in that subject's group column.",
+  parts: "Enter a value for each part. Results show each part's share of the total.",
+  multi: 'Each row is one case or subject, and each column is one variable.',
+  nested: 'Each subcolumn is one subject or experiment within the group. Rows are replicate measurements of it.',
+};
+
+/** One visible grid column: row titles (col = -2), the X column (col = -1) or a Y subcolumn. */
 interface GCol {
   col: number;
   rep: number;
@@ -27,10 +37,12 @@ function display(v: Cell | undefined) {
 }
 
 export function DataGrid({ table }: { table: DataTable }) {
-  const { setCell, setCells, renameDataSet, setXTitle, addDataSet } = useStore();
+  const { setCell, setCells, renameDataSet, setXTitle, addDataSet, setRowTitles } = useStore();
+  const info = KINDS[table.kind];
   const cols: GCol[] = useMemo(() => {
     const out: GCol[] = [];
-    if (table.kind === 'xy') out.push({ col: -1, rep: 0 });
+    if (KINDS[table.kind].hasRowTitles) out.push({ col: -2, rep: 0 });
+    if (KINDS[table.kind].hasX) out.push({ col: -1, rep: 0 });
     table.datasets.forEach((_, i) => {
       for (let k = 0; k < table.replicates; k++) out.push({ col: i, rep: k });
     });
@@ -60,8 +72,8 @@ export function DataGrid({ table }: { table: DataTable }) {
     el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [focus]);
 
-  const get = (r: number, g: GCol): Cell | undefined =>
-    g.col < 0 ? table.x[r] : table.datasets[g.col]?.values[r]?.[g.rep];
+  const get = (r: number, g: GCol): Cell | string | undefined =>
+    g.col === -2 ? table.rowTitles?.[r] || undefined : g.col < 0 ? table.x[r] : table.datasets[g.col]?.values[r]?.[g.rep];
 
   const sel = {
     r0: Math.min(anchor.r, focus.r),
@@ -78,6 +90,16 @@ export function DataGrid({ table }: { table: DataTable }) {
 
   function commit(value: string, then?: () => void) {
     if (committed.current) return true;
+    const g0 = cols[focus.c];
+    if (g0.col === -2) {
+      committed.current = true;
+      if ((table.rowTitles?.[focus.r] ?? '') !== value.trim()) setRowTitles(table.id, [{ row: focus.r, title: value.trim() }]);
+      setEditing(null);
+      setFlash(null);
+      gridRef.current?.focus();
+      then?.();
+      return true;
+    }
     const parsed = parseCell(value);
     if (parsed === 'invalid') {
       setFlash(`“${value}” isn't a number. Use digits, a decimal point and an optional minus sign.`);
@@ -95,12 +117,16 @@ export function DataGrid({ table }: { table: DataTable }) {
 
   function clearSelection() {
     const edits = [];
+    const titles = [];
     for (let r = sel.r0; r <= sel.r1; r++)
       for (let c = sel.c0; c <= sel.c1; c++) {
         const g = cols[c];
-        if (get(r, g) !== null && get(r, g) !== undefined) edits.push({ col: g.col, rep: g.rep, row: r, value: null });
+        if (get(r, g) === null || get(r, g) === undefined) continue;
+        if (g.col === -2) titles.push({ row: r, title: '' });
+        else edits.push({ col: g.col, rep: g.rep, row: r, value: null });
       }
     if (edits.length) setCells(table.id, edits);
+    if (titles.length) setRowTitles(table.id, titles);
   }
 
   function onGridKey(e: KeyboardEvent<HTMLDivElement>) {
@@ -125,7 +151,10 @@ export function DataGrid({ table }: { table: DataTable }) {
       case 'Enter':
       case 'F2':
         e.preventDefault();
-        return setEditing({ value: display(get(focus.r, cols[focus.c])).replace('−', '-') });
+        {
+          const cur = get(focus.r, cols[focus.c]);
+          return setEditing({ value: typeof cur === 'string' ? cur : display(cur).replace('−', '-') });
+        }
       case 'Delete':
       case 'Backspace':
         e.preventDefault();
@@ -145,6 +174,7 @@ export function DataGrid({ table }: { table: DataTable }) {
     e.preventDefault();
     const lines = text.replace(/\r/g, '').replace(/\n$/, '').split('\n');
     const edits: { col: number; rep: number; row: number; value: Cell }[] = [];
+    const titles: { row: number; title: string }[] = [];
     let bad = 0;
     lines.forEach((line, i) => {
       line.split('\t').forEach((cellText, j) => {
@@ -157,6 +187,10 @@ export function DataGrid({ table }: { table: DataTable }) {
           const reps = table.replicates;
           g = { col: table.datasets.length + Math.floor(extra / reps), rep: extra % reps };
         }
+        if (g.col === -2) {
+          titles.push({ row: r, title: cellText.trim() });
+          return;
+        }
         const v = parseCell(cellText);
         if (v === 'invalid') {
           bad++;
@@ -166,6 +200,7 @@ export function DataGrid({ table }: { table: DataTable }) {
       });
     });
     if (edits.length) setCells(table.id, edits);
+    if (titles.length) setRowTitles(table.id, titles);
     setFlash(bad ? `Pasted ${edits.length} values. Skipped ${bad} ${bad === 1 ? "cell that wasn't a number" : "cells that weren't numbers"}.` : null);
   }
 
@@ -185,10 +220,12 @@ export function DataGrid({ table }: { table: DataTable }) {
   }
 
   const reps = table.replicates;
-  const subLabel = (g: GCol) => (g.col < 0 ? '' : reps > 1 ? `Y${g.rep + 1}` : '');
+  const subLabel = (g: GCol) => (g.col < 0 ? '' : reps > 1 ? `${info.subWord}${g.rep + 1}` : '');
+  const leftCols = cols.filter((g) => g.col < 0);
 
   return (
     <div className="grid-wrap">
+      {HINTS[table.kind] && <p className="grid-hint">{HINTS[table.kind]}</p>}
       {flash && (
         <div className="grid-flash" role="status">
           {flash}
@@ -213,19 +250,21 @@ export function DataGrid({ table }: { table: DataTable }) {
           <colgroup>
             <col className="col-rownum" />
             {cols.map((g, i) => (
-              <col key={i} className={g.col < 0 ? 'col-x' : 'col-y'} />
+              <col key={i} className={g.col === -2 ? 'col-title' : g.col < 0 ? 'col-x' : 'col-y'} />
             ))}
             <col className="col-add" />
           </colgroup>
           <thead>
             <tr className="hdr-letters">
-              <th className="corner" rowSpan={reps > 1 ? 3 : 2}>
-                {table.kind === 'xy' ? '' : ''}
-              </th>
-              {table.kind === 'xy' && <th className="x-head">X</th>}
+              <th className="corner" rowSpan={reps > 1 ? 3 : 2} />
+              {leftCols.map((g) => (
+                <th key={g.col} className="x-head">
+                  {g.col === -1 ? 'X' : 'Row title'}
+                </th>
+              ))}
               {table.datasets.map((ds, i) => (
                 <th key={ds.id} colSpan={reps} className={i % 2 ? 'band-b' : 'band-a'}>
-                  Group {letter(i)}
+                  {info.setWord} {letter(i)}
                 </th>
               ))}
               <th className="add-cell" rowSpan={reps > 1 ? 3 : 2}>
@@ -235,11 +274,13 @@ export function DataGrid({ table }: { table: DataTable }) {
               </th>
             </tr>
             <tr className="hdr-titles">
-              {table.kind === 'xy' && (
-                <th className="x-head" rowSpan={reps > 1 ? 2 : 1}>
-                  <input className="title-input" value={table.xTitle} onChange={(e) => setXTitle(table.id, e.target.value)} aria-label="X column title" />
+              {leftCols.map((g) => (
+                <th key={g.col} className="x-head" rowSpan={reps > 1 ? 2 : 1}>
+                  {g.col === -1 || leftCols.length === 1 ? (
+                    <input className="title-input" value={table.xTitle} onChange={(e) => setXTitle(table.id, e.target.value)} aria-label="Title of the left column" />
+                  ) : null}
                 </th>
-              )}
+              ))}
               {table.datasets.map((ds, i) => (
                 <th key={ds.id} colSpan={reps} className={i % 2 ? 'band-b' : 'band-a'}>
                   <input
@@ -279,7 +320,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                       key={c}
                       data-r={r}
                       data-c={c}
-                      className={`${g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}`}
+                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}`}
                       onMouseDown={(e) => {
                         if (editing) commit(editing.value);
                         const p = { r, c };
@@ -290,14 +331,14 @@ export function DataGrid({ table }: { table: DataTable }) {
                         e.preventDefault();
                       }}
                       onMouseEnter={() => dragging.current && setFocus({ r, c })}
-                      onDoubleClick={() => setEditing({ value: display(v).replace('−', '-') })}
+                      onDoubleClick={() => setEditing({ value: typeof v === 'string' ? v : display(v).replace('−', '-') })}
                     >
                       {isFocus && editing ? (
                         <input
                           ref={editRef}
                           className="cell-edit"
                           value={editing.value}
-                          inputMode="decimal"
+                          inputMode={g.col === -2 ? 'text' : 'decimal'}
                           onChange={(e) => setEditing({ value: e.target.value })}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
@@ -318,7 +359,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                           onBlur={() => editing && commit(editing.value)}
                         />
                       ) : (
-                        display(v)
+                        typeof v === 'string' ? v : display(v)
                       )}
                     </td>
                   );

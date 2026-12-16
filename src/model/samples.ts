@@ -1,9 +1,9 @@
-import type { DataTable } from './types';
+import type { DataTable, TableKind } from './types';
 import { newTable } from './factory';
 
 export interface Sample {
   key: string;
-  kind: 'column' | 'xy';
+  kind: TableKind;
   name: string;
   description: string;
   build: () => DataTable;
@@ -66,6 +66,122 @@ export const SAMPLES: Sample[] = [
       t.datasets[0].values = wt;
       t.datasets[1].title = 'ΔlacZ mutant';
       t.datasets[1].values = mut;
+      return t;
+    },
+  },
+  {
+    key: 'tooth',
+    kind: 'grouped',
+    name: 'Tooth growth',
+    description: 'Tooth length in guinea pigs at three vitamin C doses, given as orange juice or ascorbic acid. Ten animals each (Crampton 1947). Try two-way ANOVA.',
+    build: () => {
+      const t = newTable('grouped', 'Tooth growth', { datasets: 2, replicates: 10, rows: 3 });
+      t.xTitle = 'Dose (mg/day)';
+      t.rowTitles = ['0.5', '1', '2'];
+      t.datasets[0].title = 'Orange juice';
+      t.datasets[0].values = [
+        [15.2, 21.5, 17.6, 9.7, 14.5, 10, 8.2, 9.4, 16.5, 9.7],
+        [19.7, 23.3, 23.6, 26.4, 20, 25.2, 25.8, 21.2, 14.5, 27.3],
+        [25.5, 26.4, 22.4, 24.5, 24.8, 30.9, 26.4, 27.3, 29.4, 23],
+      ];
+      t.datasets[1].title = 'Ascorbic acid';
+      t.datasets[1].values = [
+        [4.2, 11.5, 7.3, 5.8, 6.4, 10, 11.2, 11.2, 5.2, 7],
+        [16.5, 16.5, 15.2, 17.3, 22.5, 17.3, 13.6, 14.5, 18.8, 15.5],
+        [23.6, 18.5, 33.9, 25.5, 26.4, 32.5, 26.7, 21.5, 23.3, 29.5],
+      ];
+      return t;
+    },
+  },
+  {
+    key: 'aspirin',
+    kind: 'contingency',
+    name: 'Aspirin and heart attacks',
+    description: "Heart attacks among 22,071 doctors given aspirin or placebo (Physicians' Health Study, 1988). Try chi-square or Fisher's exact test.",
+    build: () => {
+      const t = newTable('contingency', 'Aspirin and heart attacks', { datasets: 2, rows: 2 });
+      t.xTitle = 'Treatment';
+      t.rowTitles = ['Aspirin', 'Placebo'];
+      t.datasets[0].title = 'Heart attack';
+      t.datasets[1].title = 'No heart attack';
+      t.datasets[0].values = [[104], [189]];
+      t.datasets[1].values = [[10933], [10845]];
+      return t;
+    },
+  },
+  {
+    key: 'aml',
+    kind: 'survival',
+    name: 'Leukemia remission',
+    description: 'Weeks in remission for 23 patients with acute myelogenous leukemia, with or without maintenance chemotherapy (Embury 1977). Try Kaplan-Meier with log-rank.',
+    build: () => {
+      const maintained: [number, number][] = [[9, 1], [13, 1], [13, 0], [18, 1], [23, 1], [28, 0], [31, 1], [34, 1], [45, 0], [48, 1], [161, 0]];
+      const non: [number, number][] = [[5, 1], [5, 1], [8, 1], [8, 1], [12, 1], [16, 0], [23, 1], [27, 1], [30, 1], [33, 1], [43, 1], [45, 1]];
+      const rows = maintained.length + non.length;
+      const t = newTable('survival', 'Leukemia remission', { datasets: 2, rows });
+      t.xTitle = 'Weeks';
+      t.datasets[0].title = 'Maintained';
+      t.datasets[1].title = 'Not maintained';
+      maintained.forEach(([w, e], i) => {
+        t.x[i] = w;
+        t.datasets[0].values[i][0] = e;
+      });
+      non.forEach(([w, e], i) => {
+        t.x[maintained.length + i] = w;
+        t.datasets[1].values[maintained.length + i][0] = e;
+      });
+      return t;
+    },
+  },
+  {
+    key: 'diff',
+    kind: 'parts',
+    name: 'White cell differential',
+    description: 'A typical differential count of 200 white blood cells, as an illustration. Try fraction of total, and the pie chart.',
+    build: () => {
+      const t = newTable('parts', 'White cell differential', { datasets: 1, rows: 5 });
+      t.xTitle = 'Cell type';
+      t.rowTitles = ['Neutrophils', 'Lymphocytes', 'Monocytes', 'Eosinophils', 'Basophils'];
+      t.datasets[0].title = 'Cells counted';
+      t.datasets[0].values = [[118], [60], [13], [7], [2]];
+      return t;
+    },
+  },
+  {
+    key: 'iris',
+    kind: 'multi',
+    name: 'Iris flowers',
+    description: "Sepal and petal measurements (cm) of the first ten setosa and ten versicolor flowers in Anderson's iris data. Try a correlation matrix.",
+    build: () => {
+      const rows = [
+        [5.1, 3.5, 1.4, 0.2], [4.9, 3.0, 1.4, 0.2], [4.7, 3.2, 1.3, 0.2], [4.6, 3.1, 1.5, 0.2], [5.0, 3.6, 1.4, 0.2],
+        [5.4, 3.9, 1.7, 0.4], [4.6, 3.4, 1.4, 0.3], [5.0, 3.4, 1.5, 0.2], [4.4, 2.9, 1.4, 0.2], [4.9, 3.1, 1.5, 0.1],
+        [7.0, 3.2, 4.7, 1.4], [6.4, 3.2, 4.5, 1.5], [6.9, 3.1, 4.9, 1.5], [5.5, 2.3, 4.0, 1.3], [6.5, 2.8, 4.6, 1.5],
+        [5.7, 2.8, 4.5, 1.3], [6.3, 3.3, 4.7, 1.6], [4.9, 2.4, 3.3, 1.0], [6.6, 2.9, 4.6, 1.3], [5.2, 2.7, 3.9, 1.4],
+      ];
+      const t = newTable('multi', 'Iris flowers', { datasets: 4, rows: rows.length });
+      ['Sepal length', 'Sepal width', 'Petal length', 'Petal width'].forEach((title, j) => {
+        t.datasets[j].title = title;
+        rows.forEach((r, i) => (t.datasets[j].values[i][0] = r[j]));
+      });
+      return t;
+    },
+  },
+  {
+    key: 'nested',
+    kind: 'nested',
+    name: 'Cells within animals',
+    description: 'Illustrative data: a measurement from five cells in each of three animals per genotype. Try a nested t test, which treats animals, not cells, as the experimental unit.',
+    build: () => {
+      const t = newTable('nested', 'Cells within animals', { datasets: 2, replicates: 3, rows: 5 });
+      t.datasets[0].title = 'Wild type';
+      t.datasets[1].title = 'Knockout';
+      t.datasets[0].values = [
+        [21.3, 18.2, 24.1], [19.8, 17.5, 22.9], [22.6, 19.1, 25.3], [20.4, 16.8, 23.6], [21.9, 18.7, 24.8],
+      ];
+      t.datasets[1].values = [
+        [26.1, 22.4, 29.8], [24.7, 21.9, 28.2], [27.3, 23.6, 30.4], [25.2, 20.8, 29.1], [26.8, 22.9, 31.0],
+      ];
       return t;
     },
   },

@@ -28,6 +28,7 @@ interface State {
   renameTable: (tableId: string, name: string) => void;
   renameDataSet: (tableId: string, col: number, title: string) => void;
   setXTitle: (tableId: string, title: string) => void;
+  setRowTitles: (tableId: string, edits: { row: number; title: string }[]) => void;
   addDataSet: (tableId: string) => void;
   removeSheet: (ref: SheetRef) => void;
   addAnalysis: (a: Omit<Analysis, 'id'>) => string;
@@ -131,7 +132,9 @@ function ensureSize(t: DataTable, row: number, col: number): DataTable {
       ? { ...d, values: [...d.values, ...Array.from({ length: need - d.values.length }, () => Array.from({ length: t.replicates }, () => null as Cell))] }
       : d,
   );
-  return { ...t, x, datasets };
+  const out = { ...t, x, datasets };
+  if (t.rowTitles && t.rowTitles.length < need) out.rowTitles = [...t.rowTitles, ...Array.from({ length: need - t.rowTitles.length }, () => '')];
+  return out;
 }
 
 /** col = -1 addresses the X column. */
@@ -232,6 +235,19 @@ export const useStore = create<State>((set, get) => ({
   },
   setXTitle(tableId, title) {
     get().update((p) => mapTable(p, tableId, (t) => ({ ...t, xTitle: title })), `x-title-${tableId}`);
+  },
+  setRowTitles(tableId, edits) {
+    get().update((p) =>
+      mapTable(p, tableId, (t) =>
+        edits.reduce((acc, e) => {
+          const g = ensureSize(acc, e.row, 0);
+          const rowTitles = [...(g.rowTitles ?? [])];
+          while (rowTitles.length <= e.row) rowTitles.push('');
+          rowTitles[e.row] = e.title;
+          return { ...g, rowTitles };
+        }, t),
+      ),
+    );
   },
   addDataSet(tableId) {
     get().update((p) =>

@@ -405,6 +405,7 @@ input.sheet-name:focus {
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
+  width: max-content;
   font-variant-numeric: tabular-nums;
 }
 .grid col.col-rownum {
@@ -416,7 +417,9 @@ input.sheet-name:focus {
 .grid col.col-y {
   width: 104px;
 }
-.xy col.col-y {
+.xy col.col-y,
+.grouped col.col-y,
+.nested col.col-y {
   width: 84px;
 }
 .grid col.col-add {
@@ -1325,4 +1328,26 @@ input.sheet-name:focus {
   border-left: 2px solid var(--select);
   font-size: 12.5px;
   color: var(--text);
+}
+
+/* Row titles (Grouped, Contingency, Parts of whole) */
+.grid col.col-title {
+  width: 150px;
+}
+.grid td.tcell {
+  background: var(--x-tint);
+  border-right: 1px solid var(--rule-strong);
+  text-align: left;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid-hint {
+  margin: 0;
+  padding: 6px 22px;
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
 }
