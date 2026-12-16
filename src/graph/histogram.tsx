@@ -48,7 +48,7 @@ export function histogramGraph(table: DataTable, graph: Graph, W: number, H: num
           {o.title}
         </text>
       )}
-      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle || 'Count'} />
+      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle || 'Count'} right={right} />
       {sets.map((s, k) => {
         const color = colorOf(o.palette, s.i);
         return (

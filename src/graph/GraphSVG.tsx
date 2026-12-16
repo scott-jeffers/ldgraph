@@ -350,13 +350,15 @@ function yTickText(y: ReturnType<typeof scaleLinear<number, number>>, t: number,
   return e >= 0 && e <= 2 ? String(10 ** e) : `10${e}`;
 }
 
-function YAxis({ y, left, top, bottom, title }: { y: ReturnType<typeof scaleLinear<number, number>>; left: number; top: number; bottom: number; title: string }) {
+function YAxis({ y, left, top, bottom, title, right }: { y: ReturnType<typeof scaleLinear<number, number>>; left: number; top: number; bottom: number; title: string; right?: number }) {
   const ticks = yTicks(y);
   const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
   const mid = (top + bottom) / 2;
   const widest = Math.max(...ticks.map((t) => textWidth(yTickText(y, t, step), TICK_PT)));
   const log = isLogScale(y);
   return (
+    <>
+    {right !== undefined && <PlotMark left={left} top={top} right={right} bottom={bottom} />}
     <g data-el="axis-y" tabIndex={-1}>
       {/* A wider invisible target so the thin axis is easy to right-click. */}
       <rect data-screen-only x={left - widest - TICK - (title ? 8 + LABEL_PT * PT : 0) - 6} y={top} width={widest + TICK + (title ? 8 + LABEL_PT * PT : 0) + 10} height={Math.max(1, bottom - top)} fill="transparent" />
@@ -391,7 +393,16 @@ function YAxis({ y, left, top, bottom, title }: { y: ReturnType<typeof scaleLine
         </text>
       )}
     </g>
+    </>
   );
+}
+
+/**
+ * The plot area (inside the axes), for choosing and resizing it on screen. Invisible and
+ * never exported; clicks on empty plot space find it by position.
+ */
+export function PlotMark({ left, top, right, bottom }: { left: number; top: number; right: number; bottom: number }) {
+  return <rect data-el="plot" data-screen-only="" x={left} y={top} width={Math.max(1, right - left)} height={Math.max(1, bottom - top)} fill="none" stroke="none" pointerEvents="none" />;
 }
 
 function yAxisWidth(y: ReturnType<typeof scaleLinear<number, number>>, title: string) {
@@ -662,7 +673,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
           {o.title}
         </text>
       )}
-      <YAxis y={y} left={left} top={top} bottom={bottom} title={o.yTitle} />
+      <YAxis y={y} left={left} top={top} bottom={bottom} title={o.yTitle} right={right} />
       <g data-el="axis-x" tabIndex={-1}>
       <rect data-screen-only x={left} y={xAxisY - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
       <line x1={left} x2={right} y1={xAxisY} y2={xAxisY} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
@@ -830,7 +841,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
           {o.title}
         </text>
       )}
-      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} />
+      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       {y2 && RightYAxis({ y: y2, right, top: titleH, bottom, title: o.y2Title ?? '' })}
       <g data-el="axis-x" tabIndex={-1}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={TICK_PT * PT + 13} fill="transparent" />
@@ -1043,7 +1054,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
           {o.title}
         </text>
       )}
-      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} />
+      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       <g data-el="axis-x" tabIndex={-1}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
       <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
@@ -1179,7 +1190,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
           {o.title}
         </text>
       )}
-      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} />
+      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       <g data-el="axis-x" tabIndex={-1}>
       <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
       {xticks.map((t) => (

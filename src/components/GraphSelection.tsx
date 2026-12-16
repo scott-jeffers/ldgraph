@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { selName, selSelector, type GraphSel } from "../graph/selection";
 import { pointCell, seriesStyle } from "../menu/graphMenus";
 import { uiScale } from "../ui/zoom";
-import { HANDLES, resizeBy, widthLabel, type Handle, type ResizeResult } from "../graph/resize";
+import { HANDLES, resizeBy, resizePlotBy, widthLabel, type Handle, type ResizeResult } from "../graph/resize";
 import { letter } from "../model/factory";
 import type { DataTable, Graph } from "../model/types";
 
@@ -140,8 +140,9 @@ export function SelectionFrames({
           <span className="sel-tag">{selName(hover!, table)}</span>
         </Frame>
       )}
-      {sel && layer.sel && sel.el !== "graph" && <Frame box={layer.sel} kind="sel" />}
-      {sel?.el === "graph" && layer.sel && resize && <ResizeFrame box={layer.sel} graph={graph} {...resize} />}
+      {sel && layer.sel && sel.el !== "graph" && sel.el !== "plot" && <Frame box={layer.sel} kind="sel" />}
+      {sel?.el === "graph" && layer.sel && resize && <ResizeFrame box={layer.sel} graph={graph} {...resize} plot={undefined} />}
+      {sel?.el === "plot" && layer.sel && resize?.plot && <ResizeFrame key="plot" box={layer.sel} graph={graph} {...resize} plot={resize.plot} />}
       {point && sel && layer.sel && (
         <div className="sel-card" role="status" style={{ left: layer.sel.x + layer.sel.w / 2, top: layer.sel.y + layer.sel.h + PAD + 6 }}>
           <b>
@@ -175,6 +176,8 @@ export interface ResizeProps {
   onCommit: (r: ResizeResult) => void;
   /** Called while dragging with the size so far, or null when the drag ends. */
   onLive?: (r: ResizeResult | null) => void;
+  /** The plot area's size in mm, when it is the plot area that is chosen. */
+  plot?: { w: number; h: number } | null;
 }
 
 /**
@@ -182,10 +185,20 @@ export interface ResizeProps {
  * of the new size anchored at the opposite side, with a live millimetre readout; the size
  * is applied on release, as one undo step.
  */
-function ResizeFrame({ box, graph, lock, onCommit, onLive }: { box: Box; graph: Graph } & ResizeProps) {
-  const [drag, setDrag] = useState<{ h: Handle; r: ResizeResult } | null>(null);
+function ResizeFrame({ box, graph, lock, onCommit, onLive, plot }: { box: Box; graph: Graph } & Omit<ResizeProps, "plot"> & { plot?: { w: number; h: number } }) {
+  // `shown` is the size of what the handles sit on: the graph, or only its plot area.
+  const [drag, setDrag] = useState<{ h: Handle; r: ResizeResult; shown: { w: number; h: number } } | null>(null);
   const o = graph.options;
-  const ppm = box.w / o.widthMm; // container pixels per millimetre
+  const cur = plot ?? { w: o.widthMm, h: o.heightMm };
+  const ppm = box.w / cur.w; // container pixels per millimetre
+  const sizeBy = (h: Handle, dx: number, dy: number, lockNow: boolean, snap: boolean): { r: ResizeResult; shown: { w: number; h: number } } => {
+    if (!plot) {
+      const r = resizeBy(o.widthMm, o.heightMm, h, dx, dy, lockNow, snap);
+      return { r, shown: { w: r.w, h: r.h } };
+    }
+    const r = resizePlotBy({ w: o.widthMm, h: o.heightMm }, plot, h, dx, dy, lockNow);
+    return { r, shown: { w: r.plotW, h: r.plotH } };
+  };
   const start = (h: Handle) => (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -195,8 +208,9 @@ function ResizeFrame({ box, graph, lock, onCommit, onLive }: { box: Box; graph: 
     const s = uiScale();
     let last: ResizeResult = { w: o.widthMm, h: o.heightMm };
     const move = (ev: PointerEvent) => {
-      last = resizeBy(o.widthMm, o.heightMm, h, (ev.clientX - x0) / s / ppm, (ev.clientY - y0) / s / ppm, ev.shiftKey ? !lock : lock, !ev.altKey);
-      setDrag({ h, r: last });
+      const next = sizeBy(h, (ev.clientX - x0) / s / ppm, (ev.clientY - y0) / s / ppm, ev.shiftKey ? !lock : lock, !ev.altKey);
+      last = next.r;
+      setDrag({ h, ...next });
       onLive?.(last);
     };
     const up = () => {
@@ -218,19 +232,19 @@ function ResizeFrame({ box, graph, lock, onCommit, onLive }: { box: Box; graph: 
     if (!v) return;
     e.preventDefault();
     e.stopPropagation();
-    const r = resizeBy(o.widthMm, o.heightMm, h, v[0], v[1], lock, false);
+    const { r } = sizeBy(h, v[0], v[1], lock, false);
     if (r.w !== o.widthMm || r.h !== o.heightMm) onCommit(r);
   };
   const g = drag
     ? (() => {
-        const w = drag.r.w * ppm;
-        const hh = drag.r.h * ppm;
+        const w = drag.shown.w * ppm;
+        const hh = drag.shown.h * ppm;
         const left = drag.h.includes("w") ? box.x + box.w - w : drag.h.includes("e") ? box.x : box.x + (box.w - w) / 2;
         const top = drag.h.includes("n") ? box.y + box.h - hh : drag.h.includes("s") ? box.y : box.y + (box.h - hh) / 2;
         return { left, top, w, hh };
       })()
     : null;
-  const label = drag && (drag.r.snap ?? widthLabel(drag.r.w));
+  const label = drag && !plot && (drag.r.snap ?? widthLabel(drag.r.w));
   const names: Record<Handle, string> = { n: "top", s: "bottom", e: "right", w: "left", ne: "top right", nw: "top left", se: "bottom right", sw: "bottom left" };
   return (
     <>
@@ -241,8 +255,8 @@ function ResizeFrame({ box, graph, lock, onCommit, onLive }: { box: Box; graph: 
             className={`rz ${h}`}
             role="slider"
             tabIndex={0}
-            aria-label={`Resize from the ${names[h]}. Arrow keys change the size by 1 mm, Shift by 10 mm.`}
-            aria-valuetext={`${o.widthMm} by ${o.heightMm} mm`}
+            aria-label={`Resize ${plot ? "the plot area " : ""}from the ${names[h]}. Arrow keys change the size by 1 mm, Shift by 10 mm.`}
+            aria-valuetext={`${cur.w} by ${cur.h} mm`}
             onPointerDown={start(h)}
             onKeyDown={nudge(h)}
           />
@@ -252,7 +266,7 @@ function ResizeFrame({ box, graph, lock, onCommit, onLive }: { box: Box; graph: 
         <>
           <div className="rz-ghost" style={{ left: g.left, top: g.top, width: g.w, height: g.hh }} />
           <div className="rz-readout" style={{ left: g.left + g.w, top: g.top + g.hh + 10 }}>
-            {drag!.r.w} × {drag!.r.h} mm{label ? ` · ${label}` : ""}
+            {plot ? `Plot ${drag!.shown.w} × ${drag!.shown.h} mm, graph ${drag!.r.w} × ${drag!.r.h}` : `${drag!.r.w} × ${drag!.r.h} mm${label ? ` · ${label}` : ""}`}
           </div>
         </>
       )}

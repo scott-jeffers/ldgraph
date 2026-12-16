@@ -7,7 +7,7 @@ import { mv } from './moved';
 import { scaleLinear } from 'd3-scale';
 import type { DataTable, Graph } from '../model/types';
 import { columnCellStats } from '../model/summary';
-import { AXIS, EmptyNote, LABEL_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth } from './GraphSVG';
+import { AXIS, PlotMark, EmptyNote, LABEL_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth } from './GraphSVG';
 import { shapePath } from './palette';
 
 export function forestGraph(table: DataTable, graph: Graph, W: number, H: number) {
@@ -50,6 +50,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
   const [d0, d1] = x.domain();
   return (
     <g>
+      <PlotMark left={left} top={titleH} right={right} bottom={bottom} />
       {o.title && (
         <text x={W / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
           {o.title}
