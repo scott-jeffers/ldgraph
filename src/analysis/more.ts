@@ -8,7 +8,7 @@ import { friedman, kruskalWallis, mannWhitney, wilcoxon } from '../stats/nonpara
 import { andersonDarling, dagostinoPearson, kolmogorovSmirnov, shapiroWilk, type NormalityTest } from '../stats/normality';
 import { pearson, spearman, type CorrelationResult } from '../stats/correlation';
 import { areaUnderCurve } from '../stats/auc';
-import { fitModel, interpolateX, model, type FitResult } from '../stats/nonlinear';
+import { fitBand, fitModel, interpolateX, model, type FitResult } from '../stats/nonlinear';
 import { label, pEq, pIs, sig, type AnalysisOutput, type Curve, type KVRow } from './output';
 
 // ---------- Normality ----------
@@ -332,7 +332,7 @@ export function nonlin(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput
   const { m, logX, fits } = fitsFor(a, t, idx);
   const curves: Curve[] = fits
     .filter((f) => f.fit)
-    .map((f) => ({ datasetIndex: f.i, f: (x: number) => m.f(x, f.fit!.params), logX, label: `${m.name}, R² = ${f.fit!.rSquared.toFixed(3)}` }));
+    .map((f) => ({ datasetIndex: f.i, f: (x: number) => m.f(x, f.fit!.params), band: f.fit!.ambiguous ? undefined : (x: number) => fitBand(f.fit!, x), logX, label: `${m.name}, R² = ${f.fit!.rSquared.toFixed(3)}` }));
   const first = fits.find((f) => f.fit)?.fit;
   const tabs: AnalysisOutput['tabs'] = [{ name: 'Table of results', columns: idx.map((i) => label(t, i)), rows: curveRows(m, fits, logX) }];
   const cmp = a.options.compareFit;

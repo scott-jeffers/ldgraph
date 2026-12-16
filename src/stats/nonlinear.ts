@@ -363,6 +363,9 @@ export interface FitResult {
   converged: boolean;
   /** Parameters whose SE could not be computed: the fit is ambiguous. */
   ambiguous: boolean;
+  /** Covariance matrix of the parameters (residual variance × (JᵀJ)⁻¹), or null when singular. */
+  cov: number[][] | null;
+  confidence: number;
 }
 
 /** Solve A x = b for a small symmetric positive system (Gaussian elimination with partial pivoting). */
@@ -476,7 +479,24 @@ export function fitModel(id: ModelId, xs: number[], ys: number[], init?: number[
     derived: m.derived ? m.derived(p, ci) : [],
     converged,
     ambiguous: se.some((v) => !Number.isFinite(v)),
+    cov: cov ? cov.map((row) => row.map((v) => v * s2)) : null,
+    confidence,
   };
+}
+
+/**
+ * Half-width of the confidence band of the fitted curve at x: t × √(gᵀ C g), where g is the
+ * gradient of the curve with respect to the parameters at x and C their covariance (the delta
+ * method; Motulsky & Christopoulos, Fitting Models to Biological Data, 2004, ch. 15; Seber &
+ * Wild, Nonlinear Regression, 1989, §5.1). NaN when the fit has no covariance.
+ */
+export function fitBand(fit: FitResult, x: number): number {
+  if (!fit.cov || fit.ambiguous) return NaN;
+  const f = model(fit.model).f;
+  const g = jacobian(f, [x], fit.params)[0];
+  let v = 0;
+  for (let a = 0; a < g.length; a++) for (let b = 0; b < g.length; b++) v += g[a] * fit.cov[a][b] * g[b];
+  return v >= 0 ? qt(1 - (1 - fit.confidence) / 2, fit.df) * Math.sqrt(v) : NaN;
 }
 
 /**

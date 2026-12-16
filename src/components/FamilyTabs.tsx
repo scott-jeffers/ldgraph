@@ -31,12 +31,12 @@ export function FamilyTabs({ onAnalyze, onNewGraph }: { onAnalyze: () => void; o
             key={`${r.kind}-${'id' in r ? r.id : ''}`}
             className={`family-tab${on ? ' on' : ''}`}
             aria-current={on ? 'page' : undefined}
-            title={r.kind === 'table' ? `Data: ${name}` : name}
+            title={r.kind === 'table' ? `Data table: ${name}` : r.kind === 'analysis' ? `Results: ${name}` : `Graph: ${name}`}
             onClick={() => select(r)}
             onContextMenu={menuHandler(name, () => sheetMenu(r, { open: !on }))}
           >
             <Icon />
-            <span>{r.kind === 'table' ? `Data: ${name}` : name}</span>
+            <span className="ft-label" data-label={name}>{name}</span>
           </button>
         );
       })}

@@ -4,7 +4,7 @@ import { friedman, kruskalWallis, mannWhitney, wilcoxon } from '../src/stats/non
 import { andersonDarling, dagostinoPearson, kolmogorovSmirnov, shapiroWilk } from '../src/stats/normality';
 import { pearson, spearman } from '../src/stats/correlation';
 import { areaUnderCurve } from '../src/stats/auc';
-import { fitModel, interpolateX } from '../src/stats/nonlinear';
+import { fitBand, fitModel, interpolateX } from '../src/stats/nonlinear';
 import { qnorm, pnorm } from '../src/stats/distributions';
 import { describe as desc } from '../src/stats/descriptive';
 
@@ -165,6 +165,13 @@ suite('nonlinear regression vs SciPy curve_fit', () => {
         throw new Error(`${id}: ${(e as Error).message}`);
       }
     }
+  });
+  it('95% confidence band of the fitted curve (delta method)', () => {
+    const B = ref.fitBand;
+    const r4 = fitModel('agonist4', M.fit4.x, M.fit4.y);
+    B.fit4.x.forEach((x, i) => close(fitBand(r4, x), B.fit4.half[i], 1e-4));
+    const rd = fitModel('decay1', M.decay.x, M.decay.y);
+    B.decay.x.forEach((x, i) => close(fitBand(rd, x), B.decay.half[i], 1e-4));
   });
   it('interpolates X from Y on the fitted curve', () => {
     const r = fitModel('agonist4', M.fit4.x, M.fit4.y);

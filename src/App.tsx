@@ -24,7 +24,6 @@ import { newProject } from './io/library';
 import { importDataFile, DATA_EXTENSIONS } from './io/openFile';
 import { openAndReport } from './io/projectFile';
 import { NewGraphDialog } from './components/NewGraphDialog';
-import { IconAnalyze } from './components/icons';
 import { Modal } from './components/Modal';
 import { ShortcutSheet } from './components/ShortcutSheet';
 import { useUI } from './model/ui';
@@ -311,11 +310,6 @@ export default function App() {
             )}
             {kindLabel && <span className="sheet-kind">{kindLabel}</span>}
           </div>
-          {familyTable && current.kind === 'table' && (
-            <button className="analyze-cta" onClick={() => setDialog({ kind: 'analyze' })}>
-              <IconAnalyze /> Analyze
-            </button>
-          )}
           <FamilyTabs onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })} onNewGraph={() => setDialog({ kind: 'newGraph' })} />
         </div>
         {credited?.credit && <CreditLine credit={credited.credit} />}

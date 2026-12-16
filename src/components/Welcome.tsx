@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { APP_NAME } from '../brand';
+import { Brand } from './Brand';
+import { SaveStatus } from './SaveStatus';
 import { EXAMPLES, exampleFileUrl, type Example } from '../examples';
 import { importPzfx } from '../io/pzfx';
 import { backUpAllProjects, deleteLibraryProject, duplicateLibraryProject, openLibraryProject, tablePreview, useLibrary, type LibraryEntry } from '../io/library';
@@ -270,16 +272,7 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
   return (
     <div className="welcome-app">
       <header className="welcome-bar">
-        <div className="brand" title={APP_NAME}>
-          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
-            <rect x="1" y="1" width="20" height="20" rx="5" fill="#1E1C3B" />
-            <path d="M5.5 15.5V6.5M5.5 15.5h11" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
-            <circle cx="9" cy="12" r="1.5" fill="#D23F74" />
-            <circle cx="12.5" cy="9.5" r="1.5" fill="#fff" />
-            <circle cx="15.5" cy="7" r="1.5" fill="#D23F74" />
-          </svg>
-          <span>{APP_NAME}</span>
-        </div>
+        <Brand status={resume ? <SaveStatus /> : <span className="save-chip idle">No project open</span>} />
         <span className="spacer" />
         <button className="btn ghost" onClick={pick}>
           <IconOpen /> Open file
