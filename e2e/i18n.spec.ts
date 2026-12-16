@@ -102,3 +102,18 @@ test('menus and dialogs follow the language', async ({ page }) => {
   await page.locator('.navigator').getByLabel('Sprache').selectOption('en');
   expect(errors).toEqual([]);
 });
+
+test('the Analyze dialog follows the language', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openSample(page, 'Column', 'Plant growth');
+  await page.locator('.navigator').getByLabel('Language').selectOption('de');
+  await page.locator('.toolbar').getByRole('button', { name: 'Analysieren', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Spaltenanalysen' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Analyse ausführen' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Hilf mir bei der Wahl' }).click();
+  await expect(dialog.getByText('Unterscheiden sich die Gruppen voneinander?')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('.navigator').getByLabel('Sprache').selectOption('en');
+  expect(errors).toEqual([]);
+});

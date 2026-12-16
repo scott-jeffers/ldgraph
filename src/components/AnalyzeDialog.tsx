@@ -24,6 +24,26 @@ import type {
   DataTable,
 } from "../model/types";
 import { letter } from "../model/factory";
+import { msg, t } from "../i18n";
+
+/**
+ * Words that come from modules the analysis worker also loads (which must not load the
+ * i18n store), listed here so the dictionaries carry them.
+ */
+const WORKER_WORDS = new Set<string>([
+  msg("Dose-response, inhibition"), msg("Dose-response, stimulation"), msg("Enzyme kinetics and binding"), msg("Exponential"), msg("Other"),
+  msg("Asymmetric sigmoidal, five parameters (log X)"), msg("Boltzmann sigmoid"), msg("Exponential growth"), msg("Gaussian"), msg("Michaelis-Menten"),
+  msg("One phase association"), msg("One phase decay"), msg("One site, total binding"), msg("Power series"), msg("Second order polynomial (quadratic)"),
+  msg("Specific binding with Hill slope"), msg("Straight line"), msg("Third order polynomial (cubic)"), msg("Two phase association"), msg("Two phase decay"),
+  msg("log(agonist) vs. response (three parameters, Hill slope 1)"), msg("log(agonist) vs. response, variable slope (four parameters)"),
+  msg("log(inhibitor) vs. response (three parameters, Hill slope −1)"), msg("log(inhibitor) vs. response, variable slope (four parameters)"),
+  msg("Y = ln(Y / (1 − Y)), for fractions"), msg("Y = arcsin(√Y), for fractions"), msg("Leave X as it is"),
+  msg("Compare columns within each row"), msg("Compare rows within each column"), msg("Compare column means (main column effect)"),
+  msg("Compare row means (main row effect)"), msg("Compare every cell mean with every other"),
+  // Test names without " (recommended)", for the two-way list.
+  msg("Tukey"), msg("Dunnett"),
+]);
+const word = (s: string) => (WORKER_WORDS.has(s) ? t(s) : s);
 
 interface Props {
   table: DataTable;
@@ -34,18 +54,18 @@ interface Props {
 const T_KINDS = [
   {
     v: "unpaired",
-    name: "Unpaired t test",
-    note: "Different subjects in each group, and you assume both groups have the same SD.",
+    name: msg("Unpaired t test"),
+    note: msg("Different subjects in each group, and you assume both groups have the same SD."),
   },
   {
     v: "welch",
-    name: "Unpaired t test with Welch's correction",
-    note: "Different subjects, and you don't assume equal SDs.",
+    name: msg("Unpaired t test with Welch's correction"),
+    note: msg("Different subjects, and you don't assume equal SDs."),
   },
   {
     v: "paired",
-    name: "Paired t test",
-    note: "Each row is one subject measured twice, or matched pairs.",
+    name: msg("Paired t test"),
+    note: msg("Each row is one subject measured twice, or matched pairs."),
   },
 ] as const;
 
@@ -56,39 +76,39 @@ const RM2_CHOICES: {
 }[] = [
   {
     v: "none",
-    name: "No matching",
-    note: "Every value comes from a different subject.",
+    name: msg("No matching"),
+    note: msg("Every value comes from a different subject."),
   },
   {
     v: "rows",
-    name: "Each subcolumn is one subject, measured in every row",
-    note: "Matched values are stacked down a subcolumn. The rows are repeated.",
+    name: msg("Each subcolumn is one subject, measured in every row"),
+    note: msg("Matched values are stacked down a subcolumn. The rows are repeated."),
   },
   {
     v: "cols",
-    name: "Each subcolumn is one subject, measured in every column",
-    note: "Matched values are spread across a row. The columns are repeated.",
+    name: msg("Each subcolumn is one subject, measured in every column"),
+    note: msg("Matched values are spread across a row. The columns are repeated."),
   },
   {
     v: "both",
-    name: "Both factors repeated",
-    note: "Subcolumn 1 is the same subject in every row and column.",
+    name: msg("Both factors repeated"),
+    note: msg("Subcolumn 1 is the same subject in every row and column."),
   },
 ];
 
 const ALL_TESTS: [PostHocMethod, string][] = [
-  ["tukey", "Tukey (recommended)"],
-  ["bonferroni", "Bonferroni"],
-  ["sidak", "Šídák"],
-  ["holm-sidak", "Holm-Šídák (more power, no confidence intervals)"],
-  ["lsd", "Fisher's LSD (no correction for multiple comparisons)"],
+  ["tukey", msg("Tukey (recommended)")],
+  ["bonferroni", msg("Bonferroni")],
+  ["sidak", msg("Šídák")],
+  ["holm-sidak", msg("Holm-Šídák (more power, no confidence intervals)")],
+  ["lsd", msg("Fisher's LSD (no correction for multiple comparisons)")],
 ];
 const CONTROL_TESTS: [PostHocMethod, string][] = [
-  ["dunnett", "Dunnett (recommended)"],
-  ["bonferroni", "Bonferroni"],
-  ["sidak", "Šídák"],
-  ["holm-sidak", "Holm-Šídák (more power, no confidence intervals)"],
-  ["lsd", "Fisher's LSD (no correction for multiple comparisons)"],
+  ["dunnett", msg("Dunnett (recommended)")],
+  ["bonferroni", msg("Bonferroni")],
+  ["sidak", msg("Šídák")],
+  ["holm-sidak", msg("Holm-Šídák (more power, no confidence intervals)")],
+  ["lsd", msg("Fisher's LSD (no correction for multiple comparisons)")],
 ];
 
 export function AnalyzeDialog({ table, existing, onClose }: Props) {
@@ -264,13 +284,13 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const uneq = unequalVar && !paired && !isSummary(table);
   const uneqTests: [PostHocMethod, string][] =
     family === "control"
-      ? [["dunnett-t3", "Dunnett's T3 (recommended)"]]
+      ? [["dunnett-t3", msg("Dunnett's T3 (recommended)")]]
       : [
           [
             "games-howell",
-            "Games-Howell (recommended with 50 or more values per column)",
+            msg("Games-Howell (recommended with 50 or more values per column)"),
           ],
-          ["dunnett-t3", "Dunnett's T3 (recommended with fewer values)"],
+          ["dunnett-t3", msg("Dunnett's T3 (recommended with fewer values)")],
         ];
   const [uneqPick, setUneqPick] = useState<PostHocMethod>(
     o0.unequalVar && o0.postHoc ? o0.postHoc : "games-howell",
@@ -467,31 +487,31 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   return (
     <Modal
       wide
-      title={existing ? "Change analysis parameters" : `Analyze ${table.name}`}
+      title={existing ? t("Change analysis parameters") : t("Analyze {name}", { name: table.name })}
       onClose={onClose}
       footer={
         <>
           <span className="foot-msg" role="status">
             {tooFew
-              ? `Choose at least ${def.minSets} data set${def.minSets > 1 ? "s" : ""}.`
+              ? def.minSets > 1 ? t("Choose at least {n} data sets.", { n: def.minSets }) : t("Choose at least 1 data set.")
               : tooMany
-                ? `Choose exactly ${def.maxSets} data sets.`
+                ? t("Choose exactly {n} data sets.", { n: def.maxSets ?? 0 })
                 : badEq
-                  ? "Fix the equation first."
+                  ? t("Fix the equation first.")
                   : ""}
           </span>
           {phone && step === "set" && !existing ? (
             <button className="btn ghost" onClick={() => setStep("pick")}>
-              Back
+              {t("Back")}
             </button>
           ) : (
             <button className="btn ghost" onClick={onClose}>
-              Cancel
+              {t("Cancel")}
             </button>
           )}
           {phone && step === "pick" ? (
             <button className="btn primary" onClick={() => setStep("set")}>
-              Next: options
+              {t("Next: options")}
             </button>
           ) : (
           <button
@@ -500,10 +520,10 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
             onClick={run}
           >
             {existing
-              ? "Update results"
+              ? t("Update results")
               : def.makesTable
-                ? "Make the new table"
-                : "Run analysis"}
+                ? t("Make the new table")
+                : t("Run analysis")}
           </button>
           )}
         </>
@@ -517,12 +537,12 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 <circle cx="8" cy="8" r="6.2" />
                 <path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.4M8 11.4v.1" />
               </svg>
-              {guiding ? "Show every analysis" : "Help me choose"}
+              {guiding ? t("Show every analysis") : t("Help me choose")}
             </button>
           )}
           {guiding && (
-            <div className="an-guide" role="list" aria-label="What do you want to know?">
-              <p className="an-guide-q">What do you want to know?</p>
+            <div className="an-guide" role="list" aria-label={t("What do you want to know?")}>
+              <p className="an-guide-q">{t("What do you want to know?")}</p>
               {goals.map((g) => (
                 <button
                   key={g.question}
@@ -533,8 +553,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     pickType(g.type);
                   }}
                 >
-                  <span>{g.question}</span>
-                  <small>{available.find((a) => a.type === g.type)?.name}</small>
+                  <span>{t(g.question)}</span>
+                  <small>{t(available.find((a) => a.type === g.type)?.name ?? "")}</small>
                 </button>
               ))}
             </div>
@@ -545,7 +565,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
             if (!ready.length && !later.length) return null;
             return (
               <div key={g} className="an-group">
-                <h4>{g}</h4>
+                <h4>{t(g)}</h4>
                 {ready.map((a) => (
                   <button
                     key={a.type + a.group}
@@ -553,13 +573,13 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     onClick={() => pickType(a.type)}
                     aria-pressed={type === a.type}
                   >
-                    {a.name}
+                    {t(a.name)}
                   </button>
                 ))}
                 {later.map((n) => (
                   <div key={n} className="an-item later" aria-disabled>
                     {n}
-                    <small>Planned</small>
+                    <small>{t("Planned")}</small>
                   </div>
                 ))}
               </div>
@@ -568,16 +588,16 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
         </div>
 
         <div className="an-detail">
-          <h3>{def.name}</h3>
-          <p className="muted">{def.blurb}</p>
+          <h3>{t(def.name)}</h3>
+          <p className="muted">{t(def.blurb)}</p>
           {goal && goal.type === type && (
             <p className="an-tip">
-              <strong>Before you run it:</strong> {goal.tip}
+              <strong>{t("Before you run it:")}</strong> {t(goal.tip)}
             </p>
           )}
 
           <fieldset>
-            <legend>Data sets to analyze</legend>
+            <legend>{t("Data sets to analyze")}</legend>
             <div className="ds-list">
               {table.datasets.map((d, i) => (
                 <label key={d.id} className="check">
@@ -593,7 +613,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     }
                   />
                   <span className="ds-letter">{letter(i)}</span>{" "}
-                  {d.title || `Data set ${letter(i)}`}
+                  {d.title || t("Data set {letter}", { letter: letter(i) })}
                 </label>
               ))}
             </div>
@@ -601,7 +621,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
 
           {type === "ttest" && (
             <fieldset>
-              <legend>Experimental design</legend>
+              <legend>{t("Experimental design")}</legend>
               {T_KINDS.filter(
                 (k) => !(k.v === "paired" && isSummary(table)),
               ).map((k) => (
@@ -613,8 +633,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     onChange={() => setTKind(k.v)}
                   />
                   <span>
-                    {k.name}
-                    <small>{k.note}</small>
+                    {t(k.name)}
+                    <small>{t(k.note)}</small>
                   </span>
                 </label>
               ))}
@@ -623,7 +643,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           {type === "anova1" && (
             <>
               <fieldset>
-                <legend>Experimental design</legend>
+                <legend>{t("Experimental design")}</legend>
                 <label className="radio">
                   <input
                     type="radio"
@@ -632,8 +652,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     onChange={() => setPaired(false)}
                   />
                   <span>
-                    No matching
-                    <small>Each column holds different subjects.</small>
+                    {t("No matching")}
+                    <small>{t("Each column holds different subjects.")}</small>
                   </span>
                 </label>
                 {!paired && !isSummary(table) && (
@@ -643,13 +663,12 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       checked={!unequalVar}
                       onChange={(e) => setUnequalVar(!e.target.checked)}
                     />
-                    Assume equal SDs (ordinary ANOVA)
+                    {t("Assume equal SDs (ordinary ANOVA)")}
                   </label>
                 )}
                 {uneq && (
                   <p className="hint">
-                    Welch's and the Brown-Forsythe ANOVA test the means without
-                    assuming equal SDs.
+                    {t("Welch's and the Brown-Forsythe ANOVA test the means without assuming equal SDs.")}
                   </p>
                 )}
                 {!isSummary(table) && (
@@ -661,8 +680,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       onChange={() => setPaired(true)}
                     />
                     <span>
-                      Repeated measures: each row is one subject
-                      <small>Rows with a blank cell are left out.</small>
+                      {t("Repeated measures: each row is one subject")}
+                      <small>{t("Rows with a blank cell are left out.")}</small>
                     </span>
                   </label>
                 )}
@@ -673,18 +692,17 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       checked={sphericity}
                       onChange={(e) => setSphericity(e.target.checked)}
                     />
-                    Assume sphericity (equal variability of differences)
+                    {t("Assume sphericity (equal variability of differences)")}
                   </label>
                 )}
                 {paired && !isSummary(table) && !sphericity && (
                   <p className="hint">
-                    The Geisser-Greenhouse correction is applied, and each
-                    comparison uses only its own two columns.
+                    {t("The Geisser-Greenhouse correction is applied, and each comparison uses only its own two columns.")}
                   </p>
                 )}
               </fieldset>
               <fieldset>
-                <legend>Multiple comparisons</legend>
+                <legend>{t("Multiple comparisons")}</legend>
                 <label className="radio">
                   <input
                     type="radio"
@@ -693,7 +711,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     onChange={() => setFamily("all")}
                   />
                   <span>
-                    Compare the mean of each column with every other mean
+                    {t("Compare the mean of each column with every other mean")}
                   </span>
                 </label>
                 <label className="radio">
@@ -704,12 +722,12 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     onChange={() => setFamily("control")}
                   />
                   <span>
-                    Compare the mean of each column with a control column
+                    {t("Compare the mean of each column with a control column")}
                   </span>
                 </label>
                 {family === "control" && (
                   <label className="field inline">
-                    <span>Control</span>
+                    <span>{t("Control")}</span>
                     <select
                       value={picked.includes(controlId) ? controlId : picked[0]}
                       onChange={(e) => setControlId(e.target.value)}
@@ -725,7 +743,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   </label>
                 )}
                 <label className="field inline">
-                  <span>Test</span>
+                  <span>{t("Test")}</span>
                   <select
                     value={
                       uneq
@@ -749,7 +767,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                         : ALL_TESTS
                     ).map(([v, label]) => (
                       <option key={v} value={v}>
-                        {label}
+                        {t(label)}
                       </option>
                     ))}
                   </select>
@@ -759,7 +777,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           )}
           {type === "nonparam" && (
             <fieldset>
-              <legend>Experimental design</legend>
+              <legend>{t("Experimental design")}</legend>
               <label className="radio">
                 <input
                   type="radio"
@@ -768,10 +786,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   onChange={() => setPaired(false)}
                 />
                 <span>
-                  Independent groups
+                  {t("Independent groups")}
                   <small>
-                    Mann-Whitney for two columns, Kruskal-Wallis with Dunn for
-                    more.
+                    {t("Mann-Whitney for two columns, Kruskal-Wallis with Dunn for more.")}
                   </small>
                 </span>
               </label>
@@ -783,10 +800,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   onChange={() => setPaired(true)}
                 />
                 <span>
-                  Matched rows: each row is one subject
+                  {t("Matched rows: each row is one subject")}
                   <small>
-                    Wilcoxon matched-pairs signed rank for two columns, Friedman
-                    with Dunn for more.
+                    {t("Wilcoxon matched-pairs signed rank for two columns, Friedman with Dunn for more.")}
                   </small>
                 </span>
               </label>
@@ -794,7 +810,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           )}
           {type === "normality" && (
             <fieldset>
-              <legend>Which distribution?</legend>
+              <legend>{t("Which distribution?")}</legend>
               <label className="radio">
                 <input
                   type="radio"
@@ -802,7 +818,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   checked={!logValues}
                   onChange={() => setLogValues(false)}
                 />
-                <span>Normal (Gaussian)</span>
+                <span>{t("Normal (Gaussian)")}</span>
               </label>
               <label className="radio">
                 <input
@@ -812,10 +828,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   onChange={() => setLogValues(true)}
                 />
                 <span>
-                  Lognormal
+                  {t("Lognormal")}
                   <small>
-                    Tests the logarithms of the values. Every value must be
-                    above zero.
+                    {t("Tests the logarithms of the values. Every value must be above zero.")}
                   </small>
                 </span>
               </label>
@@ -823,7 +838,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           )}
           {type === "correlation" && (
             <fieldset>
-              <legend>Correlation coefficient</legend>
+              <legend>{t("Correlation coefficient")}</legend>
               <label className="radio">
                 <input
                   type="radio"
@@ -832,10 +847,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   onChange={() => setCorrKind("pearson")}
                 />
                 <span>
-                  Pearson
+                  {t("Pearson")}
                   <small>
-                    Assumes both variables are sampled from Gaussian
-                    distributions.
+                    {t("Assumes both variables are sampled from Gaussian distributions.")}
                   </small>
                 </span>
               </label>
@@ -847,10 +861,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   onChange={() => setCorrKind("spearman")}
                 />
                 <span>
-                  Spearman (nonparametric)
+                  {t("Spearman (nonparametric)")}
                   <small>
-                    Correlates ranks, so it makes no assumption about the
-                    distributions.
+                    {t("Correlates ranks, so it makes no assumption about the distributions.")}
                   </small>
                 </span>
               </label>
@@ -864,8 +877,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 <span>
                   Kendall&apos;s tau (nonparametric)
                   <small>
-                    Counts pairs that agree or disagree in order. Handles ties
-                    and small samples well.
+                    {t("Counts pairs that agree or disagree in order. Handles ties and small samples well.")}
                   </small>
                 </span>
               </label>
@@ -874,7 +886,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           {type === "transform" && (
             <>
               <fieldset>
-                <legend>Transform Y values</legend>
+                <legend>{t("Transform Y values")}</legend>
                 <label className="field">
                   <select
                     value={yOp}
@@ -882,7 +894,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   >
                     {Y_TRANSFORMS.map((o) => (
                       <option key={o.v} value={o.v}>
-                        {o.name}
+                        {word(o.name)}
                       </option>
                     ))}
                   </select>
@@ -900,7 +912,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               </fieldset>
               {table.kind === "xy" && (
                 <fieldset>
-                  <legend>Transform X values</legend>
+                  <legend>{t("Transform X values")}</legend>
                   <label className="field">
                     <select
                       value={xOp}
@@ -908,7 +920,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     >
                       {X_TRANSFORMS.map((o) => (
                         <option key={o.v} value={o.v}>
-                          {o.name}
+                          {word(o.name)}
                         </option>
                       ))}
                     </select>
@@ -926,21 +938,19 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 </fieldset>
               )}
               <p className="hint">
-                Makes a new data table. Values a function can't take, such as
-                the log of zero, are left blank. The new table doesn't change
-                when you edit {table.name}.
+                {t("Makes a new data table. Values a function can't take, such as the log of zero, are left blank. The new table doesn't change when you edit {name}.", { name: table.name })}
               </p>
             </>
           )}
           {type === "normalize" && (
             <>
               <fieldset>
-                <legend>0% is</legend>
+                <legend>{t("0% is")}</legend>
                 {(
                   [
-                    ["min", "The smallest value in each data set"],
-                    ["zero", "Zero"],
-                    ["value", "A value you type"],
+                    ["min", msg("The smallest value in each data set")],
+                    ["zero", msg("Zero")],
+                    ["value", msg("A value you type")],
                   ] as const
                 ).map(([v, name]) => (
                   <label className="radio" key={v}>
@@ -950,7 +960,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       checked={normZero === v}
                       onChange={() => setNormZero(v)}
                     />
-                    <span>{name}</span>
+                    <span>{t(name)}</span>
                   </label>
                 ))}
                 {normZero === "value" && (
@@ -965,11 +975,11 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 )}
               </fieldset>
               <fieldset>
-                <legend>100% is</legend>
+                <legend>{t("100% is")}</legend>
                 {(
                   [
-                    ["max", "The largest value in each data set"],
-                    ["value", "A value you type"],
+                    ["max", msg("The largest value in each data set")],
+                    ["value", msg("A value you type")],
                   ] as const
                 ).map(([v, name]) => (
                   <label className="radio" key={v}>
@@ -979,7 +989,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       checked={normTop === v}
                       onChange={() => setNormTop(v)}
                     />
-                    <span>{name}</span>
+                    <span>{t(name)}</span>
                   </label>
                 ))}
                 {normTop === "value" && (
@@ -994,11 +1004,11 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 )}
               </fieldset>
               <fieldset>
-                <legend>Present results as</legend>
+                <legend>{t("Present results as")}</legend>
                 {(
                   [
-                    ["percent", "Percent (0 to 100)"],
-                    ["fraction", "Fraction (0 to 1)"],
+                    ["percent", msg("Percent (0 to 100)")],
+                    ["fraction", msg("Fraction (0 to 1)")],
                   ] as const
                 ).map(([v, name]) => (
                   <label className="radio" key={v}>
@@ -1008,27 +1018,24 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       checked={normAs === v}
                       onChange={() => setNormAs(v)}
                     />
-                    <span>{name}</span>
+                    <span>{t(name)}</span>
                   </label>
                 ))}
               </fieldset>
               <p className="hint">
-                With replicates, the smallest and largest are of the row means.
-                Makes a new data table that doesn't change when you edit{" "}
-                {table.name}.
+                {t("With replicates, the smallest and largest are of the row means. Makes a new data table that doesn't change when you edit {name}.", { name: table.name })}
               </p>
             </>
           )}
           {type === "anova3" && (
             <fieldset>
-              <legend>Third factor</legend>
+              <legend>{t("Third factor")}</legend>
               <label className="field inline">
-                <span>Blocks of data sets</span>
+                <span>{t("Blocks of data sets")}</span>
                 <input type="number" min="2" step="1" value={levels3} onChange={(e) => setLevels3(e.target.value)} />
               </label>
               <p className="hint">
-                The chosen data sets are split into this many equal blocks, in order. With 2, the first half is one level of the third
-                factor and the second half the other.
+                {t("The chosen data sets are split into this many equal blocks, in order. With 2, the first half is one level of the third factor and the second half the other.")}
               </p>
             </fieldset>
           )}
@@ -1042,42 +1049,42 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
             ));
             return (
               <fieldset>
-                <legend>Survival variables</legend>
+                <legend>{t("Survival variables")}</legend>
                 <label className="field inline">
-                  <span>Time</span>
+                  <span>{t("Time")}</span>
                   <select value={tv} onChange={(e) => setTimeVar(e.target.value)}>{opts}</select>
                 </label>
                 <label className="field inline">
-                  <span>Event (1) or censored (0)</span>
+                  <span>{t("Event (1) or censored (0)")}</span>
                   <select value={ev} onChange={(e) => setEventVar(e.target.value)}>{opts}</select>
                 </label>
-                <p className="hint">Every other chosen variable is a predictor.</p>
+                <p className="hint">{t("Every other chosen variable is a predictor.")}</p>
               </fieldset>
             );
           })()}
           {type === "survival" && (
             <fieldset>
-              <legend>Survival at chosen times</legend>
+              <legend>{t("Survival at chosen times")}</legend>
               <label className="field inline">
-                <span>Times, separated by commas</span>
-                <input type="text" inputMode="decimal" placeholder="e.g. 12, 24, 60" value={survTimes} onChange={(e) => setSurvTimes(e.target.value)} />
+                <span>{t("Times, separated by commas")}</span>
+                <input type="text" inputMode="decimal" placeholder={t("e.g. 12, 24, 60")} value={survTimes} onChange={(e) => setSurvTimes(e.target.value)} />
               </label>
-              <p className="hint">Adds a table of the percent surviving at each time, with its standard error and 95% CI. Leave blank to skip.</p>
+              <p className="hint">{t("Adds a table of the percent surviving at each time, with its standard error and 95% CI. Leave blank to skip.")}</p>
             </fieldset>
           )}
           {type === "deming" && (
             <fieldset>
-              <legend>Measurement error</legend>
+              <legend>{t("Measurement error")}</legend>
               <label className="field inline">
-                <span>Ratio of error variances, Y to X</span>
+                <span>{t("Ratio of error variances, Y to X")}</span>
                 <input type="number" min="0" step="any" value={demRatio} onChange={(e) => setDemRatio(e.target.value)} />
               </label>
-              <p className="hint">Use 1 when both methods are equally precise (orthogonal regression).</p>
+              <p className="hint">{t("Use 1 when both methods are equally precise (orthogonal regression).")}</p>
             </fieldset>
           )}
           {(type === "multireg" || type === "logistic") && picked.length > 0 && (
             <fieldset>
-              <legend>Outcome</legend>
+              <legend>{t("Outcome")}</legend>
               <label className="field inline">
                 <span>{type === "logistic" ? "Y (coded 0 or 1)" : "Y, the variable to predict"}</span>
                 <select value={picked.includes(yVar) ? yVar : picked[0]} onChange={(e) => setYVar(e.target.value)}>
@@ -1091,29 +1098,29 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   })}
                 </select>
               </label>
-              <p className="hint">Every other chosen variable is a predictor. Rows with a blank value in any of them are left out.</p>
+              <p className="hint">{t("Every other chosen variable is a predictor. Rows with a blank value in any of them are left out.")}</p>
             </fieldset>
           )}
           {type === "rowstats" && (
             <fieldset>
-              <legend>Summarize</legend>
+              <legend>{t("Summarize")}</legend>
               <label className="radio">
                 <input type="radio" name="rowscope" checked={rowScope === "each"} onChange={() => setRowScope("each")} />
-                <span>Each data set separately<small>Mean, SD and n of that data set's replicates in each row.</small></span>
+                <span>{t("Each data set separately")}<small>{t("Mean, SD and n of that data set's replicates in each row.")}</small></span>
               </label>
               <label className="radio">
                 <input type="radio" name="rowscope" checked={rowScope === "all"} onChange={() => setRowScope("all")} />
-                <span>All chosen data sets together<small>Every value in the row counts.</small></span>
+                <span>{t("All chosen data sets together")}<small>{t("Every value in the row counts.")}</small></span>
               </label>
             </fieldset>
           )}
           {type === "outliers" && (
             <fieldset>
-              <legend>Grubbs test</legend>
+              <legend>{t("Grubbs test")}</legend>
               <label className="field inline">
-                <span>Alpha</span>
+                <span>{t("Alpha")}</span>
                 <select value={outAlpha} onChange={(e) => setOutAlpha(e.target.value)}>
-                  <option value="0.01">0.01 (fewer false outliers)</option>
+                  <option value="0.01">{t("0.01 (fewer false outliers)")}</option>
                   <option value="0.05">0.05</option>
                   <option value="0.1">0.10</option>
                 </select>
@@ -1121,8 +1128,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               <label className="check">
                 <input type="checkbox" checked={outIterate} onChange={(e) => setOutIterate(e.target.checked)} />
                 <span>
-                  Repeat after removing an outlier
-                  <small>Clear to test only the single most extreme value.</small>
+                  {t("Repeat after removing an outlier")}
+                  <small>{t("Clear to test only the single most extreme value.")}</small>
                 </span>
               </label>
             </fieldset>
@@ -1130,15 +1137,15 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           {(type === "roc" || type === "blandaltman") && (
             <p className="hint">
               {type === "roc"
-                ? "Pick controls first, then patients. Patients are expected to have higher values."
-                : "Rows are paired: each row is one subject measured by both methods. Differences are first minus second."}
+                ? t("Pick controls first, then patients. Patients are expected to have higher values.")
+                : t("Rows are paired: each row is one subject measured by both methods. Differences are first minus second.")}
             </p>
           )}
           {type === "onesample" && (
             <fieldset>
-              <legend>Hypothetical value</legend>
+              <legend>{t("Hypothetical value")}</legend>
               <label className="field inline">
-                <span>Compare with</span>
+                <span>{t("Compare with")}</span>
                 <input
                   type="number"
                   value={mu}
@@ -1150,15 +1157,15 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 [
                   [
                     "t",
-                    "One sample t test",
-                    "Compares the mean. Assumes the values come from a Gaussian distribution.",
+                    msg("One sample t test"),
+                    msg("Compares the mean. Assumes the values come from a Gaussian distribution."),
                   ],
                   [
                     "wilcoxon",
-                    "Wilcoxon signed-rank test",
-                    "Compares the median, with no assumption about the distribution.",
+                    msg("Wilcoxon signed-rank test"),
+                    msg("Compares the median, with no assumption about the distribution."),
                   ],
-                  ["both", "Both tests", ""],
+                  ["both", msg("Both tests"), ""],
                 ] as const
               ).map(([v, name, note]) => (
                 <label className="radio" key={v}>
@@ -1169,8 +1176,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     onChange={() => setOneTest(v)}
                   />
                   <span>
-                    {name}
-                    {note && <small>{note}</small>}
+                    {t(name)}
+                    {note && <small>{t(note)}</small>}
                   </span>
                 </label>
               ))}
@@ -1179,7 +1186,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           {type === "frequency" && (
             <>
               <fieldset>
-                <legend>Bins</legend>
+                <legend>{t("Bins")}</legend>
                 <label className="radio">
                   <input
                     type="radio"
@@ -1188,9 +1195,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     onChange={() => setBinAuto(true)}
                   />
                   <span>
-                    Automatic
+                    {t("Automatic")}
                     <small>
-                      A round width near the Freedman-Diaconis rule.
+                      {t("A round width near the Freedman-Diaconis rule.")}
                     </small>
                   </span>
                 </label>
@@ -1201,12 +1208,12 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     checked={!binAuto}
                     onChange={() => setBinAuto(false)}
                   />
-                  <span>Set the bin width</span>
+                  <span>{t("Set the bin width")}</span>
                 </label>
                 {!binAuto && (
                   <div className="size-row">
                     <label className="field">
-                      <span>Bin width</span>
+                      <span>{t("Bin width")}</span>
                       <input
                         type="number"
                         min="0"
@@ -1215,10 +1222,10 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       />
                     </label>
                     <label className="field">
-                      <span>First bin starts at</span>
+                      <span>{t("First bin starts at")}</span>
                       <input
                         type="number"
-                        placeholder="Auto"
+                        placeholder={t("Auto")}
                         value={binStart}
                         onChange={(e) => setBinStart(e.target.value)}
                       />
@@ -1227,12 +1234,12 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 )}
               </fieldset>
               <fieldset>
-                <legend>Tabulate</legend>
+                <legend>{t("Tabulate")}</legend>
                 {(
                   [
-                    ["count", "Number of values"],
-                    ["percent", "Percent of values"],
-                    ["fraction", "Fraction of values"],
+                    ["count", msg("Number of values")],
+                    ["percent", msg("Percent of values")],
+                    ["fraction", msg("Fraction of values")],
                   ] as const
                 ).map(([v, name]) => (
                   <label className="radio" key={v}>
@@ -1242,7 +1249,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       checked={freqAs === v}
                       onChange={() => setFreqAs(v)}
                     />
-                    <span>{name}</span>
+                    <span>{t(name)}</span>
                   </label>
                 ))}
                 <label className="check">
@@ -1251,14 +1258,14 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     checked={cumulative}
                     onChange={(e) => setCumulative(e.target.checked)}
                   />
-                  Cumulative
+                  {t("Cumulative")}
                 </label>
               </fieldset>
             </>
           )}
           {type === "auc" && (
             <fieldset>
-              <legend>Baseline</legend>
+              <legend>{t("Baseline")}</legend>
               <label className="field inline">
                 <span>Y = </span>
                 <input
@@ -1268,37 +1275,36 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 />
               </label>
               <p className="hint">
-                Peaks lower than 10% of the distance from the baseline to the
-                highest point are ignored.
+                {t("Peaks lower than 10% of the distance from the baseline to the highest point are ignored.")}
               </p>
             </fieldset>
           )}
           {(type === "nonlin" || type === "interpolate") && (
             <fieldset>
-              <legend>Equation</legend>
+              <legend>{t("Equation")}</legend>
               <label className="field">
                 <select
                   value={modelId}
                   onChange={(e) => setModelId(e.target.value as ModelId)}
                 >
                   {[...new Set(MODELS.map((m) => m.group))].map((g) => (
-                    <optgroup key={g} label={g}>
+                    <optgroup key={g} label={word(g)}>
                       {MODELS.filter((m) => m.group === g).map((m) => (
                         <option key={m.id} value={m.id}>
-                          {m.name}
+                          {word(m.name)}
                         </option>
                       ))}
                     </optgroup>
                   ))}
-                  <optgroup label="Your own">
-                    <option value="custom">User-defined equation</option>
+                  <optgroup label={t("Your own")}>
+                    <option value="custom">{t("User-defined equation")}</option>
                   </optgroup>
                 </select>
               </label>
               {modelId === "custom" ? (
                 <>
                   <label className="field">
-                    <span>Equation, using X and names of your choice for the parameters</span>
+                    <span>{t("Equation, using X and names of your choice for the parameters")}</span>
                     <textarea
                       className="eq-input"
                       rows={2}
@@ -1312,7 +1318,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     <p className="hint eq-error" role="alert">{eqError}</p>
                   ) : (
                     <p className="hint">
-                      Use + − * / ^ and exp, ln, log, sqrt, abs, sin, cos, min, max. Parameters found: {curParams.join(", ")}.
+                      {t("Use + − * / ^ and exp, ln, log, sqrt, abs, sin, cos, min, max. Parameters found: {list}.", { list: curParams.join(", ") })}
                     </p>
                   )}
                 </>
@@ -1326,24 +1332,23 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     checked={logX}
                     onChange={(e) => setLogX(e.target.checked)}
                   />
-                  My X values are concentrations: fit log10(X)
+                  {t("My X values are concentrations: fit log10(X)")}
                 </label>
               )}
               {type === "interpolate" && (
                 <p className="hint">
-                  Enter standards with their X values, then unknowns as Y values
-                  on rows with an empty X.
+                  {t("Enter standards with their X values, then unknowns as Y values on rows with an empty X.")}
                 </p>
               )}
             </fieldset>
           )}
           {(type === "nonlin" || type === "interpolate") && curParams.length > 0 && (
             <fieldset>
-              <legend>Parameters</legend>
-              <div className={`param-grid${modelId === "custom" ? " with-init" : ""}`} role="group" aria-label="Parameter settings">
-                <span className="pg-head">Parameter</span>
-                {modelId === "custom" && <span className="pg-head">Initial value</span>}
-                <span className="pg-head">Hold constant at</span>
+              <legend>{t("Parameters")}</legend>
+              <div className={`param-grid${modelId === "custom" ? " with-init" : ""}`} role="group" aria-label={t("Parameter settings")}>
+                <span className="pg-head">{t("Parameter")}</span>
+                {modelId === "custom" && <span className="pg-head">{t("Initial value")}</span>}
+                <span className="pg-head">{t("Hold constant at")}</span>
                 {curParams.map((p) => (
                   <Fragment key={p}>
                     <span className="pg-name">{p}</span>
@@ -1351,7 +1356,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       <input
                         type="text"
                         inputMode="decimal"
-                        aria-label={`Initial value of ${p}`}
+                        aria-label={t("Initial value of {name}", { name: p })}
                         placeholder="1"
                         value={customInit[p] ?? ""}
                         onChange={(e) => setCustomInit({ ...customInit, [p]: e.target.value })}
@@ -1360,14 +1365,14 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     <span className="pg-fix">
                       <input
                         type="checkbox"
-                        aria-label={`Hold ${p} constant`}
+                        aria-label={t("Hold {name} constant", { name: p })}
                         checked={!!fixedOn[p]}
                         onChange={(e) => setFixedOn({ ...fixedOn, [p]: e.target.checked })}
                       />
                       <input
                         type="text"
                         inputMode="decimal"
-                        aria-label={`Constant value of ${p}`}
+                        aria-label={t("Constant value of {name}", { name: p })}
                         disabled={!fixedOn[p]}
                         value={fixedVal[p] ?? ""}
                         onChange={(e) => setFixedVal({ ...fixedVal, [p]: e.target.value })}
@@ -1378,54 +1383,54 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               </div>
               <p className="hint">
                 {modelId === "custom"
-                  ? "Starting values only need to be roughly right; the fit refines them."
-                  : "For example, hold Bottom at 0 when the data are normalized to start there."}
+                  ? t("Starting values only need to be roughly right; the fit refines them.")
+                  : t("For example, hold Bottom at 0 when the data are normalized to start there.")}
               </p>
             </fieldset>
           )}
           {(type === "nonlin" || type === "interpolate") && (
             <fieldset>
-              <legend>Fitting method</legend>
+              <legend>{t("Fitting method")}</legend>
               <label className="radio">
                 <input type="radio" name="fitm" checked={fitMethod === "ls"} onChange={() => setFitMethod("ls")} />
-                <span>Least squares<small>The standard fit, with exact standard errors and CIs.</small></span>
+                <span>{t("Least squares")}<small>{t("The standard fit, with exact standard errors and CIs.")}</small></span>
               </label>
               <label className="radio">
                 <input type="radio" name="fitm" checked={fitMethod === "rout"} onChange={() => setFitMethod("rout")} />
-                <span>Find and remove outliers, then least squares<small>Flags points that sit far from a robust fit (the ROUT method) and fits the rest.</small></span>
+                <span>{t("Find and remove outliers, then least squares")}<small>{t("Flags points that sit far from a robust fit (the ROUT method) and fits the rest.")}</small></span>
               </label>
               {fitMethod === "rout" && (
                 <label className="field inline">
-                  <span>Q, the false discovery rate for outliers (%)</span>
+                  <span>{t("Q, the false discovery rate for outliers (%)")}</span>
                   <input type="number" min="0.0001" max="10" step="any" value={routQ} onChange={(e) => setRoutQ(e.target.value)} />
                 </label>
               )}
               <label className="radio">
                 <input type="radio" name="fitm" checked={fitMethod === "robust"} onChange={() => setFitMethod("robust")} />
-                <span>Robust fit<small>Down-weights stray points instead of removing them. Standard errors are approximate.</small></span>
+                <span>{t("Robust fit")}<small>{t("Down-weights stray points instead of removing them. Standard errors are approximate.")}</small></span>
               </label>
             </fieldset>
           )}
           {(type === "nonlin" || type === "interpolate") && (
             <fieldset>
-              <legend>Weighting</legend>
+              <legend>{t("Weighting")}</legend>
               <label className="radio">
                 <input type="radio" name="fitw" checked={fitWeight === "none"} onChange={() => setFitWeight("none")} />
-                <span>No weighting<small>Ordinary least squares: every point counts equally.</small></span>
+                <span>{t("No weighting")}<small>{t("Ordinary least squares: every point counts equally.")}</small></span>
               </label>
               <label className="radio">
                 <input type="radio" name="fitw" checked={fitWeight === "y2"} onChange={() => setFitWeight("y2")} />
-                <span>Weight by 1/Y²<small>When the scatter grows in proportion to Y (a constant percent error).</small></span>
+                <span>{t("Weight by 1/Y²")}<small>{t("When the scatter grows in proportion to Y (a constant percent error).")}</small></span>
               </label>
               <label className="radio">
                 <input type="radio" name="fitw" checked={fitWeight === "y"} onChange={() => setFitWeight("y")} />
-                <span>Weight by 1/Y<small>When the scatter grows with the square root of Y, as in counts.</small></span>
+                <span>{t("Weight by 1/Y")}<small>{t("When the scatter grows with the square root of Y, as in counts.")}</small></span>
               </label>
             </fieldset>
           )}
           {type === "nonlin" && (
             <fieldset>
-              <legend>Compare data sets</legend>
+              <legend>{t("Compare data sets")}</legend>
               <label className="radio">
                 <input
                   type="radio"
@@ -1433,7 +1438,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   checked={compareFit === "none"}
                   onChange={() => setCompareFit("none")}
                 />
-                <span>No comparison</span>
+                <span>{t("No comparison")}</span>
               </label>
               <label className="radio">
                 <input
@@ -1443,9 +1448,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   onChange={() => setCompareFit("oneCurve")}
                 />
                 <span>
-                  Does one curve fit all the data sets?
+                  {t("Does one curve fit all the data sets?")}
                   <small>
-                    Compares one shared curve with a separate curve for each.
+                    {t("Compares one shared curve with a separate curve for each.")}
                   </small>
                 </span>
               </label>
@@ -1461,11 +1466,11 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     )
                   }
                 />
-                <span>Is one parameter different between data sets?</span>
+                <span>{t("Is one parameter different between data sets?")}</span>
               </label>
               {compareFit !== "none" && compareFit !== "oneCurve" && (
                 <label className="field inline">
-                  <span>Parameter</span>
+                  <span>{t("Parameter")}</span>
                   <select
                     value={
                       curParams.includes(compareFit)
@@ -1484,8 +1489,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               )}
               {compareFit !== "none" && (
                 <p className="hint">
-                  Extra sum-of-squares F test, with AICc alongside. Needs at
-                  least two data sets.
+                  {t("Extra sum-of-squares F test, with AICc alongside. Needs at least two data sets.")}
                 </p>
               )}
             </fieldset>
@@ -1493,7 +1497,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           {type === "multit" && (
             <>
               <fieldset>
-                <legend>Each test</legend>
+                <legend>{t("Each test")}</legend>
                 <label className="radio">
                   <input
                     type="radio"
@@ -1505,7 +1509,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     }}
                   />
                   <span>
-                    Unpaired t test, assuming equal SDs in the two columns
+                    {t("Unpaired t test, assuming equal SDs in the two columns")}
                   </span>
                 </label>
                 <label className="radio">
@@ -1518,7 +1522,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       setMultiMW(false);
                     }}
                   />
-                  <span>Welch's t test, not assuming equal SDs</span>
+                  <span>{t("Welch's t test, not assuming equal SDs")}</span>
                 </label>
                 <label className="radio">
                   <input
@@ -1528,13 +1532,13 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     onChange={() => setMultiMW(true)}
                   />
                   <span>
-                    Mann-Whitney test
-                    <small>Compares ranks, with no assumption about the distribution.</small>
+                    {t("Mann-Whitney test")}
+                    <small>{t("Compares ranks, with no assumption about the distribution.")}</small>
                   </span>
                 </label>
               </fieldset>
               <fieldset>
-                <legend>Multiple comparisons</legend>
+                <legend>{t("Multiple comparisons")}</legend>
                 <label className="radio">
                   <input
                     type="radio"
@@ -1545,7 +1549,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   <span>
                     Holm-Šídák method (alpha = 0.05)
                     <small>
-                      Controls the chance of any false positive among all rows.
+                      {t("Controls the chance of any false positive among all rows.")}
                     </small>
                   </span>
                 </label>
@@ -1557,10 +1561,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     onChange={() => setCorrection("fdr")}
                   />
                   <span>
-                    False discovery rate (Q = 1%)
+                    {t("False discovery rate (Q = 1%)")}
                     <small>
-                      Two-stage step-up method of Benjamini, Krieger and
-                      Yekutieli. Reports q values.
+                      {t("Two-stage step-up method of Benjamini, Krieger and Yekutieli. Reports q values.")}
                     </small>
                   </span>
                 </label>
@@ -1569,7 +1572,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           )}
           {type === "contingency" && (
             <fieldset>
-              <legend>For a 2×2 table</legend>
+              <legend>{t("For a 2×2 table")}</legend>
               <label className="radio">
                 <input
                   type="radio"
@@ -1578,10 +1581,9 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   onChange={() => setContTest("fisher")}
                 />
                 <span>
-                  Fisher's exact test
+                  {t("Fisher's exact test")}
                   <small>
-                    Exact, and right for small counts. Larger tables always use
-                    chi-square.
+                    {t("Exact, and right for small counts. Larger tables always use chi-square.")}
                   </small>
                 </span>
               </label>
@@ -1592,7 +1594,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   checked={contTest === "chisq"}
                   onChange={() => setContTest("chisq")}
                 />
-                <span>Chi-square test</span>
+                <span>{t("Chi-square test")}</span>
               </label>
               {contTest === "chisq" && (
                 <label className="check">
@@ -1601,7 +1603,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     checked={yates}
                     onChange={(e) => setYates(e.target.checked)}
                   />
-                  Apply Yates' continuity correction
+                  {t("Apply Yates' continuity correction")}
                 </label>
               )}
               <label className="radio">
@@ -1612,8 +1614,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   onChange={() => setContTest("mcnemar")}
                 />
                 <span>
-                  McNemar's test
-                  <small>For paired data: each subject counted once, before and after or by two methods.</small>
+                  {t("McNemar's test")}
+                  <small>{t("For paired data: each subject counted once, before and after or by two methods.")}</small>
                 </span>
               </label>
               {contTest !== "mcnemar" && (
@@ -1624,8 +1626,8 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                     onChange={(e) => setDiag(e.target.checked)}
                   />
                   <span>
-                    Report sensitivity, specificity and predictive values
-                    <small>Rows: test positive, test negative. Columns: disease, no disease.</small>
+                    {t("Report sensitivity, specificity and predictive values")}
+                    <small>{t("Rows: test positive, test negative. Columns: disease, no disease.")}</small>
                   </span>
                 </label>
               )}
@@ -1635,7 +1637,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
             <>
               {!isSummary(table) && (
                 <fieldset>
-                  <legend>Repeated measures</legend>
+                  <legend>{t("Repeated measures")}</legend>
                   {RM2_CHOICES.map((c) => (
                     <label className="radio" key={c.v}>
                       <input
@@ -1658,18 +1660,17 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                           checked={sphericity}
                           onChange={(e) => setSphericity(e.target.checked)}
                         />
-                        Assume sphericity (equal variability of differences)
+                        {t("Assume sphericity (equal variability of differences)")}
                       </label>
                       <p className="hint">
-                        Subjects with a blank cell are left out.
-                        {sphericity ? "" : " The Geisser-Greenhouse correction is applied to each repeated factor."}
+                        {sphericity ? t("Subjects with a blank cell are left out.") : t("Subjects with a blank cell are left out. The Geisser-Greenhouse correction is applied to each repeated factor.")}
                       </p>
                     </>
                   )}
                 </fieldset>
               )}
               <fieldset>
-                <legend>Multiple comparisons</legend>
+                <legend>{t("Multiple comparisons")}</legend>
                 {(Object.keys(FAMILY_NAMES) as TwoWayFamily[])
                   .filter((f) => !(f === "allCells" && rmOn && rm2 !== "both"))
                   .map((f) => (
@@ -1680,7 +1681,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                         checked={fam2 === f}
                         onChange={() => setFamily2(f)}
                       />
-                      <span>{FAMILY_NAMES[f]}</span>
+                      <span>{word(FAMILY_NAMES[f])}</span>
                     </label>
                   ))}
                 {fam2 !== "allCells" && (
@@ -1690,11 +1691,11 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                       checked={vsControl}
                       onChange={(e) => setVsControl(e.target.checked)}
                     />
-                    Compare each with the first {ctlWhat} as control
+                    {ctlWhat === "row" ? t("Compare each with the first row as control") : t("Compare each with the first column as control")}
                   </label>
                 )}
                 <label className="field inline">
-                  <span>Test</span>
+                  <span>{t("Test")}</span>
                   <select
                     value={post2}
                     onChange={(e) =>
@@ -1703,12 +1704,12 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   >
                     <option value="">
                       {ctl2
-                        ? "Recommended (Dunnett)"
-                        : "Recommended (Tukey, or Šídák for two means)"}
+                        ? t("Recommended (Dunnett)")
+                        : t("Recommended (Tukey, or Šídák for two means)")}
                     </option>
                     {tests2.map(([v, label]) => (
                       <option key={v} value={v}>
-                        {label.replace(" (recommended)", "")}
+                        {t(label.replace(" (recommended)", ""))}
                       </option>
                     ))}
                   </select>
@@ -1718,7 +1719,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           )}
           {!def.makesTable && (
             <p className="defaults">
-              All P values are two-tailed. Confidence intervals are 95%.
+              {t("All P values are two-tailed. Confidence intervals are 95%.")}
             </p>
           )}
         </div>

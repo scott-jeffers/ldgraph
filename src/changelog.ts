@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.66.0',
+    date: '2026-12-16',
+    notes: [
+      'The Analyze dialog follows the chosen language: analysis names and descriptions, Help me choose, every option and hint, curve equations and transforms.',
+      'Spanish, French, German, Chinese and Japanese each gain 347 more entries.',
+    ],
+  },
+  {
     version: '0.64.0',
     date: '2026-12-16',
     notes: [
