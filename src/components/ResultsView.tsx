@@ -11,6 +11,8 @@ import { resultTabTSV } from '../io/resultsText';
 import { useUI } from '../model/ui';
 import { tableFromResults } from '../model/reuse';
 import { useStore } from '../model/store';
+import { openHelp } from '../help/state';
+import { topicForAnalysis } from '../help/topics';
 
 export function ResultsView({ analysis, table, onChangeParams }: { analysis: Analysis; table: DataTable | undefined; onChangeParams: () => void }) {
   const out = useMemo(() => runAnalysis(analysis, table), [analysis, table]);
@@ -111,6 +113,11 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
           <button className="btn ghost" onClick={onChangeParams}>
             Change parameters
           </button>
+          {topicForAnalysis(analysis.type) && (
+            <button className="btn ghost" onClick={() => openHelp(topicForAnalysis(analysis.type)!.id, analysis.id)} title="What this test asks, the checks on your data, the defaults and the method (F1)">
+              About this test
+            </button>
+          )}
         </span>
       </div>
 

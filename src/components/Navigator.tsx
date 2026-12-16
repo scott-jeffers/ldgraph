@@ -1,3 +1,4 @@
+import { openHelp } from "../help/state";
 import { uiScale } from "../ui/zoom";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type React from "react";
@@ -445,6 +446,12 @@ export function Navigator({
           <svg viewBox="0 0 16 16" aria-hidden>
             <circle cx="7" cy="7" r="4.5" />
             <path d="m10.5 10.5 3 3" />
+          </svg>
+        </button>
+        <button className="nav-goto" onClick={() => openHelp()} title="Help (F1)" aria-label="Help">
+          <svg viewBox="0 0 16 16" aria-hidden>
+            <circle cx="8" cy="8" r="6" />
+            <path d="M6.3 6.3a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.3v.1" />
           </svg>
         </button>
         <span className="nav-view" role="group" aria-label="Navigator view">
