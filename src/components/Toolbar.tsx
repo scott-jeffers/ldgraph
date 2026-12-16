@@ -99,7 +99,7 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
           >
             <IconNew /> File
           </button>
-          <button className="tb" onClick={() => void openWithPicker(() => fileRef.current?.click())} title={`Open an ${APP_NAME} project or a CSV file as its own project (Ctrl+O)`}>
+          <button className="tb" onClick={() => void openWithPicker(() => fileRef.current?.click())} title={`Open an ${APP_NAME} project, CSV or Excel file as its own project (Ctrl+O)`}>
             <IconOpen /> Open
           </button>
           <button

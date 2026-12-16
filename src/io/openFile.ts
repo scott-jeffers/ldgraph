@@ -5,11 +5,12 @@ import type { DataTable, Project } from '../model/types';
 import { importPzfx } from './pzfx';
 import { importPrism } from './prismFile';
 import { tableFromDelimited } from './delimited';
+import { tablesFromXlsx } from './xlsx';
 import { newProject, openProjectFromFile } from './library';
 import { APP_NAME } from '../brand';
 
 /** File types Open and Import accept. */
-export const DATA_EXTENSIONS = ['.csv', '.tsv', '.txt', '.pzfx', '.prism'];
+export const DATA_EXTENSIONS = ['.csv', '.tsv', '.txt', '.xlsx', '.pzfx', '.prism'];
 export const OPEN_ACCEPT = ['.ldgraph', '.json', ...DATA_EXTENSIONS].join(',');
 
 const baseName = (n: string) => n.replace(/\.[^.]+$/, '');
@@ -19,6 +20,7 @@ async function readTables(f: File): Promise<{ tables: DataTable[]; skipped: stri
   const lower = f.name.toLowerCase();
   if (lower.endsWith('.prism')) return importPrism(new Uint8Array(await f.arrayBuffer()));
   if (lower.endsWith('.pzfx')) return importPzfx(await f.text());
+  if (lower.endsWith('.xlsx')) return tablesFromXlsx(new Uint8Array(await f.arrayBuffer()));
   const t = tableFromDelimited(await f.text(), baseName(f.name));
   return { tables: t ? [t] : [], skipped: [] };
 }

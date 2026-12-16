@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.22.0',
+    date: '2026-12-16',
+    notes: [
+      'Open Excel workbooks (.xlsx): each sheet with numbers becomes a data table, named after the sheet. A first column titled like Time, Dose or Concentration makes an XY table; otherwise each column is a group. Open makes a new project, and File, Import data adds the sheets to the open one. The file never leaves your computer.',
+    ],
+  },
+  {
     version: '0.21.0',
     date: '2026-12-16',
     notes: [
