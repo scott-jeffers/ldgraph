@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.15.1',
+    date: '2026-12-16',
+    notes: [
+      'Fixed styles that were not applied: the New graph dialog previews, excluded values in the data table, and the results export buttons look right again.',
+    ],
+  },
+  {
     version: '0.15.0',
     date: '2026-12-16',
     notes: [
