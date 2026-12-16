@@ -6,6 +6,7 @@ import type { Project } from '../model/types';
 import { exportPzfx, pzfxUnsupported } from '../io/pzfx';
 import { openFile } from '../io/openFile';
 import { useUI } from '../model/ui';
+import { canDeleteSheet, deleteSheet } from '../menu/sheets';
 import { install, isInstalled, updateNow } from '../pwa';
 import { IconExamples, IconInstall, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
 
@@ -28,7 +29,7 @@ export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onIns
   const installed = isInstalled();
   const fileRef = useRef<HTMLInputElement>(null);
   const cur = s.current;
-  const canDelete = cur.kind === 'table' || cur.kind === 'analysis' || cur.kind === 'graph';
+  const canDelete = canDeleteSheet(cur);
   const tableId =
     cur.kind === 'table'
       ? cur.id
@@ -102,10 +103,7 @@ export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onIns
             disabled={!canDelete}
             title="Delete this sheet"
             aria-label="Delete this sheet"
-            onClick={() => {
-              const msg = cur.kind === 'table' ? 'Delete this data table and its results and graphs?' : 'Delete this sheet?';
-              if (confirm(msg)) s.removeSheet(cur);
-            }}
+            onClick={() => deleteSheet(cur)}
           >
             <IconTrash />
           </button>

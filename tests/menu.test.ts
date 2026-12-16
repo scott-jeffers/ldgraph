@@ -67,3 +67,24 @@ describe('right-click menu model', () => {
     expect(wantsNativeMenu('button', {})).toBe(false);
   });
 });
+
+import { resultTabTSV } from '../src/io/resultsText';
+
+describe('copying a results table', () => {
+  it('writes one row per line and one cell per tab', () => {
+    const tsv = resultTabTSV(
+      {
+        name: 'Results',
+        rows: [
+          { label: 'Unpaired t test', section: true },
+          { label: 'P value', value: '0.0123' },
+          { label: 'Mean of A\tB', value: '4.5\n' },
+        ],
+      },
+      't test',
+    );
+    expect(tsv).toBe('Unpaired t test\nP value\t0.0123\nMean of A B\t4.5');
+    const multi = resultTabTSV({ name: 'Comparisons', columns: ['Diff', 'P'], rows: [{ label: 'A vs B', values: ['1.2', '0.03'] }] }, 'Tukey');
+    expect(multi).toBe('Tukey\tDiff\tP\nA vs B\t1.2\t0.03');
+  });
+});

@@ -111,7 +111,7 @@ export function pictureItems(ref: SheetRef): MenuSource {
  * The menu for a sheet as a whole: its navigator item, and the blank parts of its page.
  * `rename` is given where the sheet's name can be edited in place.
  */
-export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boolean } = {}): MenuSource {
+export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boolean; pictures?: boolean } = {}): MenuSource {
   const s = useStore.getState();
   const p = s.project;
   const tableId = familyTableId(p, ref);
@@ -125,12 +125,11 @@ export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boo
     !!tableId && ref.kind !== 'analysis' && { label: 'New graph of this table', run: () => { s.addGraph(tableId!); } },
     ref.kind === 'analysis' && analysisGraphItem(p, ref.id),
     SEP,
-    (ref.kind === 'graph' || ref.kind === 'layout') && pictureItems(ref)[0],
-    (ref.kind === 'graph' || ref.kind === 'layout') && pictureItems(ref)[1],
+    ...(opts.pictures !== false && (ref.kind === 'graph' || ref.kind === 'layout') ? pictureItems(ref) : []),
     SEP,
     goTo(p, ref),
     SEP,
-    canDeleteSheet(ref) && { label: 'Delete…', shortcut: 'Del', run: () => deleteSheet(ref) },
+    canDeleteSheet(ref) && { label: 'Delete…', shortcut: opts.open !== false ? 'Del' : undefined, run: () => deleteSheet(ref) },
   ];
 }
 

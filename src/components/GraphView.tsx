@@ -1,4 +1,4 @@
-import { forwardRef, useMemo, type ReactNode } from "react";
+import { forwardRef, useMemo, useRef, type ReactNode } from "react";
 import { isSummary, Y_FORMATS } from "../model/summary";
 import { useStore } from "../model/store";
 import type {
@@ -15,6 +15,9 @@ import { GraphSVG } from "../graph/GraphSVG";
 import { runAnalysis } from "../analysis/run";
 import { draws } from "../analysis/registry";
 import { PALETTES } from "../graph/palette";
+import { menuHandler } from "../menu/menu";
+import { SEP, type MenuSource } from "../menu/model";
+import { pictureItems, sheetMenu } from "../menu/sheets";
 
 function Seg<T extends string>({
   value,
@@ -134,9 +137,103 @@ export const GraphView = forwardRef<
   const isXY = k === "xy";
   const hasErrorBars = isColumn || isXY || k === "grouped";
 
+  const styleChoices: { v: string; label: string }[] =
+    k === "parts"
+      ? [
+          { v: "donut", label: "Donut" },
+          { v: "pie", label: "Pie" },
+        ]
+      : k === "survival"
+        ? []
+        : isGrouped
+          ? [
+              { v: "bar", label: "Bars" },
+              { v: "scatter", label: "Dot plot" },
+            ]
+          : isColumn
+            ? [
+                { v: "scatter", label: "Dot plot" },
+                { v: "bar", label: "Bars" },
+                { v: "box", label: "Box and whiskers" },
+              ]
+            : [
+                { v: "points", label: "Points" },
+                { v: "points-line", label: "Connected points" },
+              ];
+
+  const formatPanel = useRef<HTMLElement>(null);
+  const openFormat = () => {
+    const el = formatPanel.current;
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    el?.querySelector<HTMLElement>("button, input, select")?.focus({ preventScroll: true });
+  };
+
+  const onMenu = menuHandler(graph.name, (): MenuSource => {
+    const ref = { kind: "graph" as const, id: graph.id };
+    return [
+      { label: "Format graph…", primary: true, run: openFormat },
+      SEP,
+      ...pictureItems(ref),
+      SEP,
+      styleChoices.length > 0 && {
+        kind: "sub",
+        label: "Graph type",
+        items: styleChoices.map((c) => ({
+          label: c.label,
+          role: "radio" as const,
+          checked: o.style === c.v,
+          run: () =>
+            set({
+              style: c.v as Graph["options"]["style"],
+              ...(c.v === "box" ? { showPoints: false } : {}),
+            }),
+        })),
+      },
+      o.style !== "box" &&
+        hasErrorBars && {
+          kind: "sub",
+          label: "Error bars",
+          items: (
+            [
+              ["sd", "SD"],
+              ["sem", "SEM"],
+              ["ci95", "95% CI"],
+              ["none", "None"],
+            ] as const
+          ).map(([v, label]) => ({
+            label,
+            role: "radio" as const,
+            checked: o.errorBar === v,
+            run: () => set({ errorBar: v }),
+          })),
+        },
+      (isColumn || isXY || isGrouped) && {
+        label: "Start the Y axis at zero",
+        role: "checkbox",
+        checked: o.yFromZero,
+        run: () => set({ yFromZero: !o.yFromZero }),
+      },
+      isXY && {
+        label: "Logarithmic X axis",
+        role: "checkbox",
+        checked: !!o.xLog,
+        run: () => set({ xLog: !o.xLog }),
+      },
+      (isXY || isGrouped || k === "survival") &&
+        table.datasets.length > 1 && {
+          label: "Show the legend",
+          role: "checkbox",
+          checked: o.legend !== false,
+          run: () => set({ legend: o.legend === false }),
+        },
+      SEP,
+      ...sheetMenu(ref, { open: false, pictures: false }),
+    ];
+  });
+
   return (
     <div className="graph-view">
-      <div className="desk">
+      <div className="desk" onContextMenu={onMenu}>
         <div className="paper">
           <div className="graph-zoom">
             <GraphSVG
@@ -153,7 +250,7 @@ export const GraphView = forwardRef<
         </div>
       </div>
 
-      <aside className="format" aria-label="Format graph">
+      <aside className="format" aria-label="Format graph" ref={formatPanel}>
         <h3>Format graph</h3>
 
         <fieldset>

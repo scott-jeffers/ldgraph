@@ -34,7 +34,7 @@ export interface MenuSeparator {
 export type MenuEntry = MenuAction | MenuSub | MenuSeparator;
 
 /** Falsy entries are dropped, so callers can write `cond && {…}`. */
-export type MenuSource = (MenuEntry | false | null | undefined)[];
+export type MenuSource = (MenuEntry | false | null | undefined | '' | 0)[];
 
 /** Drop falsy entries, and separators at the ends or doubled up. */
 export function tidy(src: MenuSource): MenuEntry[] {
