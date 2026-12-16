@@ -4,7 +4,7 @@ import { PICTURE_FORMATS, type PictureFormat } from '../graph/exportGraph';
  * the navigator, the sheet bodies and the toolbar, so each action has one meaning.
  */
 import { familyTableId, useStore } from '../model/store';
-import type { Project, SheetRef } from '../model/types';
+import type { Project, SheetRef, TableKind } from '../model/types';
 import { SEP, type MenuAction, type MenuEntry, type MenuSource, type MenuSub } from './model';
 import { graphTypeMenu } from './graphMenus';
 import { draws } from '../analysis/registry';
@@ -27,6 +27,8 @@ export interface AppActions {
   shortcuts: () => void;
   /** Open Go to (Ctrl+K). */
   goTo: () => void;
+  /** Open Change table type for a table, optionally with a type already picked. */
+  changeTableType: (tableId: string, to?: TableKind) => void;
 }
 
 export const app: AppActions = {
@@ -36,6 +38,7 @@ export const app: AppActions = {
   picture: () => {},
   shortcuts: () => {},
   goTo: () => {},
+  changeTableType: () => {},
 };
 
 export function setAppActions(a: AppActions) {
@@ -138,6 +141,7 @@ export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boo
     ref.kind === 'graph' && opts.open !== false && graphTypeItem(ref.id),
     SEP,
     ...(opts.pictures !== false && (ref.kind === 'graph' || ref.kind === 'layout') ? pictureItems(ref) : []),
+    ref.kind === 'table' && { label: msg('Change table type…'), run: () => app.changeTableType(ref.id) },
     ref.kind === 'table' && { kind: 'sub', label: msg('Export'), items: [{ label: msg('CSV, for R, Python or Excel'), run: () => exportTableCSV(ref.id) }] },
     SEP,
     canDeleteSheet(ref) && { label: msg('Duplicate'), run: () => runCopy(duplicateSheet(useStore.getState().project, ref)) },

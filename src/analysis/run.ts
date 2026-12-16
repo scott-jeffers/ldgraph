@@ -9,7 +9,8 @@ import { compareRegressions } from "../stats/regressionCompare";
 import type { Analysis, DataTable, YFormat } from "../model/types";
 import { flatValues } from "../model/factory";
 import { expandSummary, isSummary, Y_FORMATS } from "../model/summary";
-import { analysisDef } from "./registry";
+import { ANALYSES, analysisDef } from "./registry";
+import { KINDS } from "../model/kinds";
 import { twoWay } from "./twoway";
 import { frequency, oneSample } from "./column2";
 import { contingency, fraction, multiT, nested, survival } from "./tables";
@@ -83,6 +84,9 @@ function runIncluded(
 ): AnalysisOutput {
   if (!t)
     return { tabs: [], error: "The data table for this analysis was deleted." };
+  // A table whose type was changed: the analysis waits until the table fits it again.
+  if (!ANALYSES.some((d) => d.type === a.type && d.tables.includes(t.kind)))
+    return { tabs: [], error: `Paused: this analysis needs a ${analysisDef(a.type).tables.map((k) => KINDS[k].name).join(" or ")} table, and ${t.name} is now a ${KINDS[t.kind].name} table. Change the table type back, or analyze the table again.` };
   if (!isSummary(t)) return runRaw(a, t);
   // Summary data: analyses that only need means, SDs and n run on values that reproduce them exactly.
   const def = analysisDef(a.type, t.kind);

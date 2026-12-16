@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.72.0',
+    date: '2026-12-16',
+    notes: [
+      'Change table type: picked the wrong table at the start? Click Change type… beside the table\'s name, or right-click the table. Pick the new type, answer any question (such as which variable becomes X), and see the new table next to the old one before anything changes.',
+      'The window lists every graph and analysis of the table and what happens to it. Graphs keep their type where they can and are redrawn otherwise. Analyses the new type can\'t run are paused, not deleted, and run again if you change back. The original is kept as a copy unless you untick it, and Ctrl+Z undoes the whole change.',
+    ],
+  },
+  {
     version: '0.71.0',
     date: '2026-12-16',
     notes: [
