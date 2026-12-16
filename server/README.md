@@ -23,7 +23,10 @@ project, 60 requests a minute per address (Cloudflare's rate limiting binding).
 
 You need a Cloudflare account (the free plan works to start) and Node 22.
 
+The server bundles the app's own code, so install the app's packages first.
+
 ```sh
+npm ci                  # in the repository root
 cd server
 npm ci
 npx wrangler login      # opens Cloudflare in the browser
@@ -55,10 +58,28 @@ plan, requests with pictures or curve fits fail with error 1102. Workers Paid ($
 month, 10 million requests included) allows 30 s per request, which covers everything
 here: switch the plan in the dashboard.
 
+### Or let Cloudflare deploy from GitHub
+
+In the dashboard: Workers & Pages, Create, Import a repository, pick
+`scott-jeffers/ldgraph`, and set:
+
+- Project name: `ldgraph-api` (must match `name` in `wrangler.toml`)
+- Root directory: `server`
+- Build command: `npm ci --prefix .. && npm ci`
+- Deploy command: `npx wrangler deploy`
+
+Every push to main then redeploys the server.
+
+## Where it runs now
+
+Since Dec 16, 2026 it is deployed by Cloudflare Workers Builds from this repository
+(project `ldgraph-api`, root `server`, the build command above) on every push to main, at
+https://ldgraph-api.scott-jeffers.workers.dev. That address is `API_URL` in `src/brand.ts`.
+
 ## Add it to Claude
 
 Settings, Connectors, Add, Add custom connector. Name: LDGraph. Address:
-`https://api.ldgraph.com/mcp` (or the workers.dev address plus `/mcp`). Choose No sign in.
+`https://ldgraph-api.scott-jeffers.workers.dev/mcp`. Choose No sign in.
 
 ## Develop
 

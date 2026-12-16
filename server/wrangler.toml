@@ -6,6 +6,7 @@ tsconfig = "tsconfig.json"
 compatibility_date = "2026-12-01"
 workers_dev = true
 send_metrics = false
+preview_urls = false
 
 # Graph fonts are bundled as data (Workers have no system fonts).
 [[rules]]
