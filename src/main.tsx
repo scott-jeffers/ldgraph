@@ -27,7 +27,8 @@ import './themes.css';
 import './mobile.css';
 import { applyTheme, initialTheme } from './theme';
 import { startApp } from './pwa';
-import { loadLibrary } from './io/library';
+import { loadLibrary, openShareFromAddress } from './io/library';
+import { useUI } from './model/ui';
 import { installContextMenus } from './menu/menu';
 import { installZoom } from './ui/zoom';
 import { installViewportHeight } from './ui/formFactor';
@@ -42,7 +43,15 @@ installContextMenus();
 installZoom();
 installViewportHeight();
 // The project library loads from IndexedDB before the first render.
+// A share link carries a project after the '#': show it, view only.
+const openShared = async () => {
+  const problem = await openShareFromAddress();
+  if (problem) useUI.getState().toast(problem);
+  else if (location.hash) useUI.getState().setHome(false);
+};
+window.addEventListener('hashchange', () => void openShared());
 void loadLibrary().then(async () => {
+  await openShared();
   await startApp();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

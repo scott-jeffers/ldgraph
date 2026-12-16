@@ -172,3 +172,29 @@ export function importWithPicker(): void {
   };
   input.click();
 }
+
+/**
+ * Send the project file itself, for projects too big for a link: through the share
+ * sheet where the browser can share files (phones, Safari, Chrome on Windows and
+ * ChromeOS), otherwise as a download to attach by hand.
+ */
+export async function sendProjectFile(): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const name = `${safeName(useStore.getState().project.info.title)}${FILE_EXTENSION}`;
+  const f = new File([projectBlob()], name, { type: 'application/json' });
+  let can = false;
+  try {
+    can = typeof navigator !== 'undefined' && !!navigator.canShare && navigator.canShare({ files: [f] });
+  } catch {
+    can = false;
+  }
+  if (can) {
+    try {
+      await navigator.share({ files: [f], title: useStore.getState().project.info.title || name });
+      return 'shared';
+    } catch (e) {
+      if (isAbort(e)) return 'cancelled';
+    }
+  }
+  download(name, f);
+  return 'downloaded';
+}

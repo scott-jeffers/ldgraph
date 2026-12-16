@@ -53,6 +53,7 @@ export function fileMenuItems(o: { openFallback: () => void; onExamples: () => v
     { label: s.file?.handle && canSaveInPlace ? t('Save to {file}', { file: s.file.name }) : canSaveInPlace ? t('Save') : canShareFiles() ? t('Share a copy') : t('Download a copy'), shortcut: 'Mod+S', primary: true, run: () => void saveProject() },
     canSaveInPlace && { label: t('Save as…'), shortcut: 'Mod+Shift+S', run: () => void saveProjectAs() },
     canSaveInPlace && { label: t('Download a copy'), run: downloadProjectCopy },
+    { label: t('Share a link…'), run: () => useUI.getState().setShareOpen(true) },
     SEP,
     { label: t('Back up all projects (.zip)'), run: () => void backUpAllProjects().then((n) => toast(tn(n, 'Downloaded {n} project in one zip file.', 'Downloaded {n} projects in one zip file.'))) },
     { label: t('Restore projects from a backup…'), run: () => pickFile('.zip', (f) => void openAndReport(f)) },

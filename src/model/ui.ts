@@ -19,6 +19,9 @@ interface UI {
   /** A cell for the data grid to select when it next shows this table ("Show in table" on a graph point). */
   gotoCell: GotoCell | null;
   setGotoCell: (c: GotoCell | null) => void;
+  /** The Share dialog is open. */
+  shareOpen: boolean;
+  setShareOpen: (v: boolean) => void;
 }
 
 export interface GotoCell {
@@ -48,4 +51,6 @@ export const useUI = create<UI>((set) => ({
   setHome: (v) => set({ home: v }),
   gotoCell: null,
   setGotoCell: (c) => set({ gotoCell: c }),
+  shareOpen: false,
+  setShareOpen: (v) => set({ shareOpen: v }),
 }));

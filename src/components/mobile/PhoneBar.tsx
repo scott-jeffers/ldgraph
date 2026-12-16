@@ -13,7 +13,7 @@ import { t, useT } from '../../i18n';
 import { Brand } from '../Brand';
 import { SaveStatus } from '../SaveStatus';
 import { fileMenuItems, goHome, pictureMenuItems, reportMenuItems, savePzfx } from '../commandMenus';
-import { IconMore, IconUndo } from '../icons';
+import { IconMore, IconShare, IconUndo } from '../icons';
 
 interface Props {
   onNewTable: () => void;
@@ -69,6 +69,9 @@ export function PhoneBar({ onNewTable, onNewGraph, onExamples, onInstallHelp, on
       <Brand onLogo={goHome} status={<SaveStatus />} name={title || t('Untitled project')} />
       <button className="phone-ib" onClick={() => useStore.getState().undo()} disabled={!canUndo} aria-label={t('Undo')} title={t('Undo')}>
         <IconUndo width={20} height={20} />
+      </button>
+      <button className="phone-ib" onClick={() => useUI.getState().setShareOpen(true)} aria-label={t('Share')} title={t('Share')}>
+        <IconShare width={20} height={20} />
       </button>
       <button className={`phone-ib${updateReady ? ' dot' : ''}`} aria-haspopup="menu" aria-label={t('More')} title={t('More')} onClick={(e) => more(e.currentTarget)}>
         <IconMore width={20} height={20} />
