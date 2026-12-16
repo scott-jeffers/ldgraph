@@ -8,6 +8,7 @@ import { useUI } from '../model/ui';
 import { GraphSVG } from '../graph/GraphSVG';
 import { exampleTables, openExample } from '../io/openExample';
 import type { DataTable } from '../model/types';
+import { msg, t, tn } from '../i18n';
 
 type Loaded = { xml: string; tables: DataTable[] } | { error: string };
 
@@ -19,7 +20,7 @@ function load(e: Example): Promise<Loaded> {
   if (!p) {
     p = fetch(exampleFileUrl(e))
       .then((r) => {
-        if (!r.ok) throw new Error(`The example file could not be loaded (${r.status}).`);
+        if (!r.ok) throw new Error(t('The example file could not be loaded ({status}).', { status: r.status }));
         return r.text();
       })
       .then((xml) => ({ xml, tables: importPzfx(xml).tables }))
@@ -36,16 +37,16 @@ function load(e: Example): Promise<Loaded> {
  * The preview graph: the table's default graph, titled with the example's name when the table
  * has only a generic one ("Data 1"), and with a dot plot's Y axis fitted to the data.
  */
-function previewGraph(t: DataTable, title: string) {
-  const g = newGraph(t);
-  if (!t.name.trim() || /^(data|table)\s*\d*$/i.test(t.name.trim())) g.options.title = title;
+function previewGraph(tb: DataTable, title: string) {
+  const g = newGraph(tb);
+  if (!tb.name.trim() || /^(data|table)\s*\d*$/i.test(tb.name.trim())) g.options.title = title;
   if (g.options.style === 'scatter') g.options.yFromZero = false;
   return g;
 }
 
 const GROUPS: { kind: Example['kind']; label: string }[] = [
-  { kind: 'column', label: 'Column tables' },
-  { kind: 'xy', label: 'XY tables' },
+  { kind: 'column', label: msg('Column tables') },
+  { kind: 'xy', label: msg('XY tables') },
 ];
 
 export function ExamplesDialog({ onClose }: { onClose: () => void }) {
@@ -72,14 +73,14 @@ export function ExamplesDialog({ onClose }: { onClose: () => void }) {
     if (!got || 'error' in got) return;
     if (!projectOpen) {
       // From the welcome screen, an example opens as a project of its own.
-      void openExample(ex, got.xml).then((n) => toast(`Opened ${ex.title}: ${n} data table${n > 1 ? 's' : ''}. Data by ${ex.author}, ${ex.license} license.`));
+      void openExample(ex, got.xml).then((n) => toast(t('Opened {title}: {tables}. Data by {author}, {license} license.', { title: t(ex.title), tables: tn(n, '{n} data table', '{n} data tables'), author: ex.author, license: ex.license })));
       onClose();
       return;
     }
     // Parse again so every table gets fresh ids, and the same example can be added twice.
     const tables = exampleTables(ex, got.xml);
     importTables(tables);
-    toast(`Added ${ex.title}: ${tables.length} data table${tables.length > 1 ? 's' : ''}. Data by ${ex.author}, ${ex.license} license.`);
+    toast(t('Added {title}: {tables}. Data by {author}, {license} license.', { title: t(ex.title), tables: tn(tables.length, '{n} data table', '{n} data tables'), author: ex.author, license: ex.license }));
     onClose();
   }
 
@@ -88,30 +89,30 @@ export function ExamplesDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       wide
-      title="Examples"
+      title={t('Examples')}
       onClose={onClose}
       footer={
         <>
           <span className="ex-foot">
-            Real data shared openly by researchers. <a href={CORPUS_URL} target="_blank" rel="noreferrer">See the whole collection</a>
+            {t('Real data shared openly by researchers.')} <a href={CORPUS_URL} target="_blank" rel="noreferrer">{t('See the whole collection')}</a>
           </span>
           <button className="btn ghost" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button className="btn primary" onClick={add} disabled={!got || 'error' in got}>
-            {projectOpen ? 'Add to project' : 'Open example'}
+            {projectOpen ? t('Add to project') : t('Open example')}
           </button>
         </>
       }
     >
       <div className="ex">
-        <div className="ex-list" role="listbox" aria-label="Examples">
+        <div className="ex-list" role="listbox" aria-label={t('Examples')}>
           {GROUPS.map((g) => (
-            <div key={g.kind} role="group" aria-label={g.label}>
-              <p className="ex-group">{g.label}</p>
+            <div key={g.kind} role="group" aria-label={t(g.label)}>
+              <p className="ex-group">{t(g.label)}</p>
               {EXAMPLES.filter((e) => e.kind === g.kind).map((e) => (
                 <button key={e.id} role="option" aria-selected={e.id === id} className={`ex-item${e.id === id ? ' on' : ''}`} onClick={() => setId(e.id)} onDoubleClick={add}>
-                  {e.title}
+                  {t(e.title)}
                 </button>
               ))}
             </div>
@@ -120,39 +121,39 @@ export function ExamplesDialog({ onClose }: { onClose: () => void }) {
         <div className="ex-detail">
           <figure className="ex-slide" aria-live="polite">
             {preview ? (
-              <GraphSVG table={preview} graph={previewGraph(preview, ex.title)} />
+              <GraphSVG table={preview} graph={previewGraph(preview, t(ex.title))} />
             ) : (
-              <span className="ex-wait">{got && 'error' in got ? got.error : 'Loading the data…'}</span>
+              <span className="ex-wait">{got && 'error' in got ? got.error : t('Loading the data…')}</span>
             )}
           </figure>
-          <h3>{ex.title}</h3>
-          <p>{ex.description}</p>
+          <h3>{t(ex.title)}</h3>
+          <p>{t(ex.description)}</p>
           <p className="ex-try">
-            <strong>Try this:</strong> {ex.tryThis}
+            <strong>{t('Try this:')}</strong> {t(ex.tryThis)}
           </p>
           {got && 'tables' in got && got.tables.length > 1 && (
             <details className="ex-tables">
-              <summary>{got.tables.length} data tables</summary>
+              <summary>{tn(got.tables.length, '{n} data table', '{n} data tables')}</summary>
               <ul>
-                {got.tables.map((t) => (
-                  <li key={t.id}>{t.name}</li>
+                {got.tables.map((tb) => (
+                  <li key={tb.id}>{tb.name}</li>
                 ))}
               </ul>
             </details>
           )}
           <dl className="ex-credit">
-            <dt>Data by</dt>
+            <dt>{t('Data by')}</dt>
             <dd>{ex.author}</dd>
-            <dt>License</dt>
+            <dt>{t('License')}</dt>
             <dd>
               <a href={assetUrl(ex.licenseFile)} target="_blank" rel="noreferrer">
                 {ex.license}
               </a>
             </dd>
-            <dt>Source</dt>
+            <dt>{t('Source')}</dt>
             <dd>
               <a href={ex.sourceUrl} target="_blank" rel="noreferrer">
-                Original file on GitHub
+                {t('Original file on GitHub')}
               </a>
             </dd>
           </dl>

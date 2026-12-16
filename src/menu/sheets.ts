@@ -14,6 +14,7 @@ import { layoutGraphIds } from '../model/layoutItems';
 import { useUI } from '../model/ui';
 import { tableCSV } from '../io/tableCSV';
 import { download, safeName } from '../graph/exportGraph';
+import { msg, t as tr } from '../i18n';
 
 /** What App can do that the store can't: dialogs and the rendered graph. Set by App on mount. */
 export interface AppActions {
@@ -46,11 +47,11 @@ export function sameSheet(a: SheetRef, b: SheetRef) {
 }
 
 export function sheetName(p: Project, ref: SheetRef): string {
-  if (ref.kind === 'table') return p.tables.find((t) => t.id === ref.id)?.name ?? 'table';
-  if (ref.kind === 'analysis') return p.analyses.find((a) => a.id === ref.id)?.name ?? 'results';
-  if (ref.kind === 'graph') return p.graphs.find((g) => g.id === ref.id)?.name ?? 'graph';
-  if (ref.kind === 'layout') return (p.layouts ?? []).find((l) => l.id === ref.id)?.name ?? 'layout';
-  return ref.kind === 'info' ? 'Project info' : 'Layouts';
+  if (ref.kind === 'table') return p.tables.find((t) => t.id === ref.id)?.name ?? tr('table');
+  if (ref.kind === 'analysis') return p.analyses.find((a) => a.id === ref.id)?.name ?? tr('results');
+  if (ref.kind === 'graph') return p.graphs.find((g) => g.id === ref.id)?.name ?? tr('graph');
+  if (ref.kind === 'layout') return (p.layouts ?? []).find((l) => l.id === ref.id)?.name ?? tr('layout');
+  return ref.kind === 'info' ? tr('Project info') : tr('Layouts');
 }
 
 export function canDeleteSheet(ref: SheetRef) {
@@ -64,8 +65,8 @@ export function deleteSheet(ref: SheetRef) {
   const name = sheetName(s.project, ref);
   const msg =
     ref.kind === 'table'
-      ? `Delete the data table “${name}” with its results and graphs?`
-      : `Delete “${name}”? You can undo this with Ctrl+Z.`;
+      ? tr('Delete the data table “{name}” with its results and graphs?', { name })
+      : tr('Delete “{name}”? You can undo this with Ctrl+Z.', { name });
   if (confirm(msg)) s.removeSheet(ref);
 }
 
@@ -76,15 +77,15 @@ export function linkedSheets(p: Project, ref: SheetRef): { ref: SheetRef; label:
     if (ref.kind === 'layout') {
       const l = (p.layouts ?? []).find((x) => x.id === ref.id);
       return (l ? layoutGraphIds(l) : [])
-        .map((id) => ({ ref: { kind: 'graph', id } as SheetRef, label: `Graph: ${sheetName(p, { kind: 'graph', id })}` }));
+        .map((id) => ({ ref: { kind: 'graph', id } as SheetRef, label: tr('Graph: {name}', { name: sheetName(p, { kind: 'graph', id }) }) }));
     }
     return [];
   }
   const out: { ref: SheetRef; label: string }[] = [];
   const t = p.tables.find((x) => x.id === tableId);
-  if (t) out.push({ ref: { kind: 'table', id: t.id }, label: `Data table: ${t.name}` });
-  p.analyses.filter((a) => a.tableId === tableId).forEach((a) => out.push({ ref: { kind: 'analysis', id: a.id }, label: `Results: ${a.name}` }));
-  p.graphs.filter((g) => g.tableId === tableId).forEach((g) => out.push({ ref: { kind: 'graph', id: g.id }, label: `Graph: ${g.name}` }));
+  if (t) out.push({ ref: { kind: 'table', id: t.id }, label: tr('Data table: {name}', { name: t.name }) });
+  p.analyses.filter((a) => a.tableId === tableId).forEach((a) => out.push({ ref: { kind: 'analysis', id: a.id }, label: tr('Results: {name}', { name: a.name }) }));
+  p.graphs.filter((g) => g.tableId === tableId).forEach((g) => out.push({ ref: { kind: 'graph', id: g.id }, label: tr('Graph: {name}', { name: g.name }) }));
   return out.filter((x) => !sameSheet(x.ref, ref));
 }
 
@@ -92,14 +93,14 @@ function goTo(p: Project, ref: SheetRef): MenuEntry | false {
   const links = linkedSheets(p, ref);
   if (!links.length) return false;
   const select = useStore.getState().select;
-  return { kind: 'sub', label: 'Go to', items: links.map((l) => ({ label: l.label, run: () => select(l.ref) })) };
+  return { kind: 'sub', label: msg('Go to'), items: links.map((l) => ({ label: l.label, run: () => select(l.ref) })) };
 }
 
 export function analyzeItem(tableId: string | null): MenuAction {
   return {
-    label: 'Analyze…',
+    label: msg('Analyze…'),
     accent: true,
-    disabled: tableId ? false : 'Choose a data table first',
+    disabled: tableId ? false : msg('Choose a data table first'),
     run: () => tableId && app.analyze(tableId),
   };
 }
@@ -107,10 +108,10 @@ export function analyzeItem(tableId: string | null): MenuAction {
 export function pictureItems(ref: SheetRef): MenuSource {
   const isLayout = ref.kind === 'layout';
   return [
-    { label: isLayout ? 'Copy figure' : 'Copy graph', shortcut: 'Mod+Shift+C', run: () => app.picture(ref, 'copy') },
+    { label: isLayout ? msg('Copy figure') : msg('Copy graph'), shortcut: 'Mod+Shift+C', run: () => app.picture(ref, 'copy') },
     {
       kind: 'sub',
-      label: 'Export',
+      label: msg('Export'),
       items: PICTURE_FORMATS.map((f) => ({ label: f.label, run: () => app.picture(ref, f.v) })),
     },
   ];
@@ -126,29 +127,29 @@ export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boo
   const tableId = familyTableId(p, ref);
   const isCurrent = sameSheet(ref, s.current);
   return [
-    opts.open !== false && { label: 'Open', primary: true, shortcut: 'Enter', disabled: isCurrent ? 'Already open' : false, run: () => s.select(ref) },
-    opts.rename && { label: 'Rename', shortcut: 'F2', run: opts.rename },
+    opts.open !== false && { label: msg('Open'), primary: true, shortcut: 'Enter', disabled: isCurrent ? 'Already open' : false, run: () => s.select(ref) },
+    opts.rename && { label: msg('Rename'), shortcut: 'F2', run: opts.rename },
     SEP,
     ref.kind === 'table' && analyzeItem(ref.id),
-    ref.kind === 'analysis' && { label: 'Change parameters…', run: () => app.changeParameters(ref.id) },
+    ref.kind === 'analysis' && { label: msg('Change parameters…'), run: () => app.changeParameters(ref.id) },
     ref.kind === 'analysis' && runOnOthersItem(p, ref.id),
-    !!tableId && ref.kind !== 'analysis' && { label: 'New graph of this table', run: () => { s.addGraph(tableId!); } },
+    !!tableId && ref.kind !== 'analysis' && { label: msg('New graph of this table'), run: () => { s.addGraph(tableId!); } },
     ref.kind === 'analysis' && analysisGraphItem(p, ref.id),
     ref.kind === 'graph' && opts.open !== false && graphTypeItem(ref.id),
     SEP,
     ...(opts.pictures !== false && (ref.kind === 'graph' || ref.kind === 'layout') ? pictureItems(ref) : []),
-    ref.kind === 'table' && { kind: 'sub', label: 'Export', items: [{ label: 'CSV, for R, Python or Excel', run: () => exportTableCSV(ref.id) }] },
+    ref.kind === 'table' && { kind: 'sub', label: msg('Export'), items: [{ label: msg('CSV, for R, Python or Excel'), run: () => exportTableCSV(ref.id) }] },
     SEP,
-    canDeleteSheet(ref) && { label: 'Duplicate', run: () => runCopy(duplicateSheet(useStore.getState().project, ref)) },
-    ref.kind === 'table' && { label: 'Duplicate with results and graphs', run: () => runCopy(duplicateFamily(useStore.getState().project, ref.id)) },
-    ref.kind === 'table' && { label: 'Same analyses on new data', run: () => runCopy(duplicateFamily(useStore.getState().project, ref.id, false)) },
-    canDeleteSheet(ref) && moveSheet(p, ref, -1) !== p && { label: 'Move up', run: () => useStore.getState().update((q) => moveSheet(q, ref, -1)) },
-    canDeleteSheet(ref) && moveSheet(p, ref, 1) !== p && { label: 'Move down', run: () => useStore.getState().update((q) => moveSheet(q, ref, 1)) },
+    canDeleteSheet(ref) && { label: msg('Duplicate'), run: () => runCopy(duplicateSheet(useStore.getState().project, ref)) },
+    ref.kind === 'table' && { label: msg('Duplicate with results and graphs'), run: () => runCopy(duplicateFamily(useStore.getState().project, ref.id)) },
+    ref.kind === 'table' && { label: msg('Same analyses on new data'), run: () => runCopy(duplicateFamily(useStore.getState().project, ref.id, false)) },
+    canDeleteSheet(ref) && moveSheet(p, ref, -1) !== p && { label: msg('Move up'), run: () => useStore.getState().update((q) => moveSheet(q, ref, -1)) },
+    canDeleteSheet(ref) && moveSheet(p, ref, 1) !== p && { label: msg('Move down'), run: () => useStore.getState().update((q) => moveSheet(q, ref, 1)) },
     ...(opts.extra ?? []),
     SEP,
     goTo(p, ref),
     SEP,
-    canDeleteSheet(ref) && { label: 'Delete…', shortcut: opts.open !== false ? 'Del' : undefined, run: () => deleteSheet(ref) },
+    canDeleteSheet(ref) && { label: msg('Delete…'), shortcut: opts.open !== false ? 'Del' : undefined, run: () => deleteSheet(ref) },
   ];
 }
 
@@ -163,13 +164,13 @@ function runOnOthersItem(p: Project, analysisId: string): MenuEntry | false {
     if (!r.created.length) return;
     s.update(() => r.project);
     s.select({ kind: 'analysis', id: r.created[0] });
-    useUI.getState().toast(`Ran ${a.name} on ${r.created.length} more table${r.created.length > 1 ? 's' : ''}. The results are under each table.`);
+    useUI.getState().toast(r.created.length > 1 ? tr('Ran {name} on {n} more tables. The results are under each table.', { name: a.name, n: r.created.length }) : tr('Ran {name} on 1 more table. The results are under each table.', { name: a.name }));
   };
   return {
     kind: 'sub',
-    label: 'Run on other tables',
+    label: msg('Run on other tables'),
     items: [
-      others.length > 1 && { label: `All ${others.length} ${others.length > 1 ? 'similar tables' : ''}`.trim(), primary: true, run: () => run(others.map((t) => t.id)) },
+      others.length > 1 && { label: tr('All {n} similar tables', { n: others.length }), primary: true, run: () => run(others.map((t) => t.id)) },
       others.length > 1 && SEP,
       ...others.map((t) => ({ label: t.name, run: () => run([t.id]) })),
     ],
@@ -188,7 +189,7 @@ function analysisGraphItem(p: Project, analysisId: string): MenuEntry | false {
   const s = useStore.getState();
   return {
     kind: 'sub',
-    label: kind === 'comparisons' ? 'Show brackets on' : 'Draw the curve on',
+    label: kind === 'comparisons' ? msg('Show brackets on') : msg('Draw the curve on'),
     items: graphs.map((g) => {
       const on = g.options[key] === a.id;
       return {
@@ -218,12 +219,12 @@ export function exportTableCSV(tableId: string) {
 export function sectionMenu(section: 'tables' | 'results' | 'graphs' | 'layouts'): MenuSource {
   const s = useStore.getState();
   const family = familyTableId(s.project, s.current);
-  const help = [SEP, { label: 'Go to…', shortcut: 'Mod+K', run: () => app.goTo() }, { label: 'Keyboard shortcuts', shortcut: 'Mod+/', run: () => app.shortcuts() }];
-  if (section === 'tables') return [{ label: 'New data table…', primary: true, run: () => app.newTable() }, ...help];
+  const help = [SEP, { label: msg('Go to…'), shortcut: 'Mod+K', run: () => app.goTo() }, { label: msg('Keyboard shortcuts'), shortcut: 'Mod+/', run: () => app.shortcuts() }];
+  if (section === 'tables') return [{ label: msg('New data table…'), primary: true, run: () => app.newTable() }, ...help];
   if (section === 'results') return [analyzeItem(family), ...help];
   if (section === 'graphs')
-    return [{ label: 'New graph of the selected table', primary: true, disabled: family ? false : 'Choose a data table first', run: () => family && s.addGraph(family) }, ...help];
-  return [{ label: 'New layout', primary: true, disabled: s.project.graphs.length ? false : 'Make a graph first', run: () => s.addLayout() }, ...help];
+    return [{ label: msg('New graph of the selected table'), primary: true, disabled: family ? false : 'Choose a data table first', run: () => family && s.addGraph(family) }, ...help];
+  return [{ label: msg('New layout'), primary: true, disabled: s.project.graphs.length ? false : 'Make a graph first', run: () => s.addLayout() }, ...help];
 }
 
 /** "Change graph type" for a graph's navigator item, the same list as the Format panel. */
