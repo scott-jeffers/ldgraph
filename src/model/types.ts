@@ -240,6 +240,8 @@ export interface GraphOptions {
   cellValues?: boolean;
   /** Forest plots: where the vertical reference line sits (0 for differences, 1 for ratios). */
   refLine?: number | null;
+  /** Forest plots of Contingency tables: odds ratios (default) or relative risks. */
+  ratio?: 'or' | 'rr';
   /** Labels dragged from their usual place, as [dx, dy] fractions of the graph's width and height. */
   moved?: Partial<Record<MovablePart, [number, number]>>;
   /** Free text placed on the graph, optionally with an arrow. Positions are fractions of the graph's width and height. */

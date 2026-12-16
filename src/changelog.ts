@@ -1,10 +1,26 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
-    version: '0.72.0',
+    version: '0.74.0',
     date: '2026-12-16',
     notes: [
       'LDGraph moved to ldgraph.com/app. The site root is now a page that explains LDGraph, with short clips of it at work. Your projects stay where they were, installed copies keep opening the app, and old links, including Share links, go straight to it.',
+    ],
+  },
+  {
+    version: '0.73.0',
+    date: '2026-12-16',
+    notes: [
+      'Forest plots for Contingency and Survival tables: odds ratios or relative risks of each row, and hazard ratios of each group, against the last one, with 95% confidence intervals on a log axis and a line at 1. The numbers are the same as on the analysis results.',
+      'Box plots, violins and horizontal bars drawn per X value of an XY table now take each data set\'s color and marker, instead of a new color for every box.',
+    ],
+  },
+  {
+    version: '0.72.0',
+    date: '2026-12-16',
+    notes: [
+      'Change table type: picked the wrong table at the start? Click Change type… beside the table\'s name, or right-click the table. Pick the new type, answer any question (such as which variable becomes X), and see the new table next to the old one before anything changes.',
+      'The window lists every graph and analysis of the table and what happens to it. Graphs keep their type where they can and are redrawn otherwise. Analyses the new type can\'t run are paused, not deleted, and run again if you change back. The original is kept as a copy unless you untick it, and Ctrl+Z undoes the whole change.',
     ],
   },
   {

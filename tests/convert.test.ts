@@ -6,7 +6,10 @@ import { newGraph, newTable } from '../src/model/factory';
 import { KIND_ORDER, conversion, convertTable, defaultOptions, viewTable } from '../src/model/convert';
 import { ALL_TYPES, currentType, typeStates } from '../src/graph/graphTypes';
 import { GraphSVG } from '../src/graph/GraphSVG';
-import type { DataTable } from '../src/model/types';
+import type { Analysis, DataTable, Project } from '../src/model/types';
+import { emptyProject } from '../src/model/factory';
+import { analysisFits, changeTableKind, linkedChanges } from '../src/model/changeKind';
+import { runAnalysis } from '../src/analysis/run';
 
 function decay(): DataTable {
   const t = newTable('xy', 'Decay', { datasets: 2, replicates: 2, rows: 3 });
@@ -161,5 +164,55 @@ describe('every graph type for every table', () => {
         expect(currentType(t, g.options), `${s.key} as ${st.id}`).toBe(st.id === 'km-risk' && st.state === 'fit' ? 'km-risk' : st.id);
       }
     }
+  });
+});
+
+describe('change table type', () => {
+  function project() {
+    const t = decay();
+    const g = newGraph(t);
+    const lin = { id: 'an1', tableId: t.id, type: 'linreg', name: 'Linear regression of Decay', datasetIds: t.datasets.map((d) => d.id), options: {} } as unknown as Analysis;
+    const p: Project = { ...emptyProject(), tables: [t], graphs: [g], analyses: [lin] };
+    return { p, t, g };
+  }
+
+  it('converts the table, redraws its graph and pauses analyses that no longer fit, keeping a copy', () => {
+    const { p, t, g } = project();
+    const linked = linkedChanges(p, t.id, 'grouped');
+    expect(linked.find((l) => l.kind === 'analysis')?.status).toBe('paused');
+    // The line graph keeps its type: it now reads the Grouped table through a step back to XY.
+    expect(linked.find((l) => l.kind === 'graph')?.status).toBe('kept');
+    const q = changeTableKind(p, t.id, 'grouped', {}, true);
+    expect(q.tables).toHaveLength(2);
+    expect(q.tables[0].kind).toBe('grouped');
+    expect(q.tables[0].id).toBe(t.id);
+    expect(q.tables[1].kind).toBe('xy');
+    expect(q.tables[1].name).toBe('Decay (as XY)');
+    expect(q.analyses).toEqual(p.analyses);
+    const g2 = q.graphs.find((x) => x.id === g.id)!;
+    expect(g2.options.view?.kind).toBe('xy');
+    expect(currentType(q.tables[0], g2.options)).toBe('connected');
+    // Parts of whole has no line graph, so a change there redraws it.
+    expect(linkedChanges(p, t.id, 'parts').find((l) => l.kind === 'graph')?.status).toBe('redrawn');
+    expect(analysisFits(p.analyses[0], 'xy')).toBe(true);
+    expect(analysisFits(p.analyses[0], 'grouped')).toBe(false);
+  });
+
+  it('a graph drawn through a step to the new type becomes a plain graph of it', () => {
+    const { p, t, g } = project();
+    const bars = typeStates(t).find((s) => s.id === 'bars')!;
+    const p2 = { ...p, graphs: [{ ...g, options: { ...g.options, ...bars.patch } }] };
+    const q = changeTableKind(p2, t.id, 'grouped');
+    const o = q.graphs[0].options;
+    expect(o.view ?? null).toBeNull();
+    expect(o.style).toBe('bar');
+    expect(linkedChanges(p2, t.id, 'grouped').find((l) => l.kind === 'graph')?.status).toBe('kept');
+  });
+
+  it('paused analyses say what they need instead of running on the wrong table', () => {
+    const { p, t } = project();
+    const q = changeTableKind(p, t.id, 'grouped');
+    const out = runAnalysis(q.analyses[0], q.tables[0]);
+    expect(out.error).toMatch(/^Paused/);
   });
 });

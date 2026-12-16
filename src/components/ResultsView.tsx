@@ -7,7 +7,9 @@ import { menuHandler, useMenu } from '../menu/menu';
 import { downloadCSV, downloadXlsx, printResults } from '../io/exportResults';
 import { IconExport } from './icons';
 import { SEP } from '../menu/model';
-import { sheetMenu } from '../menu/sheets';
+import { app, sheetMenu } from '../menu/sheets';
+import { analysisFits } from '../model/changeKind';
+import { KINDS } from '../model/kinds';
 import { resultTabTSV } from '../io/resultsText';
 import { useUI } from '../model/ui';
 import { tableFromResults } from '../model/reuse';
@@ -55,6 +57,7 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
   // Results are built in English; show (and export) them in the interface language.
   const out = useMemo(() => localizeOutput(raw, translator), [raw, translator]);
   const waiting = st.running || st.canceled;
+  const paused = !!table && !analysisFits(analysis, table.kind);
   const [tab, setTab] = useState(0);
   const t = out.tabs[Math.min(tab, out.tabs.length - 1)];
   const toast = useUI((u) => u.toast);
@@ -163,6 +166,21 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
 
       {waiting ? (
         <Working name={analysis.name} startedAt={st.startedAt} canceled={st.canceled} onCancel={st.cancel} onRetry={st.retry} />
+      ) : paused && table ? (
+        <div className="paused-banner" role="status">
+          <p>
+            <b>{tr('Paused.')}</b>{' '}
+            {tr('This analysis needs a {need} table, and {name} is now a {kind} table. It is kept, and runs again if the table changes back.', {
+              need: analysisDef(analysis.type).tables.map((k) => tr(KINDS[k].name)).join(' / '),
+              name: table.name,
+              kind: tr(KINDS[table.kind].name),
+            })}
+          </p>
+          <span>
+            <button className="btn" onClick={() => app.changeTableType(table.id)}>{tr('Change table type…')}</button>
+            <button className="btn ghost" onClick={() => app.analyze(table.id)}>{tr('Analyze this table')}</button>
+          </span>
+        </div>
       ) : out.error ? (
         <div className="results-error">
           <strong>{tr("This analysis can't run yet.")}</strong> {out.error} {tr('Edit the data table or change the parameters.')}

@@ -159,6 +159,13 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
         note: msg("The count in each cell."),
         patch: { style: "bar" },
       },
+      {
+        id: "forest",
+        icon: "forest",
+        name: msg("Forest plot"),
+        note: msg("Odds ratio (or relative risk) of the first outcome for each row against the last row, with its 95% CI."),
+        patch: { style: "forest", refLine: 1, xTitle: "" },
+      },
     ];
   if (k === "parts")
     return [
@@ -184,14 +191,21 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
         icon: "km",
         name: msg("Survival curve"),
         note: msg("Kaplan-Meier staircase, censored subjects as ticks."),
-        patch: { atRisk: false },
+        patch: { style: "points-line", atRisk: false },
       },
       {
         id: "km-risk",
         icon: "km-risk",
         name: msg("Survival curve and number at risk"),
         note: msg("The same curve, with how many subjects remain at each time below it."),
-        patch: { atRisk: true },
+        patch: { style: "points-line", atRisk: true },
+      },
+      {
+        id: "forest",
+        icon: "forest",
+        name: msg("Forest plot"),
+        note: msg("Hazard ratio of each group against the last group, with its 95% CI."),
+        patch: { style: "forest", refLine: 1, xTitle: "" },
       },
     ];
   return [
@@ -225,9 +239,11 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
  */
 export function currentChoice(t: DataTable, o: GraphOptions): GraphTypeChoice | undefined {
   const all = choicesFor(t);
+  // Survival graphs are survival curves whatever style they were saved with, unless they are forest plots.
+  if (t.kind === "survival" && o.style !== "forest") return all.find((c) => c.id === (o.atRisk ? "km-risk" : "km"));
   const same = (c: GraphTypeChoice) =>
     (Object.keys(c.patch) as (keyof GraphOptions)[]).every((k) => {
-      if (k === "errorBar" || k === "yFromZero") return true; // starting values, not part of the type
+      if (k === "errorBar" || k === "yFromZero" || k === "refLine" || k === "xTitle") return true; // starting values, not part of the type
       return (o[k] ?? false) === (c.patch[k] ?? false);
     });
   const full = all.filter(same).sort((a, b) => Object.keys(b.patch).length - Object.keys(a.patch).length);
@@ -242,6 +258,8 @@ export function currentChoice(t: DataTable, o: GraphOptions): GraphTypeChoice | 
 export function choicePatch(c: GraphTypeChoice): Partial<GraphOptions> {
   const patch: Partial<GraphOptions> = { ...c.patch };
   if (c.patch.style !== "forest") delete patch.errorBar;
+  // Only the ratio forest plots start without an X title, so their own (e.g. "Hazard ratio vs Placebo") shows.
+  if (c.patch.xTitle !== undefined && c.patch.style !== "forest") delete patch.xTitle;
   if (c.patch.style === "histogram") patch.yFromZero = true;
   return patch;
 }

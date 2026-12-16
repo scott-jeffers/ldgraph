@@ -24,6 +24,7 @@ import { newProject } from './io/library';
 import { importDataFile, DATA_EXTENSIONS } from './io/openFile';
 import { openAndReport } from './io/projectFile';
 import { NewGraphDialog } from './components/NewGraphDialog';
+import { ChangeTableDialog } from './components/ChangeTableDialog';
 import { Modal } from './components/Modal';
 import { ShortcutSheet } from './components/ShortcutSheet';
 import { useUI } from './model/ui';
@@ -45,7 +46,7 @@ import { IconAnalyze } from './components/icons';
 import { ShareDialog } from './components/ShareDialog';
 import { SharedBanner } from './components/SharedBanner';
 
-type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | { kind: 'goto' } | null;
+type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | { kind: 'goto' } | { kind: 'changeTable'; tableId: string; to?: TableKind } | null;
 
 /** Summary-data formats as they read mid-sentence ("entered as mean, SD and n"), listed so every dictionary keeps them. */
 const ENTERED_AS: string[] = [
@@ -94,6 +95,7 @@ export default function App() {
     setAppActions({
       shortcuts: () => setDialog({ kind: 'shortcuts' }),
       goTo: () => setDialog({ kind: 'goto' }),
+      changeTableType: (tableId, to) => setDialog({ kind: 'changeTable', tableId, to }),
       analyze(tableId) {
         const st = useStore.getState();
         if (familyTableId(st.project, st.current) !== tableId) st.select({ kind: 'table', id: tableId });
@@ -231,7 +233,7 @@ export default function App() {
     if (g && t) {
       title = g.name;
       kindLabel = tr('Graph of {name}', { name: t.name });
-      body = <GraphView ref={svgRef} graph={g} table={t} />;
+      body = <GraphView ref={svgRef} graph={g} table={t} onChangeTable={s.viewOnly ? undefined : () => setDialog({ kind: 'changeTable', tableId: t.id, to: g.options.view?.kind })} />;
       credited = t;
     }
   } else if (current.kind === 'info') {
@@ -280,6 +282,7 @@ export default function App() {
         <NewTableDialog first={dialog.first} initialKind={dialog.initialKind} onClose={() => setDialog(null)} onExamples={() => setDialog({ kind: 'examples' })} />
       )}
       {dialog?.kind === 'examples' && <ExamplesDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'changeTable' && <ChangeTableDialog tableId={dialog.tableId} initialTo={dialog.to} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'installHelp' && (
         <Modal
           title={`Install ${APP_NAME}`}
@@ -366,6 +369,11 @@ export default function App() {
               <h1 className="sheet-name">{title}</h1>
             )}
             {kindLabel && <span className="sheet-kind">{kindLabel}</span>}
+            {current.kind === 'table' && !s.viewOnly && (
+              <button className="linkish sheet-kind-change" onClick={() => setDialog({ kind: 'changeTable', tableId: current.id })}>
+                {tr('Change type…')}
+              </button>
+            )}
           </div>
           {ff === 'phone' && familyTable && (current.kind === 'table' || current.kind === 'analysis' || current.kind === 'graph') && (
             <button className="analyze-cta phone-analyze" onClick={() => setDialog({ kind: 'analyze' })}>

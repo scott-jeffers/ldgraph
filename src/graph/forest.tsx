@@ -4,16 +4,23 @@
  * Works with raw values and with summary tables entered as mean with limits or ± errors.
  */
 import { mv } from './moved';
-import { scaleLinear } from 'd3-scale';
+import { scaleLinear, scaleLog } from 'd3-scale';
+import { ratioRows } from './ratios';
 import type { DataTable, Graph } from '../model/types';
 import { columnCellStats } from '../model/summary';
 import { AXIS, PlotMark, EmptyNote, LABEL_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand } from './GraphSVG';
 import { shapePath } from './palette';
 import { rich } from './richText';
 
+const RATIO_NAMES = { or: 'Odds ratio', rr: 'Relative risk', hr: 'Hazard ratio' };
+
 export function forestGraph(table: DataTable, graph: Graph, W: number, H: number) {
   const o = graph.options;
-  const rows = table.datasets
+  // Contingency and Survival tables: ratios with their 95% CI on a log axis, no effect at 1.
+  const ratio = table.kind === 'contingency' || table.kind === 'survival' ? ratioRows(table, o.ratio) : null;
+  const rows = ratio
+    ? ratio.rows.filter((r) => !o.series?.[table.datasets[r.i]?.id]?.hidden || table.kind === 'contingency').map((r) => ({ i: r.i, title: r.title, mean: r.est, lo: r.lo, hi: r.hi }))
+    : table.datasets
     .map((d, i) => ({ i, title: d.title || `Data set ${i + 1}`, st: columnCellStats(table, i) }))
     .filter((r) => r.st && !o.series?.[table.datasets[r.i].id]?.hidden)
     .map((r) => {
@@ -23,28 +30,43 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
       const down = ok ? errorLow(d, o.errorBar) : 0;
       return { ...r, mean: d.mean, lo: d.mean - (Number.isFinite(down) ? down : 0), hi: d.mean + (Number.isFinite(up) ? up : 0) };
     });
-  if (!rows.length) return <EmptyNote W={W} H={H} text="Enter data to draw a forest plot" />;
-  const ref = o.refLine ?? 0;
+  if (!rows.length)
+    return (
+      <EmptyNote
+        W={W}
+        H={H}
+        text={ratio ? (table.kind === 'survival' ? 'A hazard ratio needs two groups with subjects' : 'Ratios need two rows and two outcome columns of counts') : 'Enter data to draw a forest plot'}
+      />
+    );
+  const ref = o.refLine ?? (ratio ? 1 : 0);
   const lo = Math.min(ref, ...rows.map((r) => r.lo));
   const hi = Math.max(ref, ...rows.map((r) => r.hi));
+  const xTitle = o.xTitle || (ratio ? `${RATIO_NAMES[ratio.kind]} vs ${ratio.reference}, 95% CI` : '');
   const fs = TICK_PT * PT;
   // One number of decimals for the whole column, enough for the smallest interval.
   const minWidth = Math.min(...rows.map((r) => r.hi - r.lo).filter((w) => w > 0), Math.abs(hi - lo) || 1);
-  const dec = Math.min(4, Math.max(0, 1 - Math.floor(Math.log10(minWidth))));
+  const dec = ratio ? 2 : Math.min(4, Math.max(0, 1 - Math.floor(Math.log10(minWidth))));
   const fmtNum = (v: number) => v.toFixed(dec).replace('-', '−');
   const label = (r: (typeof rows)[number]) => `${fmtNum(r.mean)} [${fmtNum(r.lo)}, ${fmtNum(r.hi)}]`;
   const titleH = o.title ? titleBand() : 6;
   const left = Math.min(W * 0.4, Math.max(...rows.map((r) => textWidth(r.title, TICK_PT))) + 12);
   const valuesW = Math.max(...rows.map((r) => textWidth(label(r), TICK_PT))) + 14;
   const right = W - 6 - valuesW;
-  const bottom = H - (fs + 10) - (o.xTitle ? LABEL_PT * PT + 8 : 0) - 2;
-  const x = scaleLinear()
-    .domain([o.yMin ?? lo, o.yMax ?? hi])
-    .nice()
-    .range([left + 6, right]);
+  const bottom = H - (fs + 10) - (xTitle ? LABEL_PT * PT + 8 : 0) - 2;
   // About one tick per 45 px, so labels never run together on a narrow plot.
-  const ticks = x.ticks(Math.max(2, Math.min(6, Math.floor((right - left) / 45))));
+  const most = Math.max(2, Math.min(6, Math.floor((right - left) / 45)));
+  const pos = (v: number | null | undefined) => (v != null && v > 0 ? v : undefined);
+  const x = ratio
+    ? scaleLog()
+        .domain([pos(o.yMin) ?? lo * 0.9, pos(o.yMax) ?? hi * 1.1])
+        .range([left + 6, right])
+    : scaleLinear()
+        .domain([o.yMin ?? lo, o.yMax ?? hi])
+        .nice()
+        .range([left + 6, right]);
+  const ticks = ratio ? logTicks(x.domain()[0], x.domain()[1], most) : x.ticks(most);
   const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
+  const tickText = (t: number) => (ratio ? String(+t.toPrecision(2)) : fmtTick(t, step));
   const rowH = (bottom - titleH - 6) / rows.length;
   const yOf = (k: number) => titleH + 6 + rowH * (k + 0.5);
   const m = Math.max(2.6, Math.min(4.2, rowH / 5));
@@ -83,16 +105,31 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
           <g key={t} transform={`translate(${x(t)},${bottom})`}>
             <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
             <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={fs}>
-              {fmtTick(t, step)}
+              {tickText(t)}
             </text>
           </g>
         ))}
       </g>
-      {o.xTitle && (
+      {xTitle && (
         <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
-          {rich(o.xTitle, LABEL_PT * PT)}
+          {rich(xTitle, LABEL_PT * PT)}
         </text>
       )}
     </g>
   );
+}
+
+/** Round ratio ticks (…0.1, 0.2, 0.5, 1, 2, 5, 10…) inside the range, thinned to at most `most`, always keeping 1 when it is inside. */
+function logTicks(lo: number, hi: number, most: number): number[] {
+  const all: number[] = [];
+  for (let e = Math.floor(Math.log10(lo)) - 1; e <= Math.ceil(Math.log10(hi)) + 1; e++)
+    for (const m of [1, 2, 5]) {
+      const v = +(m * 10 ** e).toPrecision(2);
+      if (v >= lo && v <= hi) all.push(v);
+    }
+  if (all.length <= most) return all;
+  const k = Math.ceil(all.length / most);
+  const one = all.indexOf(1);
+  const off = one >= 0 ? one % k : 0;
+  return all.filter((_, j) => j % k === off);
 }
