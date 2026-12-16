@@ -3,7 +3,8 @@
  * Format panel and the right-click menus, so all three always offer the same choices.
  */
 import { isSummary } from "../model/summary";
-import type { DataTable, GraphOptions } from "../model/types";
+import type { DataTable, GraphOptions, TableKind } from "../model/types";
+import { conversion, convertTable, viewTable, type ConvertOptions } from "../model/convert";
 import { msg } from '../i18n';
 
 /** A graph type offered for a table: a style plus the options that make it distinct. */
@@ -243,4 +244,193 @@ export function choicePatch(c: GraphTypeChoice): Partial<GraphOptions> {
   if (c.patch.style !== "forest") delete patch.errorBar;
   if (c.patch.style === "histogram") patch.yFromZero = true;
   return patch;
+}
+
+/* ------------------------------------------------------------------------------------ */
+/* Every graph type for every table                                                     */
+/* ------------------------------------------------------------------------------------ */
+
+/**
+ * Every graph type, in the order the Format panel, the right-click menu and the new-graph
+ * dialog list them. A type a table can't draw directly is still listed: either it fits
+ * after a step (the graph reads the table through a conversion, see model/convert.ts, and
+ * the table is not changed) or it is greyed with a one-line reason.
+ */
+export const ALL_TYPES: { id: string; icon: string; name: string }[] = [
+  { id: "connected", icon: "points-line", name: msg("Points and connecting line") },
+  { id: "points", icon: "points", name: msg("Points only") },
+  { id: "area", icon: "area", name: msg("Area") },
+  { id: "dots", icon: "scatter", name: msg("Every value") },
+  { id: "box", icon: "box", name: msg("Box and whiskers") },
+  { id: "violin", icon: "violin", name: msg("Violin") },
+  { id: "histogram", icon: "histogram", name: msg("Histogram") },
+  { id: "before-after", icon: "before-after", name: msg("Before-after") },
+  { id: "bars", icon: "bar", name: msg("Bars") },
+  { id: "hbars", icon: "hbar", name: msg("Horizontal bars") },
+  { id: "bars-points", icon: "bars-points", name: msg("Bars and points") },
+  { id: "stacked", icon: "stacked", name: msg("Stacked bars") },
+  { id: "heatmap", icon: "heatmap", name: msg("Heatmap") },
+  { id: "forest", icon: "forest", name: msg("Forest plot") },
+  { id: "pie", icon: "pie", name: msg("Pie") },
+  { id: "donut", icon: "donut", name: msg("Donut") },
+  { id: "km", icon: "km", name: msg("Survival curve") },
+  { id: "km-risk", icon: "km-risk", name: msg("Survival curve and number at risk") },
+  { id: "bubble", icon: "bubble", name: msg("Bubble plot") },
+  { id: "volcano", icon: "volcano", name: msg("Volcano plot") },
+];
+
+interface StepDef {
+  to: TableKind;
+  opts?: ConvertOptions;
+  note: string;
+}
+
+const POOL_X = msg("Pools every value of each data set into one group, leaving X out.");
+const PER_X = msg("One per X value of each data set, drawn from its replicates.");
+const ROWS_AS_X = msg("Rows become X positions (their titles, if they are numbers), one line per data set.");
+const PER_CELL = msg("Each row of each data set becomes its own group.");
+const COUNTS_GRID = msg("Drawn from the counts, rows by columns.");
+const FIRST_AS_X = msg("The first variable becomes X and the others Y. Pick another X below.");
+
+/** The step each table type takes to reach a graph type it can't draw directly. */
+const STEPS: Partial<Record<TableKind, Record<string, StepDef>>> = {
+  xy: {
+    dots: { to: "grouped", note: msg("Mean and error bar at each X. X values become categories.") },
+    bars: { to: "grouped", note: msg("Bar of the mean at each X. X values become categories.") },
+    "bars-points": { to: "grouped", note: msg("Bar of the mean at each X, with every replicate on top.") },
+    stacked: { to: "grouped", note: msg("Each data set’s mean stacked on the last at each X.") },
+    heatmap: { to: "grouped", note: msg("X values as rows and data sets as columns, each cell shaded by its mean.") },
+    box: { to: "column", opts: { columns: "perX" }, note: PER_X },
+    violin: { to: "column", opts: { columns: "perX" }, note: PER_X },
+    hbars: { to: "column", opts: { columns: "perX" }, note: msg("One bar per X value of each data set, running across.") },
+    histogram: { to: "column", opts: { columns: "perSet" }, note: POOL_X },
+    bubble: { to: "multi", note: msg("X across, the first data set up, the second sets each bubble’s area.") },
+  },
+  column: {
+    connected: { to: "xy", note: msg("Columns become X positions (their titles, if they are numbers), joined in order.") },
+    area: { to: "xy", note: msg("Columns become X positions (their titles, if they are numbers), shaded below.") },
+  },
+  grouped: {
+    connected: { to: "xy", note: ROWS_AS_X },
+    area: { to: "xy", note: ROWS_AS_X },
+    box: { to: "column", opts: { columns: "perCell" }, note: PER_CELL },
+    violin: { to: "column", opts: { columns: "perCell" }, note: PER_CELL },
+    hbars: { to: "column", opts: { columns: "perCell" }, note: PER_CELL },
+    forest: { to: "column", opts: { columns: "perCell" }, note: PER_CELL },
+    histogram: { to: "column", opts: { columns: "perSet" }, note: msg("Pools every value of each data set across rows.") },
+    pie: { to: "parts", note: msg("Each row becomes a slice, sized by the first data set’s mean.") },
+    donut: { to: "parts", note: msg("Each row becomes a slice, sized by the first data set’s mean.") },
+  },
+  contingency: {
+    stacked: { to: "grouped", note: COUNTS_GRID },
+    heatmap: { to: "grouped", note: COUNTS_GRID },
+    pie: { to: "parts", note: msg("Each row becomes a slice of the first column’s counts.") },
+    donut: { to: "parts", note: msg("Each row becomes a slice of the first column’s counts.") },
+  },
+  parts: {
+    bars: { to: "grouped", note: msg("One bar per part.") },
+  },
+  multi: {
+    connected: { to: "xy", note: FIRST_AS_X },
+    points: { to: "xy", note: FIRST_AS_X },
+    area: { to: "xy", note: FIRST_AS_X },
+    heatmap: { to: "grouped", note: msg("Rows by variables, each cell shaded by its value.") },
+    km: { to: "survival", note: msg("The first variable is the time; the others hold 1 (event) or 0 (censored).") },
+    "km-risk": { to: "survival", note: msg("The first variable is the time; the others hold 1 (event) or 0 (censored).") },
+  },
+};
+
+const NO_SPREAD = msg("Each cell here is a single number, so there is no spread of values to show.");
+const NO_LINE = msg("A line needs X values or rows in a set order, which this table doesn’t have.");
+const NO_SURV = msg("Survival times include censored subjects, which this graph would count as finished. Survival curve fits.");
+const NO_SUMMARY = msg("This table is entered as means and errors, so the individual values aren’t there to draw.");
+
+/** Why a graph type doesn't fit, when it has no step either. */
+function reasonFor(t: DataTable, id: string): string {
+  const k = t.kind;
+  if (k === "survival" && id !== "km" && id !== "km-risk") return NO_SURV;
+  if (isSummary(t) && ["dots", "box", "violin", "histogram", "before-after", "bars-points"].includes(id)) return NO_SUMMARY;
+  switch (id) {
+    case "connected":
+    case "area":
+      return NO_LINE;
+    case "points":
+      return msg("A scatter needs a number on X for each value. Every value shows each value by group.");
+    case "dots":
+    case "box":
+    case "violin":
+    case "histogram":
+    case "bars-points":
+      return NO_SPREAD;
+    case "before-after":
+      return msg("Needs paired values: one row per subject, one column per condition, as in a Column table.");
+    case "bars":
+    case "hbars":
+      return msg("Bars need groups to compare. Change the table type to draw these values as bars.");
+    case "stacked":
+      return msg("Stacking adds values into one total, which only means something for groups that share a whole.");
+    case "heatmap":
+      return msg("A heatmap needs a grid of rows by columns, as in a Grouped table.");
+    case "forest":
+      return msg("A forest plot compares estimates with their confidence intervals, which this table doesn’t hold.");
+    case "pie":
+    case "donut":
+      return msg("Slices are shares of one whole, and these values are measurements, not shares.");
+    case "km":
+    case "km-risk":
+      return msg("Survival curves need each subject’s time and whether the event happened (1) or not (0).");
+    case "bubble":
+      return msg("Needs three numbers for each row: X, Y and size, as in a Multiple variables table.");
+    case "volcano":
+      return msg("Needs an effect, such as log2 fold change, and a P value for each row.");
+  }
+  return msg("This graph type doesn’t fit this table.");
+}
+
+export interface TypeState {
+  id: string;
+  icon: string;
+  /** The name to show: the table's own name for the type when it fits (e.g. "Clustered bars"). */
+  name: string;
+  state: "fit" | "step" | "no";
+  /** What the type shows (fit), what the step does (step) or why not (no). */
+  note: string;
+  /** The settings that switch a graph to this type, including the step. Absent for "no". */
+  patch?: Partial<GraphOptions>;
+  /** For a step: the table type the graph reads the table as. */
+  view?: { kind: TableKind; opts?: ConvertOptions };
+}
+
+/** Styles whose bars start at zero, so a step into them turns that on. */
+const ZERO_STYLES = new Set(["bar", "hbar", "stacked", "histogram"]);
+
+/** Every graph type with how it fits this table. Fitting types come first, then steps, then the rest. */
+export function typeStates(t: DataTable): TypeState[] {
+  const own = choicesFor(t);
+  const steps = STEPS[t.kind] ?? {};
+  const out = ALL_TYPES.map((ty): TypeState => {
+    const c = own.find((x) => x.id === ty.id);
+    if (c) return { id: ty.id, icon: c.icon, name: c.name, state: "fit", note: c.note, patch: { ...choicePatch(c), view: null } };
+    const st = steps[ty.id];
+    if (st && conversion(t, st.to).state !== "no") {
+      const conv = convertTable(t, st.to, st.opts).table;
+      const cc = choicesFor(conv).find((x) => x.id === ty.id);
+      if (cc) {
+        const p = choicePatch(cc);
+        const patch: Partial<GraphOptions> = { ...p, view: { kind: st.to, ...(st.opts ? { opts: st.opts } : {}) }, comparisonsFrom: null, fitFrom: null };
+        if (p.style && ZERO_STYLES.has(p.style)) patch.yFromZero = true;
+        if (st.to !== "xy") patch.xLog = false;
+        return { id: ty.id, icon: ty.icon, name: ty.name, state: "step", note: st.note, patch, view: patch.view! };
+      }
+    }
+    return { id: ty.id, icon: ty.icon, name: ty.name, state: "no", note: reasonFor(t, ty.id) };
+  });
+  const rank = { fit: 0, step: 1, no: 2 };
+  return out.sort((a, b) => rank[a.state] - rank[b.state]);
+}
+
+/** The type a graph shows now, with its step if it has one. */
+export function currentType(t: DataTable, o: GraphOptions): string | undefined {
+  if (o.view && o.view.kind !== t.kind) return currentChoice(viewTable(t, o.view), o)?.id;
+  return currentChoice(t, o)?.id;
 }

@@ -244,6 +244,12 @@ export interface GraphOptions {
   moved?: Partial<Record<MovablePart, [number, number]>>;
   /** Free text placed on the graph, optionally with an arrow. Positions are fractions of the graph's width and height. */
   notes?: GraphNote[];
+  /**
+   * A step between the table and the graph: the graph reads its table as this table type
+   * (see model/convert.ts), e.g. an XY table drawn as bars of the mean at each X. The table
+   * itself is not changed. Absent or null means the graph reads the table as it is.
+   */
+  view?: { kind: TableKind; opts?: import('./convert').ConvertOptions } | null;
 }
 
 /** Parts of a graph that can be dragged to a new place. */

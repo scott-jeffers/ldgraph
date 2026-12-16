@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.71.0',
+    date: '2026-12-16',
+    notes: [
+      'Every graph type is now listed for every table, in three groups. Types that fit come first. Types that fit after a step come next, such as bars of the mean at each X of an XY table: the graph reads the table another way, a line under the graph names the step, and the table itself never changes. The rest are folded away at the bottom, each with one line on why it does not fit.',
+      'The same groups appear in the Format panel, the Change graph type menu and the New graph window, so an XY table can start straight at bars, box plots per X or a heatmap.',
+    ],
+  },
+  {
     version: '0.70.0',
     date: '2026-12-16',
     notes: [
