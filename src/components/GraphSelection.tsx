@@ -6,6 +6,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { selName, selSelector, type GraphSel } from "../graph/selection";
+import { msg, t, useT } from "../i18n";
 import { pointCell, seriesStyle } from "../menu/graphMenus";
 import { uiScale } from "../ui/zoom";
 import { richKey } from "./RichField";
@@ -130,9 +131,10 @@ export function SelectionFrames({
   onShowInTable: (cell: { ds: number; row: number; rep: number }) => void;
   resize?: ResizeProps;
 }) {
+  useT();
   const showHover = layer.hover && hover && !(sel && selSelector(sel) === selSelector(hover));
   const point = sel?.el === "point" && layer.sel ? pointInfo(table, sel) : null;
-  const setTitle = sel?.i !== undefined ? table.datasets[sel.i]?.title || `Data set ${letter(sel.i)}` : "";
+  const setTitle = sel?.i !== undefined ? table.datasets[sel.i]?.title || t("Data set {letter}", { letter: letter(sel.i) }) : "";
   const color = sel?.i !== undefined ? seriesStyle(graph, table, sel.i).color : undefined;
   return (
     <div className="sel-layer">
@@ -153,14 +155,13 @@ export function SelectionFrames({
               {sel.x !== undefined && <span>{`, X = ${fmt(sel.x)}`}</span>}
             </span>
           </b>
-          <span className="v">{point.mean ? `Mean ${fmt(sel.v!)}` : fmt(sel.v!)}</span>
+          <span className="v">{point.mean ? t("Mean {value}", { value: fmt(sel.v!) }) : fmt(sel.v!)}</span>
           {point.cell && (
             <small>
-              Row {point.cell.row + 1}
-              {table.replicates > 1 && !point.mean ? `, replicate ${point.cell.rep + 1}` : ""}
+              {table.replicates > 1 && !point.mean ? t("Row {row}, replicate {rep}", { row: point.cell.row + 1, rep: point.cell.rep + 1 }) : t("Row {row}", { row: point.cell.row + 1 })}
               {"  "}
               <button type="button" onClick={() => onShowInTable(point.cell!)}>
-                Show in table
+                {t("Show in table")}
               </button>
             </small>
           )}
@@ -246,7 +247,7 @@ function ResizeFrame({ box, graph, lock, onCommit, onLive, plot }: { box: Box; g
       })()
     : null;
   const label = drag && !plot && (drag.r.snap ?? widthLabel(drag.r.w));
-  const names: Record<Handle, string> = { n: "top", s: "bottom", e: "right", w: "left", ne: "top right", nw: "top left", se: "bottom right", sw: "bottom left" };
+  const names: Record<Handle, string> = { n: msg("top"), s: msg("bottom"), e: msg("right"), w: msg("left"), ne: msg("top right"), nw: msg("top left"), se: msg("bottom right"), sw: msg("bottom left") };
   return (
     <>
       <div className="sel-frame sel resize" style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
@@ -256,8 +257,8 @@ function ResizeFrame({ box, graph, lock, onCommit, onLive, plot }: { box: Box; g
             className={`rz ${h}`}
             role="slider"
             tabIndex={0}
-            aria-label={`Resize ${plot ? "the plot area " : ""}from the ${names[h]}. Arrow keys change the size by 1 mm, Shift by 10 mm.`}
-            aria-valuetext={`${cur.w} by ${cur.h} mm`}
+            aria-label={plot ? t("Resize the plot area from the {side}. Arrow keys change the size by 1 mm, Shift by 10 mm.", { side: t(names[h]) }) : t("Resize from the {side}. Arrow keys change the size by 1 mm, Shift by 10 mm.", { side: t(names[h]) })}
+            aria-valuetext={t("{w} by {h} mm", { w: cur.w, h: cur.h })}
             onPointerDown={start(h)}
             onKeyDown={nudge(h)}
           />
@@ -267,7 +268,7 @@ function ResizeFrame({ box, graph, lock, onCommit, onLive, plot }: { box: Box; g
         <>
           <div className="rz-ghost" style={{ left: g.left, top: g.top, width: g.w, height: g.hh }} />
           <div className="rz-readout" style={{ left: g.left + g.w, top: g.top + g.hh + 10 }}>
-            {plot ? `Plot ${drag!.shown.w} × ${drag!.shown.h} mm, graph ${drag!.r.w} × ${drag!.r.h}` : `${drag!.r.w} × ${drag!.r.h} mm${label ? ` · ${label}` : ""}`}
+            {plot ? t("Plot {pw} × {ph} mm, graph {gw} × {gh}", { pw: drag!.shown.w, ph: drag!.shown.h, gw: drag!.r.w, gh: drag!.r.h }) : `${drag!.r.w} × ${drag!.r.h} mm${label ? ` · ${label}` : ""}`}
           </div>
         </>
       )}
@@ -314,7 +315,7 @@ export function InlineText({
     <input
       ref={ref}
       className="inline-text"
-      aria-label="Edit text"
+      aria-label={t("Edit text")}
       value={value}
       style={{ left: cx - w / 2, top: cy - size * 0.8, width: w, fontSize: size, fontWeight: bold ? 700 : 400 }}
       onChange={(e) => onChange(e.target.value)}

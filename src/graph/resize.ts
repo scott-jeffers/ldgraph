@@ -1,3 +1,4 @@
+import { msg } from '../i18n';
 /**
  * Resizing a graph by dragging its frame, like a picture in a slide or drawing program.
  * Corner handles change both sides (keeping the shape when the lock is on), edge handles
@@ -13,9 +14,9 @@ export const MAX_MM = 250;
 
 /** Typical journal figure widths (single column, one and a half, full page). */
 export const WIDTH_SNAPS = [
-  { mm: 85, label: '1 column' },
-  { mm: 114, label: '1.5 column' },
-  { mm: 175, label: '2 column' },
+  { mm: 85, label: msg('1 column') },
+  { mm: 114, label: msg('1.5 column') },
+  { mm: 175, label: msg('2 column') },
 ];
 const SNAP_TOL = 2;
 

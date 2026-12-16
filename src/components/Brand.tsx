@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { APP_NAME } from '../brand';
+import { t } from "../i18n";
 
 /**
  * The logo, name and status chip at the top left. The start screen and the app draw the same
@@ -18,7 +19,7 @@ export function Brand({ onLogo, status, name }: { onLogo?: () => void; status: R
   return (
     <div className="brand" title={APP_NAME}>
       {onLogo ? (
-        <button className="brand-logo" onClick={onLogo} title="Start screen" aria-label="Start screen">
+        <button className="brand-logo" onClick={onLogo} title={t("Start screen")} aria-label={t("Start screen")}>
           {logo}
         </button>
       ) : (

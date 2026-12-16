@@ -4,7 +4,7 @@ import { sheetName } from '../menu/sheets';
 import { menuHandler } from '../menu/menu';
 import { sheetMenu } from '../menu/sheets';
 import type { SheetRef } from '../model/types';
-import { t } from '../i18n';
+import { t, useT } from '../i18n';
 import { IconAnalyze, IconGraph, IconPlus, IconResults, IconTable } from './icons';
 
 const ICON = { table: IconTable, analysis: IconResults, graph: IconGraph } as const;
@@ -14,6 +14,7 @@ const ICON = { table: IconTable, analysis: IconResults, graph: IconGraph } as co
  * three are one click apart. Analyze and Graph at the end add to the family.
  */
 export function FamilyTabs({ onAnalyze, onNewGraph }: { onAnalyze: () => void; onNewGraph: () => void }) {
+  useT();
   const project = useStore((s) => s.project);
   const current = useStore((s) => s.current);
   const select = useStore((s) => s.select);
