@@ -172,3 +172,45 @@ export function hazardRatio(a: readonly Subject[], b: readonly Subject[], confid
     lrHigh: Math.exp(Math.log(lr) + z * seLr),
   };
 }
+
+export interface SurvivalAt {
+  time: number;
+  survival: number;
+  se: number;
+  ciLow: number;
+  ciHigh: number;
+  atRisk: number;
+}
+
+/**
+ * Kaplan-Meier survival at chosen times, with the Greenwood SE and the log-log ("exponential
+ * Greenwood") confidence interval (Kalbfleisch & Prentice 1980, The Statistical Analysis of
+ * Failure Time Data, §1.3), which stays inside 0-1.
+ */
+export function survivalAt(subjects: readonly Subject[], curve: KMCurve, times: readonly number[], confidence = 0.95): SurvivalAt[] {
+  const z = qnorm(1 - (1 - confidence) / 2);
+  const last = Math.max(...subjects.map((s) => s.time));
+  return times.map((time) => {
+    let S = 1;
+    let se = 0;
+    for (const st of curve.steps) {
+      if (st.time > time) break;
+      S = st.survival;
+      se = st.se;
+    }
+    const atRisk = subjects.filter((s) => s.time >= time).length;
+    if (time > last) return { time, survival: NaN, se: NaN, ciLow: NaN, ciHigh: NaN, atRisk };
+    let ciLow = NaN;
+    let ciHigh = NaN;
+    if (S > 0 && S < 1 && se > 0) {
+      const sl = se / (S * Math.abs(Math.log(S)));
+      ciLow = S ** Math.exp(z * sl);
+      ciHigh = S ** Math.exp(-z * sl);
+    } else if (S === 1) {
+      ciLow = ciHigh = 1;
+    } else if (S === 0) {
+      ciLow = ciHigh = 0;
+    }
+    return { time, survival: S, se, ciLow, ciHigh, atRisk };
+  });
+}

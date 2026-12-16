@@ -73,6 +73,7 @@ export type AnalysisType =
   | 'roc'
   | 'blandaltman'
   | 'gof'
+  | 'padjust'
   | 'rowstats'
   | 'multireg'
   | 'logistic'
@@ -91,6 +92,8 @@ export interface AnalysisOptions {
   yVar?: string;
   /** Deming regression: ratio of the Y to the X error variance. */
   demingRatio?: number;
+  /** Survival: comma-separated times at which to report the survival fraction. */
+  survTimes?: string;
   /** Cox regression: data set ids of the time and the event (1/0) variables. */
   timeVar?: string;
   /** Three-way ANOVA: levels of the third factor (blocks of data sets). */
@@ -100,7 +103,7 @@ export interface AnalysisOptions {
   paired?: boolean;
   /** Normality tests on log-transformed values (lognormality). */
   logValues?: boolean;
-  corrKind?: 'pearson' | 'spearman';
+  corrKind?: 'pearson' | 'spearman' | 'kendall';
   /** Area under curve baseline. */
   baseline?: number;
   /** Nonlinear regression and interpolation model. */

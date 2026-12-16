@@ -9,7 +9,7 @@ import { describe } from '../stats/descriptive';
 import { fmt, formatP, pStars } from '../stats/format';
 import { friedman, kruskalWallis, mannWhitney, wilcoxon } from '../stats/nonparametric';
 import { andersonDarling, dagostinoPearson, kolmogorovSmirnov, shapiroWilk, type NormalityTest } from '../stats/normality';
-import { pearson, spearman, type CorrelationResult } from '../stats/correlation';
+import { kendall, pearson, spearman, type CorrelationResult } from '../stats/correlation';
 import { areaUnderCurve } from '../stats/auc';
 import { fitBand, fitModel, interpolateX, model, type FitResult } from '../stats/nonlinear';
 import { label, pEq, pIs, sig, type AnalysisOutput, type Curve, type KVRow } from './output';
@@ -200,13 +200,13 @@ export function xyPoints(t: DataTable, i: number, logX = false): [number, number
 
 export function correlation(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
   const kind = a.options.corrKind ?? 'pearson';
-  const fn = kind === 'spearman' ? spearman : pearson;
-  const rName = kind === 'spearman' ? 'Spearman r' : 'Pearson r';
+  const fn = kind === 'spearman' ? spearman : kind === 'kendall' ? kendall : pearson;
+  const rName = kind === 'spearman' ? 'Spearman r' : kind === 'kendall' ? "Kendall's tau-b" : 'Pearson r';
   const row = (lbl: string, rs: CorrelationResult[], f: (r: CorrelationResult) => string): KVRow => ({ label: lbl, values: rs.map(f) });
   const block = (rs: CorrelationResult[]): KVRow[] => [
     { label: rName, section: true },
-    row('r', rs, (r) => fmt(r.r)),
-    row('95% confidence interval', rs, (r) => (Number.isFinite(r.ciLow) ? `${fmt(r.ciLow)} to ${fmt(r.ciHigh)}` : '—')),
+    row(kind === 'kendall' ? 'tau' : 'r', rs, (r) => fmt(r.r)),
+    ...(kind === 'kendall' ? [] : [row('95% confidence interval', rs, (r) => (Number.isFinite(r.ciLow) ? `${fmt(r.ciLow)} to ${fmt(r.ciHigh)}` : '—'))]),
     ...(kind === 'pearson' ? [row('R squared', rs, (r) => fmt(r.rSquared))] : []),
     { label: 'P value', section: true },
     row('P (two-tailed)', rs, (r) => formatP(r.p)),

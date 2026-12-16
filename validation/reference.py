@@ -275,6 +275,20 @@ def sd(groups, weight=None):
 more["surv"] = {"m": AML_M, "n": AML_N, "g3": AML_3, "kmM": km(AML_M), "kmN": km(AML_N),
                 "logrank": sd([AML_M, AML_N]), "gehan": sd([AML_M, AML_N], "gb"), "logrank3": sd([AML_M, AML_N, AML_3])}
 
+# Survival at chosen times with log-log CIs (Kalbfleisch & Prentice), from statsmodels' KM and Greenwood SE.
+def _surv_at(g, times):
+    sf = SurvfuncRight([t for t, e in g], [e for t, e in g]); z = stats.norm.ppf(0.975); out_ = []
+    for T in times:
+        k = np.searchsorted(sf.surv_times, T, side="right") - 1
+        S = 1.0 if k < 0 else float(sf.surv_prob[k]); se = 0.0 if k < 0 else float(sf.surv_prob_se[k])
+        if 0 < S < 1:
+            sl = se / (S * abs(np.log(S))); lo, hi = S ** np.exp(z * sl), S ** np.exp(-z * sl)
+        else:
+            lo = hi = S
+        out_.append({"t": T, "S": S, "se": se, "lo": float(lo), "hi": float(hi), "risk": int(sum(1 for t, e in g if t >= T))})
+    return out_
+more["survAt"] = {"m": _surv_at(AML_M, [0, 10, 13, 20, 30, 48, 100]), "n": _surv_at(AML_N, [5, 7, 24, 40])}
+
 ASP = [[104, 10933], [189, 10845]]
 SMALL = [[3, 9], [10, 4]]
 R3 = [[12, 30, 18], [20, 25, 9]]
@@ -883,6 +897,28 @@ eff["partial"] = [{"ss": _tw[k][2], "df": _df, "eta2": _tw[k][0] * _df / (_tw[k]
                   for k, _df in (("row", 2), ("col", 1), ("inter", 2))]
 eff["partialRes"] = _tw["res"]
 out["effect"] = eff
+
+# ---------- Correct a list of P values ----------
+_PL = [0.0021, 0.041, 0.38, 0.012, 0.0004, 0.049, 0.72, 0.03, 0.0095, 0.2]
+out["padjust"] = {"p": _PL, **{k: multipletests(_PL, alpha=0.05, method=m)[1].tolist() for k, m in
+                  (("bonferroni", "bonferroni"), ("holm", "holm"), ("sidak", "sidak"), ("holmSidak", "holm-sidak"), ("bh", "fdr_bh"), ("bky", "fdr_tsbky"))}}
+
+# ---------- Descriptive extras and Kendall's tau ----------
+def _dx(x):
+    x = np.asarray(x, float); n = len(x)
+    r = {"x": x.tolist(), "skew": float(stats.skew(x, bias=False)), "kurt": float(stats.kurtosis(x, bias=False)),
+         "medianCI": [float(v) for v in stats.quantile_test(x, p=0.5).confidence_interval(0.95)]}
+    if (x > 0).all():
+        lg = np.log(x); h = stats.t.ppf(0.975, n - 1) * lg.std(ddof=1) / np.sqrt(n)
+        r.update(gmean=float(stats.gmean(x)), hmean=float(stats.hmean(x)), gsd=float(np.exp(lg.std(ddof=1))),
+                 gci=[float(np.exp(lg.mean() - h)), float(np.exp(lg.mean() + h))])
+    return r
+out["descExtra"] = [_dx(PLANT["ctrl"]), _dx(PLANT["trt2"]), _dx(SLEEP["g1"]), _dx(UNEQUAL[1]), _dx([2.1, 3.3, 1.2, 8.8, 4.0, 2.2, 15.1, 3.1, 2.9, 6.5, 1.8, 2.4, 3.7, 5.5, 2.0, 9.9, 1.1, 2.6, 4.4, 3.0, 2.8, 7.2, 1.9, 3.4, 2.5])]
+_rng = np.random.default_rng(7)
+_kx = _rng.normal(size=40); _ky = _kx * 0.3 + _rng.normal(size=40)
+_kcases = [(PLANT["ctrl"], PLANT["trt1"]), (SLEEP["g1"], SLEEP["g2"]), (np.round(_kx, 1).tolist(), np.round(_ky, 1).tolist()), (_kx.tolist(), _ky.tolist()),
+           ([1, 2, 3, 4, 5, 6, 7, 8], [2, 1, 4, 3, 6, 5, 8, 7])]
+out["kendall"] = [{"x": list(map(float, a)), "y": list(map(float, b)), "tau": float(stats.kendalltau(a, b).statistic), "p": float(stats.kendalltau(a, b).pvalue)} for a, b in _kcases]
 
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
