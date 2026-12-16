@@ -6,6 +6,9 @@ import { familyTableId, useStore } from '../model/store';
 import type { Project, SheetRef } from '../model/types';
 import { SEP, type MenuAction, type MenuEntry, type MenuSource } from './model';
 import { draws } from '../analysis/registry';
+import { duplicateFamily, duplicateSheet, moveSheet } from '../model/sheetOps';
+import { tableCSV } from '../io/tableCSV';
+import { download, safeName } from '../graph/exportGraph';
 
 /** What App can do that the store can't: dialogs and the rendered graph. Set by App on mount. */
 export interface AppActions {
@@ -111,7 +114,7 @@ export function pictureItems(ref: SheetRef): MenuSource {
  * The menu for a sheet as a whole: its navigator item, and the blank parts of its page.
  * `rename` is given where the sheet's name can be edited in place.
  */
-export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boolean; pictures?: boolean } = {}): MenuSource {
+export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boolean; pictures?: boolean; extra?: MenuSource } = {}): MenuSource {
   const s = useStore.getState();
   const p = s.project;
   const tableId = familyTableId(p, ref);
@@ -126,6 +129,14 @@ export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boo
     ref.kind === 'analysis' && analysisGraphItem(p, ref.id),
     SEP,
     ...(opts.pictures !== false && (ref.kind === 'graph' || ref.kind === 'layout') ? pictureItems(ref) : []),
+    ref.kind === 'table' && { kind: 'sub', label: 'Export', items: [{ label: 'CSV, for R, Python or Excel', run: () => exportTableCSV(ref.id) }] },
+    SEP,
+    canDeleteSheet(ref) && { label: 'Duplicate', run: () => runCopy(duplicateSheet(useStore.getState().project, ref)) },
+    ref.kind === 'table' && { label: 'Duplicate with results and graphs', run: () => runCopy(duplicateFamily(useStore.getState().project, ref.id)) },
+    ref.kind === 'table' && { label: 'Same analyses on new data', run: () => runCopy(duplicateFamily(useStore.getState().project, ref.id, false)) },
+    canDeleteSheet(ref) && moveSheet(p, ref, -1) !== p && { label: 'Move up', run: () => useStore.getState().update((q) => moveSheet(q, ref, -1)) },
+    canDeleteSheet(ref) && moveSheet(p, ref, 1) !== p && { label: 'Move down', run: () => useStore.getState().update((q) => moveSheet(q, ref, 1)) },
+    ...(opts.extra ?? []),
     SEP,
     goTo(p, ref),
     SEP,
@@ -156,6 +167,19 @@ function analysisGraphItem(p: Project, analysisId: string): MenuEntry | false {
       };
     }),
   };
+}
+
+/** Apply a duplicate as one undo step and open the copy. */
+function runCopy(r: { project: Project; copy: SheetRef } | null) {
+  if (!r) return;
+  const s = useStore.getState();
+  s.update(() => r.project);
+  s.select(r.copy);
+}
+
+export function exportTableCSV(tableId: string) {
+  const t = useStore.getState().project.tables.find((x) => x.id === tableId);
+  if (t) download(`${safeName(t.name)}.csv`, new Blob([tableCSV(t)], { type: 'text/csv' }));
 }
 
 /** Menu for a navigator section heading. */
