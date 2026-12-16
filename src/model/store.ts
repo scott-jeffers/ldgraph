@@ -33,7 +33,7 @@ interface State {
   removeSheet: (ref: SheetRef) => void;
   addAnalysis: (a: Omit<Analysis, 'id'>) => string;
   updateAnalysis: (id: string, patch: Partial<Analysis>) => void;
-  addGraph: (tableId: string) => string;
+  addGraph: (tableId: string, options?: Partial<GraphOptions>) => string;
   updateGraph: (id: string, patch: Partial<GraphOptions>, coalesceKey?: string) => void;
   renameSheet: (ref: SheetRef, name: string) => void;
   setInfo: (patch: Partial<ProjectInfo>) => void;
@@ -310,10 +310,11 @@ export const useStore = create<State>((set, get) => ({
   updateAnalysis(id, patch) {
     get().update((p) => ({ ...p, analyses: p.analyses.map((a) => (a.id === id ? { ...a, ...patch } : a)) }));
   },
-  addGraph(tableId) {
+  addGraph(tableId, options) {
     const t = get().project.tables.find((x) => x.id === tableId);
     if (!t) return '';
     const g = newGraph(t);
+    if (options) g.options = { ...g.options, ...options };
     const n = get().project.graphs.filter((x) => x.tableId === tableId).length;
     if (n) g.name = `${t.name} (${n + 1})`;
     get().update((p) => ({ ...p, graphs: [...p.graphs, g] }));

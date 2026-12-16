@@ -16,6 +16,7 @@ import { ContextMenu } from './components/ContextMenu';
 import { menuHandler } from './menu/menu';
 import { app, sameSheet, setAppActions, sheetMenu, sheetName } from './menu/sheets';
 import type { SheetRef } from './model/types';
+import { NewGraphDialog } from './components/NewGraphDialog';
 import { IconAnalyze } from './components/icons';
 import { Modal } from './components/Modal';
 import { useUI } from './model/ui';
@@ -28,7 +29,7 @@ import { kindLabel as kindLabelFor } from './model/kinds';
 import { isSummary, Y_FORMATS } from './model/summary';
 import type { YFormat } from './model/types';
 
-type Dialog = { kind: 'newTable'; first?: boolean } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | null;
+type Dialog = { kind: 'newTable'; first?: boolean } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | null;
 
 export default function App() {
   const s = useStore();
@@ -166,11 +167,13 @@ export default function App() {
         canExport={!!currentGraph}
         onInstallHelp={() => setDialog({ kind: 'installHelp' })}
         onExamples={() => setDialog({ kind: 'examples' })}
+        onNewGraph={() => setDialog({ kind: 'newGraph' })}
       />
       <Navigator
         onNewTable={() => setDialog({ kind: 'newTable' })}
         onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })}
         onWhatsNew={() => setDialog({ kind: 'whatsNew' })}
+        onNewGraph={() => setDialog({ kind: 'newGraph' })}
       />
       <main className="sheet">
         <div className="sheet-head" onContextMenu={menuHandler(title || 'Sheet', () => sheetMenu(current, { open: false }))}>
@@ -266,6 +269,7 @@ export default function App() {
       <ContextMenu />
       {dialog?.kind === 'newTable' && <NewTableDialog first={dialog.first} onClose={() => setDialog(null)} onExamples={() => setDialog({ kind: 'examples' })} />}
       {dialog?.kind === 'examples' && <ExamplesDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'newGraph' && <NewGraphDialog initialTableId={familyId} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'analyze' && familyTable && (
         <AnalyzeDialog
           table={familyTable}

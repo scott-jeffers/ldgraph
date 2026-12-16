@@ -1567,4 +1567,73 @@ input.sheet-name:focus {
 .graph-zoom,
 .results-sheet {
   -webkit-touch-callout: none;
+/* New graph dialog: each card previews the chosen table drawn in that style. */
+.ng-table {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ng-table,
+.ng-table small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.an-item.on .ng-table small {
+  color: var(--on-select);
+  opacity: 0.8;
+}
+.ng-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.ng-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 8px 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.ng-card:hover {
+  border-color: var(--rule-strong);
+}
+.ng-card.on {
+  border-color: var(--select);
+  box-shadow: inset 0 0 0 1px var(--select);
+  background: var(--select-wash);
+}
+.ng-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.ng-thumb {
+  display: block;
+  background: var(--paper);
+  border: 1px solid var(--cell-rule);
+  border-radius: var(--radius-s);
+  padding: 4px;
+  margin-bottom: 4px;
+  pointer-events: none;
+}
+.ng-thumb svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ng-name {
+  font-weight: 600;
+}
+.ng-card small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
 }

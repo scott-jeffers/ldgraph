@@ -13,6 +13,7 @@ import { IconExamples, IconInstall, IconRefresh, IconAnalyze, IconExport, IconGr
 interface Props {
   onNewTable: () => void;
   onAnalyze: () => void;
+  onNewGraph: () => void;
   onExportGraph: (kind: 'svg' | 'png') => void;
   canExport: boolean;
   onInstallHelp: () => void;
@@ -23,7 +24,7 @@ export function saveProject(p: Project) {
   download(`${safeName(p.info.title)}${FILE_EXTENSION}`, new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }));
 }
 
-export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onInstallHelp, onExamples }: Props) {
+export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canExport, onInstallHelp, onExamples }: Props) {
   const s = useStore();
   const { toast, canInstall, updateReady } = useUI();
   const installed = isInstalled();
@@ -116,7 +117,7 @@ export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onIns
           <button className="tb" onClick={onNewTable}>
             <IconTable /> New table
           </button>
-          <button className="tb" disabled={!tableId} onClick={() => tableId && s.addGraph(tableId)}>
+          <button className="tb" disabled={!s.project.tables.length} onClick={onNewGraph}>
             <IconGraph /> New graph
           </button>
         </div>

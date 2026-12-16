@@ -11,6 +11,7 @@ import { IconGraph, IconInfo, IconLayout, IconPlus, IconResults, IconTable } fro
 interface Props {
   onNewTable: () => void;
   onAnalyze: () => void;
+  onNewGraph: () => void;
   onWhatsNew: () => void;
 }
 
@@ -79,8 +80,8 @@ function Item({ sheet, name, tableId, icon, current, family, editing, setEditing
 }
 
 
-export function Navigator({ onNewTable, onAnalyze, onWhatsNew }: Props) {
-  const { project, current, select, renameSheet, addGraph, addLayout } = useStore();
+export function Navigator({ onNewTable, onAnalyze, onWhatsNew, onNewGraph }: Props) {
+  const { project, current, select, renameSheet, addLayout } = useStore();
   const family = familyTableId(project, current);
   const [editing, setEditing] = useState<string | null>(null);
   const common = { current, family, editing, setEditing, select, renameSheet };
@@ -133,10 +134,10 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew }: Props) {
           Graphs
           <button
             className="nav-add"
-            onClick={() => family && addGraph(family)}
-            title="New graph of the selected table"
+            onClick={onNewGraph}
+            title="New graph"
             aria-label="New graph"
-            disabled={!family}
+            disabled={!project.tables.length}
           >
             <IconPlus />
           </button>
