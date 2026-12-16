@@ -139,6 +139,14 @@ export interface AnalysisOptions {
   cumulative?: boolean;
   /** Nonlinear regression: compare data sets. 'oneCurve' asks whether one curve fits all; a parameter name asks whether it differs. */
   compareFit?: string;
+  /** Curve fits: weighting by 1/|Y| or 1/Y². */
+  fitWeight?: 'none' | 'y' | 'y2';
+  /** Curve fits: parameters held at a constant value, by name. */
+  fixedParams?: Record<string, number>;
+  /** Curve fits: the user-defined equation (model 'custom'). */
+  customEq?: string;
+  /** Curve fits: initial values for the user-defined equation's parameters, by name. */
+  customInit?: Record<string, number>;
   /** Grubbs outlier test: significance level and whether to repeat after removing one. */
   outlierAlpha?: number;
   outlierIterate?: boolean;

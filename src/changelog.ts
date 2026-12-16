@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.49.0',
+    date: '2026-12-16',
+    notes: [
+      "Curve fits can use your own equation: choose User-defined equation, type something like Y = Y0*exp(K*X) + C, and give rough starting values. Any name other than X becomes a parameter.",
+      "Any curve-fit parameter can be held at a constant value, such as Bottom = 0.",
+      "Curve fits can weight points by 1/Y² or 1/Y when the scatter grows with Y.",
+    ],
+  },
+  {
     version: '0.48.0',
     date: '2026-12-16',
     notes: [
