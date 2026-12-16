@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.53.0',
+    date: '2026-12-16',
+    notes: [
+      "Curve fits can find and remove outliers automatically (the ROUT method, with a false discovery rate Q of 1% by default), list the points removed and fit the rest.",
+      "Curve fits can also be robust, giving stray points less weight instead of removing them.",
+    ],
+  },
+  {
     version: '0.52.0',
     date: '2026-12-16',
     notes: [

@@ -382,11 +382,12 @@ export const TOPICS: HelpTopic[] = [
       'Hold a parameter constant when you know its value, such as a Bottom of 0 for normalized data. Constant parameters are not fitted and leave the degrees of freedom unchanged.',
       'Weight by 1/Y² when the scatter is a constant percent of Y, or by 1/Y when it grows with the square root of Y. Without weighting, the largest values dominate the fit in those cases.',
       'Choose User-defined equation to type your own, such as Y = Y0*exp(K*X) + C. Any name other than X becomes a parameter; give each a rough starting value.',
+      'Find and remove outliers uses the ROUT method: a robust fit that stray points barely move, then a false discovery rate test (Q = 1% by default) of the points farthest from it. Flagged points are listed and the rest are fitted by least squares. A robust fit instead keeps every point but gives distant ones less weight.',
       'Profile-likelihood CIs follow the shape of the sum of squares, so they can be lopsided and are more accurate than the symmetrical CIs when the data barely define a parameter.',
     ],
     checks: ['The curve goes through the data, with points scattered evenly around it (runs test).', 'The data cover the whole curve: both plateaus for a sigmoid, enough time for a decay.', 'Parameter CIs are not absurdly wide.'],
     defaults: 'Least squares (Levenberg-Marquardt), no weighting, asymptotic and profile-likelihood 95% CIs.',
-    cite: ['Motulsky H, Christopoulos A (2004). Fitting models to biological data using linear and nonlinear regression. Oxford University Press.', 'Venzon DJ, Moolgavkar SH (1988). A method for computing profile-likelihood-based confidence intervals. Appl Stat 37:87-94.', 'Marquardt DW (1963). An algorithm for least-squares estimation of nonlinear parameters. J Soc Ind Appl Math 11:431-441.'],
+    cite: ['Motulsky H, Christopoulos A (2004). Fitting models to biological data using linear and nonlinear regression. Oxford University Press.', 'Motulsky HJ, Brown RE (2006). Detecting outliers when fitting data with nonlinear regression: a new method based on robust nonlinear regression and the false discovery rate. BMC Bioinformatics 7:123.', 'Venzon DJ, Moolgavkar SH (1988). A method for computing profile-likelihood-based confidence intervals. Appl Stat 37:87-94.', 'Marquardt DW (1963). An algorithm for least-squares estimation of nonlinear parameters. J Soc Ind Appl Math 11:431-441.'],
     keywords: 'curve fit nonlinear dose response ec50 ic50 exponential michaelis menten sigmoid',
   }),
   A('interpolate', {
