@@ -22,6 +22,7 @@
   --select: #3b4ba8;
   --select-strong: #2f3d8f;
   --select-wash: rgba(59, 75, 168, 0.1);
+  --cm-hover: #f1f3fc;
   --on-select: #ffffff;
   --accent: #d23f74;
   --accent-strong: #b42d60;
@@ -826,7 +827,7 @@ input.sheet-name:focus {
   box-shadow: 0 1px 2px var(--shadow), 0 8px 28px var(--shadow);
 }
 .graph-zoom svg {
-  zoom: 1.6;
+  zoom: calc(1.6 * var(--canvas-zoom, 1));
   display: block;
 }
 .paper-size {
@@ -1542,7 +1543,7 @@ input.sheet-name:focus {
 
 /* ---------- Layout sheet ---------- */
 .layout-zoom svg {
-  zoom: 1.15;
+  zoom: calc(1.15 * var(--canvas-zoom, 1));
 }
 .grid-picker {
   display: grid;
@@ -1586,9 +1587,9 @@ input.sheet-name:focus {
 }
 
 /* ---------- Right-click menus ----------
-   One menu for the whole app. The row under the pointer or keyboard takes the
-   selection stain (a hematoxylin bar and wash, like a selected grid cell);
-   Analyze keeps the eosin accent it has everywhere else. */
+   One menu for the whole app, drawn like the File menu in the design review:
+   white paper, a stronger hairline, a deep ink shadow, and a pale selection
+   wash on the row under the pointer or keyboard. Analyze keeps its eosin accent. */
 .cm-layer {
   position: fixed;
   inset: 0;
@@ -1600,14 +1601,12 @@ input.sheet-name:focus {
   pointer-events: auto;
   min-width: 212px;
   max-width: 340px;
-  padding: 5px;
+  padding: 6px;
   background: var(--paper);
   color: var(--text);
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-m);
-  box-shadow:
-    0 1px 0 var(--shadow),
-    0 12px 32px -8px var(--shadow-strong);
+  box-shadow: 0 12px 32px var(--cm-shadow, rgba(30, 28, 59, 0.28));
   font-size: 13px;
   line-height: 1.3;
   user-select: none;
@@ -1625,26 +1624,16 @@ input.sheet-name:focus {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 28px;
-  padding: 0 10px 0 12px;
-  border-radius: var(--radius-s);
+  min-height: 29px;
+  padding: 0 10px;
+  border-radius: 5px;
   cursor: default;
   position: relative;
   outline: none;
   white-space: nowrap;
 }
 .cm-item.on {
-  background: var(--select-wash);
-}
-.cm-item.on::before {
-  content: '';
-  position: absolute;
-  left: 3px;
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--select);
+  background: var(--cm-hover, var(--select-wash));
 }
 .cm-item:focus-visible {
   box-shadow: inset 0 0 0 1px var(--select);
@@ -1659,17 +1648,14 @@ input.sheet-name:focus {
 .cm-item.accent.on {
   background: var(--accent-wash);
 }
-.cm-item.accent.on::before {
-  background: var(--accent);
-}
 .cm-item.off {
   color: var(--muted);
 }
 .cm-item.off .cm-label {
   opacity: 0.62;
 }
-.cm-item.off.on::before {
-  background: var(--rule-strong);
+.cm-item.off.on {
+  background: var(--surface-2);
 }
 .cm-label {
   flex: 1;
@@ -1698,8 +1684,8 @@ input.sheet-name:focus {
 }
 .cm-sep {
   height: 1px;
-  margin: 5px 8px;
-  background: var(--rule);
+  margin: 5px 0;
+  background: var(--cell-rule);
 }
 @media (pointer: coarse) {
   .cm {
@@ -1816,4 +1802,193 @@ input.sheet-name:focus {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* ---------- Graph element menus (Phase 4) ----------
+   A data-set row reads like a legend entry: the swatch and name on top, its
+   controls wrapping underneath so the narrow Format panel never scrolls sideways. */
+.ds-row {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 4px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--cell-rule);
+}
+.ds-row:first-of-type {
+  border-top: none;
+  padding-top: 2px;
+}
+.ds-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.ds-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-name,
+.ds-row > select {
+  grid-column: 2 / 4;
+}
+.ds-row > .check.mini:first-of-type {
+  grid-column: 2;
+}
+.ds-row > select {
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  padding: 4px 6px;
+  background: var(--paper);
+  font-size: 12px;
+  min-width: 0;
+}
+.ds-row > select:focus {
+  outline: none;
+  border-color: var(--select);
+  box-shadow: 0 0 0 3px var(--select-wash);
+}
+.check.mini {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.check.mini input {
+  margin: 0;
+}
+.check.field-check {
+  align-self: flex-end;
+  margin: 0 0 14px;
+  white-space: nowrap;
+}
+.size-row.three .field input {
+  width: 100%;
+}
+/* Opened from a graph element's menu: the section it jumps to glows once. */
+.format .flash {
+  animation: format-flash 1.2s ease-out;
+  border-radius: var(--radius-s);
+}
+@keyframes format-flash {
+  0% {
+    box-shadow: 0 0 0 4px var(--select-wash);
+    background: var(--select-wash);
+  }
+  100% {
+    box-shadow: 0 0 0 4px transparent;
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .format .flash {
+    animation: none;
+  }
+}
+/* Graph elements reached with the arrow keys get the selection ring. */
+.graph-zoom [data-el]:focus {
+  outline: none;
+}
+.graph-zoom [data-el]:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 2px;
+}
+.graph-zoom:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 4px;
+}
+
+/* ---------- Canvas zoom ----------
+   Graphs and layouts zoom inside their desk; the page itself never zooms. The
+   control floats at the desk's lower right like the mockup's toolbar buttons:
+   white, a hairline rule, a soft ink shadow, the selection blue on hover. */
+.canvas-wrap {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+}
+.canvas-wrap > .desk {
+  place-items: start;
+}
+.canvas-wrap > .desk > .paper {
+  margin: auto;
+}
+.desk[data-pan='ready'] {
+  cursor: grab;
+}
+.desk[data-pan='active'] {
+  cursor: grabbing;
+  user-select: none;
+}
+.zoom-ctl {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  box-shadow: 0 6px 18px var(--shadow), 0 1px 2px var(--shadow);
+  z-index: 2;
+}
+.zoom-ctl button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.zoom-ctl button:hover:not(:disabled) {
+  background: var(--select-wash);
+  color: var(--select);
+}
+.zoom-ctl svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  fill: none;
+}
+.zoom-ctl .zoom-pct {
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.zoom-ctl .zoom-fit {
+  font-weight: 500;
+  padding: 0 9px;
+}
+.zoom-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--rule);
+  margin: 0 2px;
+}
+@media (pointer: coarse) {
+  .zoom-ctl button {
+    min-width: 40px;
+    height: 40px;
+  }
+}
+@media print {
+  .zoom-ctl {
+    display: none;
+  }
 }

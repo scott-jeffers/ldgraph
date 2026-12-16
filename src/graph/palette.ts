@@ -49,3 +49,30 @@ export function shapePath(shape: Shape, r: number): string {
     }
   }
 }
+
+/** Every color a data set can be given: the validated palettes' colors, with names people can pick by. */
+export const NAMED_COLORS: { color: string; name: string }[] = [
+  { color: '#3B4BA8', name: 'Hematoxylin blue' },
+  { color: '#D23F74', name: 'Eosin pink' },
+  { color: '#B86E00', name: 'Amber' },
+  { color: '#00897B', name: 'Teal' },
+  { color: '#8E44AD', name: 'Violet' },
+  { color: '#5C8A12', name: 'Moss green' },
+  { color: '#0072B2', name: 'Blue' },
+  { color: '#E69F00', name: 'Orange' },
+  { color: '#009E73', name: 'Bluish green' },
+  { color: '#CC79A7', name: 'Reddish purple' },
+  { color: '#56B4E9', name: 'Sky blue' },
+  { color: '#D55E00', name: 'Vermilion' },
+  { color: '#000000', name: 'Black' },
+  { color: '#6B6B6B', name: 'Grey' },
+];
+
+export const SHAPE_NAMES: Record<Shape, string> = {
+  circle: 'Circle',
+  square: 'Square',
+  triangle: 'Triangle',
+  diamond: 'Diamond',
+  'triangle-down': 'Upside-down triangle',
+  hexagon: 'Hexagon',
+};
