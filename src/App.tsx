@@ -18,6 +18,8 @@ import { menuHandler } from './menu/menu';
 import { app, sameSheet, setAppActions, sheetMenu, sheetName } from './menu/sheets';
 import type { SheetRef, TableKind } from './model/types';
 import { Welcome } from './components/Welcome';
+import { FamilyTabs } from './components/FamilyTabs';
+import { goBack, goForward, stepFamily } from './model/sheetHistory';
 import { newProject } from './io/library';
 import { importDataFile, DATA_EXTENSIONS } from './io/openFile';
 import { openAndReport } from './io/projectFile';
@@ -109,6 +111,30 @@ export default function App() {
       window.removeEventListener('drop', drop);
     };
   }, [toast]);
+
+  // Back and forward through visited sheets: Alt+Left and Alt+Right, or the mouse's side buttons.
+  // Alt+PageUp and Alt+PageDown step through the open table's tabs.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || !useStore.getState().projectId) return;
+      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
+      const done =
+        e.key === 'ArrowLeft' ? goBack() : e.key === 'ArrowRight' ? goForward() : e.key === 'PageUp' ? stepFamily(-1) : e.key === 'PageDown' ? stepFamily(1) : null;
+      if (done !== null) e.preventDefault();
+    };
+    const onMouse = (e: MouseEvent) => {
+      if (!useStore.getState().projectId || (e.button !== 3 && e.button !== 4)) return;
+      e.preventDefault();
+      if (e.button === 3) goBack();
+      else goForward();
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mouseup', onMouse);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mouseup', onMouse);
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -283,6 +309,7 @@ export default function App() {
               <IconAnalyze /> Analyze
             </button>
           )}
+          <FamilyTabs onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })} onNewGraph={() => setDialog({ kind: 'newGraph' })} />
         </div>
         {credited?.credit && <CreditLine credit={credited.credit} />}
         <div className="sheet-body">{body}</div>

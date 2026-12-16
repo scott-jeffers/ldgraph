@@ -42,6 +42,13 @@ export const SHORTCUTS: ShortcutGroup[] = [
     ],
   },
   {
+    title: 'Sheets',
+    items: [
+      { keys: 'Alt+Left', alt: 'Alt+Right', label: 'Back or forward through the sheets you have viewed' },
+      { keys: 'Alt+PageUp', alt: 'Alt+PageDown', label: "Previous or next tab of this table's data, results and graphs" },
+    ],
+  },
+  {
     title: 'Navigator',
     items: [
       { keys: 'Enter', label: 'Open the sheet' },
