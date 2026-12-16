@@ -1,7 +1,7 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
-    version: '0.75.0',
+    version: '0.76.0',
     date: '2026-12-16',
     notes: [
       'Right-click an XY graph and choose Fit a curve. The model that suits the data is marked as suggested, the common ones are listed under it, and More models opens the full curve fit. The curve is drawn at once and its results open one tab over. Right-click a fitted curve to change its model, shade its confidence band or remove it.',
@@ -11,6 +11,13 @@ export const RELEASES: { version: string; date: string; notes: string[] }[] = [
       'Significance is now Comparison brackets (significance), with a line on what brackets and stars mean and a button that runs the usual test when the table has none yet.',
       'Graph types that need the data regrouped now say so plainly: "Also possible: LDGraph regroups the data for you", with a few words under each type, such as "X values become groups".',
       'Make a graph from results: click a row of numbers in any results table (Ctrl+click or Shift+click for several), then Graph this value. Each value is drawn for every data set, with its 95% CI when the results give one, and the graph follows the data as it changes.',
+    ],
+  },
+  {
+    version: '0.75.0',
+    date: '2026-12-16',
+    notes: [
+      'Use LDGraph from Claude: add LDGraph as a connector in Claude, describe your data, and get back the results, pictures of the graphs and a link that opens the whole project here, live-linked. Claude can also read a link you send it and hand back a changed one. The app itself still uploads nothing; see Use LDGraph from Claude in the docs for what the connector does with your data.',
     ],
   },
   {

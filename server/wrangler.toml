@@ -1,0 +1,36 @@
+# The LDGraph API and MCP server. Deploy steps: README.md in this folder.
+name = "ldgraph-api"
+main = "src/index.ts"
+# One tsconfig for every file, so the app's .tsx graph code compiles with the automatic JSX runtime.
+tsconfig = "tsconfig.json"
+compatibility_date = "2026-12-01"
+workers_dev = true
+send_metrics = false
+
+# Graph fonts are bundled as data (Workers have no system fonts).
+[[rules]]
+type = "Data"
+globs = ["**/*.ttf"]
+fallthrough = true
+
+[define]
+"process.env.NODE_ENV" = '"production"'
+
+# 60 calls a minute per address (Cloudflare's rate limiting binding; free).
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
+
+# To serve it at api.ldgraph.com once the domain is on Cloudflare, uncomment:
+# routes = [{ pattern = "api.ldgraph.com", custom_domain = true }]
+
+# CPU per request: the free plan allows 10 ms, which pictures and curve fits go over
+# (see README.md, Cost). The paid plan allows 30 s by default; to cap it lower, uncomment:
+# [limits]
+# cpu_ms = 5000
+
+# No stored logs (the app promises no telemetry). For live errors while debugging,
+# run `npx wrangler tail`; it shows request lines and errors, never request bodies.
+[observability]
+enabled = false

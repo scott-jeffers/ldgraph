@@ -1,0 +1,103 @@
+/**
+ * The guide the API gives a caller before it builds a project: table types, the analyses
+ * and graph types that fit each, and their settings. Built from the app's own registries,
+ * so it never drifts from what the app offers.
+ */
+import { typeStates } from '../graph/graphTypes';
+import { newTable } from '../model/factory';
+import { KINDS } from '../model/kinds';
+import { SUMMARY_KINDS, Y_FORMATS } from '../model/summary';
+import type { TableKind } from '../model/types';
+import { analysesFor } from './build';
+import { LIMITS } from './spec';
+
+const KIND_ORDER: TableKind[] = ['column', 'xy', 'grouped', 'contingency', 'survival', 'parts', 'multi', 'nested'];
+
+const LAYOUT: Record<TableKind, string> = {
+  column: 'Each data set is one group (column); values is a flat list, and groups may have different lengths. Paired data: row i of every column is the same subject.',
+  xy: 'x holds one X value per row; each data set is one Y series. A row of values may be a list of replicates, e.g. [[1.2, 1.4, 1.1], [2.0, 2.3, 2.2]].',
+  grouped: 'row_titles name the rows (one factor); each data set is a column (the other factor). Each row of values is a list of replicates, e.g. [[5, 6, 7], [8, 9, 7]].',
+  contingency: 'row_titles name the groups (e.g. treatments); each data set is an outcome (e.g. "Died", "Survived"); values are counts, one per row.',
+  survival: 'Each data set is a group with times (time to event or last follow-up) and events (1 = event happened, 0 = censored). x_title names the time unit, e.g. "Days".',
+  parts: 'row_titles name the parts; each data set is one whole, values one per part.',
+  multi: 'Each data set is a variable (column) and each row is one subject or sample; values are flat lists of the same length.',
+  nested: 'Each data set is a group; each row of values lists one value per subcolumn (subject or replicate unit), e.g. [[3.1, 2.9], [3.4, 3.0]].',
+};
+
+/** Options worth knowing, by analysis type. Defaults are the ones bench scientists expect. */
+const OPTIONS: Partial<Record<string, string>> = {
+  ttest: 'tKind: "unpaired" (default, pooled SD), "welch" or "paired".',
+  anova1: 'postHoc: "tukey" (default, Tukey-Kramer), "dunnett", "bonferroni", "sidak", "holm-sidak", "lsd" (Fisher LSD), "games-howell", "dunnett-t3"; family: "all" or "control" (with control: data set index); paired: true for repeated measures; unequalVar: true for Welch and Brown-Forsythe.',
+  nonparam: 'paired: true for Wilcoxon (2 sets) or Friedman (3+); otherwise Mann-Whitney (2) or Kruskal-Wallis (3+) with Dunn comparisons.',
+  onesample: 'mu: the hypothetical value (default 0); oneTest: "t" (default), "wilcoxon" or "both".',
+  correlation: 'corrKind: "pearson" (default), "spearman" or "kendall".',
+  nonlin: 'model: "agonist4" (default, log(agonist) vs response, variable slope), "inhibitor4", "agonist3", "inhibitor3", "mm" (Michaelis-Menten), "decay1", "assoc1", "growth", "gauss", "poly2", "poly3", "fivePL", "decay2", "assoc2", "boltzmann", "hill", "totalbind", "power", "line", or "custom" with customEq such as "Y = A*exp(-K*X) + C" and customInit; logX: true when X is entered as concentrations and the model takes log(X); fitMethod: "ls" (default), "robust", "rout"; compareFit: "oneCurve" or a parameter name to compare data sets.',
+  interpolate: 'model: as for nonlin (default "agonist4"); the unknowns are rows with Y and no X.',
+  linreg: 'None needed. A graph of the same table draws the fitted line.',
+  auc: 'baseline: Y value of the baseline (default 0).',
+  anova2: 'rm2: "none" (default), "rows", "cols" or "both" for repeated measures; family2: "withinRows" (default), "withinCols", "mainCols", "mainRows", "allCells"; vsControl: true to compare with the first.',
+  multit: 'tKind: "unpaired" (default) or "welch"; multiNonparam: true for Mann-Whitney tests; correction: "holm-sidak" (default) or "fdr".',
+  contingency: 'contTest: "fisher" (default for 2x2), "chisq" or "mcnemar"; diagnostic: true for sensitivity and specificity.',
+  survival: 'survTimes: comma-separated times at which to report the survival fraction, e.g. "12, 24".',
+  frequency: 'binWidth, binStart; freqAs: "count" (default), "percent" or "fraction"; cumulative: true.',
+  outliers: 'outlierAlpha (default 0.05); outlierIterate: true to keep removing.',
+  multireg: 'yVar: the title of the outcome variable\'s data set (the others are predictors).',
+  logistic: 'yVar: the title of the 0/1 outcome variable\'s data set.',
+  cox: 'timeVar and eventVar: titles of the time and the 1/0 event variables; the rest are covariates.',
+  deming: 'demingRatio: ratio of Y to X error variances (default 1).',
+  normality: 'logValues: true to test lognormality.',
+};
+
+export function guideText(topic: 'all' | 'tables' | 'analyses' | 'graphs' = 'all'): string {
+  const out: string[] = [];
+  if (topic === 'all') {
+    out.push(
+      '# LDGraph project guide',
+      'A project is tables of data, analyses of those tables, and graphs. Send it to create_project as JSON; the answer has the results, pictures of the graphs and a link that opens the whole project in LDGraph (ldgraph.com/app), where every result stays linked to its data.',
+      'All P values are two-tailed and confidence intervals are 95%. Tables, analyses and graphs refer to each other by name (or by position, counting from 0).',
+      `Limits per request: ${LIMITS.tables} tables, ${LIMITS.analyses} analyses, ${LIMITS.graphs} graphs, ${LIMITS.values.toLocaleString('en-US')} values.`,
+      '',
+    );
+  }
+  if (topic === 'all' || topic === 'tables') {
+    out.push('## Table types (pick the table type first)');
+    for (const k of KIND_ORDER) out.push(`- **${k}** (${KINDS[k].name}): ${LAYOUT[k]}`);
+    out.push(
+      '',
+      `Summary entry (${SUMMARY_KINDS.join(', ')} tables): set entry to one of ${Object.entries(Y_FORMATS)
+        .map(([id, f]) => `"${id}" (${f.subs.join(', ')})`)
+        .join(', ')}; each row of values is then that list, e.g. entry "sdn" and values [[12.1, 2.3, 6], [15.0, 2.8, 6]].`,
+      'Blank cells are null.',
+      '',
+    );
+  }
+  if (topic === 'all' || topic === 'analyses') {
+    out.push('## Analyses by table type (type: name; options)');
+    for (const k of KIND_ORDER) {
+      out.push(`### ${k}`);
+      for (const a of analysesFor({ kind: k })) {
+        const sets = a.maxSets === a.minSets ? `exactly ${a.minSets}` : a.maxSets ? `${a.minSets} to ${a.maxSets}` : `${a.minSets} or more`;
+        out.push(`- **${a.type}**: ${a.name} (${sets} data sets). ${a.blurb}${OPTIONS[a.type] ? ` Options: ${OPTIONS[a.type]}` : ''}`);
+      }
+    }
+    out.push('');
+  }
+  if (topic === 'all' || topic === 'graphs') {
+    out.push(
+      '## Graph types by table type',
+      'Set a graph\'s type to one of these ids. "fits" types draw the table as it is; "after a step" types read the table another way first (the table itself is not changed).',
+    );
+    for (const k of KIND_ORDER) {
+      const states = typeStates(newTable(k, 'Data', { rows: 3 }));
+      const fits = states.filter((s) => s.state === 'fit').map((s) => s.id);
+      const steps = states.filter((s) => s.state === 'step').map((s) => s.id);
+      out.push(`- **${k}**: fits ${fits.join(', ')}${steps.length ? `; after a step ${steps.join(', ')}` : ''}`);
+    }
+    out.push(
+      '',
+      'Graph fields: title, x_title, y_title, error_bars ("sd", "sem", "ci95", "none"), analysis (which analysis draws significance brackets or a fitted curve; the first one of the table that can is used unless false).',
+      'More settings go in options: yFromZero, yMin, yMax, yStep, yLog, xLog, xMin, xMax, palette ("stain", "mono", "contrast"), showPoints, showNs, legend, legendPos ("right", "top"), pLabel ("stars", "p"), fitBand, fitEquation, atRisk, widthMm, heightMm, fontPt, markerScale, numFormat ("auto", "thousands", "sci").',
+    );
+  }
+  return out.join('\n');
+}
