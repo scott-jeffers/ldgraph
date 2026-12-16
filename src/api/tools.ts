@@ -8,6 +8,8 @@
 import { decodeProject } from '../io/shareLink';
 import { exportPzfx, pzfxUnsupported } from '../io/pzfx';
 import { safeFileName } from './names';
+import { baseName, fileFromArgs, readFile } from './files';
+import { emptyProject } from '../model/factory';
 import { buildProject } from './build';
 import { guideText } from './guide';
 import { analysisResults, APP_URL, graphDescription, graphSvg, ldgraphFile, outline, projectToSpec, shareInfo } from './outputs';
@@ -40,7 +42,7 @@ export interface ToolDef {
   title: string;
   description: string;
   inputSchema: Record<string, unknown>;
-  run: (args: Record<string, unknown>) => ToolOutput;
+  run: (args: Record<string, unknown>) => ToolOutput | Promise<ToolOutput>;
 }
 
 /* ------------------------------------------------------------------ schemas */
@@ -113,6 +115,11 @@ const PROJECT_SCHEMA = {
 
 /* ------------------------------------------------------------------ helpers */
 
+function list(v: unknown, what: string): unknown[] {
+  if (!Array.isArray(v)) throw new SpecError(`${what} must be a list.`);
+  return v;
+}
+
 function obj(v: unknown, what: string): Record<string, unknown> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new SpecError(`${what} must be an object.`);
   return v as Record<string, unknown>;
@@ -146,6 +153,28 @@ function linkLines(p: Project): { md: string; share: ReturnType<typeof shareInfo
   };
 }
 
+/** The answer for a finished project: results, pictures, the link and any files asked for. */
+function projectOutput(p: Project, args: Record<string, unknown>, intro: string[] = []): ToolOutput {
+  const { md: resultsMd, results } = resultsMarkdown(p);
+  const link = linkLines(p);
+  const files: FileOut[] = [];
+  const notes: string[] = [];
+  if (args.pzfx === true) {
+    const z = pzfxFile(p);
+    if (z.file) files.push(z.file);
+    if (z.note) notes.push(z.note);
+  }
+  if (args.ldgraph_file === true || link.share.tier === 'too-long') files.push({ name: `${safeFileName(p.info.title)}.ldgraph`, mimeType: 'application/json', text: ldgraphFile(p) });
+  const graphs = args.pictures === false ? [] : pictures(p);
+  const text = [`# ${p.info.title}`, link.md, ...intro, outline(p), resultsMd, ...notes, 'All P values are two-tailed; confidence intervals are 95%.'].filter(Boolean).join('\n\n');
+  return {
+    text,
+    graphs,
+    files,
+    data: { title: p.info.title, link: link.share.url, link_length: link.share.length, link_fits: link.share.tier, results: results.map(({ text: _t, ...r }) => r), graphs: graphs.map((g) => ({ name: g.name, description: g.description })) },
+  };
+}
+
 /* ------------------------------------------------------------------ tools */
 
 export const TOOLS: ToolDef[] = [
@@ -176,25 +205,45 @@ export const TOOLS: ToolDef[] = [
       required: ['project'],
     },
     run(args) {
-      const p = buildProject(obj(args.project, 'project') as unknown as ProjectSpec);
-      const { md: resultsMd, results } = resultsMarkdown(p);
-      const link = linkLines(p);
-      const files: FileOut[] = [];
-      const notes: string[] = [];
-      if (args.pzfx === true) {
-        const z = pzfxFile(p);
-        if (z.file) files.push(z.file);
-        if (z.note) notes.push(z.note);
-      }
-      if (args.ldgraph_file === true || link.share.tier === 'too-long') files.push({ name: `${safeFileName(p.info.title)}.ldgraph`, mimeType: 'application/json', text: ldgraphFile(p) });
-      const graphs = args.pictures === false ? [] : pictures(p);
-      const text = [`# ${p.info.title}`, link.md, outline(p), resultsMd, ...notes, 'All P values are two-tailed; confidence intervals are 95%.'].filter(Boolean).join('\n\n');
-      return {
-        text,
-        graphs,
-        files,
-        data: { title: p.info.title, link: link.share.url, link_length: link.share.length, link_fits: link.share.tier, results: results.map(({ text: _t, ...r }) => r), graphs: graphs.map((g) => ({ name: g.name, description: g.description })) },
-      };
+      return projectOutput(buildProject(obj(args.project, 'project') as unknown as ProjectSpec), args);
+    },
+  },
+  {
+    name: 'open_file',
+    title: 'Open a data file',
+    description:
+      'Open a data file the person gives you and turn it into an LDGraph project: CSV or TSV text, an Excel workbook (.xlsx), an XML data-table file (.pzfx), the zipped project file of common commercial graphing programs, or an .ldgraph project. Pass the file as content_text (text files), content_base64 (any file, up to 6 MB) or url (an https link to download it from). Returns its tables, a picture of each graph, results of any analyses you add, and a link that opens it all in LDGraph. Optionally also returns the data as a .pzfx file. Analyses and graphs refer to the file\'s tables by name; call once without them to see the names.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'The file name with its extension, e.g. "Figure 2.xlsx". It says how to read the file. Optional with url.' },
+        content_text: { type: 'string', description: 'The file\'s text, for .csv, .tsv, .txt, .pzfx and .ldgraph files.' },
+        content_base64: { type: 'string', description: 'The file\'s bytes in base64, for any file (needed for .xlsx and zipped project files).' },
+        url: { type: 'string', description: 'An https link to the file, e.g. on figshare, Zenodo or GitHub. Downloaded once and not kept.' },
+        analyses: { type: 'array', items: ANALYSIS_SCHEMA, description: 'Analyses to run on the file\'s tables. For an .ldgraph project, these replace its own.' },
+        graphs: { type: 'array', items: GRAPH_SCHEMA, description: 'Graphs to draw. One per table in its usual style when absent (an .ldgraph project keeps its own).' },
+        pictures: { type: 'boolean', description: 'Return a picture of each graph. Default true.' },
+        pzfx: { type: 'boolean', description: 'Also return the data tables as a .pzfx file. Default false.' },
+        ldgraph_file: { type: 'boolean', description: 'Also return the project as an .ldgraph file. Default false.' },
+      },
+    },
+    async run(args) {
+      const file = await fileFromArgs(args);
+      const opened = readFile(file.name, file.bytes);
+      if (!opened.tables.length) throw new SpecError(`No data tables LDGraph can read were found in ${file.name}.${opened.skipped.length ? ` Not read: ${opened.skipped.join(', ')}.` : ''}`);
+      const source: Project = opened.project ?? { ...emptyProject(), info: { title: baseName(file.name), experimenter: '', notes: '' }, tables: opened.tables };
+      const spec = projectToSpec(source);
+      if (args.analyses !== undefined) spec.analyses = list(args.analyses, 'analyses') as AnalysisSpec[];
+      if (args.graphs !== undefined) spec.graphs = list(args.graphs, 'graphs') as GraphSpec[];
+      else if (!opened.project) delete spec.graphs;
+      const p = buildProject(spec);
+      const tablesJson = JSON.stringify(spec.tables);
+      const intro = [
+        `Opened ${file.name}: ${p.tables.length} data table${p.tables.length === 1 ? '' : 's'}.${opened.skipped.length ? ` Not read: ${opened.skipped.join(', ')}.` : ''}`,
+        tablesJson.length <= 20_000 ? '## The tables as create_project input\n\n```json\n' + tablesJson + '\n```' : 'The tables are too large to list here; refer to them by name.',
+      ];
+      const out = projectOutput(p, args, intro);
+      return { ...out, data: { ...out.data, file: file.name, skipped: opened.skipped, tables: spec.tables.map((t) => ({ name: t.name, type: t.type, data_sets: t.data_sets.map((d) => d.title) })) } };
     },
   },
   {

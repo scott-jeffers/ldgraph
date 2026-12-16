@@ -110,7 +110,7 @@ describe('API: building projects', () => {
 describe('API: tools', () => {
   it('lists six tools with schemas', () => {
     const tools = toolList();
-    expect(tools.map((t) => t.name)).toEqual(['ldgraph_guide', 'create_project', 'run_analysis', 'render_graph', 'export_pzfx', 'read_share_link']);
+    expect(tools.map((t) => t.name)).toEqual(['ldgraph_guide', 'create_project', 'open_file', 'run_analysis', 'render_graph', 'export_pzfx', 'read_share_link']);
     for (const t of tools) expect(t.inputSchema.type).toBe('object');
     // No product names of commercial software in anything a caller reads.
     expect(JSON.stringify(tools) + guideText()).not.toMatch(/prism|graphpad/i);

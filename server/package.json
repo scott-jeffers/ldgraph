@@ -11,7 +11,8 @@
     "check": "tsc --noEmit && wrangler deploy --dry-run --outdir .wrangler/dry-run"
   },
   "dependencies": {
-    "@resvg/resvg-wasm": "^2.6.2"
+    "@resvg/resvg-wasm": "^2.6.2",
+    "@xmldom/xmldom": "^0.9.12"
   },
   "devDependencies": {
     "typescript": "~7.0.2",
