@@ -3,6 +3,7 @@ import { compareModels, fitGlobal } from '../stats/globalFit';
 import type { Analysis, DataTable } from '../model/types';
 import { flatValues } from '../model/factory';
 import { runsTest } from '../stats/runs';
+import { rankBiserialU, rankBiserialW } from '../stats/effectSize';
 import { profileCIs } from '../stats/profile';
 import { describe } from '../stats/descriptive';
 import { fmt, formatP, pStars } from '../stats/format';
@@ -83,6 +84,11 @@ export function nonparam(a: Analysis, t: DataTable, idx: number[]): AnalysisOutp
       { label: `Median of ${names[1]}`, value: `n=${r.nB}, ${fmt(r.medianB)}` },
       { label: 'Difference: Actual (B − A)', value: fmt(r.medianB - r.medianA) },
       { label: 'Difference: Hodges-Lehmann', value: fmt(r.hodgesLehmann) },
+      { label: 'Effect size', section: true },
+      {
+        label: 'Rank-biserial correlation (positive when B tends to be larger)',
+        value: fmt(rankBiserialU(r.sumRankA - (r.nA * (r.nA + 1)) / 2, r.nA, r.nB)),
+      },
     ];
     return {
       tabs: [{ name: 'Mann-Whitney test', rows }],
@@ -107,6 +113,10 @@ export function nonparam(a: Analysis, t: DataTable, idx: number[]): AnalysisOutp
       { label: 'Sum of signed ranks (W)', value: fmt(r.W) },
       { label: 'Median of differences', section: true },
       { label: 'Median (B − A)', value: fmt(r.medianDiff) },
+      {
+        label: 'Matched-pairs rank-biserial correlation',
+        value: r.sumPositive + Math.abs(r.sumNegative) > 0 ? fmt(rankBiserialW(r.sumPositive, Math.abs(r.sumNegative))) : '—',
+      },
       { label: 'Number of pairs', value: String(r.nPairs + r.zeros) },
       { label: 'Number of pairs with a difference of zero (left out)', value: String(r.zeros) },
     ];

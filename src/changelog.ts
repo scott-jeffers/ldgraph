@@ -1,7 +1,7 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
-    version: '0.42.0',
+    version: '0.43.0',
     date: '2026-12-16',
     notes: [
       'Free-form layouts snap to even spacing: drag an item between two others, or one usual space away from a neighbour, and the equal spaces show with their size in mm.',
@@ -9,6 +9,15 @@ export const RELEASES: { version: string; date: string; notes: string[] }[] = [
       'Resize only the plot area: click empty space inside the axes and drag a handle, or type the plot area’s width and height under Size. The labels keep their size and the graph grows around the plot, so plots line up across figures.',
       'Bold, italic, superscript and subscript in graph titles, axis titles, text labels and text on layouts: select the words and use the B, I, x² and x₂ buttons beside the field, or Ctrl+B, Ctrl+I, Ctrl+. and Ctrl+, (also while typing on the graph). IC₅₀, 10³ cells and E. coli come out right in every export.',
       'PDF exports embed italic and bold italic too, so styled words keep the graph’s typeface.',
+    ],
+  },
+  {
+    version: '0.42.0',
+    date: '2026-12-16',
+    notes: [
+      "t tests now report Cohen's d and Hedges' g with 95% confidence intervals (dz for paired data, an average-variance d for Welch).",
+      'One-way ANOVA adds omega squared and Cohen\'s f; repeated-measures ANOVA adds partial and generalized eta squared; two-way ANOVA adds partial eta and omega squared for each effect.',
+      'Mann-Whitney and Wilcoxon results add the rank-biserial correlation.',
     ],
   },
   {

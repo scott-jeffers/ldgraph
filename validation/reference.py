@@ -851,6 +851,39 @@ Nm = len(recs); Sm = len(MXR); dfdm = Nm - Sm - (kk - 1)
 out["mixedrm"] = {"rows": MXR, "means": b.tolist(), "sigma2": float(mm.scale), "sigma2Subject": float(np.asarray(mm.cov_re)[0, 0]),
                   "F": W / (kk - 1), "dfd": dfdm, "p": float(stats.f.sf(W / (kk - 1), kk - 1, dfdm)), "reml": float(mm.llf)}
 
+# ---------- Effect sizes (noncentral t CIs, Hedges J, omega squared, rank-biserial) ----------
+from scipy.special import gammaln
+from scipy.optimize import brentq as _brentq
+def _ncp_ci(t, df, conf=0.95):
+    a = (1 - conf) / 2
+    lo = _brentq(lambda n: stats.nct.cdf(t, df, n) - (1 - a), t - 50, t + 50, xtol=1e-14)
+    hi = _brentq(lambda n: stats.nct.cdf(t, df, n) - a, t - 50, t + 50, xtol=1e-14)
+    return lo, hi
+def _J(df): return float(np.exp(gammaln(df / 2) - 0.5 * np.log(df / 2) - gammaln((df - 1) / 2)))
+_a, _b = np.array(SLEEP["g1"]), np.array(SLEEP["g2"])
+eff = {"nct": [[t, df, n, float(stats.nct.cdf(t, df, n))] for t, df, n in [(2.1, 18, 1.5), (-1.3, 9, 0.4), (0.5, 4, -2.0), (5.0, 30, 4.2), (-3.0, 12, -2.5), (1.0, 3, 6.0)]]}
+_t, _ = stats.ttest_ind(_b, _a)
+_lo, _hi = _ncp_ci(_t, 18); _k = np.sqrt(1 / 10 + 1 / 10)
+eff["unpaired"] = {"d": float(_t * _k), "lo": _lo * _k, "hi": _hi * _k, "g": float(_t * _k * _J(18))}
+_d = _b - _a; _tp = _d.mean() / (_d.std(ddof=1) / np.sqrt(10))
+_lo, _hi = _ncp_ci(_tp, 9); _k = 1 / np.sqrt(10)
+eff["paired"] = {"d": float(_tp * _k), "lo": _lo * _k, "hi": _hi * _k, "g": float(_tp * _k * _J(9))}
+_u = [np.array(g) for g in UNEQUAL]
+_grand = np.concatenate(_u).mean()
+_ssb = sum(len(g) * (g.mean() - _grand) ** 2 for g in _u); _ssw = sum(((g - g.mean()) ** 2).sum() for g in _u)
+_N = sum(len(g) for g in _u); _k3 = len(_u); _msw = _ssw / (_N - _k3)
+eff["anova"] = {"eta2": _ssb / (_ssb + _ssw), "omega2": (_ssb - (_k3 - 1) * _msw) / (_ssb + _ssw + _msw),
+                "f": float(np.sqrt((_ssb / (_ssb + _ssw)) / (1 - _ssb / (_ssb + _ssw))))}
+_U = stats.mannwhitneyu(_a, _b).statistic  # U of the first sample
+eff["rankBiserial"] = float(1 - 2 * _U / (10 * 10))
+# Partial eta/omega squared for the tooth two-way ANOVA, from F (an algebraically independent form).
+_tw = more["anova2_tooth"]; _dfe = _tw["res"][1]; _Nt = 60
+eff["partial"] = [{"ss": _tw[k][2], "df": _df, "eta2": _tw[k][0] * _df / (_tw[k][0] * _df + _dfe),
+                   "omega2": _df * (_tw[k][0] - 1) / (_df * (_tw[k][0] - 1) + _Nt)}
+                  for k, _df in (("row", 2), ("col", 1), ("inter", 2))]
+eff["partialRes"] = _tw["res"]
+out["effect"] = eff
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):
