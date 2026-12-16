@@ -76,7 +76,7 @@ function Item({ sheet, name, tableId, icon, current, family, editing, setEditing
               deleteSheet(sheet);
             }
           }}
-          onContextMenu={menuHandler(name, () => [...sheetMenu(sheet, { rename: renamable ? () => setEditing(key) : undefined }), ...(extraMenu ?? [])])}
+          onContextMenu={menuHandler(name, () => sheetMenu(sheet, { rename: renamable ? () => setEditing(key) : undefined, extra: extraMenu }))}
           aria-current={active ? 'page' : undefined}
           title={kin ? `${name} (linked to the selected table)` : name}
         >

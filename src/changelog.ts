@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.14.0',
+    date: '2026-12-16',
+    notes: [
+      'Duplicate any sheet from its right-click menu. On a data table, "Duplicate with results and graphs" copies the whole family, linked to the copy, and "Same analyses on new data" does the same with an empty table, ready for the next experiment.',
+      'Move sheets up and down from the right-click menu, export a data table as CSV, and export or print results from their right-click menu.',
+    ],
+  },
+  {
     version: '0.13.1',
     date: '2026-12-16',
     notes: [

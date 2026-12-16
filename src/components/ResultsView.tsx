@@ -48,6 +48,16 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
       target && !out.error && { label: tabIndex >= 0 || out.tabs.length > 1 ? `Copy the ${target.name} table` : 'Copy this table', run: () => copy(resultTabTSV(target, corner), 'the table. It pastes cell by cell into a spreadsheet') },
       out.summary && { label: 'Copy the summary sentence', run: () => copy(out.summary!, 'the summary') },
       SEP,
+      !out.error && {
+        kind: 'sub',
+        label: 'Export results',
+        items: [
+          { label: 'Excel workbook (.xlsx)', run: () => downloadXlsx([{ title: analysis.name, out, corner }], analysis.name) },
+          { label: 'CSV file', run: () => downloadCSV(out, analysis.name, corner) },
+        ],
+      },
+      !out.error && { label: 'Print or save as PDF…', shortcut: 'Mod+P', run: () => printResults([{ title: analysis.name, subtitle: table ? `Data table: ${table.name}` : undefined, out, corner }], analysis.name) },
+      SEP,
       ...sheetMenu({ kind: 'analysis', id: analysis.id }, { open: false }),
     ];
   });
