@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import './ErrorBoundary.css';
+import { t } from '../i18n';
 
 /**
  * Last line of defence: if a screen throws while drawing, show a calm panel instead of a
@@ -26,11 +27,11 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     return (
       <div className="crash" role="alert">
         <div className="crash-panel">
-          <h1>Something went wrong on this screen</h1>
-          <p>Your project was saved in this browser as you worked, so reloading brings it back as it was a moment ago.</p>
+          <h1>{t('Something went wrong on this screen')}</h1>
+          <p>{t('Your project was saved in this browser as you worked, so reloading brings it back as it was a moment ago.')}</p>
           <div className="crash-actions">
             <button className="crash-primary" onClick={() => location.reload()} autoFocus>
-              Reload LDGraph
+              {t('Reload LDGraph')}
             </button>
             <button
               onClick={() =>
@@ -40,11 +41,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
                 )
               }
             >
-              {this.state.copied ? 'Copied' : 'Copy error details'}
+              {this.state.copied ? t('Copied') : t('Copy error details')}
             </button>
           </div>
           <p className="crash-note">
-            To report it, paste the details into a new issue on <a href="https://github.com/scott-jeffers/ldgraph/issues" target="_blank" rel="noreferrer">GitHub</a>. They hold no data from your tables.
+            {t('To report it, paste the details into a new issue on GitHub. They hold no data from your tables.')}{' '}
+            <a href="https://github.com/scott-jeffers/ldgraph/issues" target="_blank" rel="noreferrer">{t('Open GitHub issues')}</a>
           </p>
         </div>
       </div>

@@ -117,3 +117,16 @@ test('the Analyze dialog follows the language', async ({ page }) => {
   await page.locator('.navigator').getByLabel('Sprache').selectOption('en');
   expect(errors).toEqual([]);
 });
+
+test('the Format panel and layouts follow the language', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openSample(page, 'Column', 'Plant growth');
+  await page.locator('.family-tabs').getByTitle('Make another graph of this table').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create graph' }).click();
+  await page.locator('.navigator').getByLabel('Language').selectOption('de');
+  await expect(page.getByRole('checkbox', { name: 'Y-Achse bei null beginnen' })).toBeVisible();
+  await page.locator('.navigator').getByRole('button', { name: 'Neues Layout' }).first().click();
+  await expect(page.getByLabel('Panelraster')).toBeVisible();
+  await page.locator('.navigator').getByLabel('Sprache').selectOption('en');
+  expect(errors).toEqual([]);
+});

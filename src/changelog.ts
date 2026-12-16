@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.67.0',
+    date: '2026-12-16',
+    notes: [
+      'The graph Format panel, graph selection and resize handles, and both layout editors (grid and free-form) now follow your language.',
+      'Error screens, the start screen button and dialog Close buttons are translated too.',
+    ],
+  },
+  {
     version: '0.66.0',
     date: '2026-12-16',
     notes: [

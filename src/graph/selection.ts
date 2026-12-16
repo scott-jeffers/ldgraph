@@ -9,6 +9,7 @@
  */
 import type { DataTable } from '../model/types';
 import { letter } from '../model/factory';
+import { t } from '../i18n';
 
 export interface GraphSel {
   el: string;
@@ -133,39 +134,39 @@ export function selSelector(s: GraphSel): string {
   }
 }
 
-function setName(t: DataTable, i: number | undefined) {
-  return i === undefined ? 'Data set' : t.datasets[i]?.title || `Data set ${letter(i)}`;
+function setName(tb: DataTable, i: number | undefined) {
+  return i === undefined ? t('Data set') : tb.datasets[i]?.title || t('Data set {letter}', { letter: letter(i) });
 }
 
 /** A short name for the selection, as the Format panel's breadcrumb and screen readers say it. */
-export function selName(s: GraphSel, t: DataTable): string {
+export function selName(s: GraphSel, tb: DataTable): string {
   switch (s.el) {
-    case 'graph': return 'Size';
-    case 'plot': return 'Plot area';
-    case 'series': return setName(t, s.i);
-    case 'point': return `${setName(t, s.i)} point`;
-    case 'curve': return `Fitted curve, ${setName(t, s.i)}`;
-    case 'axis-x': return s.label ? 'X axis title' : 'X axis';
-    case 'axis-y': return 'Y axis';
-    case 'y-title': return 'Y axis title';
-    case 'axis-y2': return 'Right Y axis';
-    case 'title': return 'Title';
-    case 'legend': return 'Legend';
-    case 'legend-item': return `Legend entry, ${setName(t, s.i)}`;
-    case 'bracket': return `Comparison, ${setName(t, s.a)} vs ${setName(t, s.b)}`;
-    case 'note': return 'Text';
-    case 'equation': return 'Fit equation';
-    case 'at-risk': return 'Number at risk';
-    case 'ref-line': return 'Reference line';
+    case 'graph': return t('Size');
+    case 'plot': return t('Plot area');
+    case 'series': return setName(tb, s.i);
+    case 'point': return t('{name} point', { name: setName(tb, s.i) });
+    case 'curve': return t('Fitted curve, {name}', { name: setName(tb, s.i) });
+    case 'axis-x': return s.label ? t('X axis title') : t('X axis');
+    case 'axis-y': return t('Y axis');
+    case 'y-title': return t('Y axis title');
+    case 'axis-y2': return t('Right Y axis');
+    case 'title': return t('Title');
+    case 'legend': return t('Legend');
+    case 'legend-item': return t('Legend entry, {name}', { name: setName(tb, s.i) });
+    case 'bracket': return t('Comparison, {a} vs {b}', { a: setName(tb, s.a), b: setName(tb, s.b) });
+    case 'note': return t('Text');
+    case 'equation': return t('Fit equation');
+    case 'at-risk': return t('Number at risk');
+    case 'ref-line': return t('Reference line');
   }
-  return 'Graph';
+  return t('Graph');
 }
 
 /** The group a selection sits in, for the breadcrumb ("Data sets", "Axes"…). */
 export function selGroup(s: GraphSel): string | null {
-  if (s.el === 'series' || s.el === 'point' || s.el === 'curve') return 'Data sets';
-  if (s.el.startsWith('axis') || s.el === 'y-title') return 'Axes';
-  if (s.el === 'legend-item') return 'Legend';
+  if (s.el === 'series' || s.el === 'point' || s.el === 'curve') return t('Data sets');
+  if (s.el.startsWith('axis') || s.el === 'y-title') return t('Axes');
+  if (s.el === 'legend-item') return t('Legend');
   return null;
 }
 
