@@ -20,6 +20,8 @@ import { APP_NAME, SOURCE_URL } from './brand';
 import { assetUrl } from './examples';
 import type { DataTable } from './model/types';
 import { kindLabel as kindLabelFor } from './model/kinds';
+import { isSummary, Y_FORMATS } from './model/summary';
+import type { YFormat } from './model/types';
 
 type Dialog = { kind: 'newTable'; first?: boolean } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | null;
 
@@ -60,7 +62,7 @@ export default function App() {
     const t = project.tables.find((x) => x.id === current.id);
     if (t) {
       title = t.name;
-      kindLabel = kindLabelFor(t.kind, t.replicates);
+      kindLabel = kindLabelFor(t.kind, t.replicates, isSummary(t) ? Y_FORMATS[t.yFormat as Exclude<YFormat, 'replicates'>].label.replace(/^Mean/, 'mean') : undefined);
       body = <DataGrid key={t.id} table={t} />;
       credited = t;
     }

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from '../model/store';
-import type { Cell, DataTable } from '../model/types';
+import type { Cell, DataTable, YFormat } from '../model/types';
 import { letter, usedRows } from '../model/factory';
 import { KINDS } from '../model/kinds';
+import { isSummary, Y_FORMATS } from '../model/summary';
 
 const HINTS: Partial<Record<DataTable['kind'], string>> = {
   grouped: 'Rows are one grouping variable and columns the other. Side-by-side subcolumns hold replicates.',
@@ -220,12 +221,14 @@ export function DataGrid({ table }: { table: DataTable }) {
   }
 
   const reps = table.replicates;
-  const subLabel = (g: GCol) => (g.col < 0 ? '' : reps > 1 ? `${info.subWord}${g.rep + 1}` : '');
+  const fmtInfo = isSummary(table) ? Y_FORMATS[table.yFormat as Exclude<YFormat, 'replicates'>] : null;
+  const subLabel = (g: GCol) => (g.col < 0 ? '' : fmtInfo ? fmtInfo.subs[g.rep] ?? '' : reps > 1 ? `${info.subWord}${g.rep + 1}` : '');
+  const hint = fmtInfo ? `Each data set holds the ${fmtInfo.label.replace(/^Mean/, 'mean')}, entered for each ${table.kind === 'column' ? 'group in the first row' : 'row'}.${fmtInfo.hasN ? '' : ' Without n, error bars are drawn as entered and tests that compare means are not available.'}` : HINTS[table.kind];
   const leftCols = cols.filter((g) => g.col < 0);
 
   return (
     <div className="grid-wrap">
-      {HINTS[table.kind] && <p className="grid-hint">{HINTS[table.kind]}</p>}
+      {hint && <p className="grid-hint">{hint}</p>}
       {flash && (
         <div className="grid-flash" role="status">
           {flash}

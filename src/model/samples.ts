@@ -94,6 +94,29 @@ export const SAMPLES: Sample[] = [
     },
   },
   {
+    key: 'tooth-summary',
+    kind: 'grouped',
+    name: 'Tooth growth, as mean, SD and n',
+    description: 'The same guinea pig study entered as summary values, as you might copy them from a paper. Two-way ANOVA matches the raw values, apart from rounding.',
+    build: () => {
+      const raw = SAMPLES.find((x) => x.key === 'tooth')!.build();
+      const t = newTable('grouped', 'Tooth growth (summary)', { datasets: 2, rows: 3, yFormat: 'sdn' });
+      t.xTitle = raw.xTitle;
+      t.rowTitles = raw.rowTitles;
+      raw.datasets.forEach((d, i) => {
+        t.datasets[i].title = d.title;
+        // Rounded the way a paper would report them.
+        t.datasets[i].values = d.values.map((row) => {
+          const v = row.filter((x): x is number => x !== null);
+          const m = v.reduce((a, b) => a + b, 0) / v.length;
+          const sd = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1));
+          return [+m.toFixed(2), +sd.toFixed(3), v.length];
+        });
+      });
+      return t;
+    },
+  },
+  {
     key: 'aspirin',
     kind: 'contingency',
     name: 'Aspirin and heart attacks',

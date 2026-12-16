@@ -4,7 +4,8 @@ import { useStore } from '../model/store';
 import { SAMPLES } from '../model/samples';
 import { newTable } from '../model/factory';
 import { KINDS as KIND_INFO } from '../model/kinds';
-import type { TableKind } from '../model/types';
+import type { TableKind, YFormat } from '../model/types';
+import { SUMMARY_KINDS, Y_FORMATS } from '../model/summary';
 
 type Kind = TableKind;
 
@@ -130,6 +131,8 @@ export function NewTableDialog({ onClose, first, onExamples }: { onClose: () => 
   const [start, setStart] = useState<'empty' | string>('empty');
   const [repsByKind, setRepsByKind] = useState<Partial<Record<Kind, number>>>({});
   const reps = repsByKind[kind] ?? KIND_INFO[kind].defaultReps;
+  const [yFormat, setYFormat] = useState<YFormat>('replicates');
+  const canSummarize = SUMMARY_KINDS.includes(kind);
   const setReps = (n: number) => setRepsByKind((m) => ({ ...m, [kind]: n }));
   const k = KINDS.find((x) => x.k === kind)!;
   const samples = SAMPLES.filter((s) => s.kind === kind);
@@ -140,7 +143,7 @@ export function NewTableDialog({ onClose, first, onExamples }: { onClose: () => 
       const s = SAMPLES.find((x) => x.key === start)!;
       addTable(s.kind, s.name, s.build());
     } else {
-      const t = newTable(kind, `Data ${count + 1}`, { replicates: reps });
+      const t = newTable(kind, `Data ${count + 1}`, { replicates: reps, yFormat: canSummarize ? yFormat : 'replicates' });
       addTable(t.kind, t.name, t);
     }
     onClose();
@@ -197,7 +200,22 @@ export function NewTableDialog({ onClose, first, onExamples }: { onClose: () => 
                   <input type="radio" name="start" checked={start === 'empty'} onChange={() => setStart('empty')} />
                   An empty table to enter or paste data
                 </label>
-                {KIND_INFO[kind].allowReps && start === 'empty' && (
+                {canSummarize && start === 'empty' && (
+                  <label className="field inline">
+                    <span>Enter</span>
+                    <select value={yFormat} onChange={(e) => setYFormat(e.target.value as YFormat)}>
+                      <option value="replicates">{kind === 'column' ? 'Individual values' : 'Individual replicate values'}</option>
+                      <optgroup label="Already summarized elsewhere">
+                        {Object.entries(Y_FORMATS).map(([f, fi]) => (
+                          <option key={f} value={f}>
+                            {fi.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </label>
+                )}
+                {KIND_INFO[kind].allowReps && start === 'empty' && !(canSummarize && yFormat !== 'replicates') && (
                   <label className="field inline">
                     <span>{kind === 'nested' ? 'Subcolumns (subjects) per group' : 'Y replicates per row'}</span>
                     <input type="number" min={1} max={20} value={reps} onChange={(e) => setReps(Math.max(1, Math.min(20, +e.target.value || 1)))} />

@@ -89,7 +89,7 @@ describe('Prism 10 (.prism) import', () => {
     expect(multi.datasets[1].values).toEqual([[1.7], [1.8]]);
   });
 
-  it('lists summary-data tables it leaves out', () => {
+  it('reads tables entered as mean, SD and n', () => {
     const bytes = project([
       {
         id: 'S1',
@@ -100,8 +100,10 @@ describe('Prism 10 (.prism) import', () => {
       },
     ]);
     const r = importPrism(bytes);
-    expect(r.tables).toEqual([]);
-    expect(r.skipped).toEqual(['Means (entered as mean, SD and n)']);
+    expect(r.skipped).toEqual([]);
+    expect(r.tables[0].yFormat).toBe('sdn');
+    expect(r.tables[0].replicates).toBe(3);
+    expect(r.tables[0].datasets[0].values).toEqual([[1, 2, 3]]);
   });
 
   it('rejects files that are not zip archives', () => {

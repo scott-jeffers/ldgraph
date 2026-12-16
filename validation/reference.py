@@ -299,6 +299,22 @@ more["nested_bal"] = nested([WT, KO])
 more["nested_unb"] = nested([[[5.1, 5.6, 4.9], [6.3, 6.0], [5.4, 5.9, 5.2, 5.7]], [[7.2, 6.8, 7.5], [8.1, 7.6, 7.9], [6.9, 7.3]], [[6.0, 6.4], [5.8, 6.1, 6.3], [6.6, 6.2, 6.9]]])
 out["more"] = more
 
+
+# Summary data (mean, SD, n) as copied from a paper: t tests straight from the summaries.
+SUMM = {"m1": 15.2, "s1": 3.1, "n1": 8, "m2": 19.85, "s2": 4.4, "n2": 11}
+summ = {"input": SUMM}
+for name, eq in (("pooled", True), ("welch", False)):
+    r = stats.ttest_ind_from_stats(SUMM["m1"], SUMM["s1"], SUMM["n1"], SUMM["m2"], SUMM["s2"], SUMM["n2"], equal_var=eq)
+    summ[name] = {"t": r.statistic, "p": r.pvalue}
+# One-way ANOVA from means, SDs and n.
+GS = [(10.0, 2.0, 5), (12.5, 2.5, 6), (15.1, 3.2, 4)]
+N = sum(n for _, _, n in GS); grand = sum(m * n for m, _, n in GS) / N
+ssb = sum(n * (m - grand) ** 2 for m, _, n in GS); ssw = sum((n - 1) * s ** 2 for _, s, n in GS)
+dfb, dfw = len(GS) - 1, N - len(GS)
+F = (ssb / dfb) / (ssw / dfw)
+summ["anova"] = {"groups": GS, "F": F, "p": stats.f.sf(F, dfb, dfw), "dfb": dfb, "dfw": dfw}
+out["summary"] = summ
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):
