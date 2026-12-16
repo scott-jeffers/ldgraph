@@ -1009,6 +1009,55 @@ input.sheet-name:focus {
   background: var(--surface-2);
   border-bottom: 1px solid var(--rule);
 }
+/* Rows with numbers can be picked (click, Ctrl+click, Shift+click) and graphed. */
+.results-sheet tr.graphable {
+  cursor: pointer;
+}
+.results-sheet tr.graphable:hover {
+  background: var(--cm-hover);
+}
+.results-sheet tr.picked,
+.results-sheet tr.picked:hover {
+  background: var(--select-wash);
+}
+.results-sheet tr.picked th {
+  font-weight: 600;
+}
+.results-sheet td.row-graph {
+  padding: 2px 8px;
+  width: 36px;
+  vertical-align: middle;
+}
+.row-graph button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--muted);
+  opacity: 0;
+}
+.results-sheet tr:hover .row-graph button,
+.results-sheet tr.picked .row-graph button,
+.row-graph button:focus-visible {
+  opacity: 1;
+}
+.row-graph button:hover {
+  border-color: var(--rule-strong);
+  background: var(--paper);
+  color: var(--select);
+}
+.row-graph button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+@media (pointer: coarse) {
+  .row-graph button {
+    opacity: 0.8;
+  }
+}
 .results-sheet tr.section th {
   padding-top: 14px;
   font-weight: 600;
@@ -1171,33 +1220,160 @@ input.sheet-name:focus {
   font-size: 12px;
   color: var(--muted);
 }
-.palettes {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.pal {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  padding: 6px 8px;
-  text-align: left;
-}
-.pal.on {
-  border-color: var(--select);
-  box-shadow: inset 0 0 0 1px var(--select);
-}
 .swatches {
   display: flex;
   gap: 2px;
+  flex: none;
 }
 .swatches i {
   width: 12px;
   height: 12px;
   border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.palette-picker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.palette-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  padding: 7px 30px 7px 10px;
+  text-align: left;
+  position: relative;
+  font-weight: 600;
+}
+.palette-button::after {
+  content: '';
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  margin-top: -2px;
+  border: 5px solid transparent;
+  border-top-color: var(--muted);
+}
+.palette-button[aria-expanded='true']::after {
+  margin-top: -7px;
+  border-top-color: transparent;
+  border-bottom-color: var(--muted);
+}
+.palette-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.palette-list {
+  position: absolute;
+  z-index: 20;
+  top: 38px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  box-shadow: 0 12px 28px var(--shadow-strong);
+  outline: none;
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+}
+.palette-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-s);
+  cursor: default;
+}
+.palette-list li.gap {
+  margin-top: 5px;
+  border-top: 1px solid var(--cell-rule);
+  padding-top: 9px;
+}
+.palette-list li.hot {
+  background: var(--select-wash);
+}
+.palette-list li.on span {
+  font-weight: 600;
+  color: var(--select-strong);
+}
+.palette-list li small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.own-colors {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.own-head {
+  font-size: 12px;
+  color: var(--muted);
+}
+.own-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.own-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 3px 10px 3px 4px;
+  background: var(--paper);
+  font-size: 12px;
+  cursor: pointer;
+}
+.own-chip:hover {
+  border-color: var(--rule-strong);
+}
+.own-chip.set {
+  border-color: var(--select);
+}
+.own-chip:focus-within {
+  box-shadow: var(--focus);
+}
+.own-chip input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.own-chip i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+.own-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 14em;
+}
+.hint.warn {
+  color: var(--warn);
+}
+.hint.lead {
+  margin: 0 0 8px;
 }
 
 /* ---------- Info & layouts ---------- */
@@ -1965,6 +2141,31 @@ input.sheet-name:focus {
   height: 1px;
   margin: 5px 0;
   background: var(--cell-rule);
+}
+.cm-heading {
+  padding: 6px 10px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cm-badge {
+  font-size: 11px;
+  color: var(--ok);
+  background: var(--ok-wash);
+  border: 1px solid var(--ok-line);
+  border-radius: var(--radius-s);
+  padding: 0 5px;
+  margin-left: 10px;
+}
+.cm-swatches {
+  display: flex;
+  gap: 2px;
+  padding-left: 14px;
+}
+.cm-swatches i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
 }
 @media (pointer: coarse) {
   .cm {
@@ -3442,24 +3643,16 @@ input.sheet-name:focus {
   outline: none;
 }
 /*
-  Graph types that fit after a step: a small hatched corner says the graph reads the table
-  another way. The same mark is used in the new-graph dialog.
+  Graph types that fit once the data is regrouped: a short line under the name says how
+  (e.g. "X values become groups"). The same line is used in the new-graph dialog.
 */
-.type-grid button,
-.ng-card {
-  position: relative;
-}
-.type-grid button.step::after,
-.ng-card.step::after {
-  content: '';
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  border: 1.5px solid var(--select);
-  background: repeating-linear-gradient(135deg, var(--select) 0 1px, transparent 1px 3px);
+.type-how {
+  display: block;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: var(--select-strong);
 }
 .type-group,
 .ng-group {
@@ -3469,6 +3662,11 @@ input.sheet-name:focus {
   display: flex;
   gap: 8px;
   align-items: baseline;
+}
+.step-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
 }
 .type-group small,
 .ng-group small {
@@ -3609,6 +3807,21 @@ input.sheet-name:focus {
 .rz.s { left: 50%; top: 100%; cursor: ns-resize; }
 .rz.sw { left: 0; top: 100%; cursor: nesw-resize; }
 .rz.w { left: 0; top: 50%; cursor: ew-resize; }
+/* Side handles are bars along their edge, so they read as "drag this side". */
+.rz.n,
+.rz.s {
+  width: 26px;
+  height: 8px;
+  margin: -4px 0 0 -13px;
+  border-radius: 3px;
+}
+.rz.e,
+.rz.w {
+  width: 8px;
+  height: 26px;
+  margin: -13px 0 0 -4px;
+  border-radius: 3px;
+}
 .rz-ghost {
   position: absolute;
   border: 1.5px dashed var(--select);
@@ -3785,7 +3998,11 @@ input.sheet-name:focus {
 }
 @media (pointer: coarse) {
   /* Fingertip-sized resize handles: a bigger square, and a wider invisible grip around it. */
-  .rz {
+  .rz,
+  .rz.n,
+  .rz.s,
+  .rz.e,
+  .rz.w {
     width: 16px;
     height: 16px;
     margin: -8px 0 0 -8px;

@@ -7,8 +7,8 @@ import { t } from "../i18n";
 
 /**
  * The Format panel's graph type section: every graph type, in three groups. Types that fit
- * the table come first; types that fit after a step (the graph reads the table another way,
- * and the table is not changed) come next with a small corner mark; the rest are folded away
+ * the table come first; types that fit once the data is regrouped (the graph reads the table
+ * another way, and the table is not changed) come next, each saying how in a few words; the rest are folded away
  * at the bottom, each with the reason it doesn't fit.
  */
 export function GraphTypePicker({
@@ -45,6 +45,7 @@ export function GraphTypePicker({
       >
         {typeIcon(s.icon)}
         <span>{t(s.name)}</span>
+        {s.how && <em className="type-how">{t(s.how)}</em>}
       </button>
     );
   };
@@ -59,8 +60,9 @@ export function GraphTypePicker({
       </div>
       {step.length > 0 && (
         <>
-          <p className="type-group">
-            {t("After a step")} <small>{t("the table stays as it is")}</small>
+          <p className="type-group step-head">
+            {t("Also possible: LDGraph regroups the data for you")}
+            <small>{t("Your table isn’t changed. This graph reads it in a different shape.")}</small>
           </p>
           <div className="type-grid" role="radiogroup" aria-label={t("Graph types after a step")}>
             {step.map(tile)}
@@ -69,7 +71,7 @@ export function GraphTypePicker({
       )}
       {viewed && curState && (
         <div className="step-card" aria-live="polite">
-          <b>{t(curState.name)}</b>
+          <b>{t("How this graph reads your table")}</b>
           <p>{t(curState.note)}</p>
           {questions.map((q) => (
             <label key={q.key} className="field">

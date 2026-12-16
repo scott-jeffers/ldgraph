@@ -122,8 +122,9 @@ export function NewGraphDialog({
                 {choices.map((c, i) => (
                   <Fragment key={c.id}>
                   {i === firstStep && (
-                    <p className="ng-group">
-                      {t("After a step")} <small>{t("the table stays as it is")}</small>
+                    <p className="ng-group step-head">
+                      {t("Also possible: LDGraph regroups the data for you")}
+                      <small>{t("Your table isn’t changed. This graph reads it in a different shape.")}</small>
                     </p>
                   )}
                   <button
@@ -145,6 +146,7 @@ export function NewGraphDialog({
                       />
                     </span>
                     <span className="ng-name">{t(c.name)}</span>
+                    {c.how && <em className="type-how">{t(c.how)}</em>}
                     <small>{t(c.note)}</small>
                   </button>
                   </Fragment>

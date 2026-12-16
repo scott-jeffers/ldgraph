@@ -1,6 +1,19 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.76.0',
+    date: '2026-12-16',
+    notes: [
+      'Right-click an XY graph and choose Fit a curve. The model that suits the data is marked as suggested, the common ones are listed under it, and More models opens the full curve fit. The curve is drawn at once and its results open one tab over. Right-click a fitted curve to change its model, shade its confidence band or remove it.',
+      'The graph menu also gained Colors, Size (Make square, journal widths, starting size) and Add to a new layout. On column graphs without brackets, Add comparison brackets runs an unpaired t test or a one-way ANOVA with Tukey and draws the result.',
+      'Dragging a graph\'s corner now changes width and height freely; hold Shift to keep the shape. Side handles are bars, so they read as "drag this side". Tick labels thin out on small graphs instead of running into each other.',
+      'Colors is one dropdown with ten palettes: Stain, Okabe–Ito, three new six-color sets (Harbor, Field, Ember), four ordered one-hue sets for doses or times (Blues, Rose, Greens, Greys) and Black and grey. Under it, click any data set to give it your own color; you are told when two colors are hard to tell apart.',
+      'Significance is now Comparison brackets (significance), with a line on what brackets and stars mean and a button that runs the usual test when the table has none yet.',
+      'Graph types that need the data regrouped now say so plainly: "Also possible: LDGraph regroups the data for you", with a few words under each type, such as "X values become groups".',
+      'Make a graph from results: click a row of numbers in any results table (Ctrl+click or Shift+click for several), then Graph this value. Each value is drawn for every data set, with its 95% CI when the results give one, and the graph follows the data as it changes.',
+    ],
+  },
+  {
     version: '0.75.0',
     date: '2026-12-16',
     notes: [

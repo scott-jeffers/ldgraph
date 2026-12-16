@@ -417,6 +417,20 @@ export interface TypeState {
   patch?: Partial<GraphOptions>;
   /** For a step: the table type the graph reads the table as. */
   view?: { kind: TableKind; opts?: ConvertOptions };
+  /** For a step: the regrouping in a few words, shown under the type's name. */
+  how?: string;
+}
+
+/** A step's regrouping in a few words, for the line under a type's name. */
+export function stepHow(from: TableKind, to: TableKind, opts?: ConvertOptions): string {
+  if (to === "parts") return msg("Rows become slices");
+  if (from === "xy") return to === "grouped" ? msg("X values become groups") : to === "multi" ? msg("Data sets become variables") : opts?.columns === "perSet" ? msg("Each data set pooled") : msg("Each X becomes a group");
+  if (from === "column") return msg("Columns become X positions");
+  if (from === "grouped") return to === "xy" ? msg("Rows become X positions") : opts?.columns === "perSet" ? msg("Each data set pooled") : msg("Each cell becomes a group");
+  if (from === "contingency") return msg("Counts as a grid");
+  if (from === "parts") return msg("Parts become bars");
+  if (from === "multi") return to === "survival" ? msg("First variable is the time") : to === "grouped" ? msg("Variables become columns") : msg("First variable becomes X");
+  return msg("Regrouped for this graph");
 }
 
 /** Styles whose bars start at zero, so a step into them turns that on. */
@@ -438,7 +452,7 @@ export function typeStates(t: DataTable): TypeState[] {
         const patch: Partial<GraphOptions> = { ...p, view: { kind: st.to, ...(st.opts ? { opts: st.opts } : {}) }, comparisonsFrom: null, fitFrom: null };
         if (p.style && ZERO_STYLES.has(p.style)) patch.yFromZero = true;
         if (st.to !== "xy") patch.xLog = false;
-        return { id: ty.id, icon: ty.icon, name: ty.name, state: "step", note: st.note, patch, view: patch.view! };
+        return { id: ty.id, icon: ty.icon, name: ty.name, state: "step", note: st.note, patch, view: patch.view!, how: stepHow(t.kind, st.to, st.opts) };
       }
     }
     return { id: ty.id, icon: ty.icon, name: ty.name, state: "no", note: reasonFor(t, ty.id) };

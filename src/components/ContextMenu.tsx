@@ -77,7 +77,7 @@ function Panel({
   const mayFocus = useRef(takeFocus);
   const typed = useRef({ text: '', at: 0 });
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const hasChecks = items.some((e) => e.kind !== 'sep' && e.kind !== 'sub' && e.checked !== undefined);
+  const hasChecks = items.some((e) => e.kind !== 'sep' && e.kind !== 'heading' && e.kind !== 'sub' && e.checked !== undefined);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -94,7 +94,7 @@ function Panel({
 
   function run(i: number) {
     const e = items[i];
-    if (!e || e.kind === 'sep' || e.disabled) return;
+    if (!e || e.kind === 'sep' || e.kind === 'heading' || e.disabled) return;
     if (e.kind === 'sub') return setSub({ index: i, focus: true });
     onCloseAll(true);
     (e as MenuAction).run();
@@ -156,6 +156,12 @@ function Panel({
         )}
         {items.map((e, i) => {
           if (e.kind === 'sep') return <div key={i} className="cm-sep" role="separator" />;
+          if (e.kind === 'heading')
+            return (
+              <div key={i} className="cm-heading" role="presentation">
+                {t(e.label)}
+              </div>
+            );
           const isSub = e.kind === 'sub';
           const a = e as MenuAction;
           const role = isSub ? 'menuitem' : a.role === 'checkbox' ? 'menuitemcheckbox' : a.role === 'radio' ? 'menuitemradio' : 'menuitem';
@@ -187,6 +193,14 @@ function Panel({
               {hasChecks && <span className="cm-check" aria-hidden>{!isSub && a.checked ? (a.role === 'radio' ? '●' : '✓') : ''}</span>}
               {!isSub && a.icon && <span className="cm-icon" aria-hidden>{typeIcon(a.icon)}</span>}
               <span className="cm-label">{t(e.label)}</span>
+              {!isSub && a.badge && <span className="cm-badge">{t(a.badge)}</span>}
+              {!isSub && a.swatches && (
+                <span className="cm-swatches" aria-hidden>
+                  {a.swatches.map((c, k) => (
+                    <i key={k} style={{ background: c }} />
+                  ))}
+                </span>
+              )}
               {isSub ? (
                 <span className="cm-more" aria-hidden>
                   ›

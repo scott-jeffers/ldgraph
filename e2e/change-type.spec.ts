@@ -7,7 +7,7 @@ test('an XY graph can be drawn as bars after a step, and the table can change ty
   await page.locator('.family-tabs').getByTitle('Make another graph of this table').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Create graph' }).click();
   // Bars fit an XY table after a step; the step is named under the graph.
-  await page.locator('.format .type-grid button.step', { hasText: /^Bars$/ }).click();
+  await page.locator('.format .type-grid button.step').filter({ has: page.locator('span', { hasText: /^Bars$/ }) }).click();
   await expect(page.locator('.step-caption')).toContainText('Bar of the mean at each X');
   await expect(page.locator('main svg[role="img"] rect').first()).toBeAttached();
 

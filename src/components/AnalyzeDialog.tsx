@@ -48,6 +48,8 @@ const word = (s: string) => (WORKER_WORDS.has(s) ? t(s) : s);
 interface Props {
   table: DataTable;
   existing?: Analysis;
+  /** Open with this analysis already picked, at its settings. */
+  start?: AnalysisType;
   onClose: () => void;
 }
 
@@ -111,7 +113,7 @@ const CONTROL_TESTS: [PostHocMethod, string][] = [
   ["lsd", msg("Fisher's LSD (no correction for multiple comparisons)")],
 ];
 
-export function AnalyzeDialog({ table, existing, onClose }: Props) {
+export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   const { addAnalysis, updateAnalysis, addTable } = useStore();
   // Tables entered as mean and error can't run analyses that need every value.
   const available = ANALYSES.filter(
@@ -130,7 +132,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
     multi: "correlation",
     nested: "nested",
   }[table.kind] as AnalysisType;
-  const [type, setType] = useState<AnalysisType>(existing?.type ?? defaultType);
+  const [type, setType] = useState<AnalysisType>(existing?.type ?? (start && available.some((a) => a.type === start) ? start : defaultType));
   // Help me choose: plain-language questions, each leading to the analysis that answers it.
   const goals = goalsFor(table, available.map((a) => a.type));
   const [guiding, setGuiding] = useState(false);
@@ -140,7 +142,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
   // an analysis that needs more ticks them all again.
   // On a phone the dialog is two steps: pick the analysis, then its options.
   const phone = useFormFactor() === "phone";
-  const [step, setStep] = useState<"pick" | "set">(existing ? "set" : "pick");
+  const [step, setStep] = useState<"pick" | "set">(existing || start ? "set" : "pick");
   const pickType = (next: AnalysisType) => {
     setType(next);
     setStep("set");

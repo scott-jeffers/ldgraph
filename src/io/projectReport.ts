@@ -10,7 +10,7 @@ import type { Project } from "../model/types";
 import { runCached as runAnalysis } from "../analysis/cache";
 import { analysisDef } from "../analysis/registry";
 import { GraphSVG } from "../graph/GraphSVG";
-import { graphOutputs } from "../graph/outputs";
+import { graphOutputs, graphSource } from "../graph/outputs";
 import { KINDS } from "../model/kinds";
 import { download, safeName } from "../graph/exportGraph";
 import { APP_NAME } from "../brand";
@@ -35,8 +35,9 @@ function dataHtml(csv: string): string {
 
 function graphHtml(project: Project, graphId: string): string {
   const g = project.graphs.find((x) => x.id === graphId)!;
-  const t = project.tables.find((x) => x.id === g.tableId);
-  if (!t) return "";
+  const raw = project.tables.find((x) => x.id === g.tableId);
+  if (!raw) return "";
+  const t = graphSource(project, g, raw);
   try {
     const svg = renderToStaticMarkup(createElement(GraphSVG, { table: t, graph: g, ...graphOutputs(project, g, t) }));
     return `<figure><h3>${xml(g.name)}</h3>${svg}</figure>`;

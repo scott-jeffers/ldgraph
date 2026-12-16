@@ -4,12 +4,15 @@
  * tags each part with data-el (and data-i, data-a, data-b, data-v, data-x).
  */
 import { useStore } from '../model/store';
-import type { DataTable, Graph, GraphOptions, SeriesStyle } from '../model/types';
+import type { DataTable, Graph, GraphOptions, PaletteName, SeriesStyle } from '../model/types';
 import { draws } from '../analysis/registry';
-import { colorFor, NAMED_COLORS, SHAPE_NAMES, SHAPES, type Shape } from '../graph/palette';
+import { colorFor, NAMED_COLORS, PALETTES, SHAPE_NAMES, SHAPES, type Shape } from '../graph/palette';
+import { fitCurve, modelName, QUICK_MODELS, suggestModel } from '../graph/quickFit';
+import type { ModelId } from '../stats/nonlinear';
+import { defaultGraphOptions, letter } from '../model/factory';
+import { MAX_MM, MIN_MM, WIDTH_SNAPS } from '../graph/resize';
 import { pairKey } from '../graph/GraphSVG';
 import { isExcluded, setExcluded } from '../model/edit';
-import { letter } from '../model/factory';
 import { SEP, type MenuSource, type MenuSub } from './model';
 import { currentType, typeStates, type TypeState } from '../graph/graphTypes';
 import { msg, t as tr } from '../i18n';
@@ -62,6 +65,15 @@ export function seriesStyle(g: Graph, t: DataTable, i: number): { color: string;
   return { color: st?.color ?? colorFor(g.options.palette, i), shape: st?.shape ?? SHAPES[i % SHAPES.length], open: !!st?.open, hidden: !!st?.hidden };
 }
 
+/** Where a graph's numbers come from: its data table, or for a graph of results, the results. */
+function showData(g: Graph, t: DataTable) {
+  const pick = g.options.fromResults;
+  const s = useStore.getState();
+  return pick
+    ? { label: msg('Show in the results'), run: () => s.select({ kind: 'analysis', id: pick.analysisId }) }
+    : { label: msg('Show in the data table'), run: () => s.select({ kind: 'table', id: t.id }) };
+}
+
 function hasMarkers(g: Graph, t: DataTable) {
   if (t.kind === 'parts' || t.kind === 'survival' || t.kind === 'contingency') return false;
   if (t.kind === 'xy') return true;
@@ -89,6 +101,7 @@ function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
         })),
         SEP,
         { label: msg('Palette color'), run: () => set(patchSeries(ctx, i, { color: undefined })) },
+        { label: msg('Your own color…'), run: () => ctx.openFormat('colors', 'palette') },
       ],
     },
     hasMarkers(g, t) && {
@@ -114,7 +127,7 @@ function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
       run: () => set(patchSeries(ctx, i, { hidden: !cur.hidden })),
     },
     SEP,
-    { label: msg('Show in the data table'), run: () => useStore.getState().select({ kind: 'table', id: t.id }) },
+    showData(g, t),
   ];
 }
 
@@ -168,7 +181,7 @@ function legendItems(ctx: GraphMenuContext): MenuSource {
     },
     { label: msg('Hide legend'), run: () => set({ legend: false }) },
     SEP,
-    { label: msg('Edit labels in the data table'), run: () => s.select({ kind: 'table', id: t.id }) },
+    g.options.fromResults ? showData(g, t) : { label: msg('Edit labels in the data table'), run: () => s.select({ kind: 'table', id: t.id }) },
   ];
 }
 
@@ -352,4 +365,90 @@ export function fitItems(o: GraphOptions, set: (patch: Partial<GraphOptions>) =>
     },
     { label: msg('Fit to the window'), shortcut: 'Mod+0', run: fitWindow },
   ];
+}
+
+/**
+ * "Fit a curve" on an XY graph: the suggested model first, the common ones, then the full
+ * dialog. With a curve already drawn, the same list changes its model, and the curve can be
+ * shaded with its confidence band or taken off.
+ */
+export function fitCurveMenu(g: Graph, t: DataTable, more: () => void, datasetIds?: string[]): MenuSub | null {
+  if (t.kind !== 'xy' || !t.datasets.length) return null;
+  const s = useStore.getState();
+  const fit = s.project.analyses.find((a) => a.id === g.options.fitFrom && a.tableId === t.id);
+  const curModel = fit?.type === 'nonlin' ? fit.options.model : undefined;
+  const suggested = suggestModel(t);
+  const item = (id: ModelId) => ({
+    label: modelName(id),
+    role: 'radio' as const,
+    checked: !datasetIds && curModel === id,
+    run: () => fitCurve(g, t, id, datasetIds),
+  });
+  const set = (patch: Partial<GraphOptions>) => s.updateGraph(g.id, patch);
+  return {
+    kind: 'sub',
+    label: datasetIds ? msg('Fit a curve to this data set') : fit ? msg('Fitted curve') : msg('Fit a curve'),
+    items: [
+      { kind: 'heading', label: fit && !datasetIds ? msg('Change the model') : msg('Suggested for this data') },
+      { ...item(suggested), badge: msg('suggested') },
+      SEP,
+      ...QUICK_MODELS.filter((m) => m !== suggested).map(item),
+      SEP,
+      { label: msg('More models…'), run: more },
+      !datasetIds && fit && SEP,
+      !datasetIds && fit && { label: msg('Shade the 95% confidence band'), role: 'checkbox', checked: !!g.options.fitBand, run: () => set({ fitBand: !g.options.fitBand }) },
+      !datasetIds && fit && { label: msg('Show the equation'), role: 'checkbox', checked: !!g.options.fitEquation, run: () => set({ fitEquation: !g.options.fitEquation }) },
+      !datasetIds && fit && { label: msg('Go to the fit results'), run: () => s.select({ kind: 'analysis', id: fit.id }) },
+      !datasetIds && fit && { label: msg('Remove the curve'), run: () => set({ fitFrom: null }) },
+    ],
+  };
+}
+
+/** "Colors": every palette, shown by its swatches, and a way to the per-data-set colors. */
+export function colorsMenu(g: Graph, set: (patch: Partial<GraphOptions>) => void, own: () => void): MenuSub {
+  return {
+    kind: 'sub',
+    label: msg('Colors'),
+    items: [
+      ...(Object.keys(PALETTES) as PaletteName[]).map((k) => ({
+        label: PALETTES[k].label,
+        swatches: PALETTES[k].colors.slice(0, 4),
+        role: 'radio' as const,
+        checked: g.options.palette === k,
+        run: () => set({ palette: k }),
+      })),
+      SEP,
+      { label: msg('Your own colors…'), run: own },
+    ],
+  };
+}
+
+/**
+ * "Size": make the plot area square, the journal column widths, and the size a new graph of
+ * this table starts at. `resize` applies a graph size; `square` squares the plot area.
+ */
+export function sizeMenu(g: Graph, t: DataTable, resize: (w: number, h: number) => void, square: () => void): MenuSub {
+  const o = g.options;
+  const def = defaultGraphOptions(t);
+  return {
+    kind: 'sub',
+    label: msg('Size'),
+    items: [
+      { label: msg('Make square'), run: square },
+      SEP,
+      { kind: 'heading', label: msg('Journal widths') },
+      ...WIDTH_SNAPS.map((w) => ({
+        label: tr('{name}, {mm} mm', { name: tr(w.label), mm: w.mm }),
+        role: 'radio' as const,
+        checked: o.widthMm === w.mm,
+        run: () => resize(w.mm, Math.max(MIN_MM, Math.min(MAX_MM, Math.round((o.heightMm * w.mm) / o.widthMm)))),
+      })),
+      SEP,
+      {
+        label: msg('Reset to the starting size'),
+        disabled: o.widthMm === def.widthMm && o.heightMm === def.heightMm ? msg('The graph is at its starting size') : false,
+        run: () => resize(def.widthMm, def.heightMm),
+      },
+    ],
+  };
 }

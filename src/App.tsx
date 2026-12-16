@@ -16,7 +16,7 @@ import { copyGraphImage, exportPicture, type PictureFormat } from './graph/expor
 import { ContextMenu } from './components/ContextMenu';
 import { menuHandler } from './menu/menu';
 import { app, sameSheet, setAppActions, sheetMenu, sheetName } from './menu/sheets';
-import type { SheetRef, TableKind } from './model/types';
+import type { AnalysisType, SheetRef, TableKind } from './model/types';
 import { Welcome } from './components/Welcome';
 import { FamilyTabs } from './components/FamilyTabs';
 import { goBack, goForward, stepFamily } from './model/sheetHistory';
@@ -46,7 +46,7 @@ import { IconAnalyze } from './components/icons';
 import { ShareDialog } from './components/ShareDialog';
 import { SharedBanner } from './components/SharedBanner';
 
-type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | { kind: 'goto' } | { kind: 'changeTable'; tableId: string; to?: TableKind } | null;
+type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string; start?: AnalysisType } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | { kind: 'goto' } | { kind: 'changeTable'; tableId: string; to?: TableKind } | null;
 
 /** Summary-data formats as they read mid-sentence ("entered as mean, SD and n"), listed so every dictionary keeps them. */
 const ENTERED_AS: string[] = [
@@ -96,10 +96,10 @@ export default function App() {
       shortcuts: () => setDialog({ kind: 'shortcuts' }),
       goTo: () => setDialog({ kind: 'goto' }),
       changeTableType: (tableId, to) => setDialog({ kind: 'changeTable', tableId, to }),
-      analyze(tableId) {
+      analyze(tableId, start) {
         const st = useStore.getState();
         if (familyTableId(st.project, st.current) !== tableId) st.select({ kind: 'table', id: tableId });
-        setDialog({ kind: 'analyze' });
+        setDialog({ kind: 'analyze', start });
       },
       changeParameters(analysisId) {
         useStore.getState().select({ kind: 'analysis', id: analysisId });
@@ -232,8 +232,9 @@ export default function App() {
     const t = g && project.tables.find((x) => x.id === g.tableId);
     if (g && t) {
       title = g.name;
-      kindLabel = tr('Graph of {name}', { name: t.name });
-      body = <GraphView ref={svgRef} graph={g} table={t} onChangeTable={s.viewOnly ? undefined : () => setDialog({ kind: 'changeTable', tableId: t.id, to: g.options.view?.kind })} />;
+      const ra = g.options.fromResults && project.analyses.find((a) => a.id === g.options.fromResults!.analysisId);
+      kindLabel = ra ? tr('Graph of results: {name}', { name: ra.name }) : tr('Graph of {name}', { name: t.name });
+      body = <GraphView ref={svgRef} graph={g} table={t} onChangeTable={s.viewOnly || g.options.fromResults ? undefined : () => setDialog({ kind: 'changeTable', tableId: t.id, to: g.options.view?.kind })} />;
       credited = t;
     }
   } else if (current.kind === 'info') {
@@ -462,6 +463,7 @@ export default function App() {
         <AnalyzeDialog
           table={familyTable}
           existing={dialog.analysisId ? project.analyses.find((a) => a.id === dialog.analysisId) : undefined}
+          start={dialog.start}
           onClose={() => setDialog(null)}
         />
       )}

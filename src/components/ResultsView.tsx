@@ -13,6 +13,8 @@ import { KINDS } from '../model/kinds';
 import { resultTabTSV } from '../io/resultsText';
 import { useUI } from '../model/ui';
 import { tableFromResults } from '../model/reuse';
+import { graphableRow, graphResultRows, pickFor } from '../analysis/resultsGraph';
+import { IconGraph } from './icons';
 import { useStore } from '../model/store';
 import { openHelp } from '../help/state';
 import { topicForAnalysis } from '../help/topics';
@@ -59,7 +61,29 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
   const waiting = st.running || st.canceled;
   const paused = !!table && !analysisFits(analysis, table.kind);
   const [tab, setTab] = useState(0);
-  const t = out.tabs[Math.min(tab, out.tabs.length - 1)];
+  const tabAt = Math.min(tab, out.tabs.length - 1);
+  const t = out.tabs[tabAt];
+  // Rows picked for graphing: click picks one, Ctrl/Cmd+click adds or removes, Shift+click a range.
+  const rawTab = raw.tabs[tabAt];
+  const canGraph = (i: number) => !!rawTab?.rows[i] && graphableRow(rawTab, rawTab.rows[i]) && !st.running;
+  const [picked, setPicked] = useState<number[]>([]);
+  const [anchor, setAnchor] = useState<number | null>(null);
+  useEffect(() => setPicked([]), [tabAt, analysis.id]);
+  const pickRow = (i: number, e: React.MouseEvent) => {
+    if (!canGraph(i) || window.getSelection()?.toString()) return;
+    if (e.shiftKey && anchor !== null) {
+      const [a, b] = anchor < i ? [anchor, i] : [i, anchor];
+      setPicked(Array.from({ length: b - a + 1 }, (_, k) => a + k).filter(canGraph));
+      return;
+    }
+    setAnchor(i);
+    if (e.ctrlKey || e.metaKey) setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i].sort((x, y) => x - y)));
+    else setPicked((p) => (p.length === 1 && p[0] === i ? [] : [i]));
+  };
+  const graphRows = (rows: number[]) => {
+    if (!rawTab || !st.out) return;
+    graphResultRows(analysis, st.out, rows.filter(canGraph).map((i) => pickFor(analysis.id, rawTab, i)));
+  };
   const toast = useUI((u) => u.toast);
   const corner = translateLabel(analysisDef(analysis.type, table?.kind).name.replace(/ \(.*\)$/, ''), translator);
   const subtitle = table ? tr('Data table: {name}', { name: table.name }) : undefined;
@@ -83,15 +107,26 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
   }, [out, analysis.name, subtitle, corner]);
 
   const onMenu = menuHandler(analysis.name, (e) => {
-    const picked = window.getSelection()?.toString().trim();
     const cell = (e.target as Element).closest('td, th');
     const cellText = cell?.textContent?.trim();
     const tabEl = (e.target as Element).closest('[role="tab"]');
     const tabIndex = tabEl ? out.tabs.findIndex((x) => x.name === tabEl.textContent) : -1;
     const target = tabIndex >= 0 ? out.tabs[tabIndex] : t;
+    const rowEl = (e.target as Element).closest<HTMLElement>('tr[data-row]');
+    const rowAt = rowEl ? Number(rowEl.dataset.row) : -1;
+    const rows = picked.length > 1 && picked.includes(rowAt) ? picked : rowAt >= 0 && canGraph(rowAt) ? [rowAt] : [];
+    const bestFit = rawTab ? rawTab.rows.map((_, i) => i).filter((i) => canGraph(i) && /^Best-fit values/.test(pickFor(analysis.id, rawTab, i).section)) : [];
+    const textPicked = window.getSelection()?.toString().trim();
     return [
-      picked && { label: tr('Copy selected text'), shortcut: 'Mod+C', primary: true, run: () => copy(picked, tr('Copied the selected text.')) },
-      !picked && cell && cellText && { label: tr('Copy “{text}”', { text: cellText.length > 28 ? cellText.slice(0, 27) + '…' : cellText }), run: () => copy(cellText, tr('Copied the value.')) },
+      rows.length > 0 && {
+        label: rows.length > 1 ? tr('Graph these {n} values', { n: rows.length }) : tr('Graph “{name}”', { name: rawTab!.rows[rows[0]].label }),
+        primary: !textPicked,
+        run: () => graphRows(rows),
+      },
+      bestFit.length > 1 && { label: tr('Graph every best-fit value'), run: () => graphRows(bestFit) },
+      rows.length > 0 && SEP,
+      textPicked && { label: tr('Copy selected text'), shortcut: 'Mod+C', primary: true, run: () => copy(textPicked, tr('Copied the selected text.')) },
+      !textPicked && cell && cellText && { label: tr('Copy “{text}”', { text: cellText.length > 28 ? cellText.slice(0, 27) + '…' : cellText }), run: () => copy(cellText, tr('Copied the value.')) },
       target && !out.error && { label: tabIndex >= 0 || out.tabs.length > 1 ? tr('Copy the {name} table', { name: target.name }) : tr('Copy this table'), run: () => copy(resultTabTSV(target, corner), tr('Copied the table. It pastes cell by cell into a spreadsheet.')) },
       out.summary && { label: tr('Copy the summary sentence'), run: () => copy(out.summary!, tr('Copied the summary.')) },
       SEP,
@@ -131,6 +166,11 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
           ))}
         </div>
         <span className="results-actions">
+          {picked.length > 0 && (
+            <button className="btn primary" onClick={() => graphRows(picked)}>
+              <IconGraph /> {picked.length > 1 ? tr('Graph {n} values', { n: picked.length }) : tr('Graph this value')}
+            </button>
+          )}
           <button
             className="btn ghost"
             disabled={!!out.error || waiting}
@@ -198,6 +238,7 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
                       {t.columns.map((c, i) => (
                         <th key={i}>{c}</th>
                       ))}
+                      {rawTab?.rows.some((r) => graphableRow(rawTab, r)) && <th className="row-graph" aria-hidden />}
                     </tr>
                   </thead>
                 )}
@@ -219,9 +260,30 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
                         )}
                       </tr>
                     ) : (
-                      <tr key={i}>
+                      <tr
+                        key={i}
+                        data-row={i}
+                        className={canGraph(i) ? (picked.includes(i) ? 'graphable picked' : 'graphable') : undefined}
+                        aria-selected={canGraph(i) ? picked.includes(i) : undefined}
+                        onClick={(e) => pickRow(i, e)}
+                      >
                         <th scope="row">{row.label}</th>
                         {row.values ? row.values.map((v, j) => <td key={j}>{v}</td>) : <td colSpan={Math.max(1, t.columns?.length ?? 1)}>{row.value}</td>}
+                        {canGraph(i) && (
+                          <td className="row-graph">
+                            <button
+                              type="button"
+                              title={tr('Graph this value for each data set, with its confidence interval when there is one')}
+                              aria-label={tr('Graph “{name}”', { name: row.label })}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                graphRows(picked.includes(i) && picked.length > 1 ? picked : [i]);
+                              }}
+                            >
+                              <IconGraph />
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     ),
                   )}

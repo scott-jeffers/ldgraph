@@ -8,16 +8,17 @@ import type {
   ErrorBarKind,
   Graph,
   YFormat,
-  PaletteName,
 } from "../model/types";
 import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
 import { useAnalysisOutput } from "../analysis/useOutput";
+import { resultsTable } from "../analysis/resultsGraph";
 import { draws } from "../analysis/registry";
-import { PALETTES } from "../graph/palette";
+import { PalettePicker } from "./PalettePicker";
+import { quickTest, runQuickTest } from "../graph/quickFit";
 import { menuHandler } from "../menu/menu";
 import { SEP, type MenuSource } from "../menu/model";
-import { pictureItems, sheetMenu } from "../menu/sheets";
-import { fitItems, graphElementMenu, graphTarget, graphTypeMenu, seriesStyle } from "../menu/graphMenus";
+import { app, pictureItems, sheetMenu } from "../menu/sheets";
+import { colorsMenu, fitCurveMenu, fitItems, graphElementMenu, graphTarget, graphTypeMenu, seriesStyle, sizeMenu } from "../menu/graphMenus";
 import { NAMED_COLORS, SHAPE_NAMES, SHAPES, colorFor } from "../graph/palette";
 import type { GraphNote, SeriesStyle } from "../model/types";
 import { uid } from "../model/ids";
@@ -98,10 +99,16 @@ const NO_POINTS = new Set<string>(["histogram", "before-after", "stacked", "heat
 export const GraphView = forwardRef<
   SVGSVGElement,
   { graph: Graph; table: DataTable; onChangeTable?: () => void }
->(function GraphView({ graph, table: source, onChangeTable }, ref) {
+>(function GraphView({ graph, table: given, onChangeTable }, ref) {
   useT();
   const { project, updateGraph } = useStore();
   const o = graph.options;
+  // A graph of results draws one row of an analysis's results, read afresh as they change.
+  const pick = o.fromResults;
+  const pickAnalysis = pick ? project.analyses.find((a) => a.id === pick.analysisId) : undefined;
+  const pickOut = useAnalysisOutput(pickAnalysis, pickAnalysis && project.tables.find((x) => x.id === pickAnalysis.tableId)).out;
+  const source = useMemo(() => (pick ? resultsTable(pickOut, pick, `${graph.id}~results`) : given), [pick, pickOut, graph.id, given]);
+  const fromResults = !!pick;
   // A graph with a step reads its table as another table type; everything below draws and
   // formats that view. Edits that write back to cells are turned off, since the view's
   // cells are not the table's.
@@ -112,6 +119,7 @@ export const GraphView = forwardRef<
     updateGraph(graph.id, patch, key);
 
   const related = viewed ? [] : project.analyses.filter((a) => a.tableId === table.id);
+  const quick = viewed || fromResults ? null : quickTest(source);
   const cmpAnalysis = related.find((a) => a.id === o.comparisonsFrom);
   const fitAnalysis = related.find((a) => a.id === o.fitFrom);
   const cmpOut = useAnalysisOutput(cmpAnalysis, table).out;
@@ -270,7 +278,9 @@ export const GraphView = forwardRef<
       openFormat(spot.section, spot.field);
     }
   };
-  const [lockAspect, setLockAspect] = usePref("ldgraph.resize.lock", true);
+  // Corners move freely and Shift keeps the shape, as in drawing and slide programs. (A new key,
+  // so everyone gets the new default; the old one held the shape lock on.)
+  const [lockAspect, setLockAspect] = usePref("ldgraph.resize.cornerLock", false);
   const [scaleText, setScaleText] = usePref("ldgraph.resize.scaleText", false);
   const [liveSize, setLiveSize] = useState<ResizeResult | null>(null);
   const resizeTo = (w: number, h: number) =>
@@ -291,6 +301,8 @@ export const GraphView = forwardRef<
     const r1 = (v: number) => Math.max(MIN_MM, Math.min(MAX_MM, Math.round(v * 10) / 10));
     resizeTo(r1(o.widthMm + w - plotMm.w), r1(o.heightMm + h - plotMm.h));
   };
+  // Square the plot area, keeping its width: what correlation and agreement plots want.
+  const makeSquare = () => (plotMm ? resizePlotTo(plotMm.w, plotMm.w) : resizeTo(o.widthMm, o.widthMm));
   const selLayer = useSelectionLayer(zoomRef, editing?.sel ?? sel, hover, [graph, table, canvas.zoom, cmpOut, fitOut]);
   const layerRef = useRef(selLayer);
   layerRef.current = selLayer;
@@ -436,29 +448,33 @@ export const GraphView = forwardRef<
       ];
     const clickAt = "clientX" in e ? toGraph(e.clientX, e.clientY) : null;
     const tgt = graphTarget(e.target);
+    const fitMore = () => app.analyze(source.id, "nonlin");
+    const canFit = isXY && !viewed && !fromResults;
     if (tgt) {
       const items = graphElementMenu(
-        { graph, table, set: (p) => set(p), openFormat, viewed },
+        { graph, table, set: (p) => set(p), openFormat, viewed: viewed || fromResults },
         tgt,
         zoomRef.current?.querySelector("svg") ?? null,
       );
-      if (items) return items;
+      if (items) {
+        const ds = tgt.i !== undefined ? source.datasets[tgt.i] : undefined;
+        if (canFit && tgt.el === "curve") return [...items, SEP, fitCurveMenu(graph, source, fitMore)];
+        if (canFit && ds && (tgt.el === "series" || tgt.el === "point" || tgt.el === "legend-item") && source.datasets.length > 1)
+          return [...items, SEP, fitCurveMenu(graph, source, fitMore, [ds.id])];
+        return items;
+      }
     }
+    const hasBrackets = related.some((a) => draws(a.type) === "comparisons");
     return [
       { label: msg("Format graph…"), primary: true, run: () => openFormat() },
       { label: msg("Add text here"), run: () => addNote(clickAt ?? undefined) },
-      { label: msg("Copy format"), run: () => (copiedLook = { graph, table }) },
-      {
-        label: msg("Paste format"),
-        disabled: !copiedLook && msg("Copy the format of a graph first"),
-        run: () => copiedLook && set(lookFrom(copiedLook.graph, copiedLook.table, table)),
+      SEP,
+      canFit && fitCurveMenu(graph, source, fitMore),
+      isColumn && quick && !hasBrackets && {
+        label: t("Add comparison brackets ({test})", { test: t(quick.name) }),
+        run: () => runQuickTest(graph, source),
       },
-      SEP,
       ...fitItems(o, (p) => set(p), canvas.fit),
-      SEP,
-      ...pictureItems(ref),
-      SEP,
-      graphTypeMenu(graph, source, (p) => set(p)),
       !NO_ERROR_BARS.has(o.style) &&
         hasErrorBars && {
           kind: "sub",
@@ -477,6 +493,10 @@ export const GraphView = forwardRef<
             run: () => set({ errorBar: v }),
           })),
         },
+      SEP,
+      graphTypeMenu(graph, source, (p) => set(p)),
+      colorsMenu(graph, (p) => set(p), () => openFormat("colors", "palette")),
+      sizeMenu(graph, source, resizeTo, makeSquare),
       (isColumn || isXY || isGrouped) && {
         label: msg("Start the Y axis at zero"),
         role: "checkbox",
@@ -496,6 +516,16 @@ export const GraphView = forwardRef<
           checked: o.legend !== false,
           run: () => set({ legend: o.legend === false }),
         },
+      SEP,
+      { label: msg("Copy format"), run: () => (copiedLook = { graph, table }) },
+      {
+        label: msg("Paste format"),
+        disabled: !copiedLook && msg("Copy the format of a graph first"),
+        run: () => copiedLook && set(lookFrom(copiedLook.graph, copiedLook.table, table)),
+      },
+      ...pictureItems(ref),
+      SEP,
+      { label: msg("Add to a new layout"), run: () => useStore.getState().addLayout([graph.id]) },
       SEP,
       ...sheetMenu(ref, { open: false, pictures: false }),
     ];
@@ -1183,52 +1213,48 @@ export const GraphView = forwardRef<
                 </div>
               );
             })}
-            <p className="hint">{t("Colors come from the colorblind-checked palettes, and every data set keeps its own marker shape.")}</p>
+            <p className="hint">{t("Every data set keeps its own marker shape, so the sets stay apart in grey print too. Pick colors under Colors.")}</p>
           </fieldset>
         )}
 
-        <fieldset>
+        <fieldset data-section="colors">
           <legend>{t("Colors")}</legend>
-          <div className="palettes">
-            {(Object.keys(PALETTES) as PaletteName[]).map((k) => (
-              <button
-                key={k}
-                className={o.palette === k ? "pal on" : "pal"}
-                onClick={() => set({ palette: k })}
-                aria-pressed={o.palette === k}
-              >
-                <span className="swatches">
-                  {PALETTES[k].colors.slice(0, 4).map((c, i) => (
-                    <i key={i} style={{ background: c }} />
-                  ))}
-                </span>
-                {t(PALETTES[k].label)}
-              </button>
-            ))}
-          </div>
+          <PalettePicker graph={graph} table={table} set={(p) => set(p)} />
         </fieldset>
 
         {isColumn ? (
           <fieldset data-section="significance">
-            <legend>{t("Significance")}</legend>
-            <label className="field">
-              <span>{t("Show comparisons from")}</span>
-              <select
-                value={o.comparisonsFrom ?? ""}
-                onChange={(e) =>
-                  set({ comparisonsFrom: e.target.value || null })
-                }
-              >
-                <option value="">{t("None")}</option>
-                {related
-                  .filter((a) => draws(a.type) === "comparisons")
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
+            <legend>{t("Comparison brackets (significance)")}</legend>
+            <p className="hint lead">{t("Lines over pairs of groups that a test found different. Stars show how sure: * P < 0.05, ** P < 0.01, *** P < 0.001.")}</p>
+            {related.some((a) => draws(a.type) === "comparisons") ? (
+              <label className="field">
+                <span>{t("Brackets from")}</span>
+                <select
+                  value={o.comparisonsFrom ?? ""}
+                  onChange={(e) =>
+                    set({ comparisonsFrom: e.target.value || null })
+                  }
+                >
+                  <option value="">{t("No brackets")}</option>
+                  {related
+                    .filter((a) => draws(a.type) === "comparisons")
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : quick ? (
+              <div className="field">
+                <button type="button" className="btn primary small" onClick={() => runQuickTest(graph, source)}>
+                  {t("Run {test} and add brackets", { test: t(quick.name) })}
+                </button>
+                <span className="hint">{t(quick.why)}</span>
+              </div>
+            ) : (
+              <p className="hint">{t("Brackets need at least two data sets.")}</p>
+            )}
             <label className="check">
               <input
                 type="checkbox"
@@ -1256,12 +1282,7 @@ export const GraphView = forwardRef<
                 {o.hiddenPairs!.length > 1 ? t("Show {n} hidden comparisons", { n: o.hiddenPairs!.length }) : t("Show 1 hidden comparison")}
               </button>
             )}
-            <p className="hint">{t("Right-click a bracket to hide it.")}</p>
-            {!related.some((a) => draws(a.type) === "comparisons") && (
-              <p className="hint">
-                {t("Run a t test or ANOVA on this table to add significance brackets.")}
-              </p>
-            )}
+            {o.comparisonsFrom && <p className="hint">{t("Right-click a bracket to hide it.")}</p>}
           </fieldset>
         ) : isXY ? (
           <fieldset>
@@ -1417,8 +1438,8 @@ export const GraphView = forwardRef<
               value={lockAspect ? "lock" : "free"}
               onChange={(v) => setLockAspect(v === "lock")}
               options={[
+                { v: "free", label: msg("Move freely") },
                 { v: "lock", label: msg("Keep shape") },
-                { v: "free", label: msg("Free") },
               ]}
             />
             <span>{t("Text")}</span>
@@ -1433,7 +1454,7 @@ export const GraphView = forwardRef<
             />
           </div>
           <p className="hint">
-            {t("Click an empty part of the graph to show its handles, then drag a corner or side. Shift switches the shape lock for one drag, Alt turns off snapping to journal widths. Click empty space inside the axes to resize only the plot area; the labels keep their size and the graph grows around it.")}
+            {t("Click an empty part of the graph to show its handles, then drag a corner or side. Hold Shift to switch between moving freely and keeping the shape for one drag, and Alt to turn off snapping to journal widths. Right-click › Size › Make square squares the plot area. Click empty space inside the axes to resize only the plot area; the labels keep their size and the graph grows around it.")}
           </p>
         </fieldset>
       </aside>
