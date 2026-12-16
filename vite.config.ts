@@ -33,14 +33,12 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
-        // The installed app opens LDGraph projects and Prism files (.pzfx, .prism) from the computer.
+        // The installed app opens LDGraph projects from the computer.
         file_handlers: [
           {
             action: base,
             accept: {
               'application/x-ldgraph+json': ['.ldgraph'],
-              'application/xml': ['.pzfx'],
-              'application/zip': ['.prism'],
             },
           },
         ],

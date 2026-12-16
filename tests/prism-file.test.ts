@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 import { importPrism, parseCsv } from '../src/io/prismFile';
 
-// A tiny project laid out the way Prism 10 stores data: document.json lists the data
+// A tiny project laid out the way .prism files store data: document.json lists the data
 // sheets, each sheet points at a table whose values sit in data/tables/<uid>/data.csv.
 function project(sheets: { id: string; title: string; table: Record<string, unknown>; csv: string; sets: Record<string, unknown> }[]) {
   const files: Record<string, Uint8Array> = {
@@ -16,7 +16,7 @@ function project(sheets: { id: string; title: string; table: Record<string, unkn
   return zipSync(files);
 }
 
-describe('Prism 10 (.prism) import', () => {
+describe('.prism import', () => {
   it('parses quoted CSV fields', () => {
     expect(parseCsv('a,"b, c",\n"say ""hi""",2\r\n')).toEqual([
       ['a', 'b, c', ''],

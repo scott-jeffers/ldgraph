@@ -16,7 +16,7 @@ LDGraph is built for bench scientists who need the everyday workflow of a commer
   - One-way ANOVA with Tukey multiple comparisons, Brown-Forsythe and Bartlett tests
   - Simple linear regression with confidence intervals
 - **Graphs:** dot plot with mean and error bars, bars with points, box and whiskers, XY points with error bars and fitted lines. Significance brackets are drawn from the analysis results. Exact sizes in mm, colorblind-checked palettes, SVG and 600 dpi PNG export.
-- **Files:** projects save as open JSON (`.ldgraph`). Data tables can be exported to and imported from GraphPad Prism's XML format (`.pzfx`).
+- **Files:** projects save as open JSON (`.ldgraph`). Data tables can also be exported as `.pzfx`.
 
 ## Examples
 
@@ -26,7 +26,7 @@ LDGraph is built for bench scientists who need the everyday workflow of a commer
 
 LDGraph installs straight from the website: no installer, no admin rights, nothing that IT software flags. It is the same web app in its own window, and it works offline.
 
-- **Chrome or Edge (Windows, Mac, ChromeOS, Linux):** click **Install app** in the toolbar, or the install icon in the address bar. LDGraph then appears in your Start menu or Dock and shows up in **Open with** for `.ldgraph` and `.pzfx` files.
+- **Chrome or Edge (Windows, Mac, ChromeOS, Linux):** click **Install app** in the toolbar, or the install icon in the address bar. LDGraph then appears in your Start menu or Dock and shows up in **Open with** for `.ldgraph` files.
 - **Safari on a Mac (macOS 14+):** File › Add to Dock.
 - **iPhone / iPad:** Share › Add to Home Screen. **Android:** ⋮ › Install app.
 - **Firefox:** use it in a tab. It works offline once loaded.
@@ -57,9 +57,8 @@ The build is a static site with no server component, so it can be hosted anywher
 ## Roadmap
 
 1. The everyday analyses bench scientists rely on: grouped tables and two-way ANOVA, nonlinear regression (4PL dose-response, EC50/IC50), Kaplan-Meier with log-rank, Dunnett and Šídák comparisons, nonparametric tests, figure layouts.
-2. Open data tables from `.pzfx` and `.prism` files (done in v0.6).
-3. An offline desktop build.
-4. After parity: a guided "which test?" assistant, journal style presets, reproducible R and Python script export, and a published validation report for every release.
+2. An offline desktop build.
+3. After parity: a guided "which test?" assistant, journal style presets, reproducible R and Python script export, and a published validation report for every release.
 
 ## Contributing
 
@@ -69,6 +68,6 @@ Issues and pull requests are welcome. Statistical changes need a reference value
 
 [GNU AGPL-3.0-or-later](LICENSE).
 
-GraphPad Prism is a trademark of GraphPad Software, LLC. LDGraph is an independent project and is not affiliated with or endorsed by GraphPad Software. LDGraph reads `.pzfx` and `.prism` files only so people can work with their own data. The `.pzfx` support follows the MIT-licensed [pzfx](https://github.com/Yue-Jiang/pzfx) R package, and the `.prism` reader was written from openly licensed files using standard zip and JSON tools. No GraphPad software was installed, run, decompiled or copied to build LDGraph, and statistics are validated against SciPy and R. If you use Prism under a company license, check your license terms before converting Prism files for commercial work.
+LDGraph was built from published statistical methods and openly licensed data only. No commercial software was installed, run, decompiled or copied to build it, and its statistics are validated against SciPy and R.
 
 Third-party licenses for the libraries and fonts in the app are in [`public/THIRD_PARTY_NOTICES.txt`](public/THIRD_PARTY_NOTICES.txt), generated on each build.

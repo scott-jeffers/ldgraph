@@ -189,10 +189,6 @@ export default function App() {
               <p>
                 Results come with no warranty. Check them before you publish, and don't use {APP_NAME} for clinical diagnosis or treatment.
               </p>
-              <p>
-                GraphPad Prism is a trademark of GraphPad Software, LLC. {APP_NAME} is an independent project, not affiliated with or
-                endorsed by GraphPad Software. It opens .pzfx and .prism files so you can work with your own data.
-              </p>
             </section>
             {RELEASES.map((r) => (
               <section key={r.version}>

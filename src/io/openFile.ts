@@ -4,7 +4,7 @@ import { importPzfx, type PzfxImport } from './pzfx';
 import { importPrism } from './prismFile';
 import { APP_NAME } from '../brand';
 
-/** Open an LDGraph project, or add the data tables from a Prism file (.pzfx or .prism). Returns a message for the person. */
+/** Open an LDGraph project, or add the data tables from a .pzfx or .prism file. Returns a message for the person. */
 export async function openFile(f: File): Promise<string | null> {
   const s = useStore.getState();
   const lower = f.name.toLowerCase();
