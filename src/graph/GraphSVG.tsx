@@ -15,6 +15,7 @@ import { colorFor, shapePath, SHAPES, type Shape } from './palette';
 import { pEq } from '../analysis/output';
 import { histogramGraph } from './histogram';
 import { forestGraph } from './forest';
+import { bubbleGraph, hbarGraph, heatmapGraph, volcanoGraph } from './moreGraphsDraw';
 import { kde } from '../stats/kde';
 import { formatTick, type NumFormat } from './numberFormat';
 import { BREAK_GAP, breakScale, isBroken } from './axisBreak';
@@ -256,6 +257,8 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
       case 'xy':
         return xyGraph(table, graph, W, H, fit ?? null);
       case 'grouped':
+        if (graph.options.style === 'heatmap') return heatmapGraph(table, graph, W, H);
+        return groupedGraph(table, graph, W, H);
       case 'contingency':
         return groupedGraph(table, graph, W, H);
       case 'survival':
@@ -264,6 +267,9 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
         return partsGraph(table, graph, W, H);
       default:
         if (graph.options.style === 'forest') return forestGraph(table, graph, W, H);
+        if (graph.options.style === 'hbar') return hbarGraph(table, graph, W, H);
+        if (graph.options.style === 'bubble' && table.kind === 'multi') return bubbleGraph(table, graph, W, H);
+        if (graph.options.style === 'volcano' && table.kind === 'multi') return volcanoGraph(table, graph, W, H);
         return graph.options.style === 'histogram' ? histogramGraph(table, graph, W, H) : columnGraph(table, graph, W, H, comparisons ?? null);
     }
   }
@@ -890,7 +896,20 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
                 <polyline clipPath={`url(#clip-${graph.id})`} points={curvePath(fit, y)} fill="none" stroke={color} strokeWidth={1.5} />
               </g>
             )}
-            {o.style === 'points-line' && !fit && (
+            {o.style === 'area' && s.pts.length > 1 && (() => {
+              const [b0, b1] = y.domain();
+              const base = y(Math.max(Math.min(b0, b1), Math.min(Math.max(b0, b1), 0)));
+              const line = s.pts.map((p) => `${x(p.x).toFixed(2)},${y(p.mean).toFixed(2)}`);
+              return (
+                <path
+                  d={`M${x(s.pts[0].x).toFixed(2)},${base.toFixed(2)}L${line.join('L')}L${x(s.pts[s.pts.length - 1].x).toFixed(2)},${base.toFixed(2)}Z`}
+                  fill={color}
+                  fillOpacity={series.length > 1 ? 0.18 : 0.25}
+                  stroke="none"
+                />
+              );
+            })()}
+            {(o.style === 'points-line' || o.style === 'area') && !fit && (
               <polyline points={s.pts.map((p) => `${x(p.x)},${y(p.mean)}`).join(' ')} fill="none" stroke={color} strokeWidth={1.5} />
             )}
             {o.errorBar !== 'none' &&

@@ -85,7 +85,9 @@ function suggestBreak(t: DataTable): { from: number; to: number; lowerShare: num
 let copiedLook: { graph: Graph; table: DataTable } | null = null;
 
 /** Styles that have no error bars. */
-const NO_ERROR_BARS = new Set<string>(["box", "histogram", "violin", "before-after", "stacked"]);
+const NO_ERROR_BARS = new Set<string>(["box", "histogram", "violin", "before-after", "stacked", "heatmap", "bubble", "volcano"]);
+/** Styles drawn from each value or cell rather than means with points on top. */
+const NO_POINTS = new Set<string>(["histogram", "before-after", "stacked", "heatmap", "bubble", "volcano"]);
 
 export const GraphView = forwardRef<
   SVGSVGElement,
@@ -660,6 +662,72 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
 
+        {o.style === "heatmap" && (
+          <fieldset>
+            <legend>Cells</legend>
+            <label className="check">
+              <input type="checkbox" checked={o.cellValues !== false} onChange={(e) => set({ cellValues: e.target.checked })} />
+              Write each cell's value inside it
+            </label>
+            <p className="hint">Each cell is shaded by its mean, light for low and dark for high. The Y range sets the ends of the scale.</p>
+          </fieldset>
+        )}
+        {o.style === "bubble" && k === "multi" && (
+          <fieldset>
+            <legend>Variables</legend>
+            {(["x", "y", "size"] as const).map((axis) => {
+              const cur = o.bubble ?? { x: 0, y: 1, size: 2 };
+              return (
+                <label key={axis} className="field inline">
+                  <span>{axis === "x" ? "X" : axis === "y" ? "Y" : "Bubble size"}</span>
+                  <select value={cur[axis]} onChange={(e) => set({ bubble: { ...cur, [axis]: +e.target.value } })}>
+                    {table.datasets.map((d, i) => (
+                      <option key={d.id} value={i}>
+                        {d.title || `Variable ${i + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+            <p className="hint">A bubble's area, not its width, stands for its size, so sizes must be zero or more.</p>
+          </fieldset>
+        )}
+        {o.style === "volcano" && k === "multi" && (
+          <fieldset>
+            <legend>Volcano</legend>
+            {(() => {
+              const cur = { fc: 0, p: 1, fcCut: 1, pCut: 0.05, ...o.volcano };
+              const pick = (key: "fc" | "p", label: string) => (
+                <label className="field inline">
+                  <span>{label}</span>
+                  <select value={cur[key]} onChange={(e) => set({ volcano: { ...cur, [key]: +e.target.value } })}>
+                    {table.datasets.map((d, i) => (
+                      <option key={d.id} value={i}>
+                        {d.title || `Variable ${i + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+              return (
+                <>
+                  {pick("fc", "Change")}
+                  {pick("p", "P value")}
+                  <label className="field inline">
+                    <span>Notable change of at least</span>
+                    <input type="number" min="0" step="any" value={cur.fcCut} onChange={(e) => e.target.value !== "" && +e.target.value >= 0 && set({ volcano: { ...cur, fcCut: +e.target.value } }, `vfc-${graph.id}`)} />
+                  </label>
+                  <label className="field inline">
+                    <span>with P below</span>
+                    <input type="number" min="0" max="1" step="any" value={cur.pCut} onChange={(e) => e.target.value !== "" && +e.target.value > 0 && +e.target.value <= 1 && set({ volcano: { ...cur, pCut: +e.target.value } }, `vp-${graph.id}`)} />
+                  </label>
+                  <p className="hint">Enter the change as log2 fold change (1 means doubled). Rows above both cut-offs are marked up or down; the dashed lines show the cut-offs.</p>
+                </>
+              );
+            })()}
+          </fieldset>
+        )}
         {!NO_ERROR_BARS.has(o.style) && hasErrorBars && (
           <fieldset>
             <legend>Error bars</legend>
@@ -691,7 +759,7 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
 
-        {(isColumn || isXY || k === "grouped") && !isSummary(table) && o.style !== "histogram" && o.style !== "before-after" && o.style !== "stacked" && (
+        {(isColumn || isXY || k === "grouped") && !isSummary(table) && !NO_POINTS.has(o.style) && (
           <label className="check">
             <input
               type="checkbox"
@@ -703,7 +771,7 @@ export const GraphView = forwardRef<
               : "Show every value"}
           </label>
         )}
-        {(isColumn || isXY || isGrouped) && (
+        {(isColumn || isXY || isGrouped) && o.style !== "heatmap" && o.style !== "bubble" && o.style !== "volcano" && (
           <label className="check">
             <input
               type="checkbox"
@@ -868,7 +936,7 @@ export const GraphView = forwardRef<
           {o.yLog && (
             <p className="hint">A log axis needs every value above zero; otherwise the axis stays linear.</p>
           )}
-          {(isColumn || isGrouped || isXY) && o.style !== "histogram" && o.style !== "forest" && (
+          {(isColumn || isGrouped || isXY) && !["histogram", "forest", "hbar", "heatmap", "bubble", "volcano"].includes(o.style) && (
             <div data-section="y-break">
               <label className="check">
                 <input

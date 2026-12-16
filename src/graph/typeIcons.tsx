@@ -144,6 +144,55 @@ const extra: Record<string, ReactNode> = {
       <path d="M14 10V2a8 8 0 0 1 7.6 10.5z" fill="currentColor" />
     </>,
   ),
+  hbar: svg(
+    <>
+      <path d="M3 2v17" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M3 4h14v4H3M3 12h20v4H3" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth="1.2" />
+    </>,
+  ),
+  heatmap: svg(
+    <g stroke="var(--paper, #fff)" strokeWidth="0.8">
+      <rect x="4" y="2" width="7" height="5" fill="currentColor" fillOpacity="0.2" />
+      <rect x="11" y="2" width="7" height="5" fill="currentColor" fillOpacity="0.6" />
+      <rect x="18" y="2" width="7" height="5" fill="currentColor" fillOpacity="0.9" />
+      <rect x="4" y="7" width="7" height="5" fill="currentColor" fillOpacity="0.5" />
+      <rect x="11" y="7" width="7" height="5" fill="currentColor" fillOpacity="1" />
+      <rect x="18" y="7" width="7" height="5" fill="currentColor" fillOpacity="0.35" />
+      <rect x="4" y="12" width="7" height="5" fill="currentColor" fillOpacity="0.8" />
+      <rect x="11" y="12" width="7" height="5" fill="currentColor" fillOpacity="0.15" />
+      <rect x="18" y="12" width="7" height="5" fill="currentColor" fillOpacity="0.55" />
+    </g>,
+  ),
+  bubble: svg(
+    <g fill="currentColor" fillOpacity="0.35" stroke="currentColor" strokeWidth="1">
+      <circle cx="8" cy="13" r="3" />
+      <circle cx="17" cy="8" r="5" />
+      <circle cx="23" cy="15" r="2" />
+    </g>,
+  ),
+  volcano: svg(
+    <>
+      <g fill="currentColor" fillOpacity="0.4">
+        <circle cx="12" cy="16" r="1" />
+        <circle cx="14" cy="17" r="1" />
+        <circle cx="16" cy="15" r="1" />
+        <circle cx="13" cy="13" r="1" />
+        <circle cx="15" cy="12" r="1" />
+      </g>
+      <g fill="currentColor">
+        <path d="M5 5l2 -3 2 3z" />
+        <path d="M7 10l2 -3 2 3z" />
+        <path d="M19 3l2 3 2 -3z" />
+        <path d="M21 9l2 3 2 -3z" />
+      </g>
+    </>,
+  ),
+  area: svg(
+    <>
+      <path d="M3 17L9 10l6 3 8-9v15H3z" fill="currentColor" fillOpacity="0.25" />
+      <path d="M3 17L9 10l6 3 8-9" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </>,
+  ),
   km: svg(<path d="M3 3h6v4h5v4h6v5h5" fill="none" stroke="currentColor" strokeWidth="1.4" />),
   "km-risk": svg(
     <>

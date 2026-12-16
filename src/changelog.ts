@@ -1,6 +1,18 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.46.0',
+    date: '2026-12-16',
+    notes: [
+      'Five new graph types, in New graph and in Format graph under Graph type:',
+      'Horizontal bars for Column tables, with room for long names; error bars and every value work as on upright bars.',
+      'Heatmaps for Grouped tables: rows by columns, each cell shaded by its mean on a light-to-dark scale with a key, and the value written inside when there is room.',
+      'Bubble plots for Multiple variables tables: pick the variables for X, Y and bubble size. Area, not width, stands for size, and a key shows three round sizes.',
+      'Volcano plots for Multiple variables tables: change (log2 fold change) across and −log10 P up. Rows past both cut-offs are marked up or down with color and shape, the cut-offs are dashed lines you can change, and the legend counts each group.',
+      'Area graphs for XY tables: the line with the area below it shaded.',
+    ],
+  },
+  {
     version: '0.44.0',
     date: '2026-12-16',
     notes: [
