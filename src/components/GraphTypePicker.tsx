@@ -115,10 +115,3 @@ export function GraphTypePicker({
     </>
   );
 }
-
-/** The line under a graph that names its step, or null when the graph reads its table as it is. */
-export function stepCaption(table: DataTable, o: GraphOptions): string | null {
-  if (!o.view || o.view.kind === table.kind) return null;
-  const s = typeStates(table).find((x) => x.id === currentType(table, o) && x.state === "step");
-  return s ? t(s.note) : null;
-}

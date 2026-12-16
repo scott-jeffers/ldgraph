@@ -22,7 +22,8 @@ import { NAMED_COLORS, SHAPE_NAMES, SHAPES, colorFor } from "../graph/palette";
 import type { GraphNote, SeriesStyle } from "../model/types";
 import { uid } from "../model/ids";
 import { lookFrom } from "../graph/template";
-import { GraphTypePicker, stepCaption } from "./GraphTypePicker";
+import { GraphTypePicker } from "./GraphTypePicker";
+import { stepNote } from "../graph/graphTypes";
 import { viewTable } from "../model/convert";
 import { drill, formatSpot, hitNear, hitTarget, parentSel, plotAt, partsInOrder, sameSel, selGroup, selName, tickTarget, type GraphSel } from "../graph/selection";
 import { InlineText, SelectionFrames, useSelectionLayer } from "./GraphSelection";
@@ -106,7 +107,7 @@ export const GraphView = forwardRef<
   // cells are not the table's.
   const viewed = !!o.view && o.view.kind !== source.kind;
   const table = useMemo(() => viewTable(source, o.view), [source, o.view]);
-  const caption = stepCaption(source, o);
+  const caption = useMemo(() => stepNote(source, o), [source, o]);
   const set = (patch: Partial<Graph["options"]>, key?: string) =>
     updateGraph(graph.id, patch, key);
 
@@ -599,7 +600,7 @@ export const GraphView = forwardRef<
           </div>
           {caption && (
             <p className="step-caption">
-              <b>{t("Step:")}</b> {caption} {t("The table is not changed.")}
+              <b>{t("Step:")}</b> {t(caption)} {t("The table is not changed.")}
             </p>
           )}
           <div className="paper-size">

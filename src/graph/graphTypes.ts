@@ -434,3 +434,10 @@ export function currentType(t: DataTable, o: GraphOptions): string | undefined {
   if (o.view && o.view.kind !== t.kind) return currentChoice(viewTable(t, o.view), o)?.id;
   return currentChoice(t, o)?.id;
 }
+
+/** What a graph's step does, for the line under the graph; null when the graph reads its table as it is. */
+export function stepNote(t: DataTable, o: GraphOptions): string | null {
+  if (!o.view || o.view.kind === t.kind) return null;
+  const id = currentType(t, o);
+  return typeStates(t).find((x) => x.id === id && x.state === "step")?.note ?? null;
+}
