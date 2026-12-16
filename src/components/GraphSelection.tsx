@@ -8,6 +8,7 @@ import { useLayoutEffect, useState, type ReactNode, type RefObject } from "react
 import { selName, selSelector, type GraphSel } from "../graph/selection";
 import { pointCell, seriesStyle } from "../menu/graphMenus";
 import { uiScale } from "../ui/zoom";
+import { HANDLES, resizeBy, widthLabel, type Handle, type ResizeResult } from "../graph/resize";
 import { letter } from "../model/factory";
 import type { DataTable, Graph } from "../model/types";
 
@@ -28,7 +29,7 @@ export interface SelLayer {
 function measure(root: HTMLElement, selector: string): Box | null {
   const svg = root.querySelector("svg");
   if (!svg) return null;
-  const els = [...svg.querySelectorAll(selector)];
+  const els = selector === ":root" ? [svg] : [...svg.querySelectorAll(selector)];
   if (!els.length) return null;
   const z = root.getBoundingClientRect();
   const s = uiScale();
@@ -69,9 +70,9 @@ export function useSelectionLayer(rootRef: RefObject<HTMLElement | null>, sel: G
 
   // The halo is drawn on the part itself through a stylesheet, so the drawing is untouched.
   const rules: string[] = [];
-  if (hover && !(sel && selSelector(sel) === selSelector(hover)))
+  if (hover && hover.el !== "graph" && !(sel && selSelector(sel) === selSelector(hover)))
     rules.push(`.graph-zoom svg :is(${selSelector(hover)}) { filter: drop-shadow(0 0 0.8px var(--sel-halo-soft)); }`);
-  if (sel) rules.push(`.graph-zoom svg :is(${selSelector(sel)}) { filter: drop-shadow(0 0 0.9px var(--sel-halo)); }`);
+  if (sel && sel.el !== "graph") rules.push(`.graph-zoom svg :is(${selSelector(sel)}) { filter: drop-shadow(0 0 0.9px var(--sel-halo)); }`);
   return { style: rules.length ? <style>{rules.join("\n")}</style> : null, sel: boxes.sel, hover: boxes.hover };
 }
 
@@ -118,6 +119,7 @@ export function SelectionFrames({
   table,
   graph,
   onShowInTable,
+  resize,
 }: {
   layer: SelLayer;
   sel: GraphSel | null;
@@ -125,6 +127,7 @@ export function SelectionFrames({
   table: DataTable;
   graph: Graph;
   onShowInTable: (cell: { ds: number; row: number; rep: number }) => void;
+  resize?: ResizeProps;
 }) {
   const showHover = layer.hover && hover && !(sel && selSelector(sel) === selSelector(hover));
   const point = sel?.el === "point" && layer.sel ? pointInfo(table, sel) : null;
@@ -137,7 +140,8 @@ export function SelectionFrames({
           <span className="sel-tag">{selName(hover!, table)}</span>
         </Frame>
       )}
-      {sel && layer.sel && <Frame box={layer.sel} kind="sel" />}
+      {sel && layer.sel && sel.el !== "graph" && <Frame box={layer.sel} kind="sel" />}
+      {sel?.el === "graph" && layer.sel && resize && <ResizeFrame box={layer.sel} graph={graph} {...resize} />}
       {point && sel && layer.sel && (
         <div className="sel-card" role="status" style={{ left: layer.sel.x + layer.sel.w / 2, top: layer.sel.y + layer.sel.h + PAD + 6 }}>
           <b>
@@ -161,5 +165,97 @@ export function SelectionFrames({
         </div>
       )}
     </div>
+  );
+}
+
+export interface ResizeProps {
+  /** Corner drags keep the shape; Shift flips this for one drag. */
+  lock: boolean;
+  /** Called once, on release, with the new size. */
+  onCommit: (r: ResizeResult) => void;
+  /** Called while dragging with the size so far, or null when the drag ends. */
+  onLive?: (r: ResizeResult | null) => void;
+}
+
+/**
+ * The whole graph selected: eight handles around it. Dragging one shows a dashed outline
+ * of the new size anchored at the opposite side, with a live millimetre readout; the size
+ * is applied on release, as one undo step.
+ */
+function ResizeFrame({ box, graph, lock, onCommit, onLive }: { box: Box; graph: Graph } & ResizeProps) {
+  const [drag, setDrag] = useState<{ h: Handle; r: ResizeResult } | null>(null);
+  const o = graph.options;
+  const ppm = box.w / o.widthMm; // container pixels per millimetre
+  const start = (h: Handle) => (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const s = uiScale();
+    let last: ResizeResult = { w: o.widthMm, h: o.heightMm };
+    const move = (ev: PointerEvent) => {
+      last = resizeBy(o.widthMm, o.heightMm, h, (ev.clientX - x0) / s / ppm, (ev.clientY - y0) / s / ppm, ev.shiftKey ? !lock : lock, !ev.altKey);
+      setDrag({ h, r: last });
+      onLive?.(last);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      setDrag(null);
+      onLive?.(null);
+      if (last.w !== o.widthMm || last.h !== o.heightMm) onCommit(last);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+  const nudge = (h: Handle) => (e: React.KeyboardEvent) => {
+    const step = e.shiftKey ? 10 : 1;
+    const d: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const v = d[e.key];
+    if (!v) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const r = resizeBy(o.widthMm, o.heightMm, h, v[0], v[1], lock, false);
+    if (r.w !== o.widthMm || r.h !== o.heightMm) onCommit(r);
+  };
+  const g = drag
+    ? (() => {
+        const w = drag.r.w * ppm;
+        const hh = drag.r.h * ppm;
+        const left = drag.h.includes("w") ? box.x + box.w - w : drag.h.includes("e") ? box.x : box.x + (box.w - w) / 2;
+        const top = drag.h.includes("n") ? box.y + box.h - hh : drag.h.includes("s") ? box.y : box.y + (box.h - hh) / 2;
+        return { left, top, w, hh };
+      })()
+    : null;
+  const label = drag && (drag.r.snap ?? widthLabel(drag.r.w));
+  const names: Record<Handle, string> = { n: "top", s: "bottom", e: "right", w: "left", ne: "top right", nw: "top left", se: "bottom right", sw: "bottom left" };
+  return (
+    <>
+      <div className="sel-frame sel resize" style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+        {HANDLES.map((h) => (
+          <span
+            key={h}
+            className={`rz ${h}`}
+            role="slider"
+            tabIndex={0}
+            aria-label={`Resize from the ${names[h]}. Arrow keys change the size by 1 mm, Shift by 10 mm.`}
+            aria-valuetext={`${o.widthMm} by ${o.heightMm} mm`}
+            onPointerDown={start(h)}
+            onKeyDown={nudge(h)}
+          />
+        ))}
+      </div>
+      {g && (
+        <>
+          <div className="rz-ghost" style={{ left: g.left, top: g.top, width: g.w, height: g.hh }} />
+          <div className="rz-readout" style={{ left: g.left + g.w, top: g.top + g.hh + 10 }}>
+            {drag!.r.w} × {drag!.r.h} mm{label ? ` · ${label}` : ""}
+          </div>
+        </>
+      )}
+    </>
   );
 }

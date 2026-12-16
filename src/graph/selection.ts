@@ -28,7 +28,7 @@ export interface GraphSel {
 
 /** Parts that can be selected. Container groups (all notes, pair lines) are not. */
 const SELECTABLE = new Set([
-  'series', 'point', 'curve', 'axis-x', 'axis-y', 'axis-y2', 'axis-break', 'title', 'legend', 'legend-item',
+  'graph', 'series', 'point', 'curve', 'axis-x', 'axis-y', 'axis-y2', 'axis-break', 'title', 'legend', 'legend-item',
   'bracket', 'note', 'note-arrow', 'equation', 'at-risk', 'ref-line',
 ]);
 
@@ -98,6 +98,8 @@ export function selSelector(s: GraphSel): string {
       return `[data-el="note"]${attr('id', s.id)}, [data-el="note-arrow"]${attr('id', s.id)}`;
     case 'axis-x':
       return s.label ? 'text[data-el="axis-x"]' : 'g[data-el="axis-x"]';
+    case 'graph':
+      return ':root';
     default:
       return `[data-el="${s.el}"]`;
   }
@@ -110,6 +112,7 @@ function setName(t: DataTable, i: number | undefined) {
 /** A short name for the selection, as the Format panel's breadcrumb and screen readers say it. */
 export function selName(s: GraphSel, t: DataTable): string {
   switch (s.el) {
+    case 'graph': return 'Size';
     case 'series': return setName(t, s.i);
     case 'point': return `${setName(t, s.i)} point`;
     case 'curve': return `Fitted curve, ${setName(t, s.i)}`;
@@ -160,6 +163,8 @@ export function formatSpot(s: GraphSel, t: DataTable): { section?: string; field
       return { section: 'notes', field: s.id ? `note-${s.id}` : undefined };
     case 'ref-line':
       return { section: 'type' };
+    case 'graph':
+      return { section: 'size' };
   }
   return {};
 }
@@ -169,7 +174,7 @@ export function partsInOrder(svg: SVGSVGElement): GraphSel[] {
   const out: GraphSel[] = [];
   for (const el of svg.querySelectorAll('[data-el]')) {
     const s = hitTarget(el);
-    if (!s || s.el === 'point' || s.el === 'legend-item') continue;
+    if (!s || s.el === 'point' || s.el === 'legend-item' || s.el === 'graph') continue;
     if (!out.some((o) => sameSel(o, s))) out.push(s);
   }
   return out;

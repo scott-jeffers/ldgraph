@@ -27,6 +27,8 @@ import { typeIcon } from "../graph/typeIcons";
 import { drill, formatSpot, hitTarget, parentSel, partsInOrder, sameSel, selGroup, selName, type GraphSel } from "../graph/selection";
 import { SelectionFrames, useSelectionLayer } from "./GraphSelection";
 import { pairKey } from "../graph/GraphSVG";
+import { scaledFont, widthLabel, WIDTH_SNAPS, type ResizeResult } from "../graph/resize";
+import { usePref } from "../ui/usePref";
 import { useUI } from "../model/ui";
 
 function Seg<T extends string>({
@@ -236,6 +238,15 @@ export const GraphView = forwardRef<
       openFormat(spot.section, spot.field);
     }
   };
+  const [lockAspect, setLockAspect] = usePref("ldgraph.resize.lock", true);
+  const [scaleText, setScaleText] = usePref("ldgraph.resize.scaleText", false);
+  const [liveSize, setLiveSize] = useState<ResizeResult | null>(null);
+  const resizeTo = (w: number, h: number) =>
+    set({
+      widthMm: w,
+      heightMm: h,
+      ...(scaleText && w !== o.widthMm ? { fontPt: scaledFont(o.fontPt ?? 8, o.widthMm, w) } : {}),
+    });
   const selLayer = useSelectionLayer(zoomRef, sel, hover, [graph, table, canvas.zoom, cmpOut, fitOut]);
 
   /** Drag a note, or the tip of its arrow, to move it. */
@@ -243,7 +254,8 @@ export const GraphView = forwardRef<
     if (e.button !== 0 || (e.target as Element).closest('[data-pan]')?.getAttribute("data-pan")) return;
     if ((e.target as Element).closest(".sel-card")) return;
     const hit = hitTarget(e.target);
-    choose(hit ? drill(sel, hit) : null);
+    // Empty space on the graph selects the graph itself, with handles to resize it.
+    choose(hit ? drill(sel, hit) : { el: "graph" });
     const el = (e.target as Element).closest<SVGElement>('[data-el="note"], [data-el="note-arrow"]');
     const id = el?.dataset.id;
     const note = notes.find((n) => n.id === id);
@@ -349,7 +361,15 @@ export const GraphView = forwardRef<
   return (
     <div className="graph-view">
       <div className="canvas-wrap">
-      <div className="desk" {...canvas.deskProps} onContextMenu={onMenu}>
+      <div
+        className="desk"
+        {...canvas.deskProps}
+        onPointerDown={(e) => {
+          canvas.deskProps.onPointerDown(e);
+          if (e.button === 0 && !(e.target as Element).closest(".graph-zoom")) choose(null);
+        }}
+        onContextMenu={onMenu}
+      >
         <div className="paper">
           <div
             className="graph-zoom"
@@ -407,6 +427,7 @@ export const GraphView = forwardRef<
               hover={hover}
               table={table}
               graph={graph}
+              resize={{ lock: lockAspect, onCommit: (r) => resizeTo(r.w, r.h), onLive: setLiveSize }}
               onShowInTable={(cell) => {
                 useUI.getState().setGotoCell({ tableId: table.id, ...cell });
                 useStore.getState().select({ kind: "table", id: table.id });
@@ -414,7 +435,8 @@ export const GraphView = forwardRef<
             />
           </div>
           <div className="paper-size">
-            {o.widthMm} × {o.heightMm} mm
+            {(liveSize ?? { w: o.widthMm }).w} × {(liveSize ?? { h: o.heightMm }).h} mm
+            {widthLabel((liveSize ?? { w: o.widthMm }).w) && <span>, {widthLabel((liveSize ?? { w: o.widthMm }).w)}</span>}
           </div>
         </div>
       </div>
@@ -1084,7 +1106,7 @@ export const GraphView = forwardRef<
           <p className="hint">Drag text, or an arrow's tip, on the graph to move it. Right-click the graph to add text where you click.</p>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-section="size">
           <legend>Size (mm)</legend>
           <div className="size-row">
             <label className="field">
@@ -1128,9 +1150,48 @@ export const GraphView = forwardRef<
               />
             </label>
           </div>
+          <div className="size-presets" role="group" aria-label="Journal widths">
+            {WIDTH_SNAPS.map((p) => (
+              <button
+                key={p.mm}
+                type="button"
+                className={o.widthMm === p.mm ? "on" : ""}
+                aria-pressed={o.widthMm === p.mm}
+                onClick={() => {
+                  const h = lockAspect ? Math.max(30, Math.min(250, Math.round((o.heightMm * p.mm) / o.widthMm))) : o.heightMm;
+                  resizeTo(p.mm, h);
+                }}
+              >
+                <b>{p.mm} mm</b>
+                <span>{p.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="size-opts">
+            <span>Corners</span>
+            <Seg<"lock" | "free">
+              label="Dragging a corner"
+              value={lockAspect ? "lock" : "free"}
+              onChange={(v) => setLockAspect(v === "lock")}
+              options={[
+                { v: "lock", label: "Keep shape" },
+                { v: "free", label: "Free" },
+              ]}
+            />
+            <span>Text</span>
+            <Seg<"keep" | "scale">
+              label="Text when resizing"
+              value={scaleText ? "scale" : "keep"}
+              onChange={(v) => setScaleText(v === "scale")}
+              options={[
+                { v: "keep", label: `Stays ${o.fontPt ?? 8} pt` },
+                { v: "scale", label: "Scales" },
+              ]}
+            />
+          </div>
           <p className="hint">
-            Single journal column is about 85 mm wide; a full page width is
-            about 175 mm.
+            Click an empty part of the graph to show its handles, then drag a corner or side. Shift
+            switches the shape lock for one drag, Alt turns off snapping to journal widths.
           </p>
         </fieldset>
       </aside>
