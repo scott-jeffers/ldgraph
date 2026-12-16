@@ -28,6 +28,13 @@ test('old share links and settings in the address go on to the app', async ({ pa
   await expect(page).toHaveURL(/\/app\/\?theme=notebook/);
 });
 
+test('a share link pasted into an open landing page goes on to the app', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Scientific graphs');
+  await page.evaluate(() => (location.hash = '#share=1.notaproject'));
+  await expect(page).toHaveURL(/\/app\/(#share=1\.notaproject)?$/);
+});
+
 test('unknown old paths go on to the app', async ({ page }) => {
   await page.goto('/some/old/path');
   await expect(page).toHaveURL(/\/app\/$/);
