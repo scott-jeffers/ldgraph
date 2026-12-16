@@ -295,4 +295,5 @@ export const zh: Record<string, string> = {
   "row {n}": "第 {n} 行",
   "Next row": "下一行",
   "Next column": "下一列",
+  "Storage, backup and language": "存储、备份和语言",
 };

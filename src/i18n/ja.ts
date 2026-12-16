@@ -295,4 +295,5 @@ export const ja: Record<string, string> = {
   "row {n}": "{n} 行目",
   "Next row": "次の行",
   "Next column": "次の列",
+  "Storage, backup and language": "保存容量、バックアップ、言語",
 };

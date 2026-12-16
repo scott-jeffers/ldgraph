@@ -295,4 +295,5 @@ export const fr: Record<string, string> = {
   "row {n}": "ligne {n}",
   "Next row": "Ligne suivante",
   "Next column": "Colonne suivante",
+  "Storage, backup and language": "Stockage, sauvegarde et langue",
 };

@@ -14,6 +14,27 @@ test.describe('phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
+  test('the start screen puts the open project first and folds the settings away', async ({ page }) => {
+    await openExample(page, 'Body temperature by sex');
+    await page.locator('.phone-bar .brand-logo').tap();
+    const resume = page.locator('.resume');
+    await expect(resume).toBeInViewport();
+    // The whole Continue card shows, above recent projects, new project and examples.
+    const top = async (sel: string) => (await page.locator(sel).boundingBox())!.y;
+    const r = await resume.boundingBox();
+    expect(r!.height).toBeGreaterThan(90);
+    expect(await top('.welcome-recent')).toBeGreaterThan(r!.y + r!.height);
+    expect(await top('.welcome-kinds')).toBeGreaterThan(await top('.welcome-recent'));
+    expect(await top('.welcome-examples')).toBeGreaterThan(await top('.welcome-kinds'));
+    expect(await top('.welcome-settings')).toBeGreaterThan(await top('.welcome-examples'));
+    // Storage and language stay folded until asked for.
+    await expect(page.locator('.welcome-settings .storage-note')).toBeHidden();
+    await page.locator('.welcome-settings summary').tap();
+    await expect(page.locator('.welcome-settings .storage-note')).toBeVisible();
+    await resume.getByRole('button').tap();
+    await expect(page.locator('.phone-bar')).toBeVisible();
+  });
+
   test('app bar, Analyze, navigator bar and More menu work by touch', async ({ page }) => {
     const errors = watchErrors(page);
     await openExample(page, 'Body temperature by sex');

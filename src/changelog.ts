@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.62.0',
+    date: '2026-12-16',
+    notes: [
+      'The start screen on a phone reads top to bottom: the project you have open, recent projects, a new project, examples, and then storage, backup and language folded into one row at the end.',
+    ],
+  },
+  {
     version: '0.60.0',
     date: '2026-12-16',
     notes: [
