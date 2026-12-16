@@ -40,6 +40,7 @@ import { useFormFactor } from './ui/formFactor';
 import { t } from './i18n';
 import { PhoneBar } from './components/mobile/PhoneBar';
 import { PhoneNav } from './components/mobile/PhoneNav';
+import { TabletRail } from './components/mobile/TabletRail';
 import { IconAnalyze } from './components/icons';
 
 type Dialog = { kind: 'newTable'; first?: boolean; initialKind?: TableKind } | { kind: 'analyze'; analysisId?: string } | { kind: 'installHelp' } | { kind: 'whatsNew' } | { kind: 'examples' } | { kind: 'newGraph' } | { kind: 'shortcuts' } | { kind: 'goto' } | null;
@@ -304,14 +305,18 @@ export default function App() {
           onNewGraph={() => setDialog({ kind: 'newGraph' })}
         />
       )}
-      {ff !== 'phone' && (
-        <Navigator
-          onNewTable={() => setDialog({ kind: 'newTable' })}
-          onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })}
-          onWhatsNew={() => setDialog({ kind: 'whatsNew' })}
-          onNewGraph={() => setDialog({ kind: 'newGraph' })}
-        />
-      )}
+      {ff !== 'phone' &&
+        (() => {
+          const nav = (
+            <Navigator
+              onNewTable={() => setDialog({ kind: 'newTable' })}
+              onAnalyze={() => familyTable && setDialog({ kind: 'analyze' })}
+              onWhatsNew={() => setDialog({ kind: 'whatsNew' })}
+              onNewGraph={() => setDialog({ kind: 'newGraph' })}
+            />
+          );
+          return ff === 'tablet' ? <TabletRail navigator={nav} /> : nav;
+        })()}
       <main className="sheet">
         <div className="sheet-head" onContextMenu={menuHandler(title || 'Sheet', () => sheetMenu(current, { open: false }))}>
           <div className="sheet-title">

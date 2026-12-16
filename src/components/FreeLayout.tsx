@@ -21,6 +21,7 @@ import { menuHandler } from "../menu/menu";
 import { SEP, type MenuSource } from "../menu/model";
 import { sheetMenu } from "../menu/sheets";
 import { useUI } from "../model/ui";
+import { useFormatSheet } from "./mobile/FormatSheet";
 import {
   spotOrGrow,
   alignItems,
@@ -341,6 +342,7 @@ export function FreeLayoutEditor({
   const sel = selected.filter((id) => items.some((it) => it.id === id));
   const cur = sel.length === 1 ? items.find((it) => it.id === sel[0]) : undefined;
   const toast = useUI.getState().toast;
+  const fmt = useFormatSheet(sel.join(","));
 
   const setItems = (next: LayoutItem[], key?: string) => updateLayout(l.id, { items: next }, key);
   const patchItem = (id: string, patch: Partial<LayoutItem>, key?: string) => setItems(items.map((it) => (it.id === id ? clampItem(l, { ...it, ...patch }) : it)), key);
@@ -727,7 +729,8 @@ export function FreeLayoutEditor({
         {canvas.control}
       </div>
 
-      <aside className="format" aria-label="Format layout">
+      <aside className="format" aria-label="Format layout" {...fmt.attrs}>
+        {fmt.grab}
         <h3>Arrange the figure</h3>
         {common}
 
