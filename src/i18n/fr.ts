@@ -1460,4 +1460,8 @@ export const fr: Record<string, string> = {
   "Make a link that holds the whole project, for anyone to view": "Créer un lien qui contient tout le projet, consultable par tous",
   "Share": "Partager",
   "Share a link…": "Partager un lien…",
+  "Drag to move": "Faites glisser pour déplacer",
+  "Drag to move, double-click to edit": "Faites glisser pour déplacer, double-cliquez pour modifier",
+  "Double-click to edit": "Double-cliquez pour modifier",
+  "Click, then drag a handle to resize": "Cliquez, puis faites glisser une poignée pour redimensionner",
 };

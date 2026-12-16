@@ -1,11 +1,12 @@
 /**
  * The screen-only layer over a graph that shows what is selected and what the pointer is
- * over: a soft halo on the drawn part itself, a frame with corner marks, a name tag on hover,
+ * over: a soft halo on the drawn part itself, a plain outline, a name tag on hover that says
+ * what dragging and double-clicking do,
  * and for one point a small card with its value and a way to its cell in the data table.
  * Nothing here is part of the svg, so exports never include it.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { selName, selSelector, type GraphSel } from "../graph/selection";
+import { partCaps, selName, selSelector, type GraphSel } from "../graph/selection";
 import { msg, t, useT } from "../i18n";
 import { pointCell, seriesStyle } from "../menu/graphMenus";
 import { uiScale } from "../ui/zoom";
@@ -80,24 +81,31 @@ export function useSelectionLayer(rootRef: RefObject<HTMLElement | null>, sel: G
 
 const PAD = 4;
 
-function Frame({ box, kind, children }: { box: Box; kind: "sel" | "hover"; children?: ReactNode }) {
+/**
+ * An outline around a part. Only the graph and its plot area get handles (see ResizeFrame),
+ * because nothing else resizes: a part that can be dragged gets the move cursor instead, and
+ * a part that can only be chosen gets the outline alone.
+ */
+function Frame({ box, kind, move, children }: { box: Box; kind: "sel" | "hover"; move?: boolean; children?: ReactNode }) {
   return (
     <div
-      className={`sel-frame ${kind}`}
+      className={`sel-frame ${kind}${move ? " move" : ""}`}
       style={{ left: box.x - PAD, top: box.y - PAD, width: box.w + PAD * 2, height: box.h + PAD * 2 }}
       aria-hidden={kind === "hover" ? true : undefined}
     >
-      {kind === "sel" && (
-        <>
-          <i className="nw" />
-          <i className="ne" />
-          <i className="sw" />
-          <i className="se" />
-        </>
-      )}
       {children}
     </div>
   );
+}
+
+/** What the pointer can do to a part, said on its hover tag. */
+export function partHint(s: GraphSel): string {
+  const c = partCaps(s);
+  if (c.move && c.edit) return t("Drag to move, double-click to edit");
+  if (c.move) return t("Drag to move");
+  if (c.edit) return t("Double-click to edit");
+  if (c.resize) return t("Click, then drag a handle to resize");
+  return "";
 }
 
 function fmt(v: number) {
@@ -140,10 +148,13 @@ export function SelectionFrames({
     <div className="sel-layer">
       {showHover && (
         <Frame box={layer.hover!} kind="hover">
-          <span className="sel-tag">{selName(hover!, table)}</span>
+          <span className="sel-tag">
+            {selName(hover!, table)}
+            {partHint(hover!) && <small>{partHint(hover!)}</small>}
+          </span>
         </Frame>
       )}
-      {sel && layer.sel && sel.el !== "graph" && sel.el !== "plot" && <Frame box={layer.sel} kind="sel" />}
+      {sel && layer.sel && sel.el !== "graph" && !(sel.el === "plot" && resize?.plot) && <Frame box={layer.sel} kind="sel" move={partCaps(sel).move} />}
       {sel?.el === "graph" && layer.sel && resize && <ResizeFrame box={layer.sel} graph={graph} {...resize} plot={undefined} />}
       {sel?.el === "plot" && layer.sel && resize?.plot && <ResizeFrame key="plot" box={layer.sel} graph={graph} {...resize} plot={resize.plot} />}
       {point && sel && layer.sel && (

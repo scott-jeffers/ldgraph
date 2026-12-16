@@ -3237,18 +3237,36 @@ input.sheet-name:focus {
 .sel-frame.hover {
   border: 1px dashed color-mix(in srgb, var(--select) 70%, transparent);
 }
-.sel-frame i {
+/* A part that drags shows a small four-way arrow on its outline; parts that only select
+   show the outline alone. Handles belong to the graph and plot area, the parts that resize. */
+.sel-frame.move::after {
+  content: '';
   position: absolute;
-  width: 7px;
-  height: 7px;
-  background: var(--paper);
-  border: 1.25px solid var(--select);
-  border-radius: 1px;
+  right: -8px;
+  top: -8px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--select);
+  box-shadow: 0 0 0 1.5px var(--paper);
 }
-.sel-frame .nw { left: -4px; top: -4px; }
-.sel-frame .ne { right: -4px; top: -4px; }
-.sel-frame .sw { left: -4px; bottom: -4px; }
-.sel-frame .se { right: -4px; bottom: -4px; }
+.sel-frame.move::before {
+  content: '';
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  z-index: 1;
+  background: var(--on-select);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M4.5 0 6.3 1.9H5.1v2h2V2.7L9 4.5 7.1 6.3V5.1h-2v2h1.2L4.5 9 2.7 7.1h1.2v-2h-2v1.2L0 4.5l1.9-1.8v1.2h2v-2H2.7z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.sel-tag small {
+  font-weight: 500;
+  opacity: 0.82;
+  margin-left: 6px;
+  font-size: 10.5px;
+}
 .sel-tag {
   position: absolute;
   left: -1px;
@@ -3535,6 +3553,22 @@ input.sheet-name:focus {
   line-height: 1.3;
   box-shadow: 0 0 0 4px var(--select-wash), 0 6px 18px var(--shadow);
   outline: none;
+}
+/* The pointer says what a drag does. Parts that drag show the move cursor; everything else
+   keeps the arrow, so nothing promises a drag that does not happen. A double-click on text
+   types in it, so the browser's own text highlight is turned off. */
+.graph-zoom svg {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.graph-zoom svg [data-el='title'],
+.graph-zoom svg [data-el='legend'],
+.graph-zoom svg [data-el='y-title'],
+.graph-zoom svg text[data-el='axis-x'],
+.graph-zoom svg [data-el='bracket'],
+.graph-zoom svg [data-el='note'],
+.graph-zoom svg [data-grip] {
+  cursor: move;
 }
 /* Grouped parts are grabbed anywhere inside their outline, not only on their ink. */
 .graph-zoom svg [data-el='legend'],

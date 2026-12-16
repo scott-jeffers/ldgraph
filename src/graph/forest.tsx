@@ -63,7 +63,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
         const cy = yOf(k);
         return (
           <g key={r.i} data-el="series" data-i={r.i} tabIndex={-1}>
-            <text x={left} y={cy} dy="0.32em" textAnchor="end" fontSize={fs}>
+            <text x={left} y={cy} dy="0.32em" textAnchor="end" fontSize={fs} data-tick="ds" data-i={r.i}>
               {r.title}
             </text>
             <line x1={x(Math.max(d0, r.lo))} x2={x(Math.min(d1, r.hi))} y1={cy} y2={cy} stroke={color} strokeWidth={1.4} />

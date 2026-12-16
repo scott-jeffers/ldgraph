@@ -24,7 +24,7 @@ import { uid } from "../model/ids";
 import { lookFrom } from "../graph/template";
 import { choicePatch, choicesFor, currentChoice } from "../graph/graphTypes";
 import { typeIcon } from "../graph/typeIcons";
-import { drill, formatSpot, hitNear, hitTarget, parentSel, plotAt, partsInOrder, sameSel, selGroup, selName, type GraphSel } from "../graph/selection";
+import { drill, formatSpot, hitNear, hitTarget, parentSel, plotAt, partsInOrder, sameSel, selGroup, selName, tickTarget, type GraphSel } from "../graph/selection";
 import { InlineText, SelectionFrames, useSelectionLayer } from "./GraphSelection";
 import { RichField } from "./RichField";
 import { movablePart, snapMove } from "../graph/moved";
@@ -342,6 +342,16 @@ export const GraphView = forwardRef<
   };
   /** Text that can be typed in place: its current value and how to save it. */
   const editableText = (s: GraphSel): { value: string; save: (v: string) => void; bold: boolean } | null => {
+    // A category label under the X axis renames its data set, or its row in a grouped table.
+    if (s.tick === "ds" && s.i !== undefined) {
+      const i = s.i;
+      const cur = table.datasets[i]?.title ?? "";
+      return { value: cur, save: (v) => useStore.getState().renameDataSet(table.id, i, v.trim() === "" ? cur : v), bold: false };
+    }
+    if (s.tick === "row" && s.row !== undefined) {
+      const row = s.row;
+      return { value: table.rowTitles?.[row] ?? "", save: (v) => useStore.getState().setRowTitles(table.id, [{ row, title: v }]), bold: false };
+    }
     if (s.el === "title") return { value: o.title, save: (v) => set({ title: v }), bold: true };
     if (s.el === "axis-x" && s.label) return { value: o.xTitle, save: (v) => set({ xTitle: v }), bold: true };
     if (s.el === "y-title") return { value: o.yTitle, save: (v) => set({ yTitle: v }), bold: true };
@@ -351,7 +361,7 @@ export const GraphView = forwardRef<
     }
     if (s.el === "note" && s.id) {
       const n = notes.find((x) => x.id === s.id);
-      return n && !n.text.includes("\n") ? { value: n.text, save: (v) => setNote(n.id, { text: v || "Text" }), bold: !!n.bold } : null;
+      return n ? { value: n.text.replace(/\s*\n\s*/g, " "), save: (v) => setNote(n.id, { text: v || "Text" }), bold: !!n.bold } : null;
     }
     return null;
   };
@@ -372,7 +382,8 @@ export const GraphView = forwardRef<
     // Empty space on the graph selects the graph itself, with handles to resize it.
     const next = hit ? drill(sel, hit) : plotAt(e.clientX, e.clientY, e.currentTarget) ? { el: "plot" } : { el: "graph" };
     choose(next);
-    const part = movablePart(next.el, next.label);
+    // A legend entry inside the chosen legend is picked on click, but a drag still moves the legend.
+    const part = movablePart(next.el, next.label) ?? (next.el === "legend-item" ? "legend" : null);
     if (part) return startMove(e, part);
     const el = (e.target as Element).closest<SVGElement>('[data-el="note"], [data-el="note-arrow"]');
     const id = el?.dataset.id;
@@ -383,7 +394,13 @@ export const GraphView = forwardRef<
     const start = toGraph(e.clientX, e.clientY);
     if (!start) return;
     const from = tip ? note.arrow! : { x: note.x, y: note.y };
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    let dragging = false;
     const move = (ev: PointerEvent) => {
+      // A click (or the first half of a double-click) must not nudge the text.
+      if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return;
+      dragging = true;
       const p = toGraph(ev.clientX, ev.clientY);
       if (!p) return;
       const at = { x: from.x + p.x - start.x, y: from.y + p.y - start.y };
@@ -497,11 +514,19 @@ export const GraphView = forwardRef<
             onPointerMove={(e) => {
               if (e.buttons) return;
               const hit = hitTarget(e.target);
-              const next = hit ? drill(sel, hit) : plotAt(e.clientX, e.clientY, e.currentTarget) && sel?.el !== "plot" ? { el: "plot" } : null;
+              const next = tickTarget(e.target) ?? (hit ? drill(sel, hit) : plotAt(e.clientX, e.clientY, e.currentTarget) && sel?.el !== "plot" ? { el: "plot" } : null);
               if (!sameSel(next, hover)) setHover(next);
             }}
             onPointerLeave={() => setHover(null)}
             onDoubleClick={(e) => {
+              if (editing) return;
+              // A category name under the X axis is typed over in place.
+              const tick = tickTarget(e.target);
+              const tickText = tick && editableText(tick);
+              if (tick && tickText) {
+                choose(tick);
+                return setEditing({ sel: tick, value: tickText.value });
+              }
               const hit = hitTarget(e.target);
               if (!hit) return openFormat("size");
               const target = drill(sel, hit);

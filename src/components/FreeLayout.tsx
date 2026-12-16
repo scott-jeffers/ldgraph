@@ -208,7 +208,9 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
           })}
           {edit.selected.length === 1 &&
             items
-              .filter((it) => it.id === edit.selected[0] && !it.locked)
+              // Text sizes itself to what is typed (its size is set in points), so a corner
+              // handle on it would do nothing visible: only graphs, tables and pictures get one.
+              .filter((it) => it.id === edit.selected[0] && !it.locked && it.kind !== "text")
               .map((it) => (
                 <rect
                   key="handle"
@@ -715,7 +717,7 @@ export function FreeLayoutEditor({
                   pageRef={pageRef}
                   onSave={(text) => {
                     const next = { ...editing, text };
-                    patchItem(editing.id, { text, w: Math.max(editing.w, textWidthMm(next)), h: Math.max(editing.h, textHeightMm(next)) });
+                    patchItem(editing.id, { text, w: textWidthMm(next), h: textHeightMm(next) });
                   }}
                   onDone={() => {
                     setEditingId(null);
@@ -873,7 +875,7 @@ export function FreeLayoutEditor({
                     onFocus={(e) => e.target.value === "Text" && e.target.select()}
                     onValue={(v) => {
                       const next = { ...cur, text: v };
-                      patchItem(cur.id, { text: next.text, w: Math.max(cur.w, textWidthMm(next)), h: Math.max(cur.h, textHeightMm(next)) }, `free-text-${cur.id}`);
+                      patchItem(cur.id, { text: next.text, w: textWidthMm(next), h: textHeightMm(next) }, `free-text-${cur.id}`);
                     }}
                   />
                 </label>
@@ -887,7 +889,7 @@ export function FreeLayoutEditor({
                       value={cur.fontSize ?? 9}
                       onChange={(e) => {
                         const fontSize = Math.max(5, Math.min(36, +e.target.value || 9));
-                        patchItem(cur.id, { fontSize, w: Math.max(cur.w, textWidthMm({ ...cur, fontSize })), h: textHeightMm({ ...cur, fontSize }) }, `free-fs-${cur.id}`);
+                        patchItem(cur.id, { fontSize, w: textWidthMm({ ...cur, fontSize }), h: textHeightMm({ ...cur, fontSize }) }, `free-fs-${cur.id}`);
                       }}
                     />
                   </label>

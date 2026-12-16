@@ -90,14 +90,14 @@ function notesLayer(o: Graph['options'], W: number, H: number) {
             <g data-el="note-arrow" data-id={n.id}>
               <line x1={sx} y1={sy} x2={ax - 3 * Math.cos(ang)} y2={ay - 3 * Math.sin(ang)} stroke="#000" strokeWidth={0.9} />
               <path d={`M${ax.toFixed(2)},${ay.toFixed(2)}L${head[0]}L${head[1]}Z`} fill="#000" />
-              <circle data-screen-only cx={ax} cy={ay} r={7} fill="transparent" style={{ cursor: 'move' }} />
+              <circle data-screen-only data-grip="" cx={ax} cy={ay} r={7} fill="transparent" />
             </g>
           );
         }
         return (
           <g key={n.id}>
             {arrow}
-            <text data-el="note" data-id={n.id} tabIndex={-1} x={tx} y={ty} dy="0.32em" fontSize={fs} fontWeight={n.bold ? 700 : 400} style={{ cursor: 'move' }}>
+            <text data-el="note" data-id={n.id} tabIndex={-1} x={tx} y={ty} dy="0.32em" fontSize={fs} fontWeight={n.bold ? 700 : 400}>
               {rich(n.text, fs)}
             </text>
           </g>
@@ -702,11 +702,13 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
                 textAnchor="end"
                 dy={upright ? '0.35em' : '0.71em'}
                 fontSize={xPt * PT}
+                data-tick="ds"
+                data-i={s.i}
               >
                 {s.title}
               </text>
             ) : (
-              <text y={TICK + 3} textAnchor="middle" fontSize={TICK_PT * PT}>
+              <text y={TICK + 3} textAnchor="middle" fontSize={TICK_PT * PT} data-tick="ds" data-i={s.i}>
                 {wrapped[k].map((line, li) => (
                   <tspan key={li} x={0} dy={li === 0 ? '0.71em' : '1.15em'}>
                     {line}
@@ -1105,7 +1107,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
         return (
           <g key={a} transform={`translate(${cx},${bottom})`}>
             <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
-            <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
+            <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT} data-tick="row" data-row={rows[a]}>
               {labels[a]}
             </text>
           </g>
