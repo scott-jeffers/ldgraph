@@ -57,7 +57,7 @@ export function resultsToCSV(
 
 // ------------------------------------------------------------------ XLSX
 
-const xml = (s: string) =>
+export const xml = (s: string) =>
   s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -249,7 +249,7 @@ export function downloadXlsx(
 
 // ------------------------------------------------------------------ Print (and Save as PDF)
 
-function tabHtml(tab: ResultTab, corner: string): string {
+export function tabHtml(tab: ResultTab, corner: string): string {
   const g = tabGrid(tab, corner);
   const width = Math.max(...g.rows.map((r) => r.cells.length), 2);
   const rows = g.rows
@@ -268,6 +268,23 @@ function tabHtml(tab: ResultTab, corner: string): string {
     .join("");
   return `<h2>${xml(tab.name)}</h2><table>${rows}</table>`;
 }
+
+/** Shared print styles for results and project reports. */
+export const PRINT_CSS = `@page { margin: 16mm 14mm; }
+body { font: 10pt/1.4 'Instrument Sans', system-ui, sans-serif; color: #1b1a2e; margin: 0; }
+section + section { break-before: page; }
+h1 { font-size: 14pt; margin: 0 0 2pt; }
+h2 { font-size: 11pt; margin: 14pt 0 4pt; break-after: avoid; }
+.sub { color: #5e5b7a; margin: 0 0 6pt; }
+.sum { border-left: 2pt solid #3b4ba8; padding: 2pt 8pt; margin: 8pt 0; }
+.err { color: #b42d60; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 2.5pt 6pt; border-bottom: 0.5pt solid #dddbe8; vertical-align: top; }
+th { font-weight: 500; }
+tr.h th { font-weight: 600; color: #3b4ba8; border-bottom-color: #c3c1d6; padding-top: 7pt; }
+tr { break-inside: avoid; }
+footer { margin-top: 16pt; color: #5e5b7a; font-size: 8pt; }
+`;
 
 /** A self-contained HTML document of one or more analyses, for printing or saving as PDF. */
 export function resultsHtml(
@@ -291,21 +308,7 @@ export function resultsHtml(
     )
     .join("");
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${xml(docTitle)}</title><style>
-@page { margin: 16mm 14mm; }
-body { font: 10pt/1.4 'Instrument Sans', system-ui, sans-serif; color: #1b1a2e; margin: 0; }
-section + section { break-before: page; }
-h1 { font-size: 14pt; margin: 0 0 2pt; }
-h2 { font-size: 11pt; margin: 14pt 0 4pt; break-after: avoid; }
-.sub { color: #5e5b7a; margin: 0 0 6pt; }
-.sum { border-left: 2pt solid #3b4ba8; padding: 2pt 8pt; margin: 8pt 0; }
-.err { color: #b42d60; }
-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-th, td { text-align: left; padding: 2.5pt 6pt; border-bottom: 0.5pt solid #dddbe8; vertical-align: top; }
-th { font-weight: 500; }
-tr.h th { font-weight: 600; color: #3b4ba8; border-bottom-color: #c3c1d6; padding-top: 7pt; }
-tr { break-inside: avoid; }
-footer { margin-top: 16pt; color: #5e5b7a; font-size: 8pt; }
-</style></head><body>${body}<footer>${xml(APP_NAME)} ${xml(VERSION)}. Printed ${xml(when)}. All P values are two-tailed.</footer></body></html>`;
+${PRINT_CSS}</style></head><body>${body}<footer>${xml(APP_NAME)} ${xml(VERSION)}. Printed ${xml(when)}. All P values are two-tailed.</footer></body></html>`;
 }
 
 /** Opens the browser's print dialog on a clean results page; choose Save as PDF there for a PDF. */
@@ -318,6 +321,11 @@ export function printResults(
   }[],
   docTitle: string,
 ) {
+  printHtml(resultsHtml(items, docTitle));
+}
+
+/** Opens the print dialog on a self-contained HTML document. */
+export function printHtml(html: string) {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.style.cssText =
@@ -325,7 +333,7 @@ export function printResults(
   document.body.appendChild(frame);
   const doc = frame.contentDocument!;
   doc.open();
-  doc.write(resultsHtml(items, docTitle));
+  doc.write(html);
   doc.close();
   const go = () => {
     frame.contentWindow?.focus();

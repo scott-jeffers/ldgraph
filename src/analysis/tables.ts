@@ -150,6 +150,7 @@ export function survival(t: DataTable, idx: number[]): AnalysisOutput {
         { label: 'Ratio (Mantel-Haenszel)', value: fmt(hr.mantelHaenszel) },
         { label: '95% CI of ratio', value: `${fmt(hr.ciLow)} to ${fmt(hr.ciHigh)}` },
         { label: 'Ratio (logrank)', value: fmt(hr.logrank) },
+        { label: '95% CI of ratio', value: `${fmt(hr.lrLow)} to ${fmt(hr.lrHigh)}` },
       );
     }
   }

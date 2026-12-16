@@ -6,6 +6,7 @@ import type { Project } from '../model/types';
 import { exportPzfx, pzfxUnsupported } from '../io/pzfx';
 import { openFile } from '../io/openFile';
 import { useUI } from '../model/ui';
+import { useMenu } from '../menu/menu';
 import { canDeleteSheet, deleteSheet } from '../menu/sheets';
 import { install, isInstalled, updateNow } from '../pwa';
 import { IconExamples, IconInstall, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
@@ -152,6 +153,30 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
             title="Save the data tables as a .pzfx file"
           >
             <IconExport /> .pzfx
+          </button>
+          <button
+            className="tb"
+            disabled={!s.project.tables.length}
+            aria-haspopup="menu"
+            title="Every table, graph and result in one document"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const p = s.project;
+              const report = () => import('../io/projectReport');
+              useMenu.getState().show(
+                r.left,
+                r.bottom + 4,
+                [
+                  { label: 'Print report or save as PDF…', primary: true, run: () => void report().then((m) => m.printProjectReport(p)) },
+                  { label: 'Report as a web page (.html)', run: () => void report().then((m) => m.downloadProjectReport(p)) },
+                  { label: 'All results in one Excel workbook', disabled: !p.analyses.length && 'This project has no analyses yet', run: () => void report().then((m) => m.downloadAllResults(p)) },
+                ],
+                'Project report',
+                e.currentTarget,
+              );
+            }}
+          >
+            <IconExport /> Report
           </button>
         </div>
         <span className="tb-label">Export</span>

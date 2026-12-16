@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.16.0',
+    date: '2026-12-16',
+    notes: [
+      'Compare curve fits: a nonlinear fit can now test whether data sets share a parameter (such as one logEC50 for all) or one curve fits them all, with an extra sum-of-squares F test and AICc.',
+      'Linear regression with two or more data sets now tests whether the slopes differ and, if not, whether the intercepts do, on a new Compare lines tab.',
+      'Survival: the log-rank hazard ratio now has its 95% confidence interval.',
+      'Report (in the Export group): print or save as PDF every data table with its graphs and results in one document, save it as a web page, or put every result in one Excel workbook.',
+    ],
+  },
+  {
     version: '0.15.1',
     date: '2026-12-16',
     notes: [

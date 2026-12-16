@@ -143,10 +143,15 @@ export function hazardRatio(a: readonly Subject[], b: readonly Subject[], confid
   }
   const L = (r.observed[0] - r.expected[0]) / V;
   const z = qnorm(1 - (1 - confidence) / 2);
+  const lr = r.observed[0] / r.expected[0] / (r.observed[1] / r.expected[1]);
+  const seLr = Math.sqrt(1 / r.expected[0] + 1 / r.expected[1]);
   return {
     mantelHaenszel: Math.exp(L),
     ciLow: Math.exp(L - z / Math.sqrt(V)),
     ciHigh: Math.exp(L + z / Math.sqrt(V)),
-    logrank: r.observed[0] / r.expected[0] / (r.observed[1] / r.expected[1]),
+    logrank: lr,
+    // Log-rank method CI: SE of ln(HR) = sqrt(1/E1 + 1/E2) (Berry, Kitchin & Mock 1991).
+    lrLow: Math.exp(Math.log(lr) - z * seLr),
+    lrHigh: Math.exp(Math.log(lr) + z * seLr),
   };
 }

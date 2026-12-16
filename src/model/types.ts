@@ -106,6 +106,8 @@ export interface AnalysisOptions {
   binStart?: number;
   freqAs?: 'count' | 'percent' | 'fraction';
   cumulative?: boolean;
+  /** Nonlinear regression: compare data sets. 'oneCurve' asks whether one curve fits all; a parameter name asks whether it differs. */
+  compareFit?: string;
 }
 
 export interface Analysis {
