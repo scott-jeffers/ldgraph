@@ -64,6 +64,8 @@ export const LayoutSVG = forwardRef<
     selected?: number;
     onPick?: (i: number) => void;
     onPanelMenu?: (i: number) => (e: React.MouseEvent) => void;
+    onSwap?: (from: number, to: number) => void;
+    onOpen?: (i: number) => void;
   }
 >(function LayoutSVG(props, ref) {
   if (props.layout.mode === "free") return <FreeLayoutSVG ref={ref} layout={props.layout} project={props.project} />;
@@ -78,8 +80,35 @@ const GridLayoutSVG = forwardRef<
     selected?: number;
     onPick?: (i: number) => void;
     onPanelMenu?: (i: number) => (e: React.MouseEvent) => void;
+    onSwap?: (from: number, to: number) => void;
+    onOpen?: (i: number) => void;
   }
->(function GridLayoutSVG({ layout: l, project, selected, onPick, onPanelMenu }, ref) {
+>(function GridLayoutSVG({ layout: l, project, selected, onPick, onPanelMenu, onSwap, onOpen }, ref) {
+  const [drop, setDrop] = useState<{ from: number; to: number | null } | null>(null);
+  /** Drag a panel onto another to swap them. */
+  const startSwap = (e: React.PointerEvent, i: number) => {
+    if (e.button !== 0 || !onSwap) return;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    let to: number | null = null;
+    let dragging = false;
+    const move = (ev: PointerEvent) => {
+      if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+      dragging = true;
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest("[data-panel]");
+      const j = el ? Number(el.getAttribute("data-panel")) : null;
+      to = j !== null && j !== i ? j : null;
+      setDrop({ from: i, to });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setDrop(null);
+      if (dragging && to !== null) onSwap(i, to);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
   const W = l.widthMm * PX_PER_MM;
   const H = l.heightMm * PX_PER_MM;
   const cells = useMemo(
@@ -166,15 +195,19 @@ const GridLayoutSVG = forwardRef<
                 width={b.w}
                 height={b.h}
                 fill="transparent"
+                data-panel={i}
                 stroke={selected === i ? "#3b4ba8" : "none"}
                 strokeWidth={2}
-                style={{ cursor: "pointer" }}
+                style={{ cursor: drop ? "grabbing" : onSwap && g ? "grab" : "pointer" }}
                 onClick={() => onPick(i)}
+                onPointerDown={(e) => g && startSwap(e, i)}
+                onDoubleClick={() => g && onOpen?.(i)}
                 onContextMenu={onPanelMenu?.(i)}
               >
-                <title>{`Panel ${letter(i)}`}</title>
+                <title>{`Panel ${letter(i)}${g ? ". Drag onto another panel to swap them; double-click to open the graph." : ""}`}</title>
               </rect>
             )}
+            {drop?.to === i && <rect data-screen-only className="grid-drop" x={b.x + 1} y={b.y + 1} width={b.w - 2} height={b.h - 2} rx={3} pointerEvents="none" />}
           </g>
         );
       })}
@@ -446,6 +479,17 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
                 selected={cur}
                 onPick={setSel}
                 onPanelMenu={panelMenu}
+                onSwap={(i, j) => {
+                  const panels = [...l.panels];
+                  while (panels.length < n) panels.push(null);
+                  [panels[i], panels[j]] = [panels[j], panels[i]];
+                  set({ panels });
+                  setSel(j);
+                }}
+                onOpen={(i) => {
+                  const gid = l.panels[i];
+                  if (gid) select({ kind: "graph", id: gid });
+                }}
               />
             </div>
             <div className="paper-size">

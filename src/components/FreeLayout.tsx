@@ -3,7 +3,8 @@
  * move, drag the corner to resize (Shift keeps the shape), with snapping to the page, to other
  * items and to whole millimetres. Arrow keys nudge, Delete removes.
  */
-import { forwardRef, useMemo, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { uiScale } from "../ui/zoom";
 import { useStore } from "../model/store";
 import type { Layout, LayoutItem, Project } from "../model/types";
 import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
@@ -24,6 +25,12 @@ import {
   restack,
   snapMove,
   snapSize,
+  boundsOf,
+  expandGroups,
+  groupItems,
+  itemsInBox,
+  lockItems,
+  mmText,
   type AlignHow,
   type Guide,
 } from "../model/layoutItems";
@@ -50,6 +57,13 @@ interface Edit {
   onItemDown: (e: React.PointerEvent, id: string) => void;
   onHandleDown: (e: React.PointerEvent, id: string) => void;
   onItemMenu: (id: string) => (e: React.MouseEvent) => void;
+  onItemDouble: (id: string) => void;
+  /** The box being dragged on the empty page to choose items, in mm. */
+  marquee: { x: number; y: number; w: number; h: number } | null;
+  /** Size or position shown beside the item while dragging, in mm. */
+  readout: { x: number; y: number; text: string } | null;
+  /** A text item being typed in place: drawn by the text box over it, so hidden here. */
+  editingId: string | null;
 }
 
 /** The free-form page as SVG. With `edit`, also the screen-only selection frames and handles. */
@@ -114,6 +128,7 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
           );
         }
         if (it.kind === "text") {
+          if (edit?.editingId === it.id) return null;
           const fs = (it.fontSize ?? 9) * PT_PX;
           return (
             <text key={it.id} x={x} y={y + fs} fontSize={fs} fontWeight={it.bold ? 700 : 400} fill="#000">
@@ -136,27 +151,36 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
           {items.map((it) => {
             const on = edit.selected.includes(it.id);
             return (
-              <rect
-                key={it.id}
-                data-item={it.id}
-                x={mm(it.x)}
-                y={mm(it.y)}
-                width={mm(it.w)}
-                height={mm(it.h)}
-                fill="transparent"
-                stroke={on ? "#3b4ba8" : "transparent"}
-                strokeWidth={on ? 1.5 : 1}
-                className="free-item"
-                onPointerDown={(e) => edit.onItemDown(e, it.id)}
-                onContextMenu={edit.onItemMenu(it.id)}
-              >
-                <title>{itemLabel(it, project)}</title>
-              </rect>
+              <g key={it.id}>
+                <rect
+                  data-item={it.id}
+                  x={mm(it.x)}
+                  y={mm(it.y)}
+                  width={mm(it.w)}
+                  height={mm(it.h)}
+                  fill="transparent"
+                  stroke={on ? "#3b4ba8" : "transparent"}
+                  strokeWidth={on ? 1.5 : 1}
+                  strokeDasharray={on && it.locked ? "4 3" : undefined}
+                  className={`free-item${it.locked ? " locked" : ""}`}
+                  onPointerDown={(e) => edit.onItemDown(e, it.id)}
+                  onDoubleClick={() => edit.onItemDouble(it.id)}
+                  onContextMenu={edit.onItemMenu(it.id)}
+                >
+                  <title>{itemLabel(it, project) + (it.locked ? " (locked)" : "")}</title>
+                </rect>
+                {on && it.locked && (
+                  <g transform={`translate(${mm(it.x + it.w) - 14},${mm(it.y) + 4})`} pointerEvents="none">
+                    <rect width={11} height={11} rx={2} fill="#3b4ba8" />
+                    <path d="M3.5 5.2V4a2 2 0 0 1 4 0v1.2M2.6 5.2h5.8v4.2H2.6z" fill="none" stroke="#fff" strokeWidth={1} />
+                  </g>
+                )}
+              </g>
             );
           })}
           {edit.selected.length === 1 &&
             items
-              .filter((it) => it.id === edit.selected[0])
+              .filter((it) => it.id === edit.selected[0] && !it.locked)
               .map((it) => (
                 <rect
                   key="handle"
@@ -174,6 +198,24 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
                   <title>Drag to resize. Hold Shift to keep the shape.</title>
                 </rect>
               ))}
+          {edit.marquee && (
+            <rect
+              className="free-marquee"
+              x={mm(Math.min(edit.marquee.x, edit.marquee.x + edit.marquee.w))}
+              y={mm(Math.min(edit.marquee.y, edit.marquee.y + edit.marquee.h))}
+              width={mm(Math.abs(edit.marquee.w))}
+              height={mm(Math.abs(edit.marquee.h))}
+              pointerEvents="none"
+            />
+          )}
+          {edit.readout && (
+            <g transform={`translate(${Math.min(W - 4, Math.max(edit.readout.text.length * 5.6 + 20, mm(edit.readout.x)))},${Math.min(H - 21, mm(edit.readout.y) + 8)})`} pointerEvents="none" className="free-readout">
+              <rect x={-(edit.readout.text.length * 5.6 + 16)} y={0} width={edit.readout.text.length * 5.6 + 16} height={17} rx={8.5} />
+              <text x={-(edit.readout.text.length * 5.6 + 16) / 2} y={12} textAnchor="middle">
+                {edit.readout.text}
+              </text>
+            </g>
+          )}
           {edit.guides.map((gd, i) =>
             gd.axis === "x" ? (
               <line key={i} x1={mm(gd.at)} x2={mm(gd.at)} y1={0} y2={H} stroke="#2f3d8f" strokeWidth={0.8} strokeDasharray="4 3" pointerEvents="none" />
@@ -236,6 +278,9 @@ export function FreeLayoutEditor({
   const { project, updateLayout, select, updateGraph } = useStore();
   const [selected, setSelected] = useState<string[]>([]);
   const [guides, setGuides] = useState<Guide[]>([]);
+  const [marquee, setMarquee] = useState<Edit["marquee"]>(null);
+  const [readout, setReadout] = useState<Edit["readout"]>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const items = l.items ?? [];
@@ -264,6 +309,7 @@ export function FreeLayoutEditor({
     };
     const up = () => {
       setGuides([]);
+      setReadout(null);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
     };
@@ -275,15 +321,35 @@ export function FreeLayoutEditor({
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    if (editingId) setEditingId(null);
+    // A group is chosen as one: clicking any member chooses them all.
+    const mine = expandGroups(items, [id]);
     let ids = sel;
-    if (e.shiftKey || e.ctrlKey || e.metaKey) ids = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
-    else if (!sel.includes(id)) ids = [id];
+    if (e.shiftKey || e.ctrlKey || e.metaKey) ids = sel.includes(id) ? sel.filter((x) => !mine.includes(x)) : [...sel, ...mine.filter((x) => !sel.includes(x))];
+    else if (!sel.includes(id)) ids = mine;
     setSelected(ids);
     if (!ids.includes(id)) return;
-    const from = new Map(items.filter((it) => ids.includes(it.id)).map((it) => [it.id, { x: it.x, y: it.y }]));
-    const lead = items.find((it) => it.id === id)!;
-    const others = items.filter((it) => !ids.includes(it.id));
     const key = `free-move-${l.id}-${uid("d")}`;
+    const unlocked = ids.filter((x) => !items.find((it) => it.id === x)?.locked);
+    if (!unlocked.length) return;
+    let base = items;
+    let moving = unlocked;
+    let leadId = unlocked.includes(id) ? id : unlocked[0];
+    // Alt-drag leaves the originals where they are and moves copies.
+    if (e.altKey) {
+      const regroup = new Map<string, string>();
+      const copies = items
+        .filter((it) => unlocked.includes(it.id))
+        .map((it) => ({ ...it, id: uid("it"), group: it.group && (regroup.get(it.group) ?? (regroup.set(it.group, uid("grp")), regroup.get(it.group)!)) }));
+      base = [...items, ...copies];
+      setItems(base, key);
+      moving = copies.map((c) => c.id);
+      leadId = moving[unlocked.indexOf(leadId)] ?? moving[0];
+      setSelected(moving);
+    }
+    const from = new Map(base.filter((it) => moving.includes(it.id)).map((it) => [it.id, { x: it.x, y: it.y }]));
+    const lead = base.find((it) => it.id === leadId)!;
+    const others = base.filter((it) => !moving.includes(it.id));
     let moved = false;
     drag(e, (d) => {
       if (!moved && Math.hypot(d.x, d.y) < 0.6) return;
@@ -292,13 +358,13 @@ export function FreeLayoutEditor({
       const dx = s.x - lead.x;
       const dy = s.y - lead.y;
       setGuides(s.guides);
-      setItems(
-        useStore.getState().project.layouts!.find((x) => x.id === l.id)!.items!.map((it) => {
-          const f = from.get(it.id);
-          return f ? clampItem(l, { ...it, x: f.x + dx, y: f.y + dy }) : it;
-        }),
-        key,
-      );
+      const next = useStore.getState().project.layouts!.find((x) => x.id === l.id)!.items!.map((it) => {
+        const f = from.get(it.id);
+        return f ? clampItem(l, { ...it, x: f.x + dx, y: f.y + dy }) : it;
+      });
+      const b = boundsOf(next.filter((it) => from.has(it.id)));
+      if (b) setReadout({ x: b.x + b.w, y: b.y + b.h, text: `${mmText(b.x)}, ${mmText(b.y)} mm` });
+      setItems(next, key);
     });
   }
 
@@ -324,6 +390,7 @@ export function FreeLayoutEditor({
         gs = s.guides;
       }
       setGuides(gs);
+      setReadout({ x: it0.x + w, y: it0.y + h, text: `${mmText(w)} × ${mmText(h)} mm` });
       const latest = useStore.getState().project.layouts!.find((x) => x.id === l.id)!.items!;
       setItems(latest.map((it) => (it.id === id ? clampItem(l, { ...it, w, h }) : it)), key);
     });
@@ -363,24 +430,45 @@ export function FreeLayoutEditor({
   };
 
   const removeSel = (ids: string[] = sel) => {
-    setItems(items.filter((it) => !ids.includes(it.id)));
+    setItems(items.filter((it) => !ids.includes(it.id) || it.locked));
     setSelected([]);
   };
   const duplicateSel = (ids: string[] = sel) => {
-    const copies = items.filter((it) => ids.includes(it.id)).map((it) => clampItem(l, { ...it, id: uid("it"), x: it.x + 4, y: it.y + 4 }));
+    const regroup = new Map<string, string>();
+    const copies = items
+      .filter((it) => ids.includes(it.id))
+      .map((it) => clampItem(l, { ...it, id: uid("it"), x: it.x + 4, y: it.y + 4, locked: undefined, group: it.group && (regroup.get(it.group) ?? (regroup.set(it.group, uid("grp")), regroup.get(it.group)!)) }));
     setItems([...items, ...copies]);
     setSelected(copies.map((c) => c.id));
   };
 
   function onKey(e: React.KeyboardEvent) {
     if ((e.target as Element).closest("input, textarea, select")) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && (e.key === "a" || e.key === "A")) {
+      e.preventDefault();
+      setSelected(items.map((it) => it.id));
+      return;
+    }
     if (!sel.length) return;
+    if (mod && (e.key === "g" || e.key === "G")) {
+      e.preventDefault();
+      setItems(groupItems(items, sel, !e.shiftKey));
+      return;
+    }
+    if (e.key === "Enter" || e.key === "F2") {
+      if (sel.length === 1) {
+        e.preventDefault();
+        onItemDouble(sel[0]);
+      }
+      return;
+    }
     const step = e.shiftKey ? 5 : 1;
     const nudge: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
     if (nudge[e.key]) {
       e.preventDefault();
       const [dx, dy] = nudge[e.key];
-      setItems(items.map((it) => (sel.includes(it.id) ? clampItem(l, { ...it, x: it.x + dx, y: it.y + dy }) : it)), `free-nudge-${l.id}`);
+      setItems(items.map((it) => (sel.includes(it.id) && !it.locked ? clampItem(l, { ...it, x: it.x + dx, y: it.y + dy }) : it)), `free-nudge-${l.id}`);
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       removeSel();
@@ -409,17 +497,23 @@ export function FreeLayoutEditor({
     ids.length > 1 && { label: "Make the same size as the first chosen", run: () => setItems(matchSize(items, ids)) },
     { label: "Bring to front", run: () => setItems(restack(items, ids, "front")) },
     { label: "Send to back", run: () => setItems(restack(items, ids, "back")) },
+    SEP,
+    ids.length > 1 && !sameGroup(items, ids) && { label: "Group", shortcut: "Mod+G", run: () => setItems(groupItems(items, ids, true)) },
+    items.some((it) => ids.includes(it.id) && it.group) && { label: "Ungroup", shortcut: "Mod+Shift+G", run: () => setItems(groupItems(items, ids, false)) },
+    items.some((it) => ids.includes(it.id) && it.locked)
+      ? { label: "Unlock", run: () => setItems(lockItems(items, ids, false)) }
+      : { label: ids.length > 1 ? "Lock these items" : "Lock in place", run: () => setItems(lockItems(items, ids, true)) },
   ];
 
   const onItemMenu = (id: string) =>
     menuHandler("Layout item", () => {
-      const ids = sel.includes(id) ? sel : [id];
-      if (!sel.includes(id)) setSelected([id]);
+      const ids = sel.includes(id) ? sel : expandGroups(items, [id]);
+      if (!sel.includes(id)) setSelected(ids);
       const it = items.find((x) => x.id === id)!;
       const g = it.graphId ? project.graphs.find((x) => x.id === it.graphId) : undefined;
       return [
         g && ids.length === 1 && { label: "Open this graph", primary: true, run: () => select({ kind: "graph", id: g.id }) },
-        it.kind === "text" && ids.length === 1 && { label: "Edit text", primary: true, run: () => document.getElementById(`free-text-${it.id}`)?.focus() },
+        it.kind === "text" && ids.length === 1 && { label: "Edit text", primary: true, shortcut: "F2", run: () => onItemDouble(it.id) },
         g &&
           ids.length === 1 && {
             label: "Resize the graph to fill this box",
@@ -444,7 +538,45 @@ export function FreeLayoutEditor({
     ];
   });
 
-  const edit: Edit = { selected: sel, guides, onItemDown, onHandleDown, onItemMenu };
+  /** Double-click: type in a text box, open a graph. */
+  function onItemDouble(id: string) {
+    const it = items.find((x) => x.id === id);
+    if (!it) return;
+    if (it.kind === "text") {
+      setSelected([id]);
+      setEditingId(id);
+    } else if (it.kind === "graph" && it.graphId && project.graphs.some((g) => g.id === it.graphId)) select({ kind: "graph", id: it.graphId });
+  }
+
+  /** Drag on the empty page to choose every item the box touches. Shift adds to the choice. */
+  function onPageDown(e: React.PointerEvent) {
+    if (e.button !== 0 || !(e.target as Element).closest(".free-page") || (e.target as Element).closest(".free-item, .free-handle, .free-inline")) return;
+    const start = toMm(e.clientX, e.clientY);
+    if (!start) return;
+    if (editingId) setEditingId(null);
+    const keep = e.shiftKey ? sel : [];
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      const p = toMm(ev.clientX, ev.clientY);
+      if (!p) return;
+      const box = { x: start.x, y: start.y, w: p.x - start.x, h: p.y - start.y };
+      if (!moved && Math.hypot(box.w, box.h) < 1) return;
+      moved = true;
+      setMarquee(box);
+      const hit = expandGroups(items, itemsInBox(items, box));
+      setSelected([...keep, ...hit.filter((x) => !keep.includes(x))]);
+    };
+    const up = () => {
+      setMarquee(null);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  const edit: Edit = { selected: sel, guides, onItemDown, onHandleDown, onItemMenu, onItemDouble, marquee, readout, editingId };
+  const editing = editingId ? items.find((it) => it.id === editingId && it.kind === "text") : undefined;
   const num = (label: string, v: number, onSet: (n: number) => void, key: string) => (
     <label className="field">
       <span>{label}</span>
@@ -457,7 +589,8 @@ export function FreeLayoutEditor({
       <div className="canvas-wrap">
         <div className="desk" {...canvas.deskProps} onContextMenu={pageMenu} onPointerDown={(e) => {
           (canvas.deskProps as { onPointerDown?: (e: React.PointerEvent) => void }).onPointerDown?.(e);
-          if (e.button === 0 && !(e.target as Element).closest(".free-item, .free-handle")) setSelected([]);
+          if (e.button === 0 && !e.shiftKey && !(e.target as Element).closest(".free-item, .free-handle, .free-inline")) setSelected([]);
+          onPageDown(e);
         }}>
           <div className="paper">
             <div
@@ -477,6 +610,21 @@ export function FreeLayoutEditor({
               }}
             >
               <FreeLayoutSVG ref={svgRef} layout={l} project={project} edit={edit} />
+              {editing && (
+                <FreeInlineText
+                  key={editing.id}
+                  item={editing}
+                  pageRef={pageRef}
+                  onSave={(text) => {
+                    const next = { ...editing, text };
+                    patchItem(editing.id, { text, w: Math.max(editing.w, textWidthMm(next)), h: Math.max(editing.h, textHeightMm(next)) });
+                  }}
+                  onDone={() => {
+                    setEditingId(null);
+                    pageRef.current?.focus({ preventScroll: true });
+                  }}
+                />
+              )}
             </div>
             <div className="paper-size">
               {l.widthMm} × {l.heightMm} mm
@@ -522,7 +670,7 @@ export function FreeLayoutEditor({
               if (f) void addPicture(f, pictureAt.current);
             }}
           />
-          <p className="hint">Drag items to move them; they snap to the page, to each other and to whole millimetres. Drag the corner square to resize. Shift-click to choose several.</p>
+          <p className="hint">Drag items to move them; they snap to the page, to each other and to whole millimetres. Drag the corner square to resize. Drag on the empty page or Shift-click to choose several, Ctrl+A for all. Alt-drag copies. Double-click text to type in it.</p>
         </fieldset>
 
         {sel.length > 1 && (
@@ -547,6 +695,15 @@ export function FreeLayoutEditor({
               <button className="btn ghost small" onClick={() => setItems(matchSize(items, sel))}>
                 Same size
               </button>
+              {sameGroup(items, sel) ? (
+                <button className="btn ghost small" onClick={() => setItems(groupItems(items, sel, false))}>
+                  Ungroup
+                </button>
+              ) : (
+                <button className="btn ghost small" onClick={() => setItems(groupItems(items, sel, true))}>
+                  Group
+                </button>
+              )}
             </div>
           </fieldset>
         )}
@@ -616,14 +773,96 @@ export function FreeLayoutEditor({
               {num("Width", cur.w, (v) => patchItem(cur.id, { w: v }, `free-w-${cur.id}`), "w")}
               {num("Height", cur.h, (v) => patchItem(cur.id, { h: v }, `free-h-${cur.id}`), "h")}
             </div>
-            <button className="btn ghost small" onClick={() => removeSel()}>
-              Remove from the layout
-            </button>
+            <div className="free-add">
+              <button className="btn ghost small" onClick={() => setItems(lockItems(items, [cur.id], !cur.locked))}>
+                {cur.locked ? "Unlock" : "Lock in place"}
+              </button>
+              <button className="btn ghost small" disabled={!!cur.locked} onClick={() => removeSel()}>
+                Remove from the layout
+              </button>
+            </div>
           </fieldset>
         )}
 
         <p className="hint">Export the whole figure from Picture in the toolbar. Graphs stay linked: edit the data and the figure updates.</p>
       </aside>
     </div>
+  );
+}
+
+/** True when the chosen items are exactly one whole group. */
+function sameGroup(items: LayoutItem[], ids: string[]): boolean {
+  const chosen = items.filter((it) => ids.includes(it.id));
+  const g = chosen[0]?.group;
+  return !!g && chosen.every((it) => it.group === g) && items.filter((it) => it.group === g).length === chosen.length;
+}
+
+/**
+ * Typing in a text box on the page: a text area laid over it at the same size. Enter makes a
+ * new line, Ctrl+Enter or clicking away keeps the text, Esc puts it back.
+ */
+function FreeInlineText({
+  item,
+  pageRef,
+  onSave,
+  onDone,
+}: {
+  item: LayoutItem;
+  pageRef: React.RefObject<HTMLDivElement | null>;
+  onSave: (text: string) => void;
+  onDone: () => void;
+}) {
+  const [value, setValue] = useState(item.text ?? "");
+  const [box, setBox] = useState<{ left: number; top: number; width: number; height: number; font: number } | null>(null);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const done = useRef(false);
+  useLayoutEffect(() => {
+    const page = pageRef.current;
+    const rect = page?.querySelector(`[data-item="${item.id}"]`)?.getBoundingClientRect();
+    const svg = page?.querySelector("svg");
+    const sr = svg?.getBoundingClientRect();
+    const pr = page?.getBoundingClientRect();
+    if (!rect || !svg || !sr || !pr) return;
+    const s = uiScale();
+    const widthMm = parseFloat(svg.getAttribute("width") ?? "1") || 1;
+    const pxPerMm = sr.width / s / widthMm;
+    setBox({
+      left: (rect.left - pr.left) / s,
+      top: (rect.top - pr.top) / s,
+      width: Math.max(rect.width / s, 120),
+      height: Math.max(rect.height / s, 28),
+      font: (item.fontSize ?? 9) * PT_PX * (pxPerMm / PX_PER_MM),
+    });
+  }, [item.id, item.fontSize, pageRef]);
+  const ready = box !== null;
+  useEffect(() => {
+    if (!ready) return;
+    ref.current?.focus();
+    ref.current?.select();
+  }, [ready]);
+  const finish = (keep: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    if (keep && value !== item.text) onSave(value);
+    onDone();
+  };
+  if (!box) return null;
+  return (
+    <textarea
+      ref={ref}
+      className="free-inline"
+      aria-label="Edit text. Ctrl+Enter keeps it, Esc puts it back."
+      value={value}
+      rows={Math.max(1, value.split("\n").length)}
+      style={{ left: box.left - 3, top: box.top - 3, minWidth: box.width + 6, minHeight: box.height + 6, fontSize: box.font, fontWeight: item.bold ? 700 : 400 }}
+      onChange={(e) => setValue(e.target.value)}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Escape") finish(false);
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) finish(true);
+      }}
+      onBlur={() => finish(true)}
+    />
   );
 }
