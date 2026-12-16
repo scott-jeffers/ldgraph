@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.44.0',
+    date: '2026-12-16',
+    notes: [
+      'New to LDGraph? The first time you open a project, a short four-step tour offers to show you the table, Analyze, graphs and the navigator. Say Not now and it stays away; replay it any time from Help, How LDGraph is organized.',
+      'Every graph now carries a text description for screen readers: its type, axes, data sets and how many values each holds.',
+      'Accessibility checks now run over every look (Notebook, Fluorescence, Bench classic) and the layout screen, and the backup reminder on the start screen is easier to read on light looks.',
+    ],
+  },
+  {
     version: '0.43.0',
     date: '2026-12-16',
     notes: [
