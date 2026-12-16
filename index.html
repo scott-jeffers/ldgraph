@@ -7,12 +7,17 @@
       // app settings in the address (?theme=…) and unknown old paths go straight on to it,
       // before anything draws. The landing page's own section links stay here.
       (function () {
-        var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-        var path = location.pathname;
-        var ownHash = /^(#(main|demos|workflow|analyses|phones|privacy|files)?)?$/.test(location.hash);
-        if (standalone || location.search || (path !== '/' && path !== '/index.html') || !ownHash) {
-          location.replace('/app/' + location.search + location.hash);
+        function forward() {
+          var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+          var path = location.pathname;
+          var ownHash = /^(#(main|demos|workflow|analyses|phones|privacy|files)?)?$/.test(location.hash);
+          if (standalone || location.search || (path !== '/' && path !== '/index.html') || !ownHash) {
+            location.replace('/app/' + location.search + location.hash);
+          }
         }
+        forward();
+        // A share link pasted into a tab already showing this page changes only the hash.
+        addEventListener('hashchange', forward);
       })();
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

@@ -1,6 +1,11 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.74.1',
+    date: '2026-12-16',
+    notes: ['A Share link pasted into a tab that already shows the ldgraph.com front page now opens the project in the app.'],
+  },
+  {
     version: '0.74.0',
     date: '2026-12-16',
     notes: [
