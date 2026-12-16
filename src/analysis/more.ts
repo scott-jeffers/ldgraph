@@ -3,6 +3,7 @@ import { compareModels, fitGlobal } from '../stats/globalFit';
 import type { Analysis, DataTable } from '../model/types';
 import { flatValues } from '../model/factory';
 import { runsTest } from '../stats/runs';
+import { profileCIs } from '../stats/profile';
 import { describe } from '../stats/descriptive';
 import { fmt, formatP, pStars } from '../stats/format';
 import { friedman, kruskalWallis, mannWhitney, wilcoxon } from '../stats/nonparametric';
@@ -307,6 +308,16 @@ function curveRows(m: ReturnType<typeof model>, fits: { fit?: FitResult; error?:
   );
   const ok = (f: { fit?: FitResult; error?: string }, g: (r: FitResult) => string) => (f.fit ? g(f.fit) : f.error ?? '');
   const derivedNames = fits.find((f) => f.fit)?.fit?.derived.map((d) => d.name) ?? [];
+  // Profile-likelihood limits follow the sum-of-squares surface, so they can be asymmetric.
+  const profiles = fits.map((f) => {
+    if (!f.fit || !f.pts || f.fit.ambiguous || f.fit.df < 1) return null;
+    try {
+      return profileCIs(m.id, f.pts.map((p) => p[0]), f.pts.map((p) => p[1]), f.fit);
+    } catch {
+      return null;
+    }
+  });
+  const lim = (v: number) => (Number.isFinite(v) ? fmt(v) : v > 0 ? 'infinity' : '−infinity');
   return [
     { label: m.name, section: true },
     { label: 'Best-fit values', section: true },
@@ -319,6 +330,11 @@ function curveRows(m: ReturnType<typeof model>, fits: { fit?: FitResult; error?:
     ...derivedNames.map((n, j) => ({
       label: n,
       values: fits.map((f) => ok(f, (r) => (r.derived[j].ci ? `${fmt(r.derived[j].ci![0])} to ${fmt(r.derived[j].ci![1])}` : '—'))),
+    })),
+    { label: '95% CI (profile likelihood)', section: true },
+    ...m.params.map((p, j) => ({
+      label: p,
+      values: fits.map((f, i) => ok(f, () => (profiles[i] ? `${lim(profiles[i]![j][0])} to ${lim(profiles[i]![j][1])}` : '—'))),
     })),
     { label: 'Goodness of Fit', section: true },
     { label: 'Degrees of Freedom', values: fits.map((f) => ok(f, (r) => String(r.df))) },

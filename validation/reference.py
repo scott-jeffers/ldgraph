@@ -229,6 +229,32 @@ for name, (f, x, ptrue, sd, p0) in CASES.items():
                     "ss": float(np.sum((yy - f(xx, *pp)) ** 2))}
 more["curves"] = curves
 
+# Profile-likelihood CIs (Venzon & Moolgavkar 1988): refit with one parameter fixed and find
+# where SS = SS_best * (1 + F(0.05; 1, df) / df).
+from scipy.optimize import least_squares, brentq
+def profile_ci(f, xx, yy, pp, se, conf=0.95):
+    df_ = len(xx) - len(pp)
+    ssb = float(np.sum((yy - f(xx, *pp)) ** 2))
+    target = ssb * (1 + stats.f.ppf(conf, 1, df_) / df_)
+    out_ = []
+    for j in range(len(pp)):
+        others = [v for i, v in enumerate(pp) if i != j]
+        def ss_at(v):
+            def res(q):
+                full = list(q[:j]) + [v] + list(q[j:])
+                return yy - f(xx, *full)
+            r = least_squares(res, others, xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=20000)
+            return float(np.sum(r.fun ** 2)) - target
+        lims = []
+        for d in (-1, 1):
+            step = se[j]
+            while ss_at(pp[j] + d * step) < 0: step *= 1.6
+            lims.append(brentq(ss_at, pp[j], pp[j] + d * step, xtol=1e-12))
+        out_.append(lims)
+    return out_
+more["profile"] = {name: profile_ci(CASES[name][0], np.asarray(curves[name]["x"]), np.asarray(curves[name]["y"]),
+                                    curves[name]["p"], curves[name]["se"]) for name in ("hill", "boltzmann", "power")}
+
 # ---------- Survival, contingency, two-way ANOVA, multiple t tests, nested (v0.5) ----------
 import statsmodels.api as sm
 import statsmodels.formula.api as smf

@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.37.0',
+    date: '2026-12-16',
+    notes: [
+      'Curve fits now report profile-likelihood confidence intervals beside the symmetrical ones. They follow the shape of the fit, so they can be lopsided, and show infinity when the data do not bound a parameter.',
+      'Half-life, tau and doubling-time intervals show a dash instead of a reversed range when the rate constant\'s interval includes zero.',
+    ],
+  },
+  {
     version: '0.36.0',
     date: '2026-12-16',
     notes: [

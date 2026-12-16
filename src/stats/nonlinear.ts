@@ -143,8 +143,8 @@ export const MODELS: Model[] = [
       return [y[i0], y[i1], 3 / span];
     },
     derived: (p, ci) => [
-      { name: 'Half-life', value: Math.LN2 / p[2], ci: [Math.LN2 / ci[2][1], Math.LN2 / ci[2][0]] },
-      { name: 'Tau', value: 1 / p[2], ci: [1 / ci[2][1], 1 / ci[2][0]] },
+      { name: 'Half-life', value: Math.LN2 / p[2], ci: recipCI(Math.LN2, ci[2]) },
+      { name: 'Tau', value: 1 / p[2], ci: recipCI(1, ci[2]) },
       { name: 'Span', value: p[0] - p[1] },
     ],
   },
@@ -162,8 +162,8 @@ export const MODELS: Model[] = [
       return [y[i0], y[i1], 3 / span];
     },
     derived: (p, ci) => [
-      { name: 'Half-time', value: Math.LN2 / p[2], ci: [Math.LN2 / ci[2][1], Math.LN2 / ci[2][0]] },
-      { name: 'Tau', value: 1 / p[2], ci: [1 / ci[2][1], 1 / ci[2][0]] },
+      { name: 'Half-time', value: Math.LN2 / p[2], ci: recipCI(Math.LN2, ci[2]) },
+      { name: 'Tau', value: 1 / p[2], ci: recipCI(1, ci[2]) },
       { name: 'Span', value: p[1] - p[0] },
     ],
   },
@@ -188,7 +188,7 @@ export const MODELS: Model[] = [
       const k = sxx ? sxy / sxx : 0.1;
       return [Math.exp(my - k * mx), k];
     },
-    derived: (p, ci) => [{ name: 'Doubling time', value: Math.LN2 / p[1], ci: [Math.LN2 / ci[1][1], Math.LN2 / ci[1][0]] }],
+    derived: (p, ci) => [{ name: 'Doubling time', value: Math.LN2 / p[1], ci: recipCI(Math.LN2, ci[1]) }],
   },
   {
     id: 'gauss',
@@ -344,6 +344,11 @@ export const MODELS: Model[] = [
     guess: (_x, y) => [mean(y), 0],
   },
 ];
+
+/** c / k over a CI of k; undefined when the CI includes zero, where the reciprocal is unbounded. */
+function recipCI(c: number, [lo, hi]: [number, number]): [number, number] | undefined {
+  return lo * hi > 0 ? [c / hi, c / lo] : undefined;
+}
 
 export function model(id: ModelId): Model {
   return MODELS.find((m) => m.id === id)!;
