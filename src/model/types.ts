@@ -116,6 +116,15 @@ export interface GraphOptions {
   yFromZero: boolean;
   /** Logarithmic (base 10) X axis, for dose-response and other data spanning decades. XY graphs only. */
   xLog?: boolean;
+  /** Y axis range typed by the person; null or absent means automatic. */
+  yMin?: number | null;
+  yMax?: number | null;
+  /** Tick label size in points (axis titles are one point larger). Default 8. */
+  fontPt?: number;
+  /** Marker size relative to the automatic size. Default 1. */
+  markerScale?: number;
+  /** Show the legend when there are several data sets. Default true. */
+  legend?: boolean;
 }
 
 export interface Graph {
@@ -123,6 +132,21 @@ export interface Graph {
   name: string;
   tableId: string;
   options: GraphOptions;
+}
+
+/** A page that arranges several graphs into one figure. */
+export interface Layout {
+  id: string;
+  name: string;
+  widthMm: number;
+  heightMm: number;
+  rows: number;
+  cols: number;
+  /** Graph shown in each cell, row by row; null for an empty cell. */
+  panels: (string | null)[];
+  /** Panel letters (A, B, C…) at the top left of each graph. */
+  letters: 'upper' | 'lower' | 'none';
+  gapMm: number;
 }
 
 export interface ProjectInfo {
@@ -138,6 +162,7 @@ export interface Project {
   tables: DataTable[];
   analyses: Analysis[];
   graphs: Graph[];
+  layouts?: Layout[];
 }
 
 export type SheetRef =
@@ -145,4 +170,5 @@ export type SheetRef =
   | { kind: 'table'; id: string }
   | { kind: 'analysis'; id: string }
   | { kind: 'graph'; id: string }
-  | { kind: 'layouts' };
+  | { kind: 'layouts' }
+  | { kind: 'layout'; id: string };

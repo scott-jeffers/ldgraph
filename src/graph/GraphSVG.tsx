@@ -14,8 +14,18 @@ export const PX_PER_MM = 96 / 25.4;
 const FONT = 'Arial, Helvetica, sans-serif';
 const AXIS = 1.1; // ~0.8 pt
 const TICK = 4;
-const LABEL_PT = 9;
-const TICK_PT = 8;
+// Text and marker sizes are set from each graph's options just before it is laid out.
+let LABEL_PT = 9;
+let TICK_PT = 8;
+let MARK = 1;
+let Y_RANGE: { min?: number; max?: number } = {};
+
+function applyStyle(o: Graph['options']) {
+  TICK_PT = o.fontPt ?? 8;
+  LABEL_PT = TICK_PT + 1;
+  MARK = o.markerScale ?? 1;
+  Y_RANGE = { min: o.yMin ?? undefined, max: o.yMax ?? undefined };
+}
 const PT = 96 / 72;
 
 interface Props {
@@ -75,6 +85,7 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
   const H = o.heightMm * PX_PER_MM;
 
   const content = useMemo(() => {
+    applyStyle(graph.options);
     switch (table.kind) {
       case 'xy':
         return xyGraph(table, graph, W, H, fit ?? null);
@@ -109,6 +120,19 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
 });
 
 function niceY(lo: number, hi: number, fromZero: boolean, extraTop = 0) {
+  const { min, max } = Y_RANGE;
+  // A range typed by the person wins; a half-set range keeps the automatic other end.
+  if (min !== undefined && max !== undefined && max > min) return scaleLinear().domain([min, max]);
+  if (min !== undefined || max !== undefined) {
+    const auto = niceAuto(lo, hi, fromZero, extraTop).domain();
+    const a = min ?? auto[0];
+    const b = max ?? auto[1];
+    if (b > a) return scaleLinear().domain([a, b]);
+  }
+  return niceAuto(lo, hi, fromZero, extraTop);
+}
+
+function niceAuto(lo: number, hi: number, fromZero: boolean, extraTop: number) {
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
     lo = 0;
     hi = 1;
@@ -231,7 +255,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
     .paddingInner(o.style === 'bar' ? 0.35 : 0.3)
     .paddingOuter(0.25);
   const bw = x.bandwidth();
-  const r = Math.max(2.2, Math.min(3.4, bw / 9));
+  const r = Math.max(2.2, Math.min(3.4, bw / 9)) * MARK;
   const capW = Math.min(bw * 0.3, 10);
 
   const body = sets.map((s, k) => {
@@ -402,7 +426,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       yhi = Math.max(yhi, p.mean + p.err, ...(showReps ? p.reps : []));
     }
 
-  const showLegend = series.length > 1;
+  const showLegend = series.length > 1 && graph.options.legend !== false;
   const legendW = showLegend ? Math.max(...series.map((s) => textWidth(s.title, TICK_PT))) + 26 : 0;
   const titleH = o.title ? LABEL_PT * PT * 1.25 + 8 : 6;
   const bottom = H - (TICK_PT * PT + 10) - (o.xTitle ? LABEL_PT * PT + 8 : 0) - 2;
@@ -420,7 +444,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   const xticks = logX ? decades(x.domain(), right - left) : x.ticks(6);
   const xminor = logX ? minorLogTicks(x.domain()) : [];
   const xstep = xticks.length > 1 ? xticks[1] - xticks[0] : 1;
-  const r = 3;
+  const r = 3 * MARK;
   // Fitted curves are sampled across the axis (a straight line is a curve on a log axis, and vice versa).
   const curvePath = (c: Curve) => {
     const [d0, d1] = x.domain();
@@ -566,7 +590,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       hi = Math.max(hi, d.mean + e, o.showPoints ? d.max : -Infinity);
     }),
   );
-  const showLegend = sets.length > 1;
+  const showLegend = sets.length > 1 && graph.options.legend !== false;
   const legendW = showLegend ? Math.max(...sets.map((s) => textWidth(s.title, TICK_PT))) + 24 : 0;
   const titleH = o.title ? LABEL_PT * PT * 1.25 + 6 : 4;
   const labels = rows.map((r) => table.rowTitles?.[r] || `Row ${r + 1}`);
@@ -580,7 +604,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
   const outer = scaleBand<number>().domain(rows.map((_, k) => k)).range([left + 4, right]).paddingInner(0.25).paddingOuter(0.15);
   const inner = scaleBand<number>().domain(sets.map((_, k) => k)).range([0, outer.bandwidth()]).paddingInner(0.12);
   const bw = inner.bandwidth();
-  const rr = Math.max(1.6, Math.min(2.8, bw / 6));
+  const rr = Math.max(1.6, Math.min(2.8, bw / 6)) * MARK;
   const capW = Math.min(bw * 0.4, 8);
   const isBar = o.style === 'bar';
   return (
@@ -680,7 +704,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
     .filter((c) => c.km);
   if (!curves.length) return <EmptyNote W={W} H={H} text="Enter times in X and 1 (event) or 0 (censored)" />;
   const tmax = Math.max(...curves.flatMap((c) => c.km!.steps.map((s) => s.time)));
-  const showLegend = curves.length > 1;
+  const showLegend = curves.length > 1 && graph.options.legend !== false;
   const legendW = showLegend ? Math.max(...curves.map((c) => textWidth(c.title, TICK_PT))) + 26 : 0;
   const titleH = o.title ? LABEL_PT * PT * 1.25 + 8 : 6;
   const bottom = H - (TICK_PT * PT + 10) - (o.xTitle ? LABEL_PT * PT + 8 : 0) - 2;

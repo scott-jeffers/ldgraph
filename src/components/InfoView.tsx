@@ -28,12 +28,3 @@ export function InfoView() {
     </div>
   );
 }
-
-export function LayoutsView() {
-  return (
-    <div className="empty-state">
-      <h3>Figure layouts are next on the list</h3>
-      <p>A layout will arrange several graphs on one page, with panel letters, at a journal's exact column width. Until then, export each graph as SVG and combine them in your figure editor.</p>
-    </div>
-  );
-}

@@ -1374,3 +1374,48 @@ input.sheet-name:focus {
 .check.sub {
   margin-left: 26px;
 }
+
+/* ---------- Layout sheet ---------- */
+.layout-zoom svg {
+  zoom: 1.15;
+}
+.grid-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.grid-picker button {
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  padding: 6px;
+  aspect-ratio: 4 / 3;
+}
+.grid-picker button.on {
+  border-color: var(--select);
+  background: var(--select-wash);
+}
+.grid-picker .mini {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+}
+.grid-picker .mini i {
+  background: var(--rule);
+  border-radius: 1px;
+}
+.grid-picker button.on .mini i {
+  background: var(--select);
+}
+.btn.small {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.format fieldset {
+  min-width: 0;
+}
+.size-row .field,
+.size-row .field input {
+  min-width: 0;
+}

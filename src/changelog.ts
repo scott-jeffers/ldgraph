@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.9.0',
+    date: '2026-12-16',
+    notes: [
+      'Layouts: arrange several graphs on one page in a grid, with panel letters, at a journal column width. They stay linked to the data and export as one SVG or PNG.',
+      'More graph formatting: set the Y axis range, text size and marker size, and turn the legend off.',
+    ],
+  },
+  {
     version: '0.8.0',
     date: '2026-12-16',
     notes: [

@@ -5,7 +5,8 @@ import { Navigator } from './components/Navigator';
 import { DataGrid } from './components/DataGrid';
 import { ResultsView } from './components/ResultsView';
 import { GraphView } from './components/GraphView';
-import { InfoView, LayoutsView } from './components/InfoView';
+import { InfoView } from './components/InfoView';
+import { LayoutView, LayoutsEmpty } from './components/LayoutView';
 import { NewTableDialog } from './components/NewTableDialog';
 import { ExamplesDialog } from './components/ExamplesDialog';
 import { CreditLine } from './components/CreditLine';
@@ -86,12 +87,25 @@ export default function App() {
   } else if (current.kind === 'info') {
     title = 'Project info';
     body = <InfoView />;
+  } else if (current.kind === 'layout') {
+    const l = (project.layouts ?? []).find((x) => x.id === current.id);
+    if (l) {
+      title = l.name;
+      kindLabel = `Layout, ${l.rows * l.cols} panel${l.rows * l.cols > 1 ? 's' : ''}`;
+      body = <LayoutView ref={svgRef} layout={l} />;
+    }
   } else {
     title = 'Figure layouts';
-    body = <LayoutsView />;
+    body = <LayoutsEmpty />;
   }
 
-  const currentGraph = current.kind === 'graph' ? project.graphs.find((g) => g.id === current.id) : undefined;
+  // Graphs and layouts both export through the toolbar.
+  const currentGraph =
+    current.kind === 'graph'
+      ? project.graphs.find((g) => g.id === current.id)
+      : current.kind === 'layout'
+        ? (project.layouts ?? []).find((l) => l.id === current.id)
+        : undefined;
 
   function exportGraph(kind: 'svg' | 'png') {
     if (!svgRef.current || !currentGraph) return;

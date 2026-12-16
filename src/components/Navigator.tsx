@@ -67,7 +67,7 @@ function Item({ sheet, name, tableId, icon, current, family, editing, setEditing
 
 
 export function Navigator({ onNewTable, onAnalyze, onWhatsNew }: Props) {
-  const { project, current, select, renameSheet, addGraph } = useStore();
+  const { project, current, select, renameSheet, addGraph, addLayout } = useStore();
   const family = familyTableId(project, current);
   const [editing, setEditing] = useState<string | null>(null);
   const common = { current, family, editing, setEditing, select, renameSheet };
@@ -143,9 +143,17 @@ export function Navigator({ onNewTable, onAnalyze, onWhatsNew }: Props) {
       </section>
 
       <section>
-        <h2>Layouts</h2>
+        <h2>
+          Layouts
+          <button className="nav-add" onClick={() => addLayout()} title="New layout" aria-label="New layout" disabled={!project.graphs.length}>
+            <IconPlus />
+          </button>
+        </h2>
         <ul>
-          <Item {...common} sheet={{ kind: 'layouts' }} name="Figure layouts" tableId={null} icon={<IconLayout />} />
+          {(project.layouts ?? []).map((l) => (
+            <Item {...common} key={l.id} sheet={{ kind: 'layout', id: l.id }} name={l.name} tableId={null} icon={<IconLayout />} />
+          ))}
+          {!project.layouts?.length && <Item {...common} sheet={{ kind: 'layouts' }} name="New figure layout" tableId={null} icon={<IconLayout />} />}
         </ul>
       </section>
 

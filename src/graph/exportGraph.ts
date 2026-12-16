@@ -3,6 +3,8 @@
 export function svgString(svg: SVGSVGElement): string {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.removeAttribute('style');
+  // Selection outlines and empty-panel prompts are for the screen only.
+  clone.querySelectorAll('[data-screen-only]').forEach((n) => n.remove());
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
 }

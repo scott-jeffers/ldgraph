@@ -3,9 +3,9 @@
  * every treatment; rows with a missing value are left out. Reports the Geisser-Greenhouse
  * epsilon and, unless sphericity is assumed, uses it to correct the degrees of freedom.
  */
-import { mean, ss } from './descriptive';
-import { fUpper } from './distributions';
-import type { AnovaRow } from './anova';
+import { mean, ss } from "./descriptive";
+import { fUpper } from "./distributions";
+import type { AnovaRow } from "./anova";
 
 export interface RMAnovaResult {
   subjects: number;
@@ -30,15 +30,26 @@ export interface RMAnovaResult {
   data: number[][];
 }
 
-export function rmAnova(rows: ReadonlyArray<ReadonlyArray<number | null>>, assumeSphericity = false): RMAnovaResult {
-  const data = rows.filter((r) => r.every((v) => typeof v === 'number' && Number.isFinite(v))) as number[][];
+export function rmAnova(
+  rows: ReadonlyArray<ReadonlyArray<number | null>>,
+  assumeSphericity = false,
+): RMAnovaResult {
+  const data = rows.filter((r) =>
+    r.every((v) => typeof v === "number" && Number.isFinite(v)),
+  ) as number[][];
   const n = data.length;
   const k = data[0]?.length ?? 0;
-  if (k < 2) throw new Error('Repeated-measures ANOVA needs at least two data sets.');
-  if (n < 2) throw new Error('Repeated-measures ANOVA needs at least two rows with a value in every data set.');
+  if (k < 2)
+    throw new Error("Repeated-measures ANOVA needs at least two data sets.");
+  if (n < 2)
+    throw new Error(
+      "Repeated-measures ANOVA needs at least two rows with a value in every data set.",
+    );
   const all = data.flat();
   const grand = mean(all);
-  const means = Array.from({ length: k }, (_, j) => mean(data.map((r) => r[j])));
+  const means = Array.from({ length: k }, (_, j) =>
+    mean(data.map((r) => r[j])),
+  );
   const subjMeans = data.map((r) => mean(r));
   const sst = ss(all, grand);
   const sstr = n * means.reduce((s, m) => s + (m - grand) ** 2, 0);
@@ -83,7 +94,11 @@ export function geisserGreenhouse(data: number[][]): number {
   if (k < 3) return 1;
   const m = Array.from({ length: k }, (_, j) => mean(data.map((r) => r[j])));
   const S = Array.from({ length: k }, (_, i) =>
-    Array.from({ length: k }, (_, j) => data.reduce((s, r) => s + (r[i] - m[i]) * (r[j] - m[j]), 0) / (n - 1)),
+    Array.from(
+      { length: k },
+      (_, j) =>
+        data.reduce((s, r) => s + (r[i] - m[i]) * (r[j] - m[j]), 0) / (n - 1),
+    ),
   );
   const rowM = S.map((r) => mean(r));
   const all = mean(rowM);

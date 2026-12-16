@@ -1,0 +1,434 @@
+import { forwardRef, useMemo, useState } from "react";
+import { useStore } from "../model/store";
+import type { Layout, Project } from "../model/types";
+import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
+import { graphOutputs } from "../graph/outputs";
+import { letter } from "../model/factory";
+
+const PAGE_PRESETS: { label: string; w: number }[] = [
+  { label: "One column, 85 mm", w: 85 },
+  { label: "One and a half columns, 114 mm", w: 114 },
+  { label: "Full page width, 175 mm", w: 175 },
+];
+const GRIDS: [number, number][] = [
+  [1, 2],
+  [1, 3],
+  [2, 1],
+  [2, 2],
+  [2, 3],
+  [3, 2],
+  [3, 3],
+];
+
+function panelLetter(l: Layout, i: number) {
+  if (l.letters === "none") return "";
+  const s = letter(i);
+  return l.letters === "lower" ? s.toLowerCase() : s;
+}
+
+function cellBox(l: Layout, i: number) {
+  const W = l.widthMm * PX_PER_MM;
+  const H = l.heightMm * PX_PER_MM;
+  const gap = l.gapMm * PX_PER_MM;
+  const cw = (W - gap * (l.cols - 1)) / l.cols;
+  const ch = (H - gap * (l.rows - 1)) / l.rows;
+  const r = Math.floor(i / l.cols);
+  const c = i % l.cols;
+  // Panel letters get their own gutter on the left so they never sit on a graph title.
+  const gut = l.letters === "none" ? 0 : 4 * PX_PER_MM;
+  const x = c * (cw + gap);
+  return {
+    x,
+    y: r * (ch + gap),
+    w: cw,
+    h: ch,
+    gx: x + gut,
+    gw: cw - gut,
+    wMm: (cw - gut) / PX_PER_MM,
+    hMm: ch / PX_PER_MM,
+  };
+}
+
+/** The whole figure as one SVG: what export writes. Empty cells draw nothing. */
+export const LayoutSVG = forwardRef<
+  SVGSVGElement,
+  {
+    layout: Layout;
+    project: Project;
+    selected?: number;
+    onPick?: (i: number) => void;
+  }
+>(function LayoutSVG({ layout: l, project, selected, onPick }, ref) {
+  const W = l.widthMm * PX_PER_MM;
+  const H = l.heightMm * PX_PER_MM;
+  const cells = useMemo(
+    () =>
+      l.panels.slice(0, l.rows * l.cols).map((gid, i) => {
+        const g = project.graphs.find((x) => x.id === gid);
+        const t = g && project.tables.find((x) => x.id === g.tableId);
+        return { i, g, t, out: g && t ? graphOutputs(project, g, t) : null };
+      }),
+    [l, project],
+  );
+  return (
+    <svg
+      ref={ref}
+      xmlns="http://www.w3.org/2000/svg"
+      width={`${l.widthMm}mm`}
+      height={`${l.heightMm}mm`}
+      viewBox={`0 0 ${W.toFixed(2)} ${H.toFixed(2)}`}
+      fontFamily="Arial, Helvetica, sans-serif"
+      style={{ background: "#fff" }}
+      role="img"
+      aria-label={l.name}
+    >
+      <rect width={W} height={H} fill="#fff" />
+      {cells.map(({ i, g, t, out }) => {
+        const b = cellBox(l, i);
+        const letterText = panelLetter(l, i);
+        return (
+          <g key={i}>
+            {g && t ? (
+              <svg
+                x={b.gx}
+                y={b.y}
+                width={b.gw}
+                height={b.h}
+                viewBox={`0 0 ${g.options.widthMm * PX_PER_MM} ${g.options.heightMm * PX_PER_MM}`}
+                preserveAspectRatio="xMidYMid meet"
+              >
+                <GraphSVG
+                  table={t}
+                  graph={g}
+                  comparisons={out?.comparisons}
+                  fit={out?.fit}
+                />
+              </svg>
+            ) : onPick ? (
+              <g data-screen-only>
+                <rect
+                  x={b.gx + 1}
+                  y={b.y + 1}
+                  width={b.gw - 2}
+                  height={b.h - 2}
+                  fill="none"
+                  stroke="#b9b6d8"
+                  strokeDasharray="5 4"
+                />
+                <text
+                  x={b.gx + b.gw / 2}
+                  y={b.y + b.h / 2}
+                  textAnchor="middle"
+                  fontSize={11}
+                  fill="#5e5b7a"
+                >
+                  Choose a graph for this panel
+                </text>
+              </g>
+            ) : null}
+            {letterText && (g || onPick) && (
+              <text
+                x={b.x}
+                y={b.y + 12}
+                fontSize={13.5}
+                fontWeight={700}
+                fill="#000"
+              >
+                {letterText}
+              </text>
+            )}
+            {onPick && (
+              <rect
+                data-screen-only
+                x={b.x}
+                y={b.y}
+                width={b.w}
+                height={b.h}
+                fill="transparent"
+                stroke={selected === i ? "#3b4ba8" : "none"}
+                strokeWidth={2}
+                style={{ cursor: "pointer" }}
+                onClick={() => onPick(i)}
+              >
+                <title>{`Panel ${letter(i)}`}</title>
+              </rect>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+});
+
+export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
+  function LayoutView({ layout: l }, ref) {
+    const { project, updateLayout, updateGraph } = useStore();
+    const [sel, setSel] = useState(0);
+    const set = (patch: Partial<Layout>, key?: string) =>
+      updateLayout(l.id, patch, key);
+    const n = l.rows * l.cols;
+    const cur = Math.min(sel, n - 1);
+
+    function setGrid(rows: number, cols: number) {
+      const panels = Array.from(
+        { length: rows * cols },
+        (_, i) => l.panels[i] ?? null,
+      );
+      // Keep graphs that no longer fit by moving them into empty cells.
+      const dropped = l.panels.slice(rows * cols).filter(Boolean) as string[];
+      for (let i = 0; i < panels.length && dropped.length; i++)
+        if (!panels[i]) panels[i] = dropped.shift()!;
+      set({ rows, cols, panels });
+    }
+
+    function fitGraphs() {
+      l.panels.slice(0, n).forEach((gid, i) => {
+        if (!gid) return;
+        const b = cellBox(l, i);
+        updateGraph(gid, {
+          widthMm: Math.round(b.wMm),
+          heightMm: Math.round(b.hMm),
+        });
+      });
+    }
+
+    const box = cellBox(l, cur);
+    const g = project.graphs.find((x) => x.id === l.panels[cur]);
+    const scale = g
+      ? Math.min(box.wMm / g.options.widthMm, box.hMm / g.options.heightMm)
+      : 1;
+    const anyScaled = l.panels.slice(0, n).some((gid, i) => {
+      const gg = project.graphs.find((x) => x.id === gid);
+      if (!gg) return false;
+      const b = cellBox(l, i);
+      return (
+        Math.abs(
+          Math.min(b.wMm / gg.options.widthMm, b.hMm / gg.options.heightMm) - 1,
+        ) > 0.02
+      );
+    });
+
+    return (
+      <div className="graph-view">
+        <div className="desk">
+          <div className="paper">
+            <div className="graph-zoom layout-zoom">
+              <LayoutSVG
+                ref={ref}
+                layout={l}
+                project={project}
+                selected={cur}
+                onPick={setSel}
+              />
+            </div>
+            <div className="paper-size">
+              {l.widthMm} × {l.heightMm} mm
+            </div>
+          </div>
+        </div>
+
+        <aside className="format" aria-label="Format layout">
+          <h3>Arrange the figure</h3>
+
+          <fieldset>
+            <legend>Panels</legend>
+            <div
+              className="grid-picker"
+              role="radiogroup"
+              aria-label="Panel grid"
+            >
+              {GRIDS.map(([r, c]) => (
+                <button
+                  key={`${r}x${c}`}
+                  role="radio"
+                  aria-checked={l.rows === r && l.cols === c}
+                  className={l.rows === r && l.cols === c ? "on" : ""}
+                  onClick={() => setGrid(r, c)}
+                  title={`${r} row${r > 1 ? "s" : ""}, ${c} column${c > 1 ? "s" : ""}`}
+                >
+                  <span
+                    className="mini"
+                    style={{
+                      gridTemplateColumns: `repeat(${c}, 1fr)`,
+                      gridTemplateRows: `repeat(${r}, 1fr)`,
+                    }}
+                  >
+                    {Array.from({ length: r * c }, (_, i) => (
+                      <i key={i} />
+                    ))}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>
+              Panel {panelLetter({ ...l, letters: "upper" }, cur)}
+            </legend>
+            <label className="field">
+              <span>Graph in this panel</span>
+              <select
+                value={l.panels[cur] ?? ""}
+                onChange={(e) => {
+                  const panels = [...l.panels];
+                  panels[cur] = e.target.value || null;
+                  set({ panels });
+                }}
+              >
+                <option value="">Empty</option>
+                {project.graphs.map((gg) => (
+                  <option key={gg.id} value={gg.id}>
+                    {gg.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="hint">
+              {g
+                ? scale < 0.98
+                  ? `The graph is shrunk to ${Math.round(scale * 100)}% to fit. The panel is ${box.wMm.toFixed(0)} × ${box.hMm.toFixed(0)} mm.`
+                  : `The panel is ${box.wMm.toFixed(0)} × ${box.hMm.toFixed(0)} mm.`
+                : "Click a panel on the page to choose it."}
+            </p>
+            {anyScaled && (
+              <button className="btn ghost small" onClick={fitGraphs}>
+                Resize graphs to fill their panels
+              </button>
+            )}
+          </fieldset>
+
+          <fieldset>
+            <legend>Panel letters</legend>
+            <div className="seg" role="radiogroup" aria-label="Panel letters">
+              {(
+                [
+                  ["upper", "A, B, C"],
+                  ["lower", "a, b, c"],
+                  ["none", "None"],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  role="radio"
+                  aria-checked={l.letters === v}
+                  className={l.letters === v ? "on" : ""}
+                  onClick={() => set({ letters: v })}
+                >
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Page (mm)</legend>
+            <label className="field">
+              <span>Journal width</span>
+              <select
+                value={
+                  PAGE_PRESETS.some((p) => p.w === l.widthMm) ? l.widthMm : ""
+                }
+                onChange={(e) =>
+                  e.target.value && set({ widthMm: +e.target.value })
+                }
+              >
+                {!PAGE_PRESETS.some((p) => p.w === l.widthMm) && (
+                  <option value="">Custom</option>
+                )}
+                {PAGE_PRESETS.map((p) => (
+                  <option key={p.w} value={p.w}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="size-row">
+              <label className="field">
+                <span>Width</span>
+                <input
+                  type="number"
+                  min={40}
+                  max={300}
+                  value={l.widthMm}
+                  onChange={(e) =>
+                    set(
+                      {
+                        widthMm: Math.max(
+                          40,
+                          Math.min(300, +e.target.value || 40),
+                        ),
+                      },
+                      `lw-${l.id}`,
+                    )
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Height</span>
+                <input
+                  type="number"
+                  min={30}
+                  max={300}
+                  value={l.heightMm}
+                  onChange={(e) =>
+                    set(
+                      {
+                        heightMm: Math.max(
+                          30,
+                          Math.min(300, +e.target.value || 30),
+                        ),
+                      },
+                      `lh-${l.id}`,
+                    )
+                  }
+                />
+              </label>
+            </div>
+            <label className="field">
+              <span>Space between panels</span>
+              <input
+                type="number"
+                min={0}
+                max={20}
+                value={l.gapMm}
+                onChange={(e) =>
+                  set(
+                    { gapMm: Math.max(0, Math.min(20, +e.target.value || 0)) },
+                    `lg-${l.id}`,
+                  )
+                }
+              />
+            </label>
+          </fieldset>
+          <p className="hint">
+            Export the whole figure with SVG or PNG in the toolbar. Graphs stay
+            linked: edit the data and the figure updates.
+          </p>
+        </aside>
+      </div>
+    );
+  },
+);
+
+export function LayoutsEmpty() {
+  const addLayout = useStore((s) => s.addLayout);
+  const nGraphs = useStore((s) => s.project.graphs.length);
+  return (
+    <div className="empty-state">
+      <h3>Put several graphs on one page</h3>
+      <p>
+        A layout arranges graphs into a figure with panel letters, at a
+        journal's column width. Graphs stay linked to their data.
+      </p>
+      <button
+        className="btn primary"
+        onClick={() => addLayout()}
+        disabled={!nGraphs}
+      >
+        New layout
+      </button>
+      {!nGraphs && <p className="hint">Make a graph first.</p>}
+    </div>
+  );
+}

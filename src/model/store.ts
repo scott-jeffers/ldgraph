@@ -1,6 +1,6 @@
 import { draws } from '../analysis/registry';
 import { create } from 'zustand';
-import type { Analysis, Cell, DataTable, GraphOptions, Project, ProjectInfo, SheetRef, TableKind } from './types';
+import type { Analysis, Cell, DataTable, GraphOptions, Layout, Project, ProjectInfo, SheetRef, TableKind } from './types';
 import { emptyDataSet, emptyProject, newGraph, newTable } from './factory';
 import { uid } from './ids';
 
@@ -37,6 +37,8 @@ interface State {
   updateGraph: (id: string, patch: Partial<GraphOptions>, coalesceKey?: string) => void;
   renameSheet: (ref: SheetRef, name: string) => void;
   setInfo: (patch: Partial<ProjectInfo>) => void;
+  addLayout: () => string;
+  updateLayout: (id: string, patch: Partial<Layout>, coalesceKey?: string) => void;
 }
 
 function load(): Project | null {
@@ -279,7 +281,13 @@ export const useStore = create<State>((set, get) => ({
           ),
         };
       }
-      if (ref.kind === 'graph') return { ...p, graphs: p.graphs.filter((g) => g.id !== ref.id) };
+      if (ref.kind === 'graph')
+        return {
+          ...p,
+          graphs: p.graphs.filter((g) => g.id !== ref.id),
+          layouts: p.layouts?.map((l) => ({ ...l, panels: l.panels.map((id) => (id === ref.id ? null : id)) })),
+        };
+      if (ref.kind === 'layout') return { ...p, layouts: (p.layouts ?? []).filter((l) => l.id !== ref.id) };
       return p;
     });
     fixSelection(get, set);
@@ -326,12 +334,38 @@ export const useStore = create<State>((set, get) => ({
           ? { ...p, analyses: p.analyses.map((a) => (a.id === ref.id ? { ...a, name } : a)) }
           : ref.kind === 'graph'
             ? { ...p, graphs: p.graphs.map((g) => (g.id === ref.id ? { ...g, name } : g)) }
-            : p,
+            : ref.kind === 'layout'
+              ? { ...p, layouts: (p.layouts ?? []).map((l) => (l.id === ref.id ? { ...l, name } : l)) }
+              : p,
       `rename-${'id' in ref ? ref.id : ref.kind}`,
     );
   },
   setInfo(patch) {
     get().update((p) => ({ ...p, info: { ...p.info, ...patch } }), `info-${Object.keys(patch).join()}`);
+  },
+  addLayout() {
+    const p = get().project;
+    // Start with the graphs that exist, up to four, in a grid that fits them.
+    const graphs = p.graphs.slice(0, 4).map((g) => g.id);
+    const cols = graphs.length >= 2 ? 2 : 1;
+    const rows = graphs.length > 2 ? 2 : 1;
+    const l: Layout = {
+      id: uid('lay'),
+      name: `Figure ${(p.layouts?.length ?? 0) + 1}`,
+      widthMm: 175,
+      heightMm: rows === 1 ? 75 : 145,
+      rows,
+      cols,
+      panels: Array.from({ length: rows * cols }, (_, i) => graphs[i] ?? null),
+      letters: 'upper',
+      gapMm: 4,
+    };
+    get().update((q) => ({ ...q, layouts: [...(q.layouts ?? []), l] }));
+    set({ current: { kind: 'layout', id: l.id } });
+    return l.id;
+  },
+  updateLayout(id, patch, key) {
+    get().update((p) => ({ ...p, layouts: (p.layouts ?? []).map((l) => (l.id === id ? { ...l, ...patch } : l)) }), key);
   },
 }));
 
@@ -342,7 +376,8 @@ function fixSelection(get: () => State, set: (s: Partial<State>) => void) {
     current.kind === 'layouts' ||
     (current.kind === 'table' && project.tables.some((t) => t.id === current.id)) ||
     (current.kind === 'analysis' && project.analyses.some((a) => a.id === current.id)) ||
-    (current.kind === 'graph' && project.graphs.some((g) => g.id === current.id));
+    (current.kind === 'graph' && project.graphs.some((g) => g.id === current.id)) ||
+    (current.kind === 'layout' && (project.layouts ?? []).some((l) => l.id === current.id));
   if (!exists) set({ current: project.tables[0] ? { kind: 'table', id: project.tables[0].id } : { kind: 'info' } });
 }
 

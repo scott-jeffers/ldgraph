@@ -1,12 +1,17 @@
-import { useState } from 'react';
-import { Modal } from './Modal';
-import { useStore } from '../model/store';
-import { ANALYSES, PLANNED, analysisDef } from '../analysis/registry';
-import { isSummary } from '../model/summary';
-import type { CompareFamily, PostHocMethod } from '../stats/posthoc';
-import { MODELS, model as getModel, type ModelId } from '../stats/nonlinear';
-import type { Analysis, AnalysisOptions, AnalysisType, DataTable } from '../model/types';
-import { letter } from '../model/factory';
+import { useState } from "react";
+import { Modal } from "./Modal";
+import { useStore } from "../model/store";
+import { ANALYSES, PLANNED, analysisDef } from "../analysis/registry";
+import { isSummary } from "../model/summary";
+import type { CompareFamily, PostHocMethod } from "../stats/posthoc";
+import { MODELS, model as getModel, type ModelId } from "../stats/nonlinear";
+import type {
+  Analysis,
+  AnalysisOptions,
+  AnalysisType,
+  DataTable,
+} from "../model/types";
+import { letter } from "../model/factory";
 
 interface Props {
   table: DataTable;
@@ -15,152 +20,208 @@ interface Props {
 }
 
 const T_KINDS = [
-  { v: 'unpaired', name: 'Unpaired t test', note: 'Different subjects in each group, and you assume both groups have the same SD.' },
-  { v: 'welch', name: "Unpaired t test with Welch's correction", note: "Different subjects, and you don't assume equal SDs." },
-  { v: 'paired', name: 'Paired t test', note: 'Each row is one subject measured twice, or matched pairs.' },
+  {
+    v: "unpaired",
+    name: "Unpaired t test",
+    note: "Different subjects in each group, and you assume both groups have the same SD.",
+  },
+  {
+    v: "welch",
+    name: "Unpaired t test with Welch's correction",
+    note: "Different subjects, and you don't assume equal SDs.",
+  },
+  {
+    v: "paired",
+    name: "Paired t test",
+    note: "Each row is one subject measured twice, or matched pairs.",
+  },
 ] as const;
 
 const ALL_TESTS: [PostHocMethod, string][] = [
-  ['tukey', 'Tukey (recommended)'],
-  ['bonferroni', 'Bonferroni'],
-  ['sidak', 'Šídák'],
-  ['holm-sidak', 'Holm-Šídák (more power, no confidence intervals)'],
-  ['lsd', "Fisher's LSD (no correction for multiple comparisons)"],
+  ["tukey", "Tukey (recommended)"],
+  ["bonferroni", "Bonferroni"],
+  ["sidak", "Šídák"],
+  ["holm-sidak", "Holm-Šídák (more power, no confidence intervals)"],
+  ["lsd", "Fisher's LSD (no correction for multiple comparisons)"],
 ];
 const CONTROL_TESTS: [PostHocMethod, string][] = [
-  ['dunnett', 'Dunnett (recommended)'],
-  ['bonferroni', 'Bonferroni'],
-  ['sidak', 'Šídák'],
-  ['holm-sidak', 'Holm-Šídák (more power, no confidence intervals)'],
-  ['lsd', "Fisher's LSD (no correction for multiple comparisons)"],
+  ["dunnett", "Dunnett (recommended)"],
+  ["bonferroni", "Bonferroni"],
+  ["sidak", "Šídák"],
+  ["holm-sidak", "Holm-Šídák (more power, no confidence intervals)"],
+  ["lsd", "Fisher's LSD (no correction for multiple comparisons)"],
 ];
 
 export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const { addAnalysis, updateAnalysis } = useStore();
   // Tables entered as mean and error can't run analyses that need every value.
-  const available = ANALYSES.filter((a) => a.tables.includes(table.kind) && !(a.rawOnly && isSummary(table)));
-  const defaultType: AnalysisType =
-    {
-      xy: 'linreg',
-      column: table.datasets.length === 2 ? 'ttest' : 'anova1',
-      grouped: 'anova2',
-      contingency: 'contingency',
-      survival: 'survival',
-      parts: 'fraction',
-      multi: 'correlation',
-      nested: 'nested',
-    }[table.kind] as AnalysisType;
+  const available = ANALYSES.filter(
+    (a) => a.tables.includes(table.kind) && !(a.rawOnly && isSummary(table)),
+  );
+  const defaultType: AnalysisType = {
+    xy: "linreg",
+    column: table.datasets.length === 2 ? "ttest" : "anova1",
+    grouped: "anova2",
+    contingency: "contingency",
+    survival: "survival",
+    parts: "fraction",
+    multi: "correlation",
+    nested: "nested",
+  }[table.kind] as AnalysisType;
   const [type, setType] = useState<AnalysisType>(existing?.type ?? defaultType);
   const def = analysisDef(type, table.kind);
   const o0 = existing?.options ?? {};
   const xsPos = table.x.filter((v): v is number => v !== null);
-  const spans = xsPos.length > 2 && xsPos.every((v) => v > 0) && Math.max(...xsPos) / Math.min(...xsPos) >= 1000;
+  const spans =
+    xsPos.length > 2 &&
+    xsPos.every((v) => v > 0) &&
+    Math.max(...xsPos) / Math.min(...xsPos) >= 1000;
   const [paired, setPaired] = useState(!!o0.paired);
   const [logValues, setLogValues] = useState(!!o0.logValues);
-  const [corrKind, setCorrKind] = useState<'pearson' | 'spearman'>(o0.corrKind ?? 'pearson');
+  const [corrKind, setCorrKind] = useState<"pearson" | "spearman">(
+    o0.corrKind ?? "pearson",
+  );
   const [baseline, setBaseline] = useState(String(o0.baseline ?? 0));
-  const [modelId, setModelId] = useState<ModelId>(o0.model ?? (spans ? 'agonist4' : 'decay1'));
+  const [modelId, setModelId] = useState<ModelId>(
+    o0.model ?? (spans ? "agonist4" : "decay1"),
+  );
   const [logX, setLogX] = useState(o0.logX ?? spans);
-  const [correction, setCorrection] = useState<'holm-sidak' | 'fdr'>(o0.correction ?? 'holm-sidak');
-  const [welch, setWelch] = useState(o0.tKind === 'welch');
-  const [contTest, setContTest] = useState<'fisher' | 'chisq'>(o0.contTest ?? 'fisher');
+  const [correction, setCorrection] = useState<"holm-sidak" | "fdr">(
+    o0.correction ?? "holm-sidak",
+  );
+  const [welch, setWelch] = useState(o0.tKind === "welch");
+  const [contTest, setContTest] = useState<"fisher" | "chisq">(
+    o0.contTest ?? "fisher",
+  );
   const [yates, setYates] = useState(!!o0.yates);
-  const [family, setFamily] = useState<CompareFamily>(o0.family ?? 'all');
-  const [postHocAll, setPostHocAll] = useState<PostHocMethod>(o0.family !== 'control' && o0.postHoc ? o0.postHoc : 'tukey');
-  const [postHocCtl, setPostHocCtl] = useState<PostHocMethod>(o0.family === 'control' && o0.postHoc ? o0.postHoc : 'dunnett');
-  const [controlId, setControlId] = useState<string>(existing?.datasetIds[o0.control ?? 0] ?? table.datasets[0]?.id ?? '');
+  const [family, setFamily] = useState<CompareFamily>(o0.family ?? "all");
+  const [postHocAll, setPostHocAll] = useState<PostHocMethod>(
+    o0.family !== "control" && o0.postHoc ? o0.postHoc : "tukey",
+  );
+  const [postHocCtl, setPostHocCtl] = useState<PostHocMethod>(
+    o0.family === "control" && o0.postHoc ? o0.postHoc : "dunnett",
+  );
+  const [controlId, setControlId] = useState<string>(
+    existing?.datasetIds[o0.control ?? 0] ?? table.datasets[0]?.id ?? "",
+  );
   const [sphericity, setSphericity] = useState(!!o0.sphericity);
-  const [chosen, setChosen] = useState<string[]>(existing?.datasetIds ?? table.datasets.map((d) => d.id));
-  const [tKind, setTKind] = useState<'unpaired' | 'welch' | 'paired'>(existing?.options.tKind ?? 'unpaired');
+  const [chosen, setChosen] = useState<string[]>(
+    existing?.datasetIds ?? table.datasets.map((d) => d.id),
+  );
+  const [tKind, setTKind] = useState<"unpaired" | "welch" | "paired">(
+    existing?.options.tKind ?? "unpaired",
+  );
 
-  const picked = table.datasets.filter((d) => chosen.includes(d.id)).map((d) => d.id);
+  const picked = table.datasets
+    .filter((d) => chosen.includes(d.id))
+    .map((d) => d.id);
   const tooFew = picked.length < def.minSets;
   const tooMany = def.maxSets !== undefined && picked.length > def.maxSets;
 
   function run() {
     if (tooFew || tooMany) return;
     const options: AnalysisOptions =
-      type === 'ttest'
+      type === "ttest"
         ? { tKind }
-        : type === 'nonparam'
+        : type === "nonparam"
           ? { paired }
-          : type === 'normality'
+          : type === "normality"
             ? { logValues }
-            : type === 'correlation'
+            : type === "correlation"
               ? { corrKind }
-              : type === 'auc'
+              : type === "auc"
                 ? { baseline: Number(baseline) || 0 }
-                : type === 'nonlin' || type === 'interpolate'
+                : type === "nonlin" || type === "interpolate"
                   ? { model: modelId, logX: logX && !!getModel(modelId).logX }
-                  : type === 'multit'
-                    ? { correction, tKind: welch ? 'welch' : 'unpaired' }
-                    : type === 'contingency'
+                  : type === "multit"
+                    ? { correction, tKind: welch ? "welch" : "unpaired" }
+                    : type === "contingency"
                       ? { contTest, yates }
-                      : type === 'anova1'
+                      : type === "anova1"
                         ? {
                             paired: paired && !isSummary(table),
                             sphericity,
                             family,
-                            postHoc: family === 'control' ? postHocCtl : postHocAll,
+                            postHoc:
+                              family === "control" ? postHocCtl : postHocAll,
                             control: Math.max(0, picked.indexOf(controlId)),
                           }
                         : {};
     if (existing) {
       updateAnalysis(existing.id, { type, datasetIds: picked, options });
     } else {
-      const base = def.name.replace(/ \(.*\)$/, '');
+      const base = def.name.replace(/ \(.*\)$/, "");
       const nm =
-        type === 'ttest'
+        type === "ttest"
           ? T_KINDS.find((k) => k.v === tKind)!.name
-          : type === 'nonparam'
+          : type === "nonparam"
             ? picked.length === 2
               ? paired
-                ? 'Wilcoxon test'
-                : 'Mann-Whitney test'
+                ? "Wilcoxon test"
+                : "Mann-Whitney test"
               : paired
-                ? 'Friedman test'
-                : 'Kruskal-Wallis test'
-            : type === 'normality'
+                ? "Friedman test"
+                : "Kruskal-Wallis test"
+            : type === "normality"
               ? logValues
-                ? 'Lognormality tests'
-                : 'Normality tests'
-              : type === 'nonlin'
-                ? 'Nonlinear fit'
-                : type === 'interpolate'
-                  ? 'Interpolation'
-                  : type === 'nested'
+                ? "Lognormality tests"
+                : "Normality tests"
+              : type === "nonlin"
+                ? "Nonlinear fit"
+                : type === "interpolate"
+                  ? "Interpolation"
+                  : type === "nested"
                     ? picked.length === 2
-                      ? 'Nested t test'
-                      : 'Nested one-way ANOVA'
-                    : type === 'survival'
-                      ? 'Survival analysis'
-                      : type === 'contingency'
-                        ? 'Contingency analysis'
-                        : type === 'anova1' && paired && !isSummary(table)
-                          ? 'RM one-way ANOVA'
+                      ? "Nested t test"
+                      : "Nested one-way ANOVA"
+                    : type === "survival"
+                      ? "Survival analysis"
+                      : type === "contingency"
+                        ? "Contingency analysis"
+                        : type === "anova1" && paired && !isSummary(table)
+                          ? "RM one-way ANOVA"
                           : base;
-      addAnalysis({ type, tableId: table.id, datasetIds: picked, options, name: `${nm} of ${table.name}` });
+      addAnalysis({
+        type,
+        tableId: table.id,
+        datasetIds: picked,
+        options,
+        name: `${nm} of ${table.name}`,
+      });
     }
     onClose();
   }
 
-  const groups = [...new Set([...available.map((a) => a.group), ...PLANNED.map((p) => p.group)])];
+  const groups = [
+    ...new Set([
+      ...available.map((a) => a.group),
+      ...PLANNED.map((p) => p.group),
+    ]),
+  ];
 
   return (
     <Modal
       wide
-      title={existing ? 'Change analysis parameters' : `Analyze ${table.name}`}
+      title={existing ? "Change analysis parameters" : `Analyze ${table.name}`}
       onClose={onClose}
       footer={
         <>
           <span className="foot-msg" role="status">
-            {tooFew ? `Choose at least ${def.minSets} data set${def.minSets > 1 ? 's' : ''}.` : tooMany ? `Choose exactly ${def.maxSets} data sets.` : ''}
+            {tooFew
+              ? `Choose at least ${def.minSets} data set${def.minSets > 1 ? "s" : ""}.`
+              : tooMany
+                ? `Choose exactly ${def.maxSets} data sets.`
+                : ""}
           </span>
           <button className="btn ghost" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={tooFew || tooMany} onClick={run}>
-            {existing ? 'Update results' : 'Run analysis'}
+          <button
+            className="btn primary"
+            disabled={tooFew || tooMany}
+            onClick={run}
+          >
+            {existing ? "Update results" : "Run analysis"}
           </button>
         </>
       }
@@ -175,7 +236,12 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               <div key={g} className="an-group">
                 <h4>{g}</h4>
                 {ready.map((a) => (
-                  <button key={a.type + a.group} className={`an-item${type === a.type ? ' on' : ''}`} onClick={() => setType(a.type)} aria-pressed={type === a.type}>
+                  <button
+                    key={a.type + a.group}
+                    className={`an-item${type === a.type ? " on" : ""}`}
+                    onClick={() => setType(a.type)}
+                    aria-pressed={type === a.type}
+                  >
                     {a.name}
                   </button>
                 ))}
@@ -202,20 +268,34 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                   <input
                     type="checkbox"
                     checked={chosen.includes(d.id)}
-                    onChange={(e) => setChosen(e.target.checked ? [...chosen, d.id] : chosen.filter((x) => x !== d.id))}
+                    onChange={(e) =>
+                      setChosen(
+                        e.target.checked
+                          ? [...chosen, d.id]
+                          : chosen.filter((x) => x !== d.id),
+                      )
+                    }
                   />
-                  <span className="ds-letter">{letter(i)}</span> {d.title || `Data set ${letter(i)}`}
+                  <span className="ds-letter">{letter(i)}</span>{" "}
+                  {d.title || `Data set ${letter(i)}`}
                 </label>
               ))}
             </div>
           </fieldset>
 
-          {type === 'ttest' && (
+          {type === "ttest" && (
             <fieldset>
               <legend>Experimental design</legend>
-              {T_KINDS.filter((k) => !(k.v === "paired" && isSummary(table))).map((k) => (
+              {T_KINDS.filter(
+                (k) => !(k.v === "paired" && isSummary(table)),
+              ).map((k) => (
                 <label key={k.v} className="radio">
-                  <input type="radio" name="tkind" checked={tKind === k.v} onChange={() => setTKind(k.v)} />
+                  <input
+                    type="radio"
+                    name="tkind"
+                    checked={tKind === k.v}
+                    onChange={() => setTKind(k.v)}
+                  />
                   <span>
                     {k.name}
                     <small>{k.note}</small>
@@ -224,12 +304,17 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               ))}
             </fieldset>
           )}
-          {type === 'anova1' && (
+          {type === "anova1" && (
             <>
               <fieldset>
                 <legend>Experimental design</legend>
                 <label className="radio">
-                  <input type="radio" name="a1" checked={!paired || isSummary(table)} onChange={() => setPaired(false)} />
+                  <input
+                    type="radio"
+                    name="a1"
+                    checked={!paired || isSummary(table)}
+                    onChange={() => setPaired(false)}
+                  />
                   <span>
                     No matching
                     <small>Each column holds different subjects.</small>
@@ -237,7 +322,12 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 </label>
                 {!isSummary(table) && (
                   <label className="radio">
-                    <input type="radio" name="a1" checked={paired} onChange={() => setPaired(true)} />
+                    <input
+                      type="radio"
+                      name="a1"
+                      checked={paired}
+                      onChange={() => setPaired(true)}
+                    />
                     <span>
                       Repeated measures: each row is one subject
                       <small>Rows with a blank cell are left out.</small>
@@ -246,28 +336,52 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 )}
                 {paired && !isSummary(table) && (
                   <label className="check sub">
-                    <input type="checkbox" checked={sphericity} onChange={(e) => setSphericity(e.target.checked)} />
+                    <input
+                      type="checkbox"
+                      checked={sphericity}
+                      onChange={(e) => setSphericity(e.target.checked)}
+                    />
                     Assume sphericity (equal variability of differences)
                   </label>
                 )}
                 {paired && !isSummary(table) && !sphericity && (
-                  <p className="hint">The Geisser-Greenhouse correction is applied, and each comparison uses only its own two columns.</p>
+                  <p className="hint">
+                    The Geisser-Greenhouse correction is applied, and each
+                    comparison uses only its own two columns.
+                  </p>
                 )}
               </fieldset>
               <fieldset>
                 <legend>Multiple comparisons</legend>
                 <label className="radio">
-                  <input type="radio" name="fam" checked={family === 'all'} onChange={() => setFamily('all')} />
-                  <span>Compare the mean of each column with every other mean</span>
+                  <input
+                    type="radio"
+                    name="fam"
+                    checked={family === "all"}
+                    onChange={() => setFamily("all")}
+                  />
+                  <span>
+                    Compare the mean of each column with every other mean
+                  </span>
                 </label>
                 <label className="radio">
-                  <input type="radio" name="fam" checked={family === 'control'} onChange={() => setFamily('control')} />
-                  <span>Compare the mean of each column with a control column</span>
+                  <input
+                    type="radio"
+                    name="fam"
+                    checked={family === "control"}
+                    onChange={() => setFamily("control")}
+                  />
+                  <span>
+                    Compare the mean of each column with a control column
+                  </span>
                 </label>
-                {family === 'control' && (
+                {family === "control" && (
                   <label className="field inline">
                     <span>Control</span>
-                    <select value={picked.includes(controlId) ? controlId : picked[0]} onChange={(e) => setControlId(e.target.value)}>
+                    <select
+                      value={picked.includes(controlId) ? controlId : picked[0]}
+                      onChange={(e) => setControlId(e.target.value)}
+                    >
                       {table.datasets
                         .filter((d) => picked.includes(d.id))
                         .map((d) => (
@@ -281,88 +395,149 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
                 <label className="field inline">
                   <span>Test</span>
                   <select
-                    value={family === 'control' ? postHocCtl : postHocAll}
-                    onChange={(e) => (family === 'control' ? setPostHocCtl : setPostHocAll)(e.target.value as PostHocMethod)}
+                    value={family === "control" ? postHocCtl : postHocAll}
+                    onChange={(e) =>
+                      (family === "control" ? setPostHocCtl : setPostHocAll)(
+                        e.target.value as PostHocMethod,
+                      )
+                    }
                   >
-                    {(family === 'control' ? CONTROL_TESTS : ALL_TESTS).map(([v, label]) => (
-                      <option key={v} value={v}>
-                        {label}
-                      </option>
-                    ))}
+                    {(family === "control" ? CONTROL_TESTS : ALL_TESTS).map(
+                      ([v, label]) => (
+                        <option key={v} value={v}>
+                          {label}
+                        </option>
+                      ),
+                    )}
                   </select>
                 </label>
               </fieldset>
             </>
           )}
-          {type === 'nonparam' && (
+          {type === "nonparam" && (
             <fieldset>
               <legend>Experimental design</legend>
               <label className="radio">
-                <input type="radio" name="np" checked={!paired} onChange={() => setPaired(false)} />
+                <input
+                  type="radio"
+                  name="np"
+                  checked={!paired}
+                  onChange={() => setPaired(false)}
+                />
                 <span>
                   Independent groups
-                  <small>Mann-Whitney for two columns, Kruskal-Wallis with Dunn for more.</small>
+                  <small>
+                    Mann-Whitney for two columns, Kruskal-Wallis with Dunn for
+                    more.
+                  </small>
                 </span>
               </label>
               <label className="radio">
-                <input type="radio" name="np" checked={paired} onChange={() => setPaired(true)} />
+                <input
+                  type="radio"
+                  name="np"
+                  checked={paired}
+                  onChange={() => setPaired(true)}
+                />
                 <span>
                   Matched rows: each row is one subject
-                  <small>Wilcoxon matched-pairs signed rank for two columns, Friedman with Dunn for more.</small>
+                  <small>
+                    Wilcoxon matched-pairs signed rank for two columns, Friedman
+                    with Dunn for more.
+                  </small>
                 </span>
               </label>
             </fieldset>
           )}
-          {type === 'normality' && (
+          {type === "normality" && (
             <fieldset>
               <legend>Which distribution?</legend>
               <label className="radio">
-                <input type="radio" name="nd" checked={!logValues} onChange={() => setLogValues(false)} />
+                <input
+                  type="radio"
+                  name="nd"
+                  checked={!logValues}
+                  onChange={() => setLogValues(false)}
+                />
                 <span>Normal (Gaussian)</span>
               </label>
               <label className="radio">
-                <input type="radio" name="nd" checked={logValues} onChange={() => setLogValues(true)} />
+                <input
+                  type="radio"
+                  name="nd"
+                  checked={logValues}
+                  onChange={() => setLogValues(true)}
+                />
                 <span>
                   Lognormal
-                  <small>Tests the logarithms of the values. Every value must be above zero.</small>
+                  <small>
+                    Tests the logarithms of the values. Every value must be
+                    above zero.
+                  </small>
                 </span>
               </label>
             </fieldset>
           )}
-          {type === 'correlation' && (
+          {type === "correlation" && (
             <fieldset>
               <legend>Correlation coefficient</legend>
               <label className="radio">
-                <input type="radio" name="ck" checked={corrKind === 'pearson'} onChange={() => setCorrKind('pearson')} />
+                <input
+                  type="radio"
+                  name="ck"
+                  checked={corrKind === "pearson"}
+                  onChange={() => setCorrKind("pearson")}
+                />
                 <span>
                   Pearson
-                  <small>Assumes both variables are sampled from Gaussian distributions.</small>
+                  <small>
+                    Assumes both variables are sampled from Gaussian
+                    distributions.
+                  </small>
                 </span>
               </label>
               <label className="radio">
-                <input type="radio" name="ck" checked={corrKind === 'spearman'} onChange={() => setCorrKind('spearman')} />
+                <input
+                  type="radio"
+                  name="ck"
+                  checked={corrKind === "spearman"}
+                  onChange={() => setCorrKind("spearman")}
+                />
                 <span>
                   Spearman (nonparametric)
-                  <small>Correlates ranks, so it makes no assumption about the distributions.</small>
+                  <small>
+                    Correlates ranks, so it makes no assumption about the
+                    distributions.
+                  </small>
                 </span>
               </label>
             </fieldset>
           )}
-          {type === 'auc' && (
+          {type === "auc" && (
             <fieldset>
               <legend>Baseline</legend>
               <label className="field inline">
                 <span>Y = </span>
-                <input type="number" value={baseline} onChange={(e) => setBaseline(e.target.value)} />
+                <input
+                  type="number"
+                  value={baseline}
+                  onChange={(e) => setBaseline(e.target.value)}
+                />
               </label>
-              <p className="hint">Peaks lower than 10% of the distance from the baseline to the highest point are ignored.</p>
+              <p className="hint">
+                Peaks lower than 10% of the distance from the baseline to the
+                highest point are ignored.
+              </p>
             </fieldset>
           )}
-          {(type === 'nonlin' || type === 'interpolate') && (
+          {(type === "nonlin" || type === "interpolate") && (
             <fieldset>
               <legend>Equation</legend>
               <label className="field">
-                <select value={modelId} onChange={(e) => setModelId(e.target.value as ModelId)}>
+                <select
+                  value={modelId}
+                  onChange={(e) => setModelId(e.target.value as ModelId)}
+                >
                   {[...new Set(MODELS.map((m) => m.group))].map((g) => (
                     <optgroup key={g} label={g}>
                       {MODELS.filter((m) => m.group === g).map((m) => (
@@ -377,80 +552,137 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
               <p className="equation">{getModel(modelId).equation}</p>
               {getModel(modelId).logX && (
                 <label className="check">
-                  <input type="checkbox" checked={logX} onChange={(e) => setLogX(e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={logX}
+                    onChange={(e) => setLogX(e.target.checked)}
+                  />
                   My X values are concentrations: fit log10(X)
                 </label>
               )}
-              {type === 'interpolate' && <p className="hint">Enter standards with their X values, then unknowns as Y values on rows with an empty X.</p>}
+              {type === "interpolate" && (
+                <p className="hint">
+                  Enter standards with their X values, then unknowns as Y values
+                  on rows with an empty X.
+                </p>
+              )}
             </fieldset>
           )}
-          {type === 'multit' && (
+          {type === "multit" && (
             <>
               <fieldset>
                 <legend>Each t test</legend>
                 <label className="radio">
-                  <input type="radio" name="mtw" checked={!welch} onChange={() => setWelch(false)} />
-                  <span>Unpaired t test, assuming equal SDs in the two columns</span>
+                  <input
+                    type="radio"
+                    name="mtw"
+                    checked={!welch}
+                    onChange={() => setWelch(false)}
+                  />
+                  <span>
+                    Unpaired t test, assuming equal SDs in the two columns
+                  </span>
                 </label>
                 <label className="radio">
-                  <input type="radio" name="mtw" checked={welch} onChange={() => setWelch(true)} />
+                  <input
+                    type="radio"
+                    name="mtw"
+                    checked={welch}
+                    onChange={() => setWelch(true)}
+                  />
                   <span>Welch's t test, not assuming equal SDs</span>
                 </label>
               </fieldset>
               <fieldset>
                 <legend>Multiple comparisons</legend>
                 <label className="radio">
-                  <input type="radio" name="mtc" checked={correction === 'holm-sidak'} onChange={() => setCorrection('holm-sidak')} />
+                  <input
+                    type="radio"
+                    name="mtc"
+                    checked={correction === "holm-sidak"}
+                    onChange={() => setCorrection("holm-sidak")}
+                  />
                   <span>
                     Holm-Šídák method (alpha = 0.05)
-                    <small>Controls the chance of any false positive among all rows.</small>
+                    <small>
+                      Controls the chance of any false positive among all rows.
+                    </small>
                   </span>
                 </label>
                 <label className="radio">
-                  <input type="radio" name="mtc" checked={correction === 'fdr'} onChange={() => setCorrection('fdr')} />
+                  <input
+                    type="radio"
+                    name="mtc"
+                    checked={correction === "fdr"}
+                    onChange={() => setCorrection("fdr")}
+                  />
                   <span>
                     False discovery rate (Q = 1%)
-                    <small>Two-stage step-up method of Benjamini, Krieger and Yekutieli. Reports q values.</small>
+                    <small>
+                      Two-stage step-up method of Benjamini, Krieger and
+                      Yekutieli. Reports q values.
+                    </small>
                   </span>
                 </label>
               </fieldset>
             </>
           )}
-          {type === 'contingency' && (
+          {type === "contingency" && (
             <fieldset>
               <legend>For a 2×2 table</legend>
               <label className="radio">
-                <input type="radio" name="ct" checked={contTest === 'fisher'} onChange={() => setContTest('fisher')} />
+                <input
+                  type="radio"
+                  name="ct"
+                  checked={contTest === "fisher"}
+                  onChange={() => setContTest("fisher")}
+                />
                 <span>
                   Fisher's exact test
-                  <small>Exact, and right for small counts. Larger tables always use chi-square.</small>
+                  <small>
+                    Exact, and right for small counts. Larger tables always use
+                    chi-square.
+                  </small>
                 </span>
               </label>
               <label className="radio">
-                <input type="radio" name="ct" checked={contTest === 'chisq'} onChange={() => setContTest('chisq')} />
+                <input
+                  type="radio"
+                  name="ct"
+                  checked={contTest === "chisq"}
+                  onChange={() => setContTest("chisq")}
+                />
                 <span>Chi-square test</span>
               </label>
-              {contTest === 'chisq' && (
+              {contTest === "chisq" && (
                 <label className="check">
-                  <input type="checkbox" checked={yates} onChange={(e) => setYates(e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={yates}
+                    onChange={(e) => setYates(e.target.checked)}
+                  />
                   Apply Yates' continuity correction
                 </label>
               )}
             </fieldset>
           )}
-          {type === 'anova1' && (
+          {type === "anova1" && (
             <fieldset>
               <legend>Multiple comparisons</legend>
               <label className="radio">
                 <input type="radio" checked readOnly />
                 <span>
                   Compare the mean of each column with every other mean (Tukey)
-                  <small>Dunnett (each vs. control) and Šídák are planned.</small>
+                  <small>
+                    Dunnett (each vs. control) and Šídák are planned.
+                  </small>
                 </span>
               </label>
             </fieldset>
           )}
-          <p className="defaults">All P values are two-tailed. Confidence intervals are 95%.</p>
+          <p className="defaults">
+            All P values are two-tailed. Confidence intervals are 95%.
+          </p>
         </div>
       </div>
     </Modal>
