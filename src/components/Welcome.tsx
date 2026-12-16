@@ -388,9 +388,6 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
             <div className="welcome-sec">
               <h2 id="ex-h">{t('Try an example')}</h2>
               <span>{t('Real data shared openly by researchers')}</span>
-              <button className="linkish" onClick={onExamples}>
-                {t('All {n} examples', { n: EXAMPLES.length })}
-              </button>
             </div>
             <ul className="ex-cards">
               {featured.map(({ ex, tables, xml }) => (
@@ -407,6 +404,27 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
                 </li>
               ))}
             </ul>
+            <button className="ex-browse" onClick={onExamples}>
+              <span className="ex-fan" aria-hidden>
+                <svg viewBox="0 0 44 34">
+                  <path d="M6 27 15 15l8 5 15-13" fill="none" stroke="var(--k-table)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <svg viewBox="0 0 44 34">
+                  <rect x="9" y="15" width="8" height="14" rx="1.5" fill="var(--k-results)" />
+                  <rect x="22" y="8" width="8" height="21" rx="1.5" fill="var(--k-table)" />
+                </svg>
+                <svg viewBox="0 0 44 34">
+                  <path d="M6 7h10v6h8v8h10v6" fill="none" stroke="var(--k-graph)" strokeWidth="2" strokeLinejoin="round" />
+                </svg>
+              </span>
+              <span className="ex-browse-text">
+                <b>{t('Browse {n} example data sets', { n: EXAMPLES.length })}</b>
+                <small>{t('Column, XY, grouped, contingency, survival and parts of a whole, each with a first thing to try')}</small>
+              </span>
+              <span className="ex-browse-go" aria-hidden>
+                {t('Browse')}
+              </span>
+            </button>
           </section>
         </main>
         {phone && (

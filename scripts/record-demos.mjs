@@ -175,7 +175,7 @@ async function shot(page, name, width = 1600) {
 
 async function openExample(page, title, { show = false, go = true } = {}) {
   if (go) await page.goto(URL);
-  const all = page.getByRole('button', { name: /All \d+ examples/ });
+  const all = page.getByRole('button', { name: /Browse \d+ example data sets/ });
   if (show) await press(page, all, 700);
   else await all.click();
   const option = page.getByRole('option', { name: title, exact: true });

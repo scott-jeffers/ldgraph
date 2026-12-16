@@ -1814,6 +1814,64 @@ input.sheet-name:focus {
 }
 
 /* ---------- Examples ---------- */
+.ex-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.ex-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1 1 420px;
+}
+.ex-chips button {
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 12.5px;
+}
+.ex-chips button span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin-left: 2px;
+}
+.ex-chips button:hover {
+  border-color: var(--select);
+}
+.ex-chips button.on {
+  background: var(--select);
+  border-color: var(--select);
+  color: var(--on-select);
+  font-weight: 600;
+}
+.ex-chips button.on span {
+  color: inherit;
+  opacity: 0.8;
+}
+.ex-search {
+  flex: 0 1 220px;
+  min-width: 160px;
+  padding: 6px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--text);
+}
+.ex-search:focus {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.ex-none {
+  margin: 12px 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
 .ex {
   display: grid;
   grid-template-columns: 240px 1fr;
@@ -2955,6 +3013,97 @@ input.sheet-name:focus {
 }
 .ex-card:hover:not(:disabled) {
   border-color: var(--select);
+}
+.ex-browse {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 16px 12px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.ex-browse:hover {
+  border-color: var(--select);
+}
+.ex-browse:hover .ex-browse-go {
+  background: var(--select);
+  color: var(--on-select);
+}
+.ex-browse:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+/* Three small graphs fanned like cards in a hand: a hint of the variety inside. */
+.ex-fan {
+  position: relative;
+  flex: none;
+  width: 92px;
+  height: 52px;
+}
+.ex-fan svg {
+  position: absolute;
+  top: 6px;
+  width: 50px;
+  height: 40px;
+  padding: 3px;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  box-shadow: 0 1px 2px var(--shadow);
+}
+.ex-fan svg:nth-child(1) {
+  left: 0;
+  transform: rotate(-7deg);
+}
+.ex-fan svg:nth-child(2) {
+  left: 21px;
+  top: 2px;
+  z-index: 1;
+}
+.ex-fan svg:nth-child(3) {
+  left: 42px;
+  transform: rotate(7deg);
+  z-index: 2;
+}
+.ex-browse-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ex-browse-text b {
+  font-size: 15px;
+}
+.ex-browse-text small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.ex-browse-go {
+  margin-left: auto;
+  flex: none;
+  padding: 6px 16px;
+  border: 1px solid var(--select);
+  border-radius: var(--cta-radius);
+  color: var(--select);
+  font-weight: 600;
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ex-fan svg {
+    transition: transform 0.18s ease-out;
+  }
+  .ex-browse:hover .ex-fan svg:nth-child(1) {
+    transform: rotate(-11deg) translateX(-3px);
+  }
+  .ex-browse:hover .ex-fan svg:nth-child(3) {
+    transform: rotate(11deg) translateX(3px);
+  }
 }
 .ex-card .thumb {
   width: 100%;
@@ -4322,33 +4471,27 @@ input.sheet-name:focus {
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
-.share-track {
+.share-gauge {
   position: relative;
-  display: flex;
-  gap: 2px;
-  height: 10px;
+  height: 58px;
+  margin: 22px 0 4px;
 }
-.share-seg {
-  flex-basis: 0;
-  border-radius: 2px;
-}
-.share-seg.s-anywhere {
-  background: var(--ok-line);
-}
-.share-seg.s-email {
-  background: var(--info-line);
-}
-.share-seg.s-long {
-  background: var(--warn-line);
-}
-/* How far along the scale this link reaches, in the color of the zone it ends in. */
+.share-track,
 .share-fill {
   position: absolute;
   left: 0;
   top: 0;
-  bottom: 0;
-  min-width: 6px;
-  border-radius: 2px;
+  height: 10px;
+  border-radius: 5px;
+}
+.share-track {
+  right: 0;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+/* How far along the scale this link reaches, in the color of the zone it ends in. */
+.share-fill {
+  min-width: 10px;
   background: var(--ok);
   transition: width 0.3s ease-out;
 }
@@ -4366,20 +4509,76 @@ input.sheet-name:focus {
     transition: none;
   }
 }
-.share-scale {
-  display: flex;
-  gap: 2px;
-  margin-top: 6px;
+.share-you {
+  position: absolute;
+  top: -19px;
+  transform: translateX(-50%);
   font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+.share-you::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 15px;
+  margin-left: -4px;
+  border: 4px solid transparent;
+  border-top-color: var(--text);
+}
+/* Each place's limit: a dashed line through the track, its size and name under it. */
+.share-tick {
+  position: absolute;
+  top: -4px;
+  height: 18px;
+  border-left: 1.5px dashed var(--muted);
+}
+.share-tick > span {
+  position: absolute;
+  top: 21px;
+  left: -48px;
+  width: 96px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.25;
   color: var(--muted);
 }
-.share-scale span {
-  flex-basis: 0;
-  min-width: 0;
-}
-.share-scale span.on {
+.share-tick b {
+  display: block;
   color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.share-fits {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 16px;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  font-size: 13px;
+}
+.share-fits dt {
+  margin: 0;
+}
+.share-fits dd {
+  margin: 0;
+  text-align: right;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.share-fits dd.yes {
+  color: var(--ok);
+}
+.share-fits dd.yes::before {
+  content: '✓ ';
+}
+.share-fits dd.no {
+  color: var(--bad);
+}
+.share-fits dd.no::before {
+  content: '✕ ';
 }
 .share-note {
   margin: 10px 0 0;

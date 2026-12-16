@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?><GraphPadPrismFile PrismXMLVersion="5.00">
+<Created>
+<OriginalVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="8.1.0.221" DateTime="2024-04-05T01:23:29-06:00"></OriginalVersion>
+<MostRecentVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="8.1.0.221" DateTime="2024-04-14T00:42:00-06:00"></MostRecentVersion>
+</Created>
+<InfoSequence>
+</InfoSequence>
+<TableSequence Selected="1">
+
+<Ref ID="Table20" Selected="1"></Ref>
+</TableSequence>
+<Table ID="Table20" XFormat="numbers" TableType="Survival" EVFormat="AsteriskAfterNumber">
+<Title>arti tx e iso</Title>
+<RowTitlesColumn Width="84">
+<Subcolumn></Subcolumn>
+</RowTitlesColumn>
+<XColumn Width="89" Subcolumns="1" Decimals="0">
+<Title></Title>
+<Subcolumn>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>22</d>
+<d>22</d>
+<d>23</d>
+<d>23</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>25</d>
+<d>27</d>
+<d>27</d>
+</Subcolumn>
+</XColumn>
+<XAdvancedColumn Version="1" Width="89" Decimals="0" Subcolumns="1">
+<Title></Title>
+<Subcolumn>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>22</d>
+<d>22</d>
+<d>23</d>
+<d>23</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>21</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>24</d>
+<d>25</d>
+<d>27</d>
+<d>27</d>
+</Subcolumn>
+</XAdvancedColumn>
+<YColumn Width="81" Decimals="0" Subcolumns="1">
+<Title><TextAlign align="Left">anti-IL-17A </TextAlign></Title>
+<Subcolumn>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>1</d>
+<d>1</d>
+<d>1</d>
+<d>1</d>
+<d>0</d>
+<d>0</d>
+<d>1</d>
+<d>1</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="84" Decimals="0" Subcolumns="1">
+<Title><TextAlign align="Left">IgG2a isotipo</TextAlign></Title>
+<Subcolumn>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d></d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+<d>1</d>
+<d>0</d>
+<d>1</d>
+</Subcolumn>
+</YColumn>
+</Table>
+
+<!--Analyses, graphs and layouts as compressed binary. Don&apos;t edit this part of the file.-->
+
+</GraphPadPrismFile>

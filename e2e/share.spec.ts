@@ -11,6 +11,10 @@ test('share a project as a link, view it read only, then save a copy', async ({ 
   const field = dialog.getByRole('textbox', { name: 'Share link' });
   await expect(field).toHaveValue(/#share=1\./);
   await expect(dialog).toContainText('Short enough for anywhere');
+  // The meter marks this link against each place's limit, and the list says what fits.
+  await expect(dialog.locator('.share-you')).toHaveText('Your link');
+  await expect(dialog.locator('.share-tick')).toHaveCount(3);
+  await expect(dialog.locator('.share-fits dd.yes')).toHaveCount(3);
   const link = await field.inputValue();
   expect(new URL(link).search).toBe('');
   await dialog.getByRole('button', { name: 'Copy link' }).click();

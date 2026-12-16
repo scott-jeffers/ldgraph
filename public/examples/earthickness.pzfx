@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?><GraphPadPrismFile PrismXMLVersion="5.00">
+<Created>
+<OriginalVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="10.0.0.131" DateTime="2023-07-21T01:29:00-04:00"></OriginalVersion>
+<MostRecentVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="10.0.0.131" DateTime="2023-07-21T01:52:21-04:00"></MostRecentVersion>
+</Created>
+<InfoSequence>
+<Ref ID="Info0" Selected="1"></Ref>
+</InfoSequence>
+<Info ID="Info0">
+<Title>Project info 1</Title>
+<Notes></Notes>
+<Constant><Name>Experiment Date</Name><Value>2023-07-21</Value></Constant>
+<Constant><Name>Experiment ID</Name><Value></Value></Constant>
+<Constant><Name>Notebook ID</Name><Value></Value></Constant>
+<Constant><Name>Project</Name><Value></Value></Constant>
+<Constant><Name>Experimenter</Name><Value></Value></Constant>
+<Constant><Name>Protocol</Name><Value></Value></Constant>
+</Info>
+
+<TableSequence Selected="1">
+<Ref ID="Table0" Selected="1"></Ref>
+</TableSequence>
+<Table ID="Table0" XFormat="none" YFormat="replicates" Replicates="1" TableType="TwoWay" EVFormat="AsteriskAfterNumber">
+<Title>EarThickness</Title>
+<YColumn Width="106" Decimals="1" Subcolumns="1">
+<Title>NormalFood</Title>
+<Subcolumn>
+<d>8</d>
+<d>7.5</d>
+<d>9</d>
+<d>6</d>
+<d>6</d>
+<d>6</d>
+<d>5</d>
+<d>4.5</d>
+<d>7</d>
+<d>4</d>
+<d>8</d>
+<d>12</d>
+<d>9</d>
+<d>9</d>
+<d>10.5</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="103" Decimals="1" Subcolumns="1">
+<Title>LowDose</Title>
+<Subcolumn>
+<d>4</d>
+<d>7</d>
+<d>3.5</d>
+<d>7</d>
+<d>6.5</d>
+<d>4.5</d>
+<d>6</d>
+<d>6.5</d>
+<d>6</d>
+<d>4</d>
+<d>8</d>
+<d>8</d>
+<d>7</d>
+<d>6</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="103" Decimals="1" Subcolumns="1">
+<Title>MedDose</Title>
+<Subcolumn>
+<d>6</d>
+<d>7.5</d>
+<d>4.5</d>
+<d>4</d>
+<d>7.5</d>
+<d>3</d>
+<d>6</d>
+<d>6</d>
+<d>7.5</d>
+<d>8</d>
+<d>6.5</d>
+<d>4.5</d>
+<d>5.5</d>
+<d>6.5</d>
+<d>3.5</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="103" Decimals="1" Subcolumns="1">
+<Title>HighDose</Title>
+<Subcolumn>
+<d>6.5</d>
+<d>6.5</d>
+<d>5</d>
+<d>6</d>
+<d>3.5</d>
+<d>5</d>
+<d>3.5</d>
+<d>3.5</d>
+<d>6</d>
+<d>4.5</d>
+<d>5.5</d>
+<d>4</d>
+<d>4.5</d>
+<d>5</d>
+<d>5</d>
+</Subcolumn>
+</YColumn>
+</Table>
+
+<!--Analyses, graphs and layouts as compressed binary. Don&apos;t edit this part of the file.-->
+
+</GraphPadPrismFile>

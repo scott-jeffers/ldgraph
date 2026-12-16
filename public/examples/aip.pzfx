@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?><GraphPadPrismFile PrismXMLVersion="5.00">
+<Created>
+<OriginalVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="8.4.3.471" DateTime="2020-07-25T11:11:00-04:00"></OriginalVersion>
+<MostRecentVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="8.4.3.471" DateTime="2020-07-25T11:43:40-04:00"></MostRecentVersion>
+</Created>
+<InfoSequence>
+<Ref ID="Info0" Selected="1"></Ref>
+</InfoSequence>
+<Info ID="Info0">
+<Title>Project info 1</Title>
+<Notes></Notes>
+<Constant><Name>Experiment Date</Name><Value>2020-07-25</Value></Constant>
+<Constant><Name>Experiment ID</Name><Value></Value></Constant>
+<Constant><Name>Notebook ID</Name><Value></Value></Constant>
+<Constant><Name>Project</Name><Value></Value></Constant>
+<Constant><Name>Experimenter</Name><Value></Value></Constant>
+<Constant><Name>Protocol</Name><Value></Value></Constant>
+</Info>
+
+<TableSequence Selected="1">
+
+<Ref ID="Table0" Selected="1"></Ref>
+</TableSequence>
+<Table ID="Table0" XFormat="none" TableType="Contingency" EVFormat="AsteriskAfterNumber">
+<Title>Sensitivity and specificity (AIP)</Title>
+<RowTitlesColumn Width="90">
+<Subcolumn>
+<d><TextAlign align="Center">PBGD test +</TextAlign></d>
+<d><TextAlign align="Center">PBGD test -</TextAlign></d>
+</Subcolumn>
+</RowTitlesColumn>
+<YColumn Width="98" Decimals="0" Subcolumns="1">
+<Title>AIP disease +</Title>
+<Subcolumn>
+<d>82</d>
+<d>18</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="95" Decimals="0" Subcolumns="1">
+<Title>AIP disease -</Title>
+<Subcolumn>
+<d>36996</d>
+<d>962904</d>
+</Subcolumn>
+</YColumn>
+</Table>
+
+<!--Analyses, graphs and layouts as compressed binary. Don&apos;t edit this part of the file.-->
+
+</GraphPadPrismFile>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useStore } from '../model/store';
 import { useUI } from '../model/ui';
 import { LINK_TIERS, linkTier, shareUrl, type LinkTier } from '../io/shareLink';
@@ -12,9 +12,10 @@ import { Modal } from './Modal';
  * long can travel; a project too big for a link goes as a file instead.
  */
 
-// The meter runs on a log scale from 100 characters to the longest link a browser opens.
+// The meter runs on a log scale from 100 characters to a little past the longest link a
+// browser opens, so small and big projects both read clearly and an oversized link shows.
 const LO = Math.log10(100);
-const HI = Math.log10(LINK_TIERS[LINK_TIERS.length - 1].max);
+const HI = Math.log10(LINK_TIERS[LINK_TIERS.length - 1].max * 2);
 const at = (n: number) => Math.max(0, Math.min(1, (Math.log10(Math.max(n, 100)) - LO) / (HI - LO)));
 
 function tierNote(tier: LinkTier): string {
@@ -71,11 +72,13 @@ export function ShareDialog() {
       if (r !== 'cancelled') close();
     });
 
-  const segs = [
-    { key: 'anywhere', from: 100, to: LINK_TIERS[0].max, label: t('Anywhere') },
-    { key: 'email', from: LINK_TIERS[0].max, to: LINK_TIERS[1].max, label: t('Email and chat') },
-    { key: 'long', from: LINK_TIERS[1].max, to: LINK_TIERS[2].max, label: t('Browser and email') },
+  /** Each place a link goes, with the longest link it takes. */
+  const places = [
+    { max: LINK_TIERS[0].max, tick: '2,000', name: t('Text message'), short: t('text message') },
+    { max: LINK_TIERS[1].max, tick: '30,000', name: t('Email and chat apps'), short: t('email and chat') },
+    { max: LINK_TIERS[2].max, tick: '2 MB', name: t('Pasted into a browser'), short: t('browser') },
   ];
+  const fmt = (n: number) => n.toLocaleString();
 
   return (
     <Modal
@@ -115,22 +118,44 @@ export function ShareDialog() {
         />
         <div className={`share-meter${tier ? ` t-${tier}` : ''}`} aria-hidden={!url}>
           <div className="share-meter-head">
-            <span>{t('Link length')}</span>
-            <strong>{url ? t('{n} characters', { n: len.toLocaleString() }) : '…'}</strong>
+            <span>{t('Link size')}</span>
+            <strong>{url ? t('{n} characters', { n: fmt(len) }) : '…'}</strong>
           </div>
-          <div className="share-track">
-            {segs.map((s) => (
-              <span key={s.key} className={`share-seg s-${s.key}`} style={{ flexGrow: at(s.to) - at(s.from) }} />
-            ))}
+          <div className="share-gauge">
+            <span className="share-track" />
             {url && <span className="share-fill" style={{ width: `${at(len) * 100}%` }} />}
-          </div>
-          <div className="share-scale">
-            {segs.map((s) => (
-              <span key={s.key} className={tier === s.key ? 'on' : ''} style={{ flexGrow: at(s.to) - at(s.from) }}>
-                {s.label}
+            {url && (
+              <span className="share-you" style={{ left: `${Math.min(0.92, Math.max(0.06, at(len))) * 100}%` }}>
+                {t('Your link')}
+              </span>
+            )}
+            {places.map((p) => (
+              <span key={p.max} className="share-tick" style={{ left: `${at(p.max) * 100}%` }}>
+                <span>
+                  <b>{p.tick}</b>
+                  {p.short}
+                </span>
               </span>
             ))}
           </div>
+          {url && (
+            <dl className="share-fits">
+              {places.map((p) => {
+                const fits = len <= p.max;
+                const used = Math.max(1, Math.round((len / p.max) * 100));
+                return (
+                  <Fragment key={p.max}>
+                    <dt>
+                      {p.name} <span className="muted">({p.tick})</span>
+                    </dt>
+                    <dd className={fits ? 'yes' : 'no'}>
+                      {fits ? t('Fits, {pct}% used', { pct: used }) : t('Too long by {n}', { n: fmt(len - p.max) })}
+                    </dd>
+                  </Fragment>
+                );
+              })}
+            </dl>
+          )}
           {tier && <p className="share-note" role="status">{tierNote(tier)}</p>}
         </div>
       </div>

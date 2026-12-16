@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GraphPadPrismFile xmlns="http://graphpad.com/prism/Prism.htm" PrismXMLVersion="5.00">
+<Created>
+<OriginalVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="8.3.0.538" DateTime="2022-04-19T13:32:29+05:30"/>
+</Created>
+<InfoSequence>
+<Ref ID="Info0" Selected="1"/>
+</InfoSequence>
+<Info ID="Info0">
+<Title>Project info 1</Title>
+<Notes/>
+<Constant><Name>Experiment Date</Name><Value>2019-11-18</Value></Constant>
+<Constant><Name>Experiment ID</Name><Value/></Constant>
+<Constant><Name>Notebook ID</Name><Value/></Constant>
+<Constant><Name>Project</Name><Value/></Constant>
+<Constant><Name>Experimenter</Name><Value/></Constant>
+<Constant><Name>Protocol</Name><Value/></Constant>
+</Info>
+
+<TableSequence Selected="1">
+
+<Ref ID="Table0" Selected="1"/>
+</TableSequence>
+<Table ID="Table0" XFormat="numbers" YFormat="SD" TableType="XY" EVFormat="AsteriskAfterNumber">
+<Title>Data 1</Title>
+<XColumn Width="81" Subcolumns="1" Decimals="0">
+<Title/>
+<Subcolumn>
+<d>0</d>
+<d>20</d>
+<d>30</d>
+<d>40</d>
+<d>50</d>
+<d>60</d>
+</Subcolumn>
+</XColumn>
+<XAdvancedColumn Version="1" Width="81" Decimals="0" Subcolumns="1">
+<Title/>
+<Subcolumn>
+<d>0</d>
+<d>20</d>
+<d>30</d>
+<d>40</d>
+<d>50</d>
+<d>60</d>
+</Subcolumn>
+</XAdvancedColumn>
+<YColumn Width="162" Decimals="2" Subcolumns="2">
+<Title>B16-F10</Title>
+<Subcolumn>
+<d>100</d>
+<d>80.87</d>
+<d>56.8</d>
+<d>37.98</d>
+<d>32</d>
+<d>20</d>
+</Subcolumn>
+<Subcolumn>
+<d>0.1</d>
+<d>4.81</d>
+<d>6.89</d>
+<d>1.1</d>
+<d>0.5</d>
+<d>2.3</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="162" Decimals="1" Subcolumns="2">
+<Title>L929</Title>
+<Subcolumn>
+<d>100</d>
+<d>100</d>
+<d>98</d>
+<d>92.2</d>
+<d>94</d>
+<d>90</d>
+</Subcolumn>
+<Subcolumn>
+<d>6.2</d>
+<d>8.9</d>
+<d>7.9</d>
+<d>3.3</d>
+<d>1.7</d>
+<d>2.3</d>
+</Subcolumn>
+</YColumn>
+</Table>
+
+<!--Analyses, graphs and layouts as compressed binary. Don't edit this part of the file.-->
+
+</GraphPadPrismFile>
