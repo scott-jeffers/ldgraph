@@ -1677,7 +1677,12 @@ input.sheet-name:focus {
   position: fixed;
   pointer-events: auto;
   min-width: 212px;
-  max-width: 340px;
+  max-width: min(340px, calc(100vw - 12px));
+  /* A long menu on a phone scrolls instead of running off the screen. */
+  max-height: calc(100vh - 12px);
+  max-height: calc(100dvh - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   background: var(--paper);
   color: var(--text);
@@ -2064,8 +2069,101 @@ input.sheet-name:focus {
     height: 40px;
   }
 }
+@media (max-width: 700px) {
+  .zoom-ctl {
+    right: 8px;
+    bottom: 8px;
+  }
+  .zoom-ctl button {
+    min-width: 34px;
+    height: 34px;
+  }
+  .zoom-ctl .zoom-pct {
+    min-width: 44px;
+  }
+}
 @media print {
   .zoom-ctl {
     display: none;
+  }
+}
+
+/* ---------- Keyboard shortcuts sheet ----------
+   Grouped by where a shortcut works. Keys are small paper caps with a hairline,
+   like the shortcut hints in the menus, so the two read as one system. */
+.shortcuts {
+  padding: 4px 22px 18px;
+}
+.sc-find {
+  width: 100%;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  padding: 8px 10px;
+  background: var(--paper);
+  margin: 6px 0 14px;
+}
+.sc-find:focus {
+  outline: none;
+  border-color: var(--select);
+  box-shadow: 0 0 0 3px var(--select-wash);
+}
+.sc-groups {
+  columns: 2 340px;
+  column-gap: 32px;
+}
+.sc-group {
+  break-inside: avoid;
+  margin: 0 0 18px;
+}
+.sc-group h3 {
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+.sc-group dl {
+  margin: 0;
+}
+.sc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-top: 1px solid var(--cell-rule);
+}
+.sc-row dt {
+  min-width: 0;
+}
+.sc-row dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.keys {
+  display: inline-flex;
+  gap: 3px;
+}
+.keys kbd {
+  font: inherit;
+  font-size: 11.5px;
+  min-width: 22px;
+  padding: 1px 6px;
+  text-align: center;
+  border: 1px solid var(--rule);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.sc-or {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+@media (max-width: 900px) {
+  /* Stacked above Format on a phone or tablet, the canvas keeps a usable height. */
+  .canvas-wrap {
+    min-height: 55vh;
   }
 }
