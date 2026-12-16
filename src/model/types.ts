@@ -167,6 +167,14 @@ export interface Project {
   analyses: Analysis[];
   graphs: Graph[];
   layouts?: Layout[];
+  /** Folders for organizing data tables in the navigator. A table is in at most one. */
+  folders?: Folder[];
+}
+
+export interface Folder {
+  id: string;
+  name: string;
+  tableIds: string[];
 }
 
 export type SheetRef =

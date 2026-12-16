@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.12.0',
+    date: '2026-12-16',
+    notes: [
+      "The navigator can group each data table's results and graphs under it. Collapse a table to hide them, or switch back to separate lists with the buttons next to the project name.",
+      'Folders for data tables: make one with the folder button by Data Tables, then drag tables into it or right-click a table and choose Move to folder.',
+      'Drag the right edge of the navigator to make it wider, so long names fit. Double-click the edge to reset it.',
+    ],
+  },
+  {
     version: '0.11.1',
     date: '2026-12-16',
     notes: [
