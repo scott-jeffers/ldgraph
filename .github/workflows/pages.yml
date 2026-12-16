@@ -34,6 +34,11 @@ jobs:
         env:
           # The site is served at the root of ldgraph.com (custom domain set in Pages settings).
           BASE_PATH: /
+      - name: API and MCP server (type check and Worker bundle)
+        working-directory: server
+        run: |
+          npm ci
+          npm run check
       - name: Install the test browser
         run: npx playwright install --with-deps chromium
       - name: Browser tests (every example, sample table, analysis and graph style; accessibility audit)

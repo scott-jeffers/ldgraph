@@ -50,6 +50,10 @@ npm run build   # static site in dist/
 
 The build is a static site with no server component, so it can be hosted anywhere.
 
+## Use it from Claude
+
+[`server/`](server) is an optional, stateless API and MCP server (a Cloudflare Worker) that lets Claude and other assistants build LDGraph projects: analyses, graph pictures, data files and a link that opens the whole project in the app. It reuses the app's own code from [`src/api`](src/api), stores nothing and needs no keys. The app never calls it. Setup for users: [Use LDGraph from Claude](https://ldgraph.com/docs/claude.html). Deploying it: [server/README.md](server/README.md).
+
 ## Roadmap
 
 1. Translations of the interface.

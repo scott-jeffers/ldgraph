@@ -1,0 +1,20 @@
+{
+  "name": "ldgraph-api",
+  "private": true,
+  "version": "0.0.0",
+  "description": "LDGraph API and MCP server: builds LDGraph projects, graphs and .pzfx files from JSON. A Cloudflare Worker.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "tsc --noEmit && wrangler deploy --dry-run --outdir .wrangler/dry-run"
+  },
+  "dependencies": {
+    "@resvg/resvg-wasm": "^2.6.2"
+  },
+  "devDependencies": {
+    "typescript": "~7.0.2",
+    "wrangler": "^4.175.0"
+  }
+}
