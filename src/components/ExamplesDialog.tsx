@@ -8,6 +8,7 @@ import { useUI } from '../model/ui';
 import { GraphSVG } from '../graph/GraphSVG';
 import { exampleTables, openExample } from '../io/openExample';
 import type { DataTable } from '../model/types';
+import { KINDS } from '../model/kinds';
 import { msg, t, tn } from '../i18n';
 
 type Loaded = { xml: string; tables: DataTable[] } | { error: string };
@@ -47,15 +48,32 @@ function previewGraph(tb: DataTable, title: string) {
 const GROUPS: { kind: Example['kind']; label: string }[] = [
   { kind: 'column', label: msg('Column tables') },
   { kind: 'xy', label: msg('XY tables') },
+  { kind: 'grouped', label: msg('Grouped tables') },
+  { kind: 'contingency', label: msg('Contingency tables') },
+  { kind: 'survival', label: msg('Survival tables') },
+  { kind: 'parts', label: msg('Parts of whole tables') },
+  { kind: 'multi', label: msg('Multiple variables tables') },
+  { kind: 'nested', label: msg('Nested tables') },
 ];
+
+/** Whether an example matches typed words, in its title or description, in any order. */
+function matches(e: Example, q: string): boolean {
+  const hay = `${t(e.title)} ${t(e.description)} ${e.title} ${e.author}`.toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+}
 
 export function ExamplesDialog({ onClose }: { onClose: () => void }) {
   const [id, setId] = useState(EXAMPLES[0].id);
+  const [kind, setKind] = useState<Example['kind'] | 'all'>('all');
+  const [query, setQuery] = useState('');
+  const shown = EXAMPLES.filter((e) => (kind === 'all' || e.kind === kind) && matches(e, query));
+  const kinds = GROUPS.filter((g) => EXAMPLES.some((e) => e.kind === g.kind));
   const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
   const importTables = useStore((s) => s.importTables);
   const toast = useUI((s) => s.toast);
-  const ex = EXAMPLES.find((e) => e.id === id)!;
-  const got = loaded[id];
+  // The picked example follows the filter: when it is filtered out, the first one shown is picked.
+  const ex = shown.find((e) => e.id === id) ?? shown[0] ?? EXAMPLES.find((e) => e.id === id)!;
+  const got = loaded[ex.id];
 
   useEffect(() => {
     let live = true;
@@ -105,13 +123,34 @@ export function ExamplesDialog({ onClose }: { onClose: () => void }) {
         </>
       }
     >
+      <div className="ex-filters">
+        <div className="ex-chips" role="group" aria-label={t('Table type')}>
+          <button className={kind === 'all' ? 'on' : ''} aria-pressed={kind === 'all'} onClick={() => setKind('all')}>
+            {t('All')} <span>{EXAMPLES.length}</span>
+          </button>
+          {kinds.map((g) => (
+            <button key={g.kind} className={kind === g.kind ? 'on' : ''} aria-pressed={kind === g.kind} onClick={() => setKind(g.kind)}>
+              {t(KINDS[g.kind].name)} <span>{EXAMPLES.filter((e) => e.kind === g.kind).length}</span>
+            </button>
+          ))}
+        </div>
+        <input
+          className="ex-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t('Search the examples')}
+          aria-label={t('Search the examples')}
+        />
+      </div>
       <div className="ex">
         <div className="ex-list" role="listbox" aria-label={t('Examples')}>
-          {GROUPS.map((g) => (
-            <div key={g.kind} role="group" aria-label={t(g.label)}>
+          {!shown.length && <p className="ex-none">{t('No example matches. Try fewer words or another table type.')}</p>}
+          {kinds.map((g) => (
+            <div key={g.kind} role="group" aria-label={t(g.label)} hidden={!shown.some((e) => e.kind === g.kind)}>
               <p className="ex-group">{t(g.label)}</p>
-              {EXAMPLES.filter((e) => e.kind === g.kind).map((e) => (
-                <button key={e.id} role="option" aria-selected={e.id === id} className={`ex-item${e.id === id ? ' on' : ''}`} onClick={() => setId(e.id)} onDoubleClick={add}>
+              {shown.filter((e) => e.kind === g.kind).map((e) => (
+                <button key={e.id} role="option" aria-selected={e.id === ex.id} className={`ex-item${e.id === ex.id ? ' on' : ''}`} onClick={() => setId(e.id)} onDoubleClick={add}>
                   {t(e.title)}
                 </button>
               ))}
@@ -153,7 +192,7 @@ export function ExamplesDialog({ onClose }: { onClose: () => void }) {
             <dt>{t('Source')}</dt>
             <dd>
               <a href={ex.sourceUrl} target="_blank" rel="noreferrer">
-                {t('Original file on GitHub')}
+                {ex.sourceUrl.startsWith('https://github.com/') ? t('Original file on GitHub') : t('Original data set')}
               </a>
             </dd>
           </dl>

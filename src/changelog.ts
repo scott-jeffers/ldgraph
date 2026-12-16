@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.78.0',
+    date: '2026-12-16',
+    notes: [
+      'Share shows how big the link is against what each place takes: a marker for your link on a scale with the limits for a text message (2,000 characters), email and chat apps (30,000) and a browser (2 MB), and a list that says Fits or Too long for each.',
+      'Examples has its own card on the start screen, and 17 more data sets, now 28: grouped, contingency, survival and parts-of-whole tables join column and XY, from openly licensed papers and teaching material. The gallery filters by table type and searches by words.',
+      'The landing page header is calmer: Install is a plain link with the others, and one button says Open the app, or Continue for people who already use it.',
+    ],
+  },
+  {
     version: '0.77.0',
     date: '2026-12-16',
     notes: [

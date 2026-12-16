@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GraphPadPrismFile xmlns="http://graphpad.com/prism/Prism.htm" PrismXMLVersion="5.00">
+<Created>
+<OriginalVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="9.3.1.471" DateTime="2024-01-04T11:19:11-08:00"/>
+<MostRecentVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="9.3.1.471" DateTime="2024-09-25T13:07:14-08:00"/>
+</Created>
+<InfoSequence>
+</InfoSequence>
+<TableSequence Selected="1">
+<Ref ID="Table12" Selected="1"/>
+</TableSequence>
+<Table ID="Table12" XFormat="numbers" YFormat="replicates" Replicates="3" TableType="XY" EVFormat="AsteriskAfterNumber">
+<Title>Figure 7C_Growth Cone Graph</Title>
+<XColumn Width="81" Subcolumns="1" Decimals="1">
+<Title>Hours</Title>
+<Subcolumn>
+<d>1</d>
+<d>3</d>
+<d>5</d>
+<d>7</d>
+<d>16</d>
+</Subcolumn>
+</XColumn>
+<XAdvancedColumn Version="1" Width="81" Decimals="1" Subcolumns="1">
+<Title>Hours</Title>
+<Subcolumn>
+<d>1</d>
+<d>3</d>
+<d>5</d>
+<d>7</d>
+<d>16</d>
+</Subcolumn>
+</XAdvancedColumn>
+<YColumn Width="243" Decimals="4" Subcolumns="3">
+<Title>GFP::TLN-1 (control)</Title>
+<Subcolumn>
+<d>90</d>
+<d>62.7906977</d>
+<d>36.3636364</d>
+<d>41.6666667</d>
+<d>14.28571429</d>
+</Subcolumn>
+<Subcolumn>
+<d/>
+<d/>
+<d/>
+<d/>
+<d/>
+</Subcolumn>
+<Subcolumn>
+<d/>
+<d/>
+<d/>
+<d/>
+<d/>
+</Subcolumn>
+</YColumn>
+<YColumn Width="243" Decimals="4" Subcolumns="3">
+<Title>GFP::TLN-1 + mecDEG</Title>
+<Subcolumn>
+<d>89.3617021</d>
+<d>68.9655172</d>
+<d>42.3076923</d>
+<d>38.8888889</d>
+<d>11.1111111</d>
+</Subcolumn>
+<Subcolumn>
+<d/>
+<d/>
+<d/>
+<d/>
+<d/>
+</Subcolumn>
+<Subcolumn>
+<d/>
+<d/>
+<d/>
+<d/>
+<d/>
+</Subcolumn>
+</YColumn>
+<YColumn Width="243" Decimals="4" Subcolumns="3">
+<Title>rpm-1 + mecDEG</Title>
+<Subcolumn>
+<d>91.0714286</d>
+<d>83.0188679</d>
+<d>75</d>
+<d>76.3636364</d>
+<d>42.8571429</d>
+</Subcolumn>
+<Subcolumn>
+<d/>
+<d/>
+<d/>
+<d/>
+<d/>
+</Subcolumn>
+<Subcolumn>
+<d/>
+<d/>
+<d/>
+<d/>
+<d/>
+</Subcolumn>
+</YColumn>
+<YColumn Width="243" Decimals="4" Subcolumns="3">
+<Title>rpm-1; GFP::TLN-1 + mecDEG</Title>
+<Subcolumn>
+<d>98.2142857</d>
+<d>98.1818182</d>
+<d>98</d>
+<d>96</d>
+<d>96.969697</d>
+</Subcolumn>
+<Subcolumn>
+<d/>
+<d/>
+<d/>
+<d/>
+<d/>
+</Subcolumn>
+<Subcolumn>
+<d/>
+<d/>
+<d/>
+<d/>
+<d/>
+</Subcolumn>
+</YColumn>
+</Table>
+
+<!--Analyses, graphs and layouts as compressed binary. Don't edit this part of the file.-->
+
+</GraphPadPrismFile>

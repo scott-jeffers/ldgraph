@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GraphPadPrismFile xmlns="http://graphpad.com/prism/Prism.htm" PrismXMLVersion="5.00">
+<Created>
+<OriginalVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="9.0.0.121" DateTime="2023-10-17T21:49:22+09:30"/>
+<MostRecentVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="9.0.0.121" DateTime="2023-10-17T21:51:51+09:30"/>
+</Created>
+<InfoSequence>
+<Ref ID="Info0" Selected="1"/>
+</InfoSequence>
+<Info ID="Info0">
+<Title>Project info 1</Title>
+<Notes/>
+<Constant><Name>Experiment Date</Name><Value>2023-10-17</Value></Constant>
+<Constant><Name>Experiment ID</Name><Value/></Constant>
+<Constant><Name>Notebook ID</Name><Value/></Constant>
+<Constant><Name>Project</Name><Value/></Constant>
+<Constant><Name>Experimenter</Name><Value/></Constant>
+<Constant><Name>Protocol</Name><Value/></Constant>
+</Info>
+
+<TableSequence>
+<Ref ID="Table0" Selected="1"/>
+</TableSequence>
+<Table ID="Table0" XFormat="none" YFormat="replicates" Replicates="3" TableType="TwoWay" EVFormat="AsteriskAfterNumber">
+<Title>Figure 5B</Title>
+<RowTitlesColumn Width="81">
+<Subcolumn>
+<d>- R5020</d>
+<d>+ R5020</d>
+</Subcolumn>
+</RowTitlesColumn>
+<YColumn Width="237" Decimals="6" Subcolumns="3">
+<Title>PR(A)</Title>
+<Subcolumn>
+<d>0.074017</d>
+<d>0.956889</d>
+</Subcolumn>
+<Subcolumn>
+<d>0.065234</d>
+<d>0.666764</d>
+</Subcolumn>
+<Subcolumn>
+<d>0.181328</d>
+<d>1.376347</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="237" Decimals="6" Subcolumns="3">
+<Title>PR(B)</Title>
+<Subcolumn>
+<d>0.026879</d>
+<d>0.932484</d>
+</Subcolumn>
+<Subcolumn>
+<d>0.019567</d>
+<d>0.499363</d>
+</Subcolumn>
+<Subcolumn>
+<d>0.031465</d>
+<d>1.568153</d>
+</Subcolumn>
+</YColumn>
+</Table>
+
+<!--Analyses, graphs and layouts as compressed binary. Don't edit this part of the file.-->
+
+</GraphPadPrismFile>

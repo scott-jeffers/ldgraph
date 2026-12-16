@@ -16,7 +16,7 @@ LDGraph is built for bench scientists who need the everyday workflow of a commer
 
 ## Examples
 
-**Examples** in the toolbar opens 11 real data sets from published research and teaching material, so you can try LDGraph without your own data. They come from the [LDGraph test-data collection](https://github.com/scott-jeffers/ldgraph-testdata), which only holds files shared under open licenses (MIT, Apache-2.0, CC0). The files and their license texts are bundled in [`public/examples`](public/examples), so examples work offline. The bundled copies have program-generated templates, sticky notes and login names removed; the data is unchanged ([details](public/examples/CHANGES.md)). Each example shows its authors, license and original source, and that credit stays with the tables you add to a project. The list and credits are in [`src/examples.ts`](src/examples.ts).
+**Examples** in the toolbar opens 28 real data sets from published research and teaching material, covering column, XY, grouped, contingency, survival and parts-of-whole tables, so you can try LDGraph without your own data. They come from the [LDGraph test-data collection](https://github.com/scott-jeffers/ldgraph-testdata), which only holds files shared under open licenses (MIT, Apache-2.0, CC0, CC BY 4.0). The files and their license texts are bundled in [`public/examples`](public/examples), so examples work offline. The bundled copies have program-generated templates, sticky notes and login names removed; the data is unchanged ([details](public/examples/CHANGES.md)). Each example shows its authors, license and original source, and that credit stays with the tables you add to a project. The list and credits are in [`src/examples.ts`](src/examples.ts).
 
 ## Install it as an app
 

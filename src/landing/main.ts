@@ -1,4 +1,4 @@
-// The landing page at the site root: demo clips, install button and the "welcome back" bar.
+// The landing page at the site root: demo clips, install button and Continue for returning visitors.
 // The clips and screens under /demos/ are recorded from the app on every deploy
 // (scripts/record-demos.mjs); when they are missing, as in a plain local build,
 // each slot shows a quiet placeholder instead.
@@ -27,7 +27,7 @@ const FEATURES: { title: string; text: string; points: string[]; shot: string; a
   {
     title: 'Choose the table first',
     text: 'The start screen asks what kind of data you have, then lays out the right table: XY, column, grouped, contingency, survival, parts of whole, multiple variables or nested.',
-    points: ['Sample data for every table type', 'Eleven real example projects', 'Recent projects open with one click'],
+    points: ['Sample data for every table type', '28 real example data sets to explore', 'Recent projects open with one click'],
     shot: 'welcome',
     alt: 'The LDGraph start screen with table types and examples',
   },
@@ -212,10 +212,21 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-install]')) 
   });
 }
 
+// Firefox can't install web apps, so the header doesn't offer it there (the hero's
+// button still explains why when pressed).
+if (/Firefox\//.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) $('inst-link').hidden = true;
+
+// People who already use the app: the one pill in the header says Continue.
 try {
-  if (localStorage.getItem('ldgraph.version')) $('back').hidden = false;
+  if (localStorage.getItem('ldgraph.version')) {
+    const open = $('open');
+    open.classList.add('back');
+    open.setAttribute('aria-label', 'Continue in LDGraph');
+    open.querySelector('.open-main')!.textContent = 'Continue';
+    (open.querySelector('.open-sub') as HTMLElement).hidden = false;
+  }
 } catch {
-  /* storage blocked: no bar */
+  /* storage blocked: the pill keeps saying Open the app */
 }
 
 // The same service worker as the app, so the app is ready offline after a first visit here.

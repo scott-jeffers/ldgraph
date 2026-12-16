@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8"?><GraphPadPrismFile PrismXMLVersion="5.00">
+<Created>
+<OriginalVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="9.5.1.528" DateTime="2023-03-27T13:38:44+02:00"></OriginalVersion>
+<MostRecentVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="10.4.1.532" DateTime="2025-04-02T14:35:35+02:00"></MostRecentVersion>
+</Created>
+<InfoSequence>
+<Ref ID="Info0" Selected="1"></Ref>
+<Ref ID="Info1"></Ref>
+</InfoSequence>
+<Info ID="Info0">
+<Title>Project info 1</Title>
+<Notes></Notes>
+<Constant><Name>Experiment Date</Name><Value>2023-03-27</Value></Constant>
+<Constant><Name>Experiment ID</Name><Value></Value></Constant>
+<Constant><Name>Notebook ID</Name><Value></Value></Constant>
+<Constant><Name>Project</Name><Value></Value></Constant>
+<Constant><Name>Experimenter</Name><Value></Value></Constant>
+<Constant><Name>Protocol</Name><Value></Value></Constant>
+</Info>
+
+<Info ID="Info1">
+<Title>Project info 1</Title>
+<Notes></Notes>
+<Constant><Name>Experiment Date</Name><Value>2023-03-27</Value></Constant>
+<Constant><Name>Experiment ID</Name><Value></Value></Constant>
+<Constant><Name>Notebook ID</Name><Value></Value></Constant>
+<Constant><Name>Project</Name><Value></Value></Constant>
+<Constant><Name>Experimenter</Name><Value></Value></Constant>
+<Constant><Name>Protocol</Name><Value></Value></Constant>
+</Info>
+
+<TableSequence Selected="1">
+<Ref ID="Table1" Selected="1"></Ref>
+</TableSequence>
+<Table ID="Table1" XFormat="none" YFormat="replicates" Replicates="1" TableType="PartsOfWhole" EVFormat="AsteriskAfterNumber">
+<Title>Overall</Title>
+<RowTitlesColumn Width="145">
+<Subcolumn>
+<d>Amines</d>
+<d>Amino_acid_metabolism</d>
+<d>Amino_acids</d>
+<d>Aromatic_acids</d>
+<d>Bile_Acids</d>
+<d>Carbohydrates</d>
+<d>Nucleotide_metabolism</d>
+<d>Organic_acids</d>
+<d>Vitamins_and_cofactors</d>
+</Subcolumn>
+</RowTitlesColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>GF</Title>
+<Subcolumn>
+<d>0.13548299</d>
+<d>0.03152541</d>
+<d>0.15589591</d>
+<d>0.01566861</d>
+<d>0.00012513</d>
+<d>0.00600026</d>
+<d>0.01360527</d>
+<d>0.09795352</d>
+<d>0.15513024</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>Bern</Title>
+<Subcolumn>
+<d>0.21796328</d>
+<d>0.12347693</d>
+<d>0.44043075</d>
+<d>0.05297036</d>
+<d>0.07650049</d>
+<d>0.06187714</d>
+<d>0.47570588</d>
+<d>0.18804673</d>
+<d>0.19149981</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>Brazil</Title>
+<Subcolumn>
+<d>0.11560373</d>
+<d>0.07665758</d>
+<d>0.19825788</d>
+<d>0.07080049</d>
+<d>0.0474</d>
+<d>0.13858905</d>
+<d>0.22015629</d>
+<d>0.15957725</d>
+<d>0.20702323</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>Crick</Title>
+<Subcolumn>
+<d>0.26891257</d>
+<d>0.1736879</d>
+<d>0.99611503</d>
+<d>0.09938619</d>
+<d>0.313</d>
+<d>0.27606867</d>
+<d>0.79949001</d>
+<d>0.65834558</d>
+<d>0.15308407</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>DKFZ</Title>
+<Subcolumn>
+<d>0.37047151</d>
+<d>0.29686728</d>
+<d>0.695</d>
+<d>0.131</d>
+<d>0.552</d>
+<d>0.24941053</d>
+<d>0.90411769</d>
+<d>0.505</d>
+<d>0.26867827</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>Freiburg</Title>
+<Subcolumn>
+<d>0.17448557</d>
+<d>0.17304919</d>
+<d>0.318</d>
+<d>0.154</d>
+<d>0.233</d>
+<d>0.20526844</d>
+<d>0.40312977</d>
+<d>0.351</d>
+<d>0.16768979</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>Geneva</Title>
+<Subcolumn>
+<d>0.51876511</d>
+<d>0.27544035</d>
+<d>0.909</d>
+<d>0.126</d>
+<d>0.0865</d>
+<d>0.20224668</d>
+<d>0.77754047</d>
+<d>0.265</d>
+<d>0.33439087</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>Greece</Title>
+<Subcolumn>
+<d>0.66325257</d>
+<d>0.38618641</d>
+<d>0.598</d>
+<d>0.168</d>
+<d>0.145</d>
+<d>0.09315379</d>
+<d>0.67334761</d>
+<d>0.82</d>
+<d>0.15180703</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="99" Decimals="8" Subcolumns="1">
+<Title>Champalimaud</Title>
+<Subcolumn>
+<d>0.488</d>
+<d>0.329</d>
+<d>0.562</d>
+<d>0.022</d>
+<d>0.285</d>
+<d>0.36604945</d>
+<d>0.70429132</d>
+<d>1.13</d>
+<d>0.12910422</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>IRB</Title>
+<Subcolumn>
+<d>0.131</d>
+<d>0.15</d>
+<d>0.273</d>
+<d>0.116</d>
+<d>0.399</d>
+<d>0.05000051</d>
+<d>0.36212694</d>
+<d>0.36</d>
+<d>0.25009322</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>Humanitas</Title>
+<Subcolumn>
+<d>0.282</d>
+<d>0.14</d>
+<d>0.58</d>
+<d>0.179</d>
+<d>0.496</d>
+<d>0.12955654</d>
+<d>0.68706296</d>
+<d>0.585</d>
+<d>0.16227565</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>Rockeffeler</Title>
+<Subcolumn>
+<d>0.0606</d>
+<d>0.182</d>
+<d>0.842</d>
+<d>0.0862</d>
+<d>0.731</d>
+<d>0.20134053</d>
+<d>0.79507334</d>
+<d>0.32</d>
+<d>0.14670999</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>Gothenburg</Title>
+<Subcolumn>
+<d>0.195</d>
+<d>0.199</d>
+<d>0.617</d>
+<d>0.167</d>
+<d>0.0725</d>
+<d>0.45082251</d>
+<d>0.68440067</d>
+<d>0.552</d>
+<d>0.116364</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>Jena</Title>
+<Subcolumn>
+<d>0.234</d>
+<d>0.17</d>
+<d>0.477</d>
+<d>0.108</d>
+<d>0.113</d>
+<d>0.13659861</d>
+<d>0.40396758</d>
+<d>0.462</d>
+<d>0.22369127</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="81" Decimals="8" Subcolumns="1">
+<Title>WildMice</Title>
+<Subcolumn>
+<d>0.672</d>
+<d>0.281</d>
+<d>1.04</d>
+<d>0.119</d>
+<d>0.126</d>
+<d>0.46106469</d>
+<d>0.56454435</d>
+<d>0.497</d>
+<d>0.1964599</d>
+</Subcolumn>
+</YColumn>
+</Table>
+
+<!--Analyses, graphs and layouts as compressed binary. Don&apos;t edit this part of the file.-->
+
+</GraphPadPrismFile>

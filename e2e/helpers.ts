@@ -22,7 +22,7 @@ async function skipTour(page: Page) {
 export async function openExample(page: Page, title: string): Promise<void> {
   await skipTour(page);
   await page.goto('/app/');
-  await page.getByRole('button', { name: /All \d+ examples/ }).click();
+  await page.getByRole('button', { name: /Browse \d+ example data sets/ }).click();
   await page.getByRole('option', { name: title, exact: true }).click();
   const open = page.getByRole('button', { name: 'Open example' });
   await expect(open).toBeEnabled();

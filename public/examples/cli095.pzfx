@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GraphPadPrismFile xmlns="http://graphpad.com/prism/Prism.htm" PrismXMLVersion="5.00">
+<Created>
+<OriginalVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="9.3.1.471" DateTime="2023-01-16T13:41:00+00:00"/>
+<MostRecentVersion CreatedByProgram="GraphPad Prism" CreatedByVersion="9.5.0.730" DateTime="2023-02-14T08:58:35+00:00"/>
+</Created>
+<InfoSequence>
+<Ref ID="Info0" Selected="1"/>
+</InfoSequence>
+<Info ID="Info0">
+<Title>Project info 1</Title>
+<Notes/>
+<Constant><Name>Experiment Date</Name><Value>2023-01-16</Value></Constant>
+<Constant><Name>Experiment ID</Name><Value/></Constant>
+<Constant><Name>Notebook ID</Name><Value/></Constant>
+<Constant><Name>Project</Name><Value/></Constant>
+<Constant><Name>Experimenter</Name><Value/></Constant>
+<Constant><Name>Protocol</Name><Value/></Constant>
+</Info>
+
+<TableSequence Selected="1">
+<Ref ID="Table3" Selected="1"/>
+</TableSequence>
+<Table ID="Table3" XFormat="none" YFormat="replicates" Replicates="1" TableType="TwoWay" EVFormat="AsteriskAfterNumber">
+<Title>figure 2b</Title>
+<RowTitlesColumn Width="81">
+<Subcolumn>
+<d>26.10.22</d>
+<d>26.10.22</d>
+<d>14.10.22</d>
+</Subcolumn>
+</RowTitlesColumn>
+<YColumn Width="81" Decimals="0" Subcolumns="1">
+<Title>No LPS</Title>
+<Subcolumn>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="88" Decimals="7" Subcolumns="1">
+<Title>+ LPS</Title>
+<Subcolumn>
+<d>771.8571429</d>
+<d>966.1428571</d>
+<d>1554.286</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="101" Decimals="0" Subcolumns="1">
+<Title>+ LPS + CLI-095</Title>
+<Subcolumn>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="94" Decimals="7" Subcolumns="1">
+<Title>Native Chitosan</Title>
+<Subcolumn>
+<d>282.5714286</d>
+<d>129</d>
+<d>525.8571</d>
+</Subcolumn>
+</YColumn>
+<YColumn Width="154" Decimals="0" Subcolumns="1">
+<Title>Native Chitosan + CLI-095</Title>
+<Subcolumn>
+<d>0</d>
+<d>0</d>
+<d>0</d>
+</Subcolumn>
+</YColumn>
+</Table>
+
+<!--Analyses, graphs and layouts as compressed binary. Don't edit this part of the file.-->
+
+</GraphPadPrismFile>
