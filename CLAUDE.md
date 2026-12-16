@@ -1,7 +1,7 @@
 # LDGraph working notes
 
 - Free, open-source (AGPL-3.0-or-later), local-first browser app. Never add accounts, telemetry, servers or paid tiers.
-- Bundled examples go through `scripts/clean-examples.mjs` (strips program templates, sticky notes and login names). Never name GraphPad or Prism anywhere in the app, site, docs or code comments, and don't advertise opening .pzfx or .prism files.
+- Bundled examples go through `scripts/clean-examples.mjs` (strips program templates, sticky notes and login names). Never name the commercial program that makes .pzfx and .prism files, or its company, anywhere in the app, site, docs or code comments, and don't advertise opening those files.
 - First goal is parity with the workflow scientists know from commercial graphing tools: navigator (Data Tables, Info, Results, Graphs, Layouts), table type first, Analyze button, live-linked results and graphs. Copy workflow conventions only, never another product's name, icons, artwork or help text.
 - Use the frontend-design skill for every UI change. Design tokens live at the top of `src/index.css` (hematoxylin ink navigator, eosin accent reserved for Analyze, Instrument Sans).
 - Product name and domain live in `src/brand.ts`.
