@@ -7,6 +7,7 @@
  */
 import type { Cell, DataTable, Project } from '../model/types';
 import { newTable, usedRows } from '../model/factory';
+import { KINDS } from '../model/kinds';
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -27,16 +28,29 @@ function decimals(values: Cell[]): number {
   return Math.min(d, 9);
 }
 
+/** Prism's XML name for each table type LDGraph can write. Multiple-variable and nested tables have no XML form. */
+const XML_TYPE: Partial<Record<DataTable['kind'], string>> = {
+  xy: 'XY',
+  column: 'OneWay',
+  grouped: 'TwoWay',
+  contingency: 'Contingency',
+  survival: 'Survival',
+  parts: 'PartsOfWhole',
+};
+
 function tableXml(t: DataTable, i: number): string {
   const rows = usedRows(t);
-  const xy = t.kind === 'xy';
-  const reps = xy ? t.replicates : 1;
+  const info = KINDS[t.kind];
+  const reps = info.allowReps ? t.replicates : 1;
   const parts: string[] = [];
-  parts.push(
-    `<Table ID="Table${i}" XFormat="${xy ? 'numbers' : 'none'}" YFormat="replicates" Replicates="${reps}" TableType="${xy ? 'XY' : 'OneWay'}" EVFormat="AsteriskAfterNumber">`,
-  );
+  const yFormat = t.kind === 'contingency' || t.kind === 'survival' ? '' : ` YFormat="replicates" Replicates="${reps}"`;
+  parts.push(`<Table ID="Table${i}" XFormat="${info.hasX ? 'numbers' : 'none'}"${yFormat} TableType="${XML_TYPE[t.kind]}" EVFormat="AsteriskAfterNumber">`);
   parts.push(`<Title>${esc(t.name)}</Title>`);
-  if (xy) {
+  if (info.hasRowTitles) {
+    const titles = Array.from({ length: rows }, (_, r) => t.rowTitles?.[r] ?? '');
+    parts.push(`<RowTitlesColumn Width="120"><Subcolumn>${titles.map((v) => (v ? `<d>${esc(v)}</d>` : '<d/>')).join('')}</Subcolumn></RowTitlesColumn>`);
+  }
+  if (info.hasX) {
     const xs = Array.from({ length: rows }, (_, r) => t.x[r] ?? null);
     parts.push(`<XColumn Width="89" Decimals="${decimals(xs)}" Subcolumns="1"><Title>${esc(t.xTitle)}</Title>${subcolumn(xs)}</XColumn>`);
   }
@@ -54,13 +68,18 @@ function tableXml(t: DataTable, i: number): string {
   return parts.join('\n');
 }
 
+/** Tables that can't be written as .pzfx (multiple variables, nested). */
+export function pzfxUnsupported(p: Project): DataTable[] {
+  return p.tables.filter((t) => !XML_TYPE[t.kind]);
+}
+
 export function exportPzfx(p: Project): string {
   const now = new Date().toISOString().replace(/\.\d+Z$/, '+00:00');
   const info = p.info;
   const notes = info.notes
     ? `<Notes><Font Color="#000000" Face="Helvetica">${info.notes.split('\n').map(esc).join('<BR/>')}</Font></Notes>`
     : '<Notes><Font Color="#000000" Face="Helvetica"/></Notes>';
-  const tables = p.tables.filter((t) => t.kind === 'xy' || t.kind === 'column');
+  const tables = p.tables.filter((t) => XML_TYPE[t.kind]);
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<GraphPadPrismFile PrismXMLVersion="5.00">',
@@ -98,11 +117,26 @@ function colTitle(col: Element) {
   return (t?.textContent ?? '').trim();
 }
 
+const FROM_XML: Record<string, DataTable['kind']> = {
+  XY: 'xy',
+  OneWay: 'column',
+  TwoWay: 'grouped',
+  Contingency: 'contingency',
+  Survival: 'survival',
+  PartsOfWhole: 'parts',
+};
+
+function readTitles(sub: Element): string[] {
+  return kids(sub, 'd').map((d) => (d.textContent ?? '').trim());
+}
+
 /** Parse a .pzfx document. Uses the browser's XML parser. */
 export function importPzfx(xml: string): PzfxImport {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error('This .pzfx file is not valid XML.');
-  const root = doc.documentElement;
+  // Some files wrap the project inside an XSL stylesheet; look for it one level down.
+  const top = doc.documentElement;
+  const root = top.localName === 'GraphPadPrismFile' ? top : (Array.from(top.children).find((c) => c.localName === 'GraphPadPrismFile') ?? top);
   if (root.localName !== 'GraphPadPrismFile') throw new Error('This file is not a Prism XML (.pzfx) project.');
   const out: PzfxImport = { tables: [], skipped: [] };
   const tableEls = Array.from(root.children).filter((c) => c.localName === 'Table' || c.localName === 'HugeTable');
@@ -110,35 +144,34 @@ export function importPzfx(xml: string): PzfxImport {
     const name = colTitle(el) || `Table ${out.tables.length + 1}`;
     const type = el.getAttribute('TableType') ?? '';
     const yFormat = el.getAttribute('YFormat') ?? 'replicates';
-    if ((type !== 'XY' && type !== 'OneWay') || yFormat !== 'replicates') {
-      out.skipped.push(`${name} (${type || 'unknown'} table${yFormat !== 'replicates' ? `, ${yFormat} format` : ''})`);
+    const kind = FROM_XML[type];
+    if (!kind || yFormat !== 'replicates') {
+      out.skipped.push(`${name} (${type || 'unknown'} table${yFormat !== 'replicates' ? ` entered as ${yFormat}` : ''})`);
       continue;
     }
+    const info = KINDS[kind];
     const ycols = Array.from(el.children).filter((c) => c.localName === 'YColumn' || c.localName === 'YAdvancedColumn');
-    const xcol = Array.from(el.children).find((c) => c.localName === 'XColumn' || c.localName === 'XAdvancedColumn');
-    if (type === 'XY') {
-      const reps = Math.max(1, Number(el.getAttribute('Replicates')) || 1);
-      const ySubs = ycols.map((c) => kids(c, 'Subcolumn').map(readSub));
-      const xs = xcol ? readSub(kids(xcol, 'Subcolumn')[0]) : [];
-      const rows = Math.max(xs.length, ...ySubs.flat().map((s) => s.length));
-      const t = newTable('xy', name, { datasets: Math.max(1, ycols.length), replicates: reps, rows });
-      t.xTitle = xcol ? colTitle(xcol) || 'X' : 'X';
+    const xcol = Array.from(el.children).find((c) => c.localName === 'XColumn') ?? Array.from(el.children).find((c) => c.localName === 'XAdvancedColumn');
+    const rowCol = Array.from(el.children).find((c) => c.localName === 'RowTitlesColumn');
+    const reps = info.allowReps ? Math.max(1, Number(el.getAttribute('Replicates')) || 1) : 1;
+    const ySubs = ycols.map((c) => {
+      const subs = kids(c, 'Subcolumn').map(readSub);
+      return subs.length ? subs : [readSub(c)];
+    });
+    const xs = info.hasX && xcol && kids(xcol, 'Subcolumn')[0] ? readSub(kids(xcol, 'Subcolumn')[0]) : [];
+    const titles = rowCol && kids(rowCol, 'Subcolumn')[0] ? readTitles(kids(rowCol, 'Subcolumn')[0]) : [];
+    const rows = Math.max(xs.length, info.hasRowTitles ? titles.length : 0, ...ySubs.flat().map((s) => s.length));
+    const t = newTable(kind, name, { datasets: Math.max(1, ycols.length), replicates: reps, rows });
+    if (info.hasX) {
+      t.xTitle = (xcol && colTitle(xcol)) || t.xTitle;
       t.x = Array.from({ length: rows }, (_, r) => xs[r] ?? null);
-      ycols.forEach((c, i) => {
-        t.datasets[i].title = colTitle(c) || t.datasets[i].title;
-        t.datasets[i].values = Array.from({ length: rows }, (_, r) => Array.from({ length: reps }, (_, k) => ySubs[i][k]?.[r] ?? null));
-      });
-      out.tables.push(t);
-    } else {
-      const cols = ycols.map((c) => readSub(kids(c, 'Subcolumn')[0] ?? c));
-      const rows = Math.max(0, ...cols.map((c) => c.length));
-      const t = newTable('column', name, { datasets: Math.max(1, ycols.length), rows });
-      ycols.forEach((c, i) => {
-        t.datasets[i].title = colTitle(c) || t.datasets[i].title;
-        t.datasets[i].values = Array.from({ length: rows }, (_, r) => [cols[i][r] ?? null]);
-      });
-      out.tables.push(t);
     }
+    if (info.hasRowTitles) t.rowTitles = Array.from({ length: rows }, (_, r) => titles[r] ?? '');
+    ycols.forEach((c, i) => {
+      t.datasets[i].title = colTitle(c) || t.datasets[i].title;
+      t.datasets[i].values = Array.from({ length: rows }, (_, r) => Array.from({ length: reps }, (_, k) => ySubs[i][k]?.[r] ?? null));
+    });
+    out.tables.push(t);
   }
   return out;
 }

@@ -3,7 +3,7 @@ import { useStore } from '../model/store';
 import { APP_NAME, FILE_EXTENSION } from '../brand';
 import { download, safeName } from '../graph/exportGraph';
 import type { Project } from '../model/types';
-import { exportPzfx } from '../io/pzfx';
+import { exportPzfx, pzfxUnsupported } from '../io/pzfx';
 import { openFile } from '../io/openFile';
 import { useUI } from '../model/ui';
 import { install, isInstalled, updateNow } from '../pwa';
@@ -65,7 +65,7 @@ export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onIns
           <button className="tb" onClick={() => confirm('Start a new project? Unsaved changes in this one will be replaced.') && s.newProject()}>
             <IconNew /> New
           </button>
-          <button className="tb" onClick={() => fileRef.current?.click()} title={`Open an ${APP_NAME} project, or import data tables from a Prism .pzfx file`}>
+          <button className="tb" onClick={() => fileRef.current?.click()} title={`Open an ${APP_NAME} project, or import data tables from a Prism file (.pzfx or .prism)`}>
             <IconOpen /> Open
           </button>
           <button className="tb" onClick={onExamples} title="Open real, openly licensed data sets to try">
@@ -77,7 +77,7 @@ export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onIns
           <input
             ref={fileRef}
             type="file"
-            accept={`${FILE_EXTENSION},.json,.pzfx`}
+            accept={`${FILE_EXTENSION},.json,.pzfx,.prism`}
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -145,9 +145,11 @@ export function Toolbar({ onNewTable, onAnalyze, onExportGraph, canExport, onIns
           <button
             className="tb"
             disabled={!s.project.tables.length}
-            onClick={() =>
-              download(`${safeName(s.project.info.title)}.pzfx`, new Blob([exportPzfx(s.project)], { type: 'application/xml' }))
-            }
+            onClick={() => {
+              download(`${safeName(s.project.info.title)}.pzfx`, new Blob([exportPzfx(s.project)], { type: 'application/xml' }));
+              const left = pzfxUnsupported(s.project);
+              if (left.length) toast(`Left out of the .pzfx file: ${left.map((t) => t.name).join(', ')}. Multiple-variable and nested tables have no .pzfx form; save an ${APP_NAME} project to keep them.`);
+            }}
             title="Save the data tables as a .pzfx file that GraphPad Prism can open"
           >
             <IconExport /> .pzfx

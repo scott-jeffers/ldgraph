@@ -1,18 +1,20 @@
 import { useStore } from '../model/store';
 import type { Project } from '../model/types';
-import { importPzfx } from './pzfx';
+import { importPzfx, type PzfxImport } from './pzfx';
+import { importPrism } from './prismFile';
 import { APP_NAME } from '../brand';
 
-/** Open an LDGraph project, or add the data tables from a Prism XML (.pzfx) file. Returns a message for the person. */
+/** Open an LDGraph project, or add the data tables from a Prism file (.pzfx or .prism). Returns a message for the person. */
 export async function openFile(f: File): Promise<string | null> {
   const s = useStore.getState();
-  if (f.name.toLowerCase().endsWith('.pzfx')) {
-    const r = importPzfx(await f.text());
+  const lower = f.name.toLowerCase();
+  if (lower.endsWith('.pzfx') || lower.endsWith('.prism')) {
+    const r: PzfxImport = lower.endsWith('.prism') ? importPrism(new Uint8Array(await f.arrayBuffer())) : importPzfx(await f.text());
     s.importTables(r.tables);
     const parts = [
       r.tables.length
         ? `Added ${r.tables.length} data table${r.tables.length > 1 ? 's' : ''} from ${f.name}.`
-        : `No XY or Column tables were found in ${f.name}.`,
+        : `No data tables ${APP_NAME} can read were found in ${f.name}.`,
       r.skipped.length ? `Not imported yet: ${r.skipped.join(', ')}.` : '',
     ].filter(Boolean);
     return parts.join(' ');

@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.6.0',
+    date: '2026-12-16',
+    notes: [
+      'Open Prism 10 project files (.prism): their data tables come in, including Multiple variables and Nested tables.',
+      '.pzfx files bring in and save every table type they can hold: XY, Column, Grouped, Contingency, Survival and Parts of whole.',
+      'Tables entered as mean with SD, SEM or CV are listed as not imported yet, so nothing is left out silently.',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-16',
     notes: [
