@@ -28,7 +28,7 @@ export interface GraphSel {
 
 /** Parts that can be selected. Container groups (all notes, pair lines) are not. */
 const SELECTABLE = new Set([
-  'graph', 'series', 'point', 'curve', 'axis-x', 'axis-y', 'y-title', 'axis-y2', 'axis-break', 'title', 'legend', 'legend-item',
+  'graph', 'plot', 'series', 'point', 'curve', 'axis-x', 'axis-y', 'y-title', 'axis-y2', 'axis-break', 'title', 'legend', 'legend-item',
   'bracket', 'note', 'note-arrow', 'equation', 'at-risk', 'ref-line',
 ]);
 
@@ -72,6 +72,12 @@ export function hitNear(x: number, y: number, radius: number, root: Element): Gr
     if (hit) return hit;
   }
   return null;
+}
+
+/** Empty space inside the axes chooses the plot area; elsewhere, the whole graph. */
+export function plotAt(x: number, y: number, root: Element): boolean {
+  const r = root.querySelector('[data-el="plot"]')?.getBoundingClientRect();
+  return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
 
 export function sameSel(a: GraphSel | null, b: GraphSel | null): boolean {
@@ -135,6 +141,7 @@ function setName(t: DataTable, i: number | undefined) {
 export function selName(s: GraphSel, t: DataTable): string {
   switch (s.el) {
     case 'graph': return 'Size';
+    case 'plot': return 'Plot area';
     case 'series': return setName(t, s.i);
     case 'point': return `${setName(t, s.i)} point`;
     case 'curve': return `Fitted curve, ${setName(t, s.i)}`;
@@ -189,6 +196,7 @@ export function formatSpot(s: GraphSel, t: DataTable): { section?: string; field
     case 'ref-line':
       return { section: 'type' };
     case 'graph':
+    case 'plot':
       return { section: 'size' };
   }
   return {};
@@ -199,7 +207,7 @@ export function partsInOrder(svg: SVGSVGElement): GraphSel[] {
   const out: GraphSel[] = [];
   for (const el of svg.querySelectorAll('[data-el]')) {
     const s = hitTarget(el);
-    if (!s || s.el === 'point' || s.el === 'legend-item' || s.el === 'graph') continue;
+    if (!s || s.el === 'point' || s.el === 'legend-item' || s.el === 'graph' || s.el === 'plot') continue;
     if (!out.some((o) => sameSel(o, s))) out.push(s);
   }
   return out;

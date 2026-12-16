@@ -1,6 +1,6 @@
 import { formatDate, parseDate } from "../model/dates";
 import { useCanvasZoom } from "../ui/CanvasZoom";
-import { forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isSummary, Y_FORMATS } from "../model/summary";
 import { useStore } from "../model/store";
 import type {
@@ -10,7 +10,7 @@ import type {
   YFormat,
   PaletteName,
 } from "../model/types";
-import { GraphSVG } from "../graph/GraphSVG";
+import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
 import { runAnalysis } from "../analysis/run";
 import { draws } from "../analysis/registry";
 import { PALETTES } from "../graph/palette";
@@ -24,12 +24,13 @@ import { uid } from "../model/ids";
 import { lookFrom } from "../graph/template";
 import { choicePatch, choicesFor, currentChoice } from "../graph/graphTypes";
 import { typeIcon } from "../graph/typeIcons";
-import { drill, formatSpot, hitNear, hitTarget, parentSel, partsInOrder, sameSel, selGroup, selName, type GraphSel } from "../graph/selection";
+import { drill, formatSpot, hitNear, hitTarget, parentSel, plotAt, partsInOrder, sameSel, selGroup, selName, type GraphSel } from "../graph/selection";
 import { InlineText, SelectionFrames, useSelectionLayer } from "./GraphSelection";
+import { RichField } from "./RichField";
 import { movablePart, snapMove } from "../graph/moved";
 import type { MovablePart } from "../model/types";
 import { pairKey } from "../graph/GraphSVG";
-import { scaledFont, widthLabel, WIDTH_SNAPS, type ResizeResult } from "../graph/resize";
+import { MAX_MM, MIN_MM, scaledFont, widthLabel, WIDTH_SNAPS, type ResizeResult } from "../graph/resize";
 import { usePref } from "../ui/usePref";
 import { useUI } from "../model/ui";
 
@@ -262,6 +263,18 @@ export const GraphView = forwardRef<
       heightMm: h,
       ...(scaleText && w !== o.widthMm ? { fontPt: scaledFont(o.fontPt ?? 8, o.widthMm, w) } : {}),
     });
+  // The plot area's size in mm, read back from the drawing (margins depend on labels and ticks).
+  const [plotMm, setPlotMm] = useState<{ w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const r = zoomRef.current?.querySelector<SVGRectElement>('svg [data-el="plot"]');
+    const next = r ? { w: Math.round((+r.getAttribute("width")! / PX_PER_MM) * 10) / 10, h: Math.round((+r.getAttribute("height")! / PX_PER_MM) * 10) / 10 } : null;
+    setPlotMm((prev) => (prev?.w === next?.w && prev?.h === next?.h ? prev : next));
+  });
+  const resizePlotTo = (w: number, h: number) => {
+    if (!plotMm) return;
+    const r1 = (v: number) => Math.max(MIN_MM, Math.min(MAX_MM, Math.round(v * 10) / 10));
+    resizeTo(r1(o.widthMm + w - plotMm.w), r1(o.heightMm + h - plotMm.h));
+  };
   const selLayer = useSelectionLayer(zoomRef, editing?.sel ?? sel, hover, [graph, table, canvas.zoom, cmpOut, fitOut]);
   const layerRef = useRef(selLayer);
   layerRef.current = selLayer;
@@ -346,7 +359,7 @@ export const GraphView = forwardRef<
     if (editing) return;
     const hit = hitTarget(e.target) ?? (e.pointerType === "mouse" ? null : hitNear(e.clientX, e.clientY, 14, e.currentTarget));
     // Empty space on the graph selects the graph itself, with handles to resize it.
-    const next = hit ? drill(sel, hit) : { el: "graph" };
+    const next = hit ? drill(sel, hit) : plotAt(e.clientX, e.clientY, e.currentTarget) ? { el: "plot" } : { el: "graph" };
     choose(next);
     const part = movablePart(next.el, next.label);
     if (part) return startMove(e, part);
@@ -473,7 +486,7 @@ export const GraphView = forwardRef<
             onPointerMove={(e) => {
               if (e.buttons) return;
               const hit = hitTarget(e.target);
-              const next = hit ? drill(sel, hit) : null;
+              const next = hit ? drill(sel, hit) : plotAt(e.clientX, e.clientY, e.currentTarget) && sel?.el !== "plot" ? { el: "plot" } : null;
               if (!sameSel(next, hover)) setHover(next);
             }}
             onPointerLeave={() => setHover(null)}
@@ -534,7 +547,7 @@ export const GraphView = forwardRef<
               hover={hover}
               table={table}
               graph={graph}
-              resize={{ lock: lockAspect, onCommit: (r) => resizeTo(r.w, r.h), onLive: setLiveSize }}
+              resize={{ lock: lockAspect, onCommit: (r) => resizeTo(r.w, r.h), onLive: setLiveSize, plot: plotMm }}
               onShowInTable={(cell) => {
                 useUI.getState().setGotoCell({ tableId: table.id, ...cell });
                 useStore.getState().select({ kind: "table", id: table.id });
@@ -715,45 +728,28 @@ export const GraphView = forwardRef<
           <legend>Titles</legend>
           <label className="field">
             <span>Graph</span>
-            <input
-              data-field="graph-title"
-              value={o.title}
-              onChange={(e) => set({ title: e.target.value }, `t-${graph.id}`)}
-            />
+            <RichField data-field="graph-title" value={o.title} onValue={(v) => set({ title: v }, `t-${graph.id}`)} />
           </label>
           <label className="field">
             <span>Y axis</span>
-            <input
-              data-field="y-title"
-              value={o.yTitle}
-              placeholder="e.g. Dry weight (g)"
-              onChange={(e) => set({ yTitle: e.target.value }, `y-${graph.id}`)}
-            />
+            <RichField data-field="y-title" value={o.yTitle} placeholder="e.g. Dry weight (g)" onValue={(v) => set({ yTitle: v }, `y-${graph.id}`)} />
           </label>
           {isXY && table.datasets.some((d) => o.series?.[d.id]?.rightAxis) && (
             <label className="field">
               <span>Right Y axis</span>
-              <input
-                data-field="y2-title"
-                value={o.y2Title ?? ""}
-                onChange={(e) => set({ y2Title: e.target.value }, `y2-${graph.id}`)}
-              />
+              <RichField data-field="y2-title" value={o.y2Title ?? ""} onValue={(v) => set({ y2Title: v }, `y2-${graph.id}`)} />
             </label>
           )}
           <label className="field">
             <span>X axis</span>
-            <input
-              data-field="x-title"
-              value={o.xTitle}
-              onChange={(e) => set({ xTitle: e.target.value }, `x-${graph.id}`)}
-            />
+            <RichField data-field="x-title" value={o.xTitle} onValue={(v) => set({ xTitle: v }, `x-${graph.id}`)} />
           </label>
           {o.moved && Object.keys(o.moved).length > 0 && (
             <button type="button" className="btn ghost small" onClick={() => set({ moved: undefined })}>
               Put moved labels back in place
             </button>
           )}
-          <p className="hint">Drag the title, legend, axis titles or brackets on the graph to move them. Double-click a title or a legend entry to type in place.</p>
+          <p className="hint">Drag the title, legend, axis titles or brackets on the graph to move them. Double-click a title or a legend entry to type in place. Select part of a title and use the B, I, x² and x₂ buttons (or Ctrl+B, Ctrl+I, Ctrl+. and Ctrl+,) for bold, italic, superscript and subscript.</p>
         </fieldset>
 
         <fieldset data-section="axes">
@@ -1188,12 +1184,7 @@ export const GraphView = forwardRef<
           <legend>Text and arrows</legend>
           {notes.map((n) => (
             <div className="note-row" key={n.id}>
-              <input
-                data-field={`note-${n.id}`}
-                aria-label="Text"
-                value={n.text}
-                onChange={(e) => setNote(n.id, { text: e.target.value }, `note-${n.id}`)}
-              />
+              <RichField data-field={`note-${n.id}`} aria-label="Text" value={n.text} onValue={(v) => setNote(n.id, { text: v }, `note-${n.id}`)} />
               <label className="check mini">
                 <input type="checkbox" checked={!!n.bold} onChange={(e) => setNote(n.id, { bold: e.target.checked })} />
                 Bold
@@ -1263,6 +1254,18 @@ export const GraphView = forwardRef<
               />
             </label>
           </div>
+          {plotMm && (
+            <div className="size-row">
+              <label className="field">
+                <span>Plot area width</span>
+                <input type="number" min={10} step={1} value={plotMm.w} onChange={(e) => +e.target.value >= 10 && resizePlotTo(+e.target.value, plotMm.h)} />
+              </label>
+              <label className="field">
+                <span>Plot area height</span>
+                <input type="number" min={10} step={1} value={plotMm.h} onChange={(e) => +e.target.value >= 10 && resizePlotTo(plotMm.w, +e.target.value)} />
+              </label>
+            </div>
+          )}
           <div className="size-presets" role="group" aria-label="Journal widths">
             {WIDTH_SNAPS.map((p) => (
               <button
@@ -1304,7 +1307,9 @@ export const GraphView = forwardRef<
           </div>
           <p className="hint">
             Click an empty part of the graph to show its handles, then drag a corner or side. Shift
-            switches the shape lock for one drag, Alt turns off snapping to journal widths.
+            switches the shape lock for one drag, Alt turns off snapping to journal widths. Click
+            empty space inside the axes to resize only the plot area; the labels keep their size
+            and the graph grows around it.
           </p>
         </fieldset>
       </aside>

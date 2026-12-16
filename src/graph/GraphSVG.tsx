@@ -18,6 +18,7 @@ import { kde } from '../stats/kde';
 import { formatTick, type NumFormat } from './numberFormat';
 import { BREAK_GAP, breakScale, isBroken } from './axisBreak';
 import type { DataSet, SeriesStyle } from '../model/types';
+import { plainText, rich } from './richText';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
 export const PX_PER_MM = 96 / 25.4;
@@ -95,7 +96,7 @@ function notesLayer(o: Graph['options'], W: number, H: number) {
           <g key={n.id}>
             {arrow}
             <text data-el="note" data-id={n.id} tabIndex={-1} x={tx} y={ty} dy="0.32em" fontSize={fs} fontWeight={n.bold ? 700 : 400} style={{ cursor: 'move' }}>
-              {n.text}
+              {rich(n.text, fs)}
             </text>
           </g>
         );
@@ -273,7 +274,7 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
       fontFamily={FONT}
       style={{ overflow: 'visible', background: '#fff' }}
       role="img"
-      aria-label={o.title || graph.name}
+      aria-label={plainText(o.title) || graph.name}
     >
       <rect x={0} y={0} width={W} height={H} fill="#fff" />
       {content}
@@ -350,13 +351,15 @@ function yTickText(y: ReturnType<typeof scaleLinear<number, number>>, t: number,
   return e >= 0 && e <= 2 ? String(10 ** e) : `10${e}`;
 }
 
-function YAxis({ y, left, top, bottom, title }: { y: ReturnType<typeof scaleLinear<number, number>>; left: number; top: number; bottom: number; title: string }) {
+function YAxis({ y, left, top, bottom, title, right }: { y: ReturnType<typeof scaleLinear<number, number>>; left: number; top: number; bottom: number; title: string; right?: number }) {
   const ticks = yTicks(y);
   const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
   const mid = (top + bottom) / 2;
   const widest = Math.max(...ticks.map((t) => textWidth(yTickText(y, t, step), TICK_PT)));
   const log = isLogScale(y);
   return (
+    <>
+    {right !== undefined && <PlotMark left={left} top={top} right={right} bottom={bottom} />}
     <g data-el="axis-y" tabIndex={-1}>
       {/* A wider invisible target so the thin axis is easy to right-click. */}
       <rect data-screen-only x={left - widest - TICK - (title ? 8 + LABEL_PT * PT : 0) - 6} y={top} width={widest + TICK + (title ? 8 + LABEL_PT * PT : 0) + 10} height={Math.max(1, bottom - top)} fill="transparent" />
@@ -387,11 +390,20 @@ function YAxis({ y, left, top, bottom, title }: { y: ReturnType<typeof scaleLine
           fontWeight={700}
           data-el="y-title"
         >
-          {title}
+          {rich(title, LABEL_PT * PT)}
         </text>
       )}
     </g>
+    </>
   );
+}
+
+/**
+ * The plot area (inside the axes), for choosing and resizing it on screen. Invisible and
+ * never exported; clicks on empty plot space find it by position.
+ */
+export function PlotMark({ left, top, right, bottom }: { left: number; top: number; right: number; bottom: number }) {
+  return <rect data-el="plot" data-screen-only="" x={left} y={top} width={Math.max(1, right - left)} height={Math.max(1, bottom - top)} fill="none" stroke="none" pointerEvents="none" />;
 }
 
 function yAxisWidth(y: ReturnType<typeof scaleLinear<number, number>>, title: string) {
@@ -431,7 +443,7 @@ function RightYAxis({ y, right, top, bottom, title }: { y: ReturnType<typeof sca
       ))}
       {title && (
         <text transform={`translate(${right + TICK + 8 + widest},${(top + bottom) / 2}) rotate(90)`} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700}>
-          {title}
+          {rich(title, LABEL_PT * PT)}
         </text>
       )}
     </g>
@@ -659,10 +671,10 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
     <g>
       {o.title && (
         <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {o.title}
+          {rich(o.title, LABEL_PT * PT * 1.1)}
         </text>
       )}
-      <YAxis y={y} left={left} top={top} bottom={bottom} title={o.yTitle} />
+      <YAxis y={y} left={left} top={top} bottom={bottom} title={o.yTitle} right={right} />
       <g data-el="axis-x" tabIndex={-1}>
       <rect data-screen-only x={left} y={xAxisY - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
       <line x1={left} x2={right} y1={xAxisY} y2={xAxisY} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
@@ -696,7 +708,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
       </g>
       {o.xTitle && (
         <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
-          {o.xTitle}
+          {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
       {pairLines.length > 0 && <g data-el="pairs">{pairLines}</g>}
@@ -827,10 +839,10 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
     <g>
       {o.title && (
         <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {o.title}
+          {rich(o.title, LABEL_PT * PT * 1.1)}
         </text>
       )}
-      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} />
+      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       {y2 && RightYAxis({ y: y2, right, top: titleH, bottom, title: o.y2Title ?? '' })}
       <g data-el="axis-x" tabIndex={-1}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={TICK_PT * PT + 13} fill="transparent" />
@@ -849,7 +861,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       </g>
       {o.xTitle && (
         <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
-          {o.xTitle}
+          {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
       <defs>
@@ -1040,10 +1052,10 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
     <g>
       {o.title && (
         <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {o.title}
+          {rich(o.title, LABEL_PT * PT * 1.1)}
         </text>
       )}
-      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} />
+      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       <g data-el="axis-x" tabIndex={-1}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
       <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
@@ -1061,7 +1073,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       </g>
       {o.xTitle && (
         <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
-          {o.xTitle}
+          {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
       {rows.map((_r, a) =>
@@ -1176,10 +1188,10 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
     <g>
       {o.title && (
         <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {o.title}
+          {rich(o.title, LABEL_PT * PT * 1.1)}
         </text>
       )}
-      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} />
+      <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       <g data-el="axis-x" tabIndex={-1}>
       <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
       {xticks.map((t) => (
@@ -1193,7 +1205,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
       </g>
       {o.xTitle && (
         <text x={(left + right) / 2} y={bottom + TICK_PT * PT + 16 + LABEL_PT * PT} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
-          {o.xTitle}
+          {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
       {o.atRisk && (
@@ -1301,7 +1313,7 @@ function partsGraph(table: DataTable, graph: Graph, W: number, H: number) {
     <g>
       {o.title && (
         <text x={W / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {o.title}
+          {rich(o.title, LABEL_PT * PT * 1.1)}
         </text>
       )}
       {arcs}

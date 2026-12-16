@@ -91,6 +91,8 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: 'Esc', label: 'Select one level up, then nothing' },
       { keys: 'Del', label: 'Hide the selected part on this graph (never deletes data)' },
       { keys: 'Double-click', alt: 'F2', label: 'Type in place on a title, axis title, legend entry or text' },
+      { keys: 'Mod+B', alt: 'Mod+I', label: 'In a title or text: bold or italic for the selected words' },
+      { keys: 'Mod+.', alt: 'Mod+,', label: 'In a title or text: superscript or subscript for the selected characters' },
       { keys: 'Up', alt: 'Shift+Up', label: 'Move the selected title, legend, axis title or text a little, or more' },
       { keys: 'Alt+Drag', label: 'Move a label without snapping back to its usual place' },
       { keys: 'Shift+Drag', label: 'Resize the graph from a corner, switching the shape lock for this drag' },

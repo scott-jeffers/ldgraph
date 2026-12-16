@@ -76,24 +76,97 @@ export interface Guide {
  * Snaps a moving box to the page edges and centre and to other items' edges and centres
  * (within `tol` mm), else to whole millimetres. Returns the snapped offset and the guides hit.
  */
-export function snapMove(l: Layout, moving: { x: number; y: number; w: number; h: number }, others: LayoutItem[], tol = 1.5): { x: number; y: number; guides: Guide[] } {
+/** One of the equal spaces shown while an item snaps to even spacing: from `a` to `b` on `axis`, drawn at `at` across it. */
+export interface Gap {
+  axis: 'x' | 'y';
+  a: number;
+  b: number;
+  at: number;
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+
+/**
+ * Positions along one axis that leave the moving box evenly spaced from its neighbours in the
+ * same row (or column): centred between two neighbours, or one existing gap away from a
+ * neighbour. Each comes with the equal spaces to draw.
+ */
+export function gapCandidates(moving: Box, others: Box[], axis: 'x' | 'y'): { pos: number; gaps: Gap[] }[] {
+  const P = axis === 'x' ? 'x' : 'y';
+  const S = axis === 'x' ? 'w' : 'h';
+  const Q = axis === 'x' ? 'y' : 'x';
+  const T = axis === 'x' ? 'h' : 'w';
+  const overlap = (a: Box, b: Box) => Math.min(a[Q] + a[T], b[Q] + b[T]) - Math.max(a[Q], b[Q]);
+  const mid = (a: Box, b: Box) => (Math.max(a[Q], b[Q]) + Math.min(a[Q] + a[T], b[Q] + b[T])) / 2;
+  const row = others.filter((o) => overlap(o, moving) > 0);
+  const out: { pos: number; gaps: Gap[] }[] = [];
+  const size = moving[S];
+  // Centred between a neighbour on each side.
+  for (const lo of row)
+    for (const hi of row) {
+      const room = hi[P] - (lo[P] + lo[S]) - size;
+      if (lo === hi || room < 0) continue;
+      const pos = lo[P] + lo[S] + room / 2;
+      const m = { ...moving, [P]: pos };
+      out.push({ pos, gaps: [
+        { axis, a: lo[P] + lo[S], b: pos, at: mid(lo, m) },
+        { axis, a: pos + size, b: hi[P], at: mid(hi, m) },
+      ] });
+    }
+  // The same space as two items that already sit side by side, repeated next to a neighbour.
+  for (const a of others)
+    for (const b of others) {
+      const g = b[P] - (a[P] + a[S]);
+      if (a === b || g <= 0 || overlap(a, b) <= 0) continue;
+      const existing: Gap = { axis, a: a[P] + a[S], b: b[P], at: mid(a, b) };
+      for (const n of row) {
+        const after = n[P] + n[S] + g;
+        const before = n[P] - g - size;
+        out.push({ pos: after, gaps: [existing, { axis, a: n[P] + n[S], b: after, at: mid(n, { ...moving, [P]: after }) }] });
+        out.push({ pos: before, gaps: [existing, { axis, a: before + size, b: n[P], at: mid(n, { ...moving, [P]: before }) }] });
+      }
+    }
+  return out;
+}
+
+/**
+ * Snaps a moving box to the page edges and centre, to other items' edges and centres, and to
+ * even spacing between its neighbours. Returns the snapped position, the guide lines and the
+ * equal spaces to draw.
+ */
+export function snapMove(l: Layout, moving: Box, others: LayoutItem[], tol = 1.5): { x: number; y: number; guides: Guide[]; gaps: Gap[] } {
   const targetsX = [0, l.widthMm / 2, l.widthMm, ...others.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])];
   const targetsY = [0, l.heightMm / 2, l.heightMm, ...others.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])];
   const guides: Guide[] = [];
-  const snap1 = (pos: number, size: number, targets: number[], axis: 'x' | 'y') => {
+  const gaps: Gap[] = [];
+  const snap1 = (box: Box, targets: number[], axis: 'x' | 'y') => {
+    const pos = axis === 'x' ? box.x : box.y;
+    const size = axis === 'x' ? box.w : box.h;
     let best: { d: number; to: number; at: number } | null = null;
     for (const edge of [0, size / 2, size])
       for (const t of targets) {
         const d = Math.abs(pos + edge - t);
         if (d <= tol && (!best || d < best.d)) best = { d, to: t - edge, at: t };
       }
+    let even: { d: number; pos: number; gaps: Gap[] } | null = null;
+    for (const c of gapCandidates(box, others, axis)) {
+      const d = Math.abs(c.pos - pos);
+      if (d <= tol && (!even || d < even.d)) even = { d, ...c };
+    }
+    // An edge that lines up wins a tie; even spacing wins when it is closer.
+    if (even && (!best || even.d < best.d - 0.05)) {
+      gaps.push(...even.gaps);
+      return even.pos;
+    }
     if (best) {
       guides.push({ axis, at: best.at });
       return best.to;
     }
     return Math.round(pos);
   };
-  return { x: snap1(moving.x, moving.w, targetsX, 'x'), y: snap1(moving.y, moving.h, targetsY, 'y'), guides };
+  const x = snap1(moving, targetsX, 'x');
+  const y = snap1({ ...moving, x }, targetsY, 'y');
+  return { x, y, guides, gaps };
 }
 
 /** Snaps a resized box's right and bottom edges the same way. */
