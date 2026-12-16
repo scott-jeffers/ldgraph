@@ -1724,6 +1724,7 @@ input.sheet-name:focus {
 .graph-zoom,
 .results-sheet {
   -webkit-touch-callout: none;
+}
 /* New graph dialog: each card previews the chosen table drawn in that style. */
 .ng-table {
   display: flex;
@@ -1806,6 +1807,7 @@ input.sheet-name:focus {
   text-decoration: line-through;
   text-decoration-color: var(--muted);
   text-decoration-thickness: 1px;
+}
 .results-actions {
   display: flex;
   gap: 8px;
