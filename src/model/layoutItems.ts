@@ -261,6 +261,19 @@ export function freeSpot(l: Layout, w: number, h: number): { x: number; y: numbe
   return { x: Math.max(0, (l.widthMm - w) / 2), y: Math.max(0, (l.heightMm - h) / 2) };
 }
 
+/**
+ * Where a new item goes: the first free spot, else under everything already on the page,
+ * making the page taller (up to 300 mm) so the new item doesn't cover what is there.
+ */
+export function spotOrGrow(l: Layout, w: number, h: number): { x: number; y: number; heightMm?: number } {
+  const items = l.items ?? [];
+  const hits = (x: number, y: number) => items.some((o) => x < o.x + o.w && x + w > o.x && y < o.y + o.h && y + h > o.y);
+  for (let y = 0; y + h <= l.heightMm; y += 5) for (let x = 0; x + w <= l.widthMm; x += 5) if (!hits(x, y)) return { x, y };
+  const below = Math.ceil(Math.max(0, ...items.map((o) => o.y + o.h)) + 4);
+  const heightMm = Math.min(300, Math.max(l.heightMm, below + h));
+  return { x: 0, y: Math.max(0, Math.min(below, heightMm - h)), heightMm: heightMm > l.heightMm ? heightMm : undefined };
+}
+
 /** Unlocked items that overlap a box dragged on the page (all in mm), for drag-to-select. */
 export function itemsInBox(items: LayoutItem[], box: { x: number; y: number; w: number; h: number }): string[] {
   const x0 = Math.min(box.x, box.x + box.w);

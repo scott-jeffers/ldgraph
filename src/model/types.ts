@@ -289,7 +289,7 @@ export interface Layout {
 /** One thing on a free-form layout page. Positions and sizes are in mm from the top left. */
 export interface LayoutItem {
   id: string;
-  kind: 'graph' | 'text' | 'picture';
+  kind: 'graph' | 'text' | 'picture' | 'table';
   x: number;
   y: number;
   w: number;
@@ -307,6 +307,10 @@ export interface LayoutItem {
   group?: string;
   /** Description of the picture, for screen readers and exports. */
   alt?: string;
+  /** Table items: the results sheet shown (with `tab`, which of its tabs), or a data table. */
+  analysisId?: string;
+  tab?: number;
+  tableId?: string;
 }
 
 export interface ProjectInfo {

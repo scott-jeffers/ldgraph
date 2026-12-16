@@ -142,12 +142,19 @@ async function fontBase64(file: string): Promise<string> {
  * and Greek letters come out right.
  */
 export async function pdfBlob(svg: SVGSVGElement): Promise<Blob> {
+  return pdfPages([svg], svg.getAttribute('aria-label') ?? 'Graph');
+}
+
+/** Several pictures as one PDF, one page each, every page the size of its picture. */
+export async function pdfPages(svgs: SVGSVGElement[], title: string): Promise<Blob> {
   const [{ jsPDF }, { svg2pdf }] = await Promise.all([import('jspdf'), import('svg2pdf.js')]);
-  const vb = svg.viewBox.baseVal;
   const pt = 72 / 96;
-  const w = vb.width * pt;
-  const h = vb.height * pt;
-  const doc = new jsPDF({ unit: 'pt', format: [w, h], orientation: w > h ? 'landscape' : 'portrait', compress: true });
+  const size = (svg: SVGSVGElement) => {
+    const vb = svg.viewBox.baseVal;
+    return { w: vb.width * pt, h: vb.height * pt };
+  };
+  const first = size(svgs[0]);
+  const doc = new jsPDF({ unit: 'pt', format: [first.w, first.h], orientation: first.w > first.h ? 'landscape' : 'portrait', compress: true });
   // All four faces, so bold and italic words inside labels stay in the same typeface.
   const faces: [string, string][] = [
     ['Arimo-Regular.ttf', 'normal'],
@@ -160,21 +167,25 @@ export async function pdfBlob(svg: SVGSVGElement): Promise<Blob> {
     doc.addFileToVFS(file, data[k]);
     doc.addFont(file, 'Arimo', style);
   });
-  // Parse a clean copy of the exported SVG so screen-only parts stay out, and point its text at the embedded font.
-  const clean = new DOMParser().parseFromString(svgString(svg), 'image/svg+xml').documentElement as unknown as SVGSVGElement;
-  clean.querySelectorAll('[font-family]').forEach((n) => n.setAttribute('font-family', 'Arimo'));
-  clean.setAttribute('font-family', 'Arimo');
-  // svg2pdf needs the element in the document to resolve styles.
-  const host = document.createElement('div');
-  host.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden';
-  host.appendChild(document.importNode(clean, true));
-  document.body.appendChild(host);
-  try {
-    await svg2pdf(host.firstElementChild as Element, doc, { x: 0, y: 0, width: w, height: h });
-  } finally {
-    host.remove();
+  for (const [k, svg] of svgs.entries()) {
+    const { w, h } = size(svg);
+    if (k > 0) doc.addPage([w, h], w > h ? 'landscape' : 'portrait');
+    // Parse a clean copy of the exported SVG so screen-only parts stay out, and point its text at the embedded font.
+    const clean = new DOMParser().parseFromString(svgString(svg), 'image/svg+xml').documentElement as unknown as SVGSVGElement;
+    clean.querySelectorAll('[font-family]').forEach((n) => n.setAttribute('font-family', 'Arimo'));
+    clean.setAttribute('font-family', 'Arimo');
+    // svg2pdf needs the element in the document to resolve styles.
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden';
+    host.appendChild(document.importNode(clean, true));
+    document.body.appendChild(host);
+    try {
+      await svg2pdf(host.firstElementChild as Element, doc, { x: 0, y: 0, width: w, height: h });
+    } finally {
+      host.remove();
+    }
   }
-  doc.setProperties({ title: svg.getAttribute('aria-label') ?? 'Graph', creator: APP_NAME });
+  doc.setProperties({ title, creator: APP_NAME });
   return doc.output('blob');
 }
 

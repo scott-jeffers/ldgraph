@@ -11,11 +11,16 @@ import { sheetMenu } from "../menu/sheets";
 import { FreeLayoutEditor, FreeLayoutSVG } from "./FreeLayout";
 import { toFree } from "../model/layoutItems";
 
-const PAGE_PRESETS: { label: string; w: number }[] = [
+/** Journal figure widths keep the page height; whole sheets set both, less 15 mm margins all round. */
+const PAGE_PRESETS: { label: string; w: number; h?: number }[] = [
   { label: "One column, 85 mm", w: 85 },
   { label: "One and a half columns, 114 mm", w: 114 },
   { label: "Full page width, 175 mm", w: 175 },
+  { label: "A4 sheet, 180 × 267 mm", w: 180, h: 267 },
+  { label: "US Letter sheet, 186 × 249 mm", w: 186, h: 249 },
 ];
+const presetKey = (p: { w: number; h?: number }) => (p.h ? `${p.w}x${p.h}` : String(p.w));
+const presetFor = (w: number, h: number) => PAGE_PRESETS.find((p) => p.w === w && (!p.h || p.h === h)) ?? null;
 const GRIDS: [number, number][] = [
   [1, 2],
   [1, 3],
@@ -338,7 +343,7 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
             <p className="hint">
               {l.mode === "free"
                 ? "Place graphs, text and pictures anywhere. Back on Grid, the grid is as you left it."
-                : "Free-form starts from this grid and lets you move and resize each graph, and add text and pictures."}
+                : "Free-form starts from this grid and lets you move and resize each graph, and add text, pictures and tables."}
             </p>
           </fieldset>
     );
@@ -371,20 +376,17 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
           <fieldset>
             <legend>Page (mm)</legend>
             <label className="field">
-              <span>Journal width</span>
+              <span>Size</span>
               <select
-                value={
-                  PAGE_PRESETS.some((p) => p.w === l.widthMm) ? l.widthMm : ""
-                }
-                onChange={(e) =>
-                  e.target.value && set({ widthMm: +e.target.value })
-                }
+                value={presetFor(l.widthMm, l.heightMm) ? presetKey(presetFor(l.widthMm, l.heightMm)!) : ""}
+                onChange={(e) => {
+                  const p = PAGE_PRESETS.find((x) => presetKey(x) === e.target.value);
+                  if (p) set(p.h ? { widthMm: p.w, heightMm: p.h } : { widthMm: p.w });
+                }}
               >
-                {!PAGE_PRESETS.some((p) => p.w === l.widthMm) && (
-                  <option value="">Custom</option>
-                )}
+                {!presetFor(l.widthMm, l.heightMm) && <option value="">Custom</option>}
                 {PAGE_PRESETS.map((p) => (
-                  <option key={p.w} value={p.w}>
+                  <option key={presetKey(p)} value={presetKey(p)}>
                     {p.label}
                   </option>
                 ))}
@@ -447,6 +449,14 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
                 }
               />
             </label>)}
+            {(project.layouts?.length ?? 0) > 1 && (
+              <button
+                className="btn ghost small"
+                onClick={() => void import("../io/batchExport").then((m) => m.exportLayoutsWithNotice(useStore.getState().project))}
+              >
+                Export every layout as one PDF
+              </button>
+            )}
           </fieldset>
     );
 
@@ -575,9 +585,10 @@ export const LayoutView = forwardRef<SVGSVGElement, { layout: Layout }>(
           {lettersField}
           {pageField}
           <p className="hint">
-            Export the whole figure with SVG or PNG in the toolbar. Graphs stay
+            Export the whole figure with Picture in the toolbar. Graphs stay
             linked: edit the data and the figure updates.
           </p>
+
         </aside>
       </div>
     );

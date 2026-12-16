@@ -123,7 +123,12 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
         },
       })),
     },
+    (s.project.layouts?.length ?? 0) > 0 && {
+      label: (s.project.layouts?.length ?? 0) > 1 ? `Every layout (${s.project.layouts!.length}) as one PDF, a page each` : 'The layout as a PDF page',
+      run: () => exportLayouts(),
+    },
   ];
+  const exportLayouts = () => void import('../io/batchExport').then((m) => m.exportLayoutsWithNotice(s.project));
   const reportItems = (): MenuSource => {
     const p = s.project;
     const report = () => import('../io/projectReport');
