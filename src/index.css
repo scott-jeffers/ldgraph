@@ -3521,3 +3521,89 @@ input.sheet-name:focus {
   stroke: #fff;
   stroke-width: 3px;
 }
+
+/* ---------- Label fields with bold, italic, superscript and subscript ---------- */
+.rich-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.rich-field > input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 104px;
+}
+.note-row > .rich-field {
+  grid-column: 1 / -1;
+}
+.note-row > .rich-field > input {
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  padding: 5px 104px 5px 8px;
+  background: var(--paper);
+  font: inherit;
+  font-size: 13px;
+}
+.note-row > .rich-field > input:focus {
+  outline: none;
+  border-color: var(--select);
+  box-shadow: 0 0 0 3px var(--select-wash);
+}
+.rich-tools {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: flex;
+  gap: 1px;
+  transform: translateY(-50%);
+  opacity: 0.45;
+}
+.rich-field:hover .rich-tools,
+.rich-field:focus-within .rich-tools {
+  opacity: 1;
+}
+.rich-tools button {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: 600 12.5px/1 var(--font);
+  cursor: pointer;
+}
+.rich-tools button:hover {
+  background: var(--select-wash);
+  color: var(--select);
+}
+.rich-tools sup,
+.rich-tools sub {
+  font-size: 8px;
+  line-height: 0;
+}
+@media (pointer: coarse) {
+  .rich-tools {
+    opacity: 1;
+  }
+  .rich-tools button {
+    width: 32px;
+    height: 30px;
+  }
+  .rich-field > input {
+    padding-right: 136px;
+  }
+}
+.rich-field.multi {
+  flex-direction: column;
+}
+.rich-field.multi > textarea {
+  padding-right: 8px;
+}
+.rich-field.multi .rich-tools {
+  position: static;
+  order: -1;
+  align-self: flex-end;
+  margin: -22px 0 2px;
+  transform: none;
+}

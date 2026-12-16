@@ -7,6 +7,8 @@ export const RELEASES: { version: string; date: string; notes: string[] }[] = [
       'Free-form layouts snap to even spacing: drag an item between two others, or one usual space away from a neighbour, and the equal spaces show with their size in mm.',
       'Millimetre rulers along the top and left of a free-form page, with the chosen items shaded on them. Turn them off under Rulers and spacing.',
       'Resize only the plot area: click empty space inside the axes and drag a handle, or type the plot area’s width and height under Size. The labels keep their size and the graph grows around the plot, so plots line up across figures.',
+      'Bold, italic, superscript and subscript in graph titles, axis titles, text labels and text on layouts: select the words and use the B, I, x² and x₂ buttons beside the field, or Ctrl+B, Ctrl+I, Ctrl+. and Ctrl+, (also while typing on the graph). IC₅₀, 10³ cells and E. coli come out right in every export.',
+      'PDF exports embed italic and bold italic too, so styled words keep the graph’s typeface.',
     ],
   },
   {

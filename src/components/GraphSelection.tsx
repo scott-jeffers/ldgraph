@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { selName, selSelector, type GraphSel } from "../graph/selection";
 import { pointCell, seriesStyle } from "../menu/graphMenus";
 import { uiScale } from "../ui/zoom";
+import { richKey } from "./RichField";
 import { HANDLES, resizeBy, resizePlotBy, widthLabel, type Handle, type ResizeResult } from "../graph/resize";
 import { letter } from "../model/factory";
 import type { DataTable, Graph } from "../model/types";
@@ -321,6 +322,7 @@ export function InlineText({
       onDoubleClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (richKey(e, onChange)) return;
         if (e.key === "Enter") finish(true);
         if (e.key === "Escape") finish(false);
       }}

@@ -148,11 +148,18 @@ export async function pdfBlob(svg: SVGSVGElement): Promise<Blob> {
   const w = vb.width * pt;
   const h = vb.height * pt;
   const doc = new jsPDF({ unit: 'pt', format: [w, h], orientation: w > h ? 'landscape' : 'portrait', compress: true });
-  const [regular, bold] = await Promise.all([fontBase64('Arimo-Regular.ttf'), fontBase64('Arimo-Bold.ttf')]);
-  doc.addFileToVFS('Arimo-Regular.ttf', regular);
-  doc.addFont('Arimo-Regular.ttf', 'Arimo', 'normal');
-  doc.addFileToVFS('Arimo-Bold.ttf', bold);
-  doc.addFont('Arimo-Bold.ttf', 'Arimo', 'bold');
+  // All four faces, so bold and italic words inside labels stay in the same typeface.
+  const faces: [string, string][] = [
+    ['Arimo-Regular.ttf', 'normal'],
+    ['Arimo-Bold.ttf', 'bold'],
+    ['Arimo-Italic.ttf', 'italic'],
+    ['Arimo-BoldItalic.ttf', 'bolditalic'],
+  ];
+  const data = await Promise.all(faces.map(([file]) => fontBase64(file)));
+  faces.forEach(([file, style], k) => {
+    doc.addFileToVFS(file, data[k]);
+    doc.addFont(file, 'Arimo', style);
+  });
   // Parse a clean copy of the exported SVG so screen-only parts stay out, and point its text at the embedded font.
   const clean = new DOMParser().parseFromString(svgString(svg), 'image/svg+xml').documentElement as unknown as SVGSVGElement;
   clean.querySelectorAll('[font-family]').forEach((n) => n.setAttribute('font-family', 'Arimo'));

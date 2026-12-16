@@ -8,6 +8,8 @@ import { uiScale } from "../ui/zoom";
 import { useCoarse } from "../ui/coarse";
 import { usePref } from "../ui/usePref";
 import { Rulers } from "./Rulers";
+import { RichField, richKey } from "./RichField";
+import { plainText, rich } from "../graph/richText";
 import { useStore } from "../model/store";
 import type { Layout, LayoutItem, Project } from "../model/types";
 import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
@@ -52,7 +54,7 @@ function textHeightMm(it: LayoutItem) {
 
 /** Roughly how wide a text item's longest line is, in mm (Arial averages about 0.55 em). */
 function textWidthMm(it: LayoutItem) {
-  const longest = Math.max(1, ...(it.text ?? "").split("\n").map((s) => s.length));
+  const longest = Math.max(1, ...plainText(it.text).split("\n").map((s) => s.length));
   return (longest * (it.fontSize ?? 9) * PT_PX * (it.bold ? 0.6 : 0.55)) / PX_PER_MM + 1;
 }
 
@@ -142,8 +144,9 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
           return (
             <text key={it.id} x={x} y={y + fs} fontSize={fs} fontWeight={it.bold ? 700 : 400} fill="#000">
               {(it.text ?? "").split("\n").map((line, i) => (
-                <tspan key={i} x={x} dy={i ? fs * LINE : 0}>
-                  {line || " "}
+                // Each line sits at its own height, so raised or lowered text never shifts the next line.
+                <tspan key={i} x={x} y={y + fs + i * fs * LINE}>
+                  {line ? rich(line, fs) : " "}
                 </tspan>
               ))}
             </text>
@@ -262,7 +265,7 @@ export const FreeLayoutSVG = forwardRef<SVGSVGElement, { layout: Layout; project
 
 function itemLabel(it: LayoutItem, p: Project) {
   if (it.kind === "graph") return `Graph: ${p.graphs.find((g) => g.id === it.graphId)?.name ?? "deleted"}`;
-  if (it.kind === "text") return `Text: ${(it.text ?? "").split("\n")[0].slice(0, 30)}`;
+  if (it.kind === "text") return `Text: ${plainText(it.text).split("\n")[0].slice(0, 30)}`;
   return `Picture${it.alt ? `: ${it.alt}` : ""}`;
 }
 
@@ -797,13 +800,14 @@ export function FreeLayoutEditor({
               <>
                 <label className="field">
                   <span>Text</span>
-                  <textarea
+                  <RichField
+                    multiline
                     id={`free-text-${cur.id}`}
                     rows={3}
                     value={cur.text ?? ""}
                     onFocus={(e) => e.target.value === "Text" && e.target.select()}
-                    onChange={(e) => {
-                      const next = { ...cur, text: e.target.value };
+                    onValue={(v) => {
+                      const next = { ...cur, text: v };
                       patchItem(cur.id, { text: next.text, w: Math.max(cur.w, textWidthMm(next)), h: Math.max(cur.h, textHeightMm(next)) }, `free-text-${cur.id}`);
                     }}
                   />
@@ -929,6 +933,7 @@ function FreeInlineText({
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (richKey(e, setValue)) return;
         if (e.key === "Escape") finish(false);
         if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) finish(true);
       }}

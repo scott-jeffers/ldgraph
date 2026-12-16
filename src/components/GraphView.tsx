@@ -26,6 +26,7 @@ import { choicePatch, choicesFor, currentChoice } from "../graph/graphTypes";
 import { typeIcon } from "../graph/typeIcons";
 import { drill, formatSpot, hitNear, hitTarget, parentSel, plotAt, partsInOrder, sameSel, selGroup, selName, type GraphSel } from "../graph/selection";
 import { InlineText, SelectionFrames, useSelectionLayer } from "./GraphSelection";
+import { RichField } from "./RichField";
 import { movablePart, snapMove } from "../graph/moved";
 import type { MovablePart } from "../model/types";
 import { pairKey } from "../graph/GraphSVG";
@@ -727,45 +728,28 @@ export const GraphView = forwardRef<
           <legend>Titles</legend>
           <label className="field">
             <span>Graph</span>
-            <input
-              data-field="graph-title"
-              value={o.title}
-              onChange={(e) => set({ title: e.target.value }, `t-${graph.id}`)}
-            />
+            <RichField data-field="graph-title" value={o.title} onValue={(v) => set({ title: v }, `t-${graph.id}`)} />
           </label>
           <label className="field">
             <span>Y axis</span>
-            <input
-              data-field="y-title"
-              value={o.yTitle}
-              placeholder="e.g. Dry weight (g)"
-              onChange={(e) => set({ yTitle: e.target.value }, `y-${graph.id}`)}
-            />
+            <RichField data-field="y-title" value={o.yTitle} placeholder="e.g. Dry weight (g)" onValue={(v) => set({ yTitle: v }, `y-${graph.id}`)} />
           </label>
           {isXY && table.datasets.some((d) => o.series?.[d.id]?.rightAxis) && (
             <label className="field">
               <span>Right Y axis</span>
-              <input
-                data-field="y2-title"
-                value={o.y2Title ?? ""}
-                onChange={(e) => set({ y2Title: e.target.value }, `y2-${graph.id}`)}
-              />
+              <RichField data-field="y2-title" value={o.y2Title ?? ""} onValue={(v) => set({ y2Title: v }, `y2-${graph.id}`)} />
             </label>
           )}
           <label className="field">
             <span>X axis</span>
-            <input
-              data-field="x-title"
-              value={o.xTitle}
-              onChange={(e) => set({ xTitle: e.target.value }, `x-${graph.id}`)}
-            />
+            <RichField data-field="x-title" value={o.xTitle} onValue={(v) => set({ xTitle: v }, `x-${graph.id}`)} />
           </label>
           {o.moved && Object.keys(o.moved).length > 0 && (
             <button type="button" className="btn ghost small" onClick={() => set({ moved: undefined })}>
               Put moved labels back in place
             </button>
           )}
-          <p className="hint">Drag the title, legend, axis titles or brackets on the graph to move them. Double-click a title or a legend entry to type in place.</p>
+          <p className="hint">Drag the title, legend, axis titles or brackets on the graph to move them. Double-click a title or a legend entry to type in place. Select part of a title and use the B, I, x² and x₂ buttons (or Ctrl+B, Ctrl+I, Ctrl+. and Ctrl+,) for bold, italic, superscript and subscript.</p>
         </fieldset>
 
         <fieldset data-section="axes">
@@ -1200,12 +1184,7 @@ export const GraphView = forwardRef<
           <legend>Text and arrows</legend>
           {notes.map((n) => (
             <div className="note-row" key={n.id}>
-              <input
-                data-field={`note-${n.id}`}
-                aria-label="Text"
-                value={n.text}
-                onChange={(e) => setNote(n.id, { text: e.target.value }, `note-${n.id}`)}
-              />
+              <RichField data-field={`note-${n.id}`} aria-label="Text" value={n.text} onValue={(v) => setNote(n.id, { text: v }, `note-${n.id}`)} />
               <label className="check mini">
                 <input type="checkbox" checked={!!n.bold} onChange={(e) => setNote(n.id, { bold: e.target.checked })} />
                 Bold

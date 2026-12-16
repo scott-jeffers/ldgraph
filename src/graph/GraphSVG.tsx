@@ -18,6 +18,7 @@ import { kde } from '../stats/kde';
 import { formatTick, type NumFormat } from './numberFormat';
 import { BREAK_GAP, breakScale, isBroken } from './axisBreak';
 import type { DataSet, SeriesStyle } from '../model/types';
+import { plainText, rich } from './richText';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
 export const PX_PER_MM = 96 / 25.4;
@@ -95,7 +96,7 @@ function notesLayer(o: Graph['options'], W: number, H: number) {
           <g key={n.id}>
             {arrow}
             <text data-el="note" data-id={n.id} tabIndex={-1} x={tx} y={ty} dy="0.32em" fontSize={fs} fontWeight={n.bold ? 700 : 400} style={{ cursor: 'move' }}>
-              {n.text}
+              {rich(n.text, fs)}
             </text>
           </g>
         );
@@ -273,7 +274,7 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
       fontFamily={FONT}
       style={{ overflow: 'visible', background: '#fff' }}
       role="img"
-      aria-label={o.title || graph.name}
+      aria-label={plainText(o.title) || graph.name}
     >
       <rect x={0} y={0} width={W} height={H} fill="#fff" />
       {content}
@@ -389,7 +390,7 @@ function YAxis({ y, left, top, bottom, title, right }: { y: ReturnType<typeof sc
           fontWeight={700}
           data-el="y-title"
         >
-          {title}
+          {rich(title, LABEL_PT * PT)}
         </text>
       )}
     </g>
@@ -442,7 +443,7 @@ function RightYAxis({ y, right, top, bottom, title }: { y: ReturnType<typeof sca
       ))}
       {title && (
         <text transform={`translate(${right + TICK + 8 + widest},${(top + bottom) / 2}) rotate(90)`} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700}>
-          {title}
+          {rich(title, LABEL_PT * PT)}
         </text>
       )}
     </g>
@@ -670,7 +671,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
     <g>
       {o.title && (
         <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {o.title}
+          {rich(o.title, LABEL_PT * PT * 1.1)}
         </text>
       )}
       <YAxis y={y} left={left} top={top} bottom={bottom} title={o.yTitle} right={right} />
@@ -707,7 +708,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
       </g>
       {o.xTitle && (
         <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
-          {o.xTitle}
+          {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
       {pairLines.length > 0 && <g data-el="pairs">{pairLines}</g>}
@@ -838,7 +839,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
     <g>
       {o.title && (
         <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {o.title}
+          {rich(o.title, LABEL_PT * PT * 1.1)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
@@ -860,7 +861,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       </g>
       {o.xTitle && (
         <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
-          {o.xTitle}
+          {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
       <defs>
@@ -1051,7 +1052,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
     <g>
       {o.title && (
         <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {o.title}
+          {rich(o.title, LABEL_PT * PT * 1.1)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
@@ -1072,7 +1073,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       </g>
       {o.xTitle && (
         <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
-          {o.xTitle}
+          {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
       {rows.map((_r, a) =>
@@ -1187,7 +1188,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
     <g>
       {o.title && (
         <text x={(left + right) / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {o.title}
+          {rich(o.title, LABEL_PT * PT * 1.1)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
@@ -1204,7 +1205,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
       </g>
       {o.xTitle && (
         <text x={(left + right) / 2} y={bottom + TICK_PT * PT + 16 + LABEL_PT * PT} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
-          {o.xTitle}
+          {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
       {o.atRisk && (
@@ -1312,7 +1313,7 @@ function partsGraph(table: DataTable, graph: Graph, W: number, H: number) {
     <g>
       {o.title && (
         <text x={W / 2} y={LABEL_PT * PT * 1.1} textAnchor="middle" fontSize={LABEL_PT * PT * 1.1} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
-          {o.title}
+          {rich(o.title, LABEL_PT * PT * 1.1)}
         </text>
       )}
       {arcs}
