@@ -5,7 +5,14 @@ export const RELEASES: { version: string; date: string; notes: string[] }[] = [
     date: '2026-12-16',
     notes: [
       'Duplicate any sheet from its right-click menu. On a data table, "Duplicate with results and graphs" copies the whole family, linked to the copy, and "Same analyses on new data" does the same with an empty table, ready for the next experiment.',
-      'Move sheets up and down from the right-click menu, and export a data table as CSV.',
+      'Move sheets up and down from the right-click menu, export a data table as CSV, and export or print results from their right-click menu.',
+    ],
+  },
+  {
+    version: '0.13.1',
+    date: '2026-12-16',
+    notes: [
+      'Export results: the Export button on a results sheet saves an Excel workbook (one sheet per results tab) or a CSV file, or prints a clean page you can save as PDF. Ctrl+P on a results sheet prints just the results.',
     ],
   },
   {
