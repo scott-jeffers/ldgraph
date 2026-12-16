@@ -1,5 +1,8 @@
 export type Cell = number | null;
 
+/** How Y values are entered: raw replicates, or a summary (see model/summary.ts). */
+export type YFormat = 'replicates' | 'sdn' | 'semn' | 'cvn' | 'sd' | 'sem' | 'cv' | 'pm' | 'ul';
+
 export type TableKind = 'xy' | 'column' | 'grouped' | 'contingency' | 'survival' | 'parts' | 'multi' | 'nested';
 
 export interface DataSet {
@@ -21,6 +24,8 @@ export interface DataTable {
   /** Row titles (Grouped, Contingency and Parts of whole tables). */
   rowTitles?: string[];
   datasets: DataSet[];
+  /** Summary formats keep [mean, error, n] (or similar) in each row's subcolumns; replicates is then the subcolumn count. */
+  yFormat?: YFormat;
   /** Where the data came from, when it was opened from the Examples gallery. Kept so credit travels with the data. */
   credit?: TableCredit;
 }

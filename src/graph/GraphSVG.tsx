@@ -2,8 +2,8 @@ import { forwardRef, useMemo } from 'react';
 import { scaleBand, scaleLinear, scaleLog } from 'd3-scale';
 import { kaplanMeier } from '../stats/survival';
 import type { DataTable, Graph } from '../model/types';
-import { flatValues } from '../model/factory';
-import { describe, type Descriptives } from '../stats/descriptive';
+import { cellStats, columnCellStats } from '../model/summary';
+import { type Descriptives } from '../stats/descriptive';
 import { pStars } from '../stats/format';
 import { qt } from '../stats/distributions';
 import type { AnalysisOutput, Curve } from '../analysis/run';
@@ -25,11 +25,21 @@ interface Props {
   fit?: AnalysisOutput | null;
 }
 
-function errorHalf(d: Descriptives, kind: Graph['options']['errorBar']): number {
+function errorHalf(d: Descriptives & { up?: number }, kind: Graph['options']['errorBar']): number {
+  if (kind === 'none') return 0;
+  // Summary data entered without n: draw the error values as entered.
+  if (d.up !== undefined) return d.up;
   if (kind === 'sd') return d.sd;
   if (kind === 'sem') return d.sem;
   if (kind === 'ci95') return d.n > 1 ? qt(0.975, d.n - 1) * d.sem : NaN;
   return 0;
+}
+
+/** Length of the lower error bar; differs from the upper one only for +/− and limit entry formats. */
+function errorLow(d: Descriptives & { up?: number; down?: number }, kind: Graph['options']['errorBar']): number {
+  if (kind === 'none') return 0;
+  if (d.down !== undefined) return d.down;
+  return errorHalf(d, kind);
 }
 
 function textWidth(s: string, pt: number) {
@@ -159,23 +169,23 @@ function yAxisWidth(y: ReturnType<typeof scaleLinear<number, number>>, title: st
 
 function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: AnalysisOutput | null) {
   const o = graph.options;
-  const sets = table.datasets
-    .map((ds, i) => ({ i, title: ds.title, vals: flatValues(ds).filter((v): v is number => v !== null && Number.isFinite(v)) }))
-    .filter((s) => s.vals.length > 0);
+  const all = table.datasets.map((ds, i) => ({ i, title: ds.title, st: columnCellStats(table, i) }));
+  const sets = all.filter((s) => s.st).map((s) => ({ i: s.i, title: s.title, vals: s.st!.points }));
   if (!sets.length) return <EmptyNote W={W} H={H} text="Enter data to draw this graph" />;
 
-  const stats = sets.map((s) => describe(s.vals));
+  const stats = all.filter((s) => s.st).map((s) => s.st!);
   let lo = Infinity;
   let hi = -Infinity;
   sets.forEach((_, k) => {
     const d = stats[k];
     const e = errorHalf(d, o.errorBar) || 0;
+    const eLow = errorLow(d, o.errorBar) || 0;
     const showsPoints = o.showPoints || o.style === 'box';
     if (showsPoints || o.style === 'box') {
       lo = Math.min(lo, d.min);
       hi = Math.max(hi, d.max);
     }
-    lo = Math.min(lo, d.mean - e);
+    lo = Math.min(lo, d.mean - eLow);
     hi = Math.max(hi, d.mean + e);
   });
 
@@ -230,6 +240,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
     const color = colorFor(o.palette, s.i);
     const shape = SHAPES[s.i % SHAPES.length];
     const e = errorHalf(d, o.errorBar);
+    const eLow = errorLow(d, o.errorBar);
     const points = o.showPoints ? beeswarm(s.vals, (v) => y(v), r, bw * 0.42) : [];
     const pointMarks = points.map((p, j) => (
       <path
@@ -289,9 +300,9 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
           <line x1={cx - meanW / 2} x2={cx + meanW / 2} y1={y(d.mean)} y2={y(d.mean)} />
           {hasErr && (
             <>
-              <line x1={cx} x2={cx} y1={y(d.mean - e)} y2={y(d.mean + e)} strokeWidth={AXIS} />
+              <line x1={cx} x2={cx} y1={y(d.mean - eLow)} y2={y(d.mean + e)} strokeWidth={AXIS} />
               <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean + e)} y2={y(d.mean + e)} strokeWidth={AXIS} />
-              <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean - e)} y2={y(d.mean - e)} strokeWidth={AXIS} />
+              <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean - eLow)} y2={y(d.mean - eLow)} strokeWidth={AXIS} />
             </>
           )}
         </g>
@@ -363,17 +374,18 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
 
 function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: AnalysisOutput | null) {
   const o = graph.options;
-  type Pt = { x: number; mean: number; err: number; reps: number[] };
+  type Pt = { x: number; mean: number; err: number; errLow: number; reps: number[] };
   const series = table.datasets.map((ds, i) => {
     const pts: Pt[] = [];
-    ds.values.forEach((row, r) => {
+    ds.values.forEach((_row, r) => {
       const xv = table.x[r];
       if (xv === null || xv === undefined) return;
-      const reps = row.filter((v): v is number => v !== null && Number.isFinite(v));
-      if (!reps.length) return;
-      const d = describe(reps);
-      const e = reps.length > 1 ? errorHalf(d, o.errorBar) : 0;
-      pts.push({ x: xv, mean: d.mean, err: Number.isFinite(e) ? e : 0, reps });
+      const d = cellStats(table, i, r);
+      if (!d) return;
+      const ok = d.n > 1 || d.up !== undefined;
+      const e = ok ? errorHalf(d, o.errorBar) : 0;
+      const el = ok ? errorLow(d, o.errorBar) : 0;
+      pts.push({ x: xv, mean: d.mean, err: Number.isFinite(e) ? e : 0, errLow: Number.isFinite(el) ? el : 0, reps: d.points });
     });
     pts.sort((a, b) => a.x - b.x);
     return { i, title: ds.title, pts };
@@ -386,7 +398,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       xlo = Math.min(xlo, p.x);
       xhi = Math.max(xhi, p.x);
       const showReps = o.showPoints && o.errorBar === 'none';
-      ylo = Math.min(ylo, p.mean - p.err, ...(showReps ? p.reps : []));
+      ylo = Math.min(ylo, p.mean - p.errLow, ...(showReps ? p.reps : []));
       yhi = Math.max(yhi, p.mean + p.err, ...(showReps ? p.reps : []));
     }
 
@@ -468,11 +480,11 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
             )}
             {o.errorBar !== 'none' &&
               s.pts.map((p, j) =>
-                p.err > 0 ? (
+                p.err > 0 || p.errLow > 0 ? (
                   <g key={j} stroke={color} strokeWidth={AXIS}>
-                    <line x1={x(p.x)} x2={x(p.x)} y1={y(p.mean - p.err)} y2={y(p.mean + p.err)} />
+                    <line x1={x(p.x)} x2={x(p.x)} y1={y(p.mean - p.errLow)} y2={y(p.mean + p.err)} />
                     <line x1={x(p.x) - 3} x2={x(p.x) + 3} y1={y(p.mean + p.err)} y2={y(p.mean + p.err)} />
-                    <line x1={x(p.x) - 3} x2={x(p.x) + 3} y1={y(p.mean - p.err)} y2={y(p.mean - p.err)} />
+                    <line x1={x(p.x) - 3} x2={x(p.x) + 3} y1={y(p.mean - p.errLow)} y2={y(p.mean - p.errLow)} />
                   </g>
                 ) : null,
               )}
@@ -541,15 +553,16 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
   const rows = Array.from({ length: nRows }, (_, r) => r).filter((r) => table.datasets.some((d) => d.values[r]?.some(num)));
   const sets = table.datasets.map((d, i) => ({ i, title: d.title })).filter((s) => rows.some((r) => table.datasets[s.i].values[r]?.some(num)));
   if (!rows.length || !sets.length) return <EmptyNote W={W} H={H} text="Enter data to draw this graph" />;
-  const cell = (r: number, i: number) => (table.datasets[i].values[r] ?? []).filter(num);
-  const stats = rows.map((r) => sets.map((s) => (cell(r, s.i).length ? describe(cell(r, s.i)) : null)));
+  const stats = rows.map((r) => sets.map((s) => cellStats(table, s.i, r)));
   let lo = Infinity, hi = -Infinity;
   rows.forEach((_r, a) =>
     sets.forEach((_s, b) => {
       const d = stats[a][b];
       if (!d) return;
-      const e = d.n > 1 ? errorHalf(d, o.errorBar) || 0 : 0;
-      lo = Math.min(lo, d.mean - e, o.showPoints ? d.min : Infinity);
+      const ok = d.n > 1 || d.up !== undefined;
+      const e = ok ? errorHalf(d, o.errorBar) || 0 : 0;
+      const el = ok ? errorLow(d, o.errorBar) || 0 : 0;
+      lo = Math.min(lo, d.mean - el, o.showPoints ? d.min : Infinity);
       hi = Math.max(hi, d.mean + e, o.showPoints ? d.max : -Infinity);
     }),
   );
@@ -595,7 +608,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
           {o.xTitle}
         </text>
       )}
-      {rows.map((r, a) =>
+      {rows.map((_r, a) =>
         sets.map((s, b) => {
           const d = stats[a][b];
           if (!d) return null;
@@ -603,11 +616,13 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
           const cx = x0 + bw / 2;
           const color = colorFor(o.palette, s.i);
           const shape = SHAPES[s.i % SHAPES.length];
-          const e = d.n > 1 ? errorHalf(d, o.errorBar) : 0;
+          const ok = d.n > 1 || d.up !== undefined;
+          const e = ok ? errorHalf(d, o.errorBar) : 0;
+          const eLow = ok ? errorLow(d, o.errorBar) : 0;
           const hasErr = o.errorBar !== 'none' && Number.isFinite(e) && e > 0;
           const yb = y(Math.max(y.domain()[0], 0));
           const ym = y(d.mean);
-          const pts = o.showPoints && d.n > 1 ? beeswarm(cell(r, s.i), (v) => y(v), rr, bw * 0.4) : [];
+          const pts = o.showPoints && d.points.length > 1 ? beeswarm(d.points, (v) => y(v), rr, bw * 0.4) : [];
           return (
             <g key={`${a}-${b}`}>
               {isBar ? (
@@ -622,9 +637,9 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
               ))}
               {hasErr && (
                 <g stroke="#000" strokeWidth={AXIS}>
-                  <line x1={cx} x2={cx} y1={isBar ? ym : y(d.mean - e)} y2={y(d.mean + (d.mean >= 0 ? e : -e))} />
-                  <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean + (d.mean >= 0 ? e : -e))} y2={y(d.mean + (d.mean >= 0 ? e : -e))} />
-                  {!isBar && <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean - e)} y2={y(d.mean - e)} />}
+                  <line x1={cx} x2={cx} y1={isBar ? ym : y(d.mean - eLow)} y2={y(d.mean + (d.mean >= 0 ? e : -eLow))} />
+                  <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean + (d.mean >= 0 ? e : -eLow))} y2={y(d.mean + (d.mean >= 0 ? e : -eLow))} />
+                  {!isBar && <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean - eLow)} y2={y(d.mean - eLow)} />}
                 </g>
               )}
             </g>

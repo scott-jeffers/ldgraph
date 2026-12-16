@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.7.0',
+    date: '2026-12-16',
+    notes: [
+      'Enter XY, Column and Grouped tables as summary data: mean with SD, SEM or %CV (with or without n), or mean with error values or limits. Choose this when you create the table.',
+      't tests, one-way and two-way ANOVA, multiple t tests and curve fits work from mean, SD and n, and give the same results as the raw values would.',
+      'Summary tables open from .pzfx and .prism files, so every table in the test collection now comes in.',
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-12-16',
     notes: [

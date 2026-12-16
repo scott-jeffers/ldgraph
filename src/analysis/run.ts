@@ -1,5 +1,7 @@
-import type { Analysis, DataTable } from '../model/types';
+import type { Analysis, DataTable, YFormat } from '../model/types';
 import { flatValues } from '../model/factory';
+import { expandSummary, isSummary, Y_FORMATS } from '../model/summary';
+import { analysisDef } from './registry';
 import { anova2, contingency, fraction, multiT, nested, survival } from './tables';
 import { auc, correlation, interpolate, nonlin, nonparam, normality } from './more';
 import { label, pEq, sig, type AnalysisOutput, type KVRow } from './output';
@@ -12,6 +14,23 @@ import { fmt, fmtDf, formatP, pStars } from '../stats/format';
 
 export function runAnalysis(a: Analysis, t: DataTable | undefined): AnalysisOutput {
   if (!t) return { tabs: [], error: 'The data table for this analysis was deleted.' };
+  if (!isSummary(t)) return runRaw(a, t);
+  // Summary data: analyses that only need means, SDs and n run on values that reproduce them exactly.
+  const def = analysisDef(a.type, t.kind);
+  const fi = Y_FORMATS[t.yFormat as Exclude<YFormat, 'replicates'>];
+  if (def.rawOnly) return { tabs: [], error: `${def.name} needs the individual values. This table holds ${fi.label.toLowerCase()}.` };
+  if (a.options.tKind === 'paired' && a.type === 'ttest') return { tabs: [], error: 'A paired t test needs the individual pairs of values. This table holds summary data, so choose an unpaired or Welch t test.' };
+  const needsN = ['ttest', 'anova1', 'anova2', 'multit', 'auc'].includes(a.type);
+  if (needsN && !fi.hasN) return { tabs: [], error: `This analysis needs the sample size of each mean. Change the table to a format with n (for example Mean, SD and n) and enter it.` };
+  const out = runRaw(a, expandSummary(t));
+  if (!out.error) {
+    const note = fi.hasN ? `Computed from the entered ${fi.subs.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : 'Fitted to the entered means only; their error values are not used.';
+    out.summary = out.summary ? `${out.summary} ${note}` : note;
+  }
+  return out;
+}
+
+function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
   const idx = a.datasetIds.map((id) => t.datasets.findIndex((d) => d.id === id)).filter((i) => i >= 0);
   try {
     switch (a.type) {

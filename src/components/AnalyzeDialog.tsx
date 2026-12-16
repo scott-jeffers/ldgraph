@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Modal } from './Modal';
 import { useStore } from '../model/store';
 import { ANALYSES, PLANNED, analysisDef } from '../analysis/registry';
+import { isSummary } from '../model/summary';
 import { MODELS, model as getModel, type ModelId } from '../stats/nonlinear';
 import type { Analysis, AnalysisOptions, AnalysisType, DataTable } from '../model/types';
 import { letter } from '../model/factory';
@@ -20,7 +21,8 @@ const T_KINDS = [
 
 export function AnalyzeDialog({ table, existing, onClose }: Props) {
   const { addAnalysis, updateAnalysis } = useStore();
-  const available = ANALYSES.filter((a) => a.tables.includes(table.kind));
+  // Tables entered as mean and error can't run analyses that need every value.
+  const available = ANALYSES.filter((a) => a.tables.includes(table.kind) && !(a.rawOnly && isSummary(table)));
   const defaultType: AnalysisType =
     {
       xy: 'linreg',
@@ -180,7 +182,7 @@ export function AnalyzeDialog({ table, existing, onClose }: Props) {
           {type === 'ttest' && (
             <fieldset>
               <legend>Experimental design</legend>
-              {T_KINDS.map((k) => (
+              {T_KINDS.filter((k) => !(k.v === "paired" && isSummary(table))).map((k) => (
                 <label key={k.v} className="radio">
                   <input type="radio" name="tkind" checked={tKind === k.v} onChange={() => setTKind(k.v)} />
                   <span>

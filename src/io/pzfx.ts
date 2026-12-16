@@ -5,7 +5,8 @@
  * documents the format from files users exported themselves. No Prism code was used.
  * GraphPad Prism is a trademark of GraphPad Software, LLC. LDGraph is not affiliated.
  */
-import type { Cell, DataTable, Project } from '../model/types';
+import type { Cell, DataTable, Project, YFormat } from '../model/types';
+import { isSummary, SUMMARY_KINDS, summaryWidth } from '../model/summary';
 import { newTable, usedRows } from '../model/factory';
 import { KINDS } from '../model/kinds';
 
@@ -38,12 +39,31 @@ const XML_TYPE: Partial<Record<DataTable['kind'], string>> = {
   parts: 'PartsOfWhole',
 };
 
+/** Prism's XML names for the summary entry formats, both ways. */
+const XML_YFORMAT: Record<Exclude<YFormat, 'replicates'>, string> = {
+  sdn: 'SDN',
+  semn: 'SEN',
+  cvn: 'CVN',
+  sd: 'SD',
+  sem: 'SE',
+  cv: 'CV',
+  pm: 'low-high',
+  ul: 'upper-lower-limits',
+};
+const FROM_XML_YFORMAT = Object.fromEntries(Object.entries(XML_YFORMAT).map(([k, v]) => [v, k])) as Record<string, Exclude<YFormat, 'replicates'>>;
+
 function tableXml(t: DataTable, i: number): string {
   const rows = usedRows(t);
   const info = KINDS[t.kind];
-  const reps = info.allowReps ? t.replicates : 1;
+  const summary = isSummary(t);
+  const reps = info.allowReps || summary ? t.replicates : 1;
   const parts: string[] = [];
-  const yFormat = t.kind === 'contingency' || t.kind === 'survival' ? '' : ` YFormat="replicates" Replicates="${reps}"`;
+  const yFormat =
+    t.kind === 'contingency' || t.kind === 'survival'
+      ? ''
+      : summary
+        ? ` YFormat="${XML_YFORMAT[t.yFormat as Exclude<YFormat, 'replicates'>]}"`
+        : ` YFormat="replicates" Replicates="${reps}"`;
   parts.push(`<Table ID="Table${i}" XFormat="${info.hasX ? 'numbers' : 'none'}"${yFormat} TableType="${XML_TYPE[t.kind]}" EVFormat="AsteriskAfterNumber">`);
   parts.push(`<Title>${esc(t.name)}</Title>`);
   if (info.hasRowTitles) {
@@ -145,7 +165,8 @@ export function importPzfx(xml: string): PzfxImport {
     const type = el.getAttribute('TableType') ?? '';
     const yFormat = el.getAttribute('YFormat') ?? 'replicates';
     const kind = FROM_XML[type];
-    if (!kind || yFormat !== 'replicates') {
+    const summaryFormat = FROM_XML_YFORMAT[yFormat];
+    if (!kind || (yFormat !== 'replicates' && !(summaryFormat && SUMMARY_KINDS.includes(kind)))) {
       out.skipped.push(`${name} (${type || 'unknown'} table${yFormat !== 'replicates' ? ` entered as ${yFormat}` : ''})`);
       continue;
     }
@@ -153,7 +174,7 @@ export function importPzfx(xml: string): PzfxImport {
     const ycols = Array.from(el.children).filter((c) => c.localName === 'YColumn' || c.localName === 'YAdvancedColumn');
     const xcol = Array.from(el.children).find((c) => c.localName === 'XColumn') ?? Array.from(el.children).find((c) => c.localName === 'XAdvancedColumn');
     const rowCol = Array.from(el.children).find((c) => c.localName === 'RowTitlesColumn');
-    const reps = info.allowReps ? Math.max(1, Number(el.getAttribute('Replicates')) || 1) : 1;
+    const reps = summaryFormat ? summaryWidth(summaryFormat) : info.allowReps ? Math.max(1, Number(el.getAttribute('Replicates')) || 1) : 1;
     const ySubs = ycols.map((c) => {
       const subs = kids(c, 'Subcolumn').map(readSub);
       return subs.length ? subs : [readSub(c)];
@@ -161,7 +182,7 @@ export function importPzfx(xml: string): PzfxImport {
     const xs = info.hasX && xcol && kids(xcol, 'Subcolumn')[0] ? readSub(kids(xcol, 'Subcolumn')[0]) : [];
     const titles = rowCol && kids(rowCol, 'Subcolumn')[0] ? readTitles(kids(rowCol, 'Subcolumn')[0]) : [];
     const rows = Math.max(xs.length, info.hasRowTitles ? titles.length : 0, ...ySubs.flat().map((s) => s.length));
-    const t = newTable(kind, name, { datasets: Math.max(1, ycols.length), replicates: reps, rows });
+    const t = newTable(kind, name, { datasets: Math.max(1, ycols.length), replicates: reps, rows, yFormat: summaryFormat });
     if (info.hasX) {
       t.xTitle = (xcol && colTitle(xcol)) || t.xTitle;
       t.x = Array.from({ length: rows }, (_, r) => xs[r] ?? null);

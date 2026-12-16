@@ -10,6 +10,8 @@ export interface AnalysisDef {
   maxSets?: number;
   /** What a graph of the same table can show from this analysis. */
   draws?: 'comparisons' | 'curve';
+  /** Needs the individual values, so it can't run on tables entered as mean, SD and n. */
+  rawOnly?: boolean;
 }
 
 export const ANALYSES: AnalysisDef[] = [
@@ -20,6 +22,7 @@ export const ANALYSES: AnalysisDef[] = [
     blurb: 'Mean, SD, SEM, median, quartiles and the 95% confidence interval of each data set.',
     tables: ['column'],
     minSets: 1,
+    rawOnly: true,
   },
   {
     type: 'ttest',
@@ -47,6 +50,7 @@ export const ANALYSES: AnalysisDef[] = [
     blurb: 'Rank-based comparisons that do not assume a Gaussian distribution. Two groups: Mann-Whitney or Wilcoxon. More: Kruskal-Wallis or Friedman, with Dunn.',
     tables: ['column'],
     minSets: 2,
+    rawOnly: true,
     draws: 'comparisons',
   },
   {
@@ -56,6 +60,7 @@ export const ANALYSES: AnalysisDef[] = [
     blurb: "D'Agostino-Pearson, Anderson-Darling, Shapiro-Wilk and Kolmogorov-Smirnov tests of whether each data set looks Gaussian.",
     tables: ['column'],
     minSets: 1,
+    rawOnly: true,
   },
   {
     type: 'correlation',
@@ -64,6 +69,7 @@ export const ANALYSES: AnalysisDef[] = [
     blurb: 'Pearson or Spearman correlation between every pair of columns, matched by row.',
     tables: ['column'],
     minSets: 2,
+    rawOnly: true,
   },
   {
     type: 'linreg',
@@ -100,6 +106,7 @@ export const ANALYSES: AnalysisDef[] = [
     blurb: 'Pearson or Spearman correlation between X and each Y data set. Every replicate counts as a point.',
     tables: ['xy'],
     minSets: 1,
+    rawOnly: true,
   },
   {
     type: 'auc',
@@ -166,6 +173,7 @@ export const ANALYSES: AnalysisDef[] = [
     blurb: 'Mean, SD, SEM, median, quartiles and the 95% confidence interval of each variable.',
     tables: ['multi'],
     minSets: 1,
+    rawOnly: true,
   },
   {
     type: 'descriptive',
@@ -174,6 +182,7 @@ export const ANALYSES: AnalysisDef[] = [
     blurb: 'Mean, SD, SEM, median and quartiles of all values in each group.',
     tables: ['nested'],
     minSets: 1,
+    rawOnly: true,
   },
   {
     type: 'correlation',
@@ -182,6 +191,7 @@ export const ANALYSES: AnalysisDef[] = [
     blurb: 'Pearson or Spearman correlation between every pair of variables, matched by row.',
     tables: ['multi'],
     minSets: 2,
+    rawOnly: true,
   },
   {
     type: 'normality',
@@ -190,6 +200,7 @@ export const ANALYSES: AnalysisDef[] = [
     blurb: "D'Agostino-Pearson, Anderson-Darling, Shapiro-Wilk and Kolmogorov-Smirnov tests for each variable.",
     tables: ['multi'],
     minSets: 1,
+    rawOnly: true,
   },
 ];
 

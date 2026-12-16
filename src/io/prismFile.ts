@@ -3,7 +3,8 @@
 // reads documented-by-inspection data files; it never runs or decodes Prism itself.
 // LDGraph reads .prism files but never writes them.
 import { unzipSync, strFromU8 } from 'fflate';
-import type { Cell, DataTable, TableKind } from '../model/types';
+import type { Cell, DataTable, TableKind, YFormat } from '../model/types';
+import { SUMMARY_KINDS, summaryWidth } from '../model/summary';
 import { KINDS } from '../model/kinds';
 import { newTable } from '../model/factory';
 import type { PzfxImport } from './pzfx';
@@ -19,17 +20,16 @@ const FROM_FORMAT: Record<string, TableKind> = {
   nested: 'nested',
 };
 
-/** Words for the summary formats LDGraph can't hold yet, used in the "not imported" note. */
-const SUMMARY: Record<string, string> = {
-  y_sd: 'mean and SD',
-  y_se: 'mean and SEM',
-  y_cv: 'mean and CV',
-  y_sd_n: 'mean, SD and n',
-  y_se_n: 'mean, SEM and n',
-  y_cv_n: 'mean, CV and n',
-  y_high_low: 'mean with upper and lower values',
-  y_upper_lower: 'mean with upper and lower limits',
-  y_plus_minus: 'mean with plus and minus error',
+/** Summary entry formats, by their name in the file. */
+const SUMMARY: Record<string, Exclude<YFormat, 'replicates'>> = {
+  y_sd: 'sd',
+  y_se: 'sem',
+  y_cv: 'cv',
+  y_sd_n: 'sdn',
+  y_se_n: 'semn',
+  y_cv_n: 'cvn',
+  y_high_low: 'pm',
+  y_upper_lower: 'ul',
 };
 
 /** Split CSV text into rows of fields, honouring double-quoted fields. */
@@ -124,9 +124,10 @@ export function importPrism(bytes: Uint8Array): PzfxImport {
       out.skipped.push(`${name} (${tj.format} table)`);
       continue;
     }
-    const per = tj.dataFormat === 'y_replicates' ? Math.max(1, tj.replicatesCount ?? 1) : tj.dataFormat === 'y_single' ? 1 : 0;
+    const summary = SUMMARY[tj.dataFormat] && SUMMARY_KINDS.includes(kind) ? SUMMARY[tj.dataFormat] : undefined;
+    const per = summary ? summaryWidth(summary) : tj.dataFormat === 'y_replicates' ? Math.max(1, tj.replicatesCount ?? 1) : tj.dataFormat === 'y_single' ? 1 : 0;
     if (!per) {
-      out.skipped.push(`${name} (entered as ${SUMMARY[tj.dataFormat] ?? tj.dataFormat})`);
+      out.skipped.push(`${name} (entered as ${tj.dataFormat.replace(/^y_/, '').replace(/_/g, ' ')})`);
       continue;
     }
     const info = KINDS[kind];
@@ -138,12 +139,12 @@ export function importPrism(bytes: Uint8Array): PzfxImport {
     const setIds = tj.dataSets ?? [];
     // Prism can store replicates for kinds where LDGraph keeps one value per cell (e.g. Column);
     // those spread across rows instead, so no value is lost.
-    const reps = info.allowReps ? per : 1;
-    const spread = info.allowReps ? 1 : per;
+    const reps = info.allowReps || summary ? per : 1;
+    const spread = info.allowReps || summary ? 1 : per;
     let rows = grid.length;
     while (rows > 0 && grid[rows - 1].every((f) => !f.trim())) rows--;
     const outRows = rows * spread;
-    const t = newTable(kind, name, { datasets: Math.max(1, setIds.length), replicates: reps, rows: outRows });
+    const t = newTable(kind, name, { datasets: Math.max(1, setIds.length), replicates: reps, rows: outRows, yFormat: summary });
     if (info.hasX && tj.xDataSet) {
       const xs = json<{ title?: unknown; replicates?: { startValue?: number; interval?: number }[] }>(`data/sets/${tj.xDataSet}.json`);
       t.xTitle = textOf(xs?.title) || t.xTitle;

@@ -1,4 +1,5 @@
-import type { Cell, DataSet, DataTable, Graph, GraphOptions, Project, TableKind } from './types';
+import type { Cell, DataSet, DataTable, Graph, GraphOptions, Project, TableKind, YFormat } from './types';
+import { SUMMARY_KINDS, summaryWidth } from './summary';
 import { uid } from './ids';
 import { KINDS } from './kinds';
 
@@ -15,9 +16,10 @@ export function emptyDataSet(index: number, rows: number, reps: number): DataSet
   };
 }
 
-export function newTable(kind: TableKind, name: string, opts: { datasets?: number; replicates?: number; rows?: number } = {}): DataTable {
+export function newTable(kind: TableKind, name: string, opts: { datasets?: number; replicates?: number; rows?: number; yFormat?: YFormat } = {}): DataTable {
   const info = KINDS[kind];
-  const reps = info.allowReps ? Math.max(1, opts.replicates ?? info.defaultReps) : 1;
+  const summary = opts.yFormat && opts.yFormat !== 'replicates' && SUMMARY_KINDS.includes(kind);
+  const reps = summary ? summaryWidth(opts.yFormat!) : info.allowReps ? Math.max(1, opts.replicates ?? info.defaultReps) : 1;
   const rows = opts.rows ?? 0;
   const n = opts.datasets ?? info.defaultSets;
   const t: DataTable = {
@@ -30,6 +32,7 @@ export function newTable(kind: TableKind, name: string, opts: { datasets?: numbe
     datasets: Array.from({ length: n }, (_, i) => emptyDataSet(i, rows, reps)),
   };
   if (info.hasRowTitles) t.rowTitles = Array.from({ length: rows }, () => '');
+  if (summary) t.yFormat = opts.yFormat;
   return t;
 }
 
@@ -51,7 +54,7 @@ export function defaultGraphOptions(table: DataTable): GraphOptions {
   const k = table.kind;
   const columnLike = k === 'column' || k === 'multi' || k === 'nested';
   return {
-    style: columnLike ? 'scatter' : k === 'grouped' || k === 'contingency' ? 'bar' : k === 'parts' ? 'donut' : 'points-line',
+    style: columnLike ? (table.yFormat && table.yFormat !== 'replicates' ? 'bar' : 'scatter') : k === 'grouped' || k === 'contingency' ? 'bar' : k === 'parts' ? 'donut' : 'points-line',
     errorBar: k === 'xy' ? 'sem' : k === 'contingency' ? 'none' : 'sd',
     showPoints: k !== 'contingency',
     title: table.name,

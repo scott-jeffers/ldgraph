@@ -34,8 +34,9 @@ export function kindInfo(k: TableKind): KindInfo {
 }
 
 /** Short description shown beside the sheet title. */
-export function kindLabel(k: TableKind, reps: number): string {
+export function kindLabel(k: TableKind, reps: number, entered?: string): string {
   const i = KINDS[k];
+  if (entered) return `${i.name} table, entered as ${entered}`;
   if (k === 'nested') return `Nested table, ${reps} subcolumns per group`;
   return `${i.name} table${i.allowReps && reps > 1 ? `, ${reps} replicates` : ''}`;
 }

@@ -1,6 +1,7 @@
 import { forwardRef, useMemo, type ReactNode } from 'react';
+import { isSummary, Y_FORMATS } from '../model/summary';
 import { useStore } from '../model/store';
-import type { ColumnGraphStyle, DataTable, ErrorBarKind, Graph, PaletteName, PartsGraphStyle, XYGraphStyle } from '../model/types';
+import type { ColumnGraphStyle, DataTable, ErrorBarKind, Graph, YFormat, PaletteName, PartsGraphStyle, XYGraphStyle } from '../model/types';
 import { GraphSVG } from '../graph/GraphSVG';
 import { runAnalysis } from '../analysis/run';
 import { draws } from '../analysis/registry';
@@ -149,11 +150,14 @@ export const GraphView = forwardRef<SVGSVGElement, { graph: Graph; table: DataTa
                 { v: 'none', label: 'None' },
               ]}
             />
-            {isXY && o.errorBar === 'none' && <p className="hint">With no error bars, every replicate is plotted.</p>}
+            {isXY && o.errorBar === 'none' && !isSummary(table) && <p className="hint">With no error bars, every replicate is plotted.</p>}
+            {isSummary(table) && !Y_FORMATS[table.yFormat as Exclude<YFormat, 'replicates'>].hasN && o.errorBar !== 'none' && (
+              <p className="hint">This table has no n, so error bars show the error values as entered.</p>
+            )}
           </fieldset>
         )}
 
-        {(isColumn || isXY || k === 'grouped') && (
+        {(isColumn || isXY || k === 'grouped') && !isSummary(table) && (
           <label className="check">
             <input type="checkbox" checked={o.showPoints} onChange={(e) => set({ showPoints: e.target.checked })} />
             {isXY ? 'Show replicates when error bars are off' : 'Show every value'}
