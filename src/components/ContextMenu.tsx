@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { uiScale } from '../ui/zoom';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -147,6 +148,12 @@ function Panel({
         onKeyDown={onKey}
         onContextMenu={(e) => e.preventDefault()}
       >
+        {level > 0 && (
+          // Phones show each menu as a sheet over the last, so a submenu needs a way back.
+          <button type="button" className="cm-back" tabIndex={-1} onClick={() => onBack()}>
+            ‹ {t('Back')}
+          </button>
+        )}
         {items.map((e, i) => {
           if (e.kind === 'sep') return <div key={i} className="cm-sep" role="separator" />;
           const isSub = e.kind === 'sub';

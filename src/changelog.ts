@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.58.0',
+    date: '2026-12-16',
+    notes: [
+      'Typing data on a phone: tap a cell to select it and tap it again to type. A bar under the table names the cell and has Next row, Next column and Done, so you can fill a column without the keyboard closing.',
+      'Long-press a cell, a column title or a sheet in a list for the same menu as right-click. On a phone it slides up from the bottom, and submenus have a Back row.',
+      'Analyze on a phone takes two steps: pick the analysis, then check its options. The button that runs it stays at the bottom of the screen.',
+      'Results on a phone open with the summary sentence as a card and the results table at full width.',
+    ],
+  },
+  {
     version: '0.57.0',
     date: '2026-12-16',
     notes: [

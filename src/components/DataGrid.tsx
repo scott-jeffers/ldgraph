@@ -11,6 +11,8 @@ import { analyzeItem } from '../menu/sheets';
 import { formatDate, looksLikeDates, parseDate, type DateKind } from '../model/dates';
 import { parseNumber } from '../model/numbers';
 import { FindBar } from './FindBar';
+import { isTouch, useFormFactor } from '../ui/formFactor';
+import { t } from '../i18n';
 import { deleteDataSets, deleteRows, insertDataSet, insertRows, isExcluded, moveDataSet, replicatesLoseData, series, setExcluded, setReplicates, sortRows } from '../model/edit';
 
 const HINTS: Partial<Record<DataTable['kind'], string>> = {
@@ -77,18 +79,21 @@ export function DataGrid({ table }: { table: DataTable }) {
   const [focus, setFocus] = useState<Pos>({ r: 0, c: 0 });
   const [editing, setEditing] = useState<{ value: string } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const phone = useFormFactor() === 'phone';
   const gridRef = useRef<HTMLDivElement>(null);
   const editRef = useRef<HTMLInputElement>(null);
   const dragging = useRef(false);
   const committed = useRef(false);
 
   const editingOpen = editing !== null;
-  useEffect(() => {
+  /** Set while the entry bar moves to the next cell, so the phone's keyboard stays up. */
+  const keepKeyboard = useRef(false);
+  useLayoutEffect(() => {
     if (editingOpen) {
       committed.current = false;
       editRef.current?.focus();
     }
-  }, [editingOpen]);
+  }, [editingOpen, focus.r, focus.c]);
 
   // Long tables draw only the rows in view (plus a margin), with spacer rows standing in
   // for the rest, so a 60,000-row table opens and edits as quickly as a short one.
@@ -179,13 +184,22 @@ export function DataGrid({ table }: { table: DataTable }) {
     if (!extend) setAnchor(next);
   }
 
+  /** The phone's entry bar: save this cell and keep typing in the next one. */
+  function editNext(dr: number, dc: number) {
+    keepKeyboard.current = false;
+    const next = { r: Math.max(0, Math.min(nRows - 1, focus.r + dr)), c: Math.max(0, Math.min(cols.length - 1, focus.c + dc)) };
+    setFocus(next);
+    setAnchor(next);
+    setEditing({ value: rawText(next.r, cols[next.c]) });
+  }
+
   function commit(value: string, then?: () => void) {
     if (committed.current) return true;
     const finish = () => {
       committed.current = true;
       setEditing(null);
       setFlash(null);
-      gridRef.current?.focus();
+      if (!keepKeyboard.current) gridRef.current?.focus();
       then?.();
       return true;
     };
@@ -195,7 +209,7 @@ export function DataGrid({ table }: { table: DataTable }) {
       if ((table.rowTitles?.[focus.r] ?? '') !== value.trim()) setRowTitles(table.id, [{ row: focus.r, title: value.trim() }]);
       setEditing(null);
       setFlash(null);
-      gridRef.current?.focus();
+      if (!keepKeyboard.current) gridRef.current?.focus();
       then?.();
       return true;
     }
@@ -229,7 +243,7 @@ export function DataGrid({ table }: { table: DataTable }) {
     if (get(focus.r, g) !== parsed) setCell(table.id, g.col, focus.r, g.rep, parsed);
     setEditing(null);
     setFlash(null);
-    gridRef.current?.focus();
+    if (!keepKeyboard.current) gridRef.current?.focus();
     then?.();
     return true;
   }
@@ -642,6 +656,9 @@ export function DataGrid({ table }: { table: DataTable }) {
   const hint = fmtInfo ? `Each data set holds the ${fmtInfo.label.replace(/^Mean/, 'mean')}, entered for each ${table.kind === 'column' ? 'group in the first row' : 'row'}.${fmtInfo.hasN ? '' : ' Without n, error bars are drawn as entered and tests that compare means are not available.'}` : HINTS[table.kind];
   const leftCols = cols.filter((g) => g.col < 0);
 
+  const cellName = (g: GCol | undefined) =>
+    !g ? '' : g.col === -2 ? t('Row title') : g.col === -1 ? table.xTitle || 'X' : `${table.datasets[g.col]?.title || letter(g.col)}${reps > 1 ? ` ${subLabel(g)}` : ''}`;
+
   return (
     <div className="grid-wrap">
       {finding !== null && (
@@ -809,6 +826,12 @@ export function DataGrid({ table }: { table: DataTable }) {
                           gridRef.current?.focus();
                           return;
                         }
+                        // A finger taps a cell to select it and taps it again to type in it.
+                        if (!editing && isFocus && !e.shiftKey && isTouch()) {
+                          e.preventDefault();
+                          setAnchor({ r, c });
+                          return setEditing({ value: rawText(r, g) });
+                        }
                         if (editing) commit(editing.value);
                         const p = { r, c };
                         setFocus(p);
@@ -864,6 +887,40 @@ export function DataGrid({ table }: { table: DataTable }) {
           </tbody>
         </table>
       </div>
+      {phone && (
+        <div className="entry-bar" role="group" aria-label={t('Cell entry')}>
+          <span className="entry-where">
+            <b>{cellName(cols[focus.c])}</b>
+            {t('row {n}', { n: focus.r + 1 })}
+          </span>
+          {/* Buttons keep the keyboard up: pressing them must not take focus from the cell. */}
+          {editing ? (
+            <>
+              <button className="entry-key" aria-label={t('Next row')} onPointerDown={(e) => e.preventDefault()} onClick={() => ((keepKeyboard.current = true), commit(editing.value, () => editNext(1, 0)) || (keepKeyboard.current = false))}>
+                ↓
+              </button>
+              <button className="entry-key" aria-label={t('Next column')} onPointerDown={(e) => e.preventDefault()} onClick={() => ((keepKeyboard.current = true), commit(editing.value, () => editNext(0, 1)) || (keepKeyboard.current = false))}>
+                →
+              </button>
+              <button className="entry-key done" onPointerDown={(e) => e.preventDefault()} onClick={() => commit(editing.value, () => gridRef.current?.blur())}>
+                {t('Done')}
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="entry-key" aria-label={t('Next row')} onClick={() => move(1, 0)}>
+                ↓
+              </button>
+              <button className="entry-key" aria-label={t('Next column')} onClick={() => move(0, 1)}>
+                →
+              </button>
+              <button className="entry-key done" onClick={() => setEditing({ value: rawText(focus.r, cols[focus.c]) })}>
+                {t('Edit')}
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

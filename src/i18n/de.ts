@@ -238,4 +238,9 @@ export const de: Record<string, string> = {
   "No graphs yet": "Noch keine Diagramme",
   "No layouts yet": "Noch keine Layouts",
   "Data": "Daten",
+  "Row title": "Zeilentitel",
+  "Cell entry": "Zelleneingabe",
+  "row {n}": "Zeile {n}",
+  "Next row": "Nächste Zeile",
+  "Next column": "Nächste Spalte",
 };

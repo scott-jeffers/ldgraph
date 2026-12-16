@@ -18,7 +18,8 @@ body {
 body {
   overflow-x: clip;
 }
-.ft-short {
+.ft-short,
+.cm-back {
   display: none;
 }
 
@@ -95,6 +96,77 @@ body {
 
 /* ---------- Phone ---------- */
 @media (max-width: 599px) {
+  /* The visible height, which shrinks while the on-screen keyboard is up (ui/formFactor.ts). */
+  html,
+  body,
+  #root {
+    height: var(--app-h, 100%);
+  }
+  .kb-open .app.ff-phone {
+    grid-template-rows: calc(52px + env(safe-area-inset-top)) minmax(0, 1fr) 0;
+  }
+  .kb-open .phone-nav {
+    visibility: hidden;
+  }
+
+  /* Data entry: finger-sized cells, and the entry bar under the grid. */
+  .ff-phone .grid td,
+  .ff-phone .grid th.rownum {
+    height: 36px;
+  }
+  .ff-phone .grid {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .ff-phone .grid-hint {
+    font-size: 12px;
+    padding: 6px 12px;
+  }
+  .entry-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    background: var(--surface-2);
+    border-top: 1px solid var(--rule);
+  }
+  .entry-where {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    font-size: 11.5px;
+    color: var(--muted);
+    padding-left: 4px;
+  }
+  .entry-where b {
+    color: var(--text);
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .entry-key {
+    min-width: 44px;
+    height: 40px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-m);
+    background: var(--paper);
+    color: var(--text);
+    font: inherit;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .entry-key.done {
+    font-size: 14px;
+    padding: 0 14px;
+    background: var(--select);
+    border-color: var(--select);
+    color: var(--on-select);
+  }
   /* Start screen */
   .welcome-bar {
     min-height: 54px;
@@ -450,10 +522,16 @@ body {
     padding: 6px 12px;
   }
 
-  /* Toasts sit above the navigator bar. */
-  .ff-phone ~ .toasts,
+  /* Toasts sit above the navigator bar, and taps pass through them to what's underneath. */
   .toasts {
     bottom: calc(70px + env(safe-area-inset-bottom));
+    pointer-events: none;
+  }
+  .toast {
+    opacity: 0.96;
+  }
+  .toast button {
+    pointer-events: auto;
   }
 
   /* Menus are sheets from the bottom, with the menu's name on top. */
@@ -505,6 +583,128 @@ body {
   .cm-sep {
     margin: 4px 0;
   }
+  .cm-back {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 0;
+    border-bottom: 1px solid var(--cell-rule);
+    background: none;
+    color: var(--select);
+    font: inherit;
+    font-size: 15px;
+  }
+
+  /* Analyze: two steps, one pane each, filling the sheet. */
+  .modal .an {
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .an[data-step='pick'] > .an-detail,
+  .an[data-step='set'] > .an-list {
+    display: none;
+  }
+  .an-list {
+    border-right: 0;
+    padding: 10px 8px 16px;
+  }
+  .an-item {
+    min-height: 44px;
+    align-items: center;
+    padding: 0 12px;
+    font-size: 15px;
+  }
+  .an-detail {
+    padding: 14px 16px 20px;
+  }
+  .an-detail .radio,
+  .an-detail .check {
+    min-height: 40px;
+    align-items: center;
+  }
+  .btn.analyze-run {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+    border-radius: var(--cta-radius);
+    font-weight: 600;
+  }
+  .modal > footer .foot-msg:empty {
+    display: none;
+  }
+  .modal > footer .foot-msg {
+    flex: 1 0 100%;
+    margin: 0;
+    font-size: 13px;
+  }
+
+  /* Results: the sentence first as a card, the tables full width, the actions in a row. */
+  .ff-phone .results-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 6px 12px 0;
+    gap: 4px;
+  }
+  .ff-phone .results-bar .tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ff-phone .results-actions {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    order: -1;
+    padding-top: 4px;
+  }
+  .ff-phone .results-actions .btn {
+    flex: none;
+    margin-bottom: 4px;
+  }
+  .ff-phone .results-summary {
+    margin: 12px;
+    padding: 14px 16px;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--select);
+    border-radius: var(--radius-m);
+    box-shadow: 0 2px 8px var(--shadow);
+  }
+  .ff-phone .results-sheet {
+    width: auto;
+    max-width: none;
+    margin: 0 12px 24px;
+    border-radius: var(--radius-m);
+    overflow-x: auto;
+  }
+  .ff-phone .results-sheet table {
+    min-width: 100%;
+    width: 100%;
+    font-size: 14px;
+  }
+  .ff-phone .results-sheet tbody th:first-child {
+    white-space: normal;
+    width: 50%;
+    min-width: 8em;
+  }
+  .ff-phone .results-sheet td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ff-phone .results-sheet td,
+  .ff-phone .results-sheet th {
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+  .ff-phone .results-error,
+  .ff-phone .results-working {
+    margin: 12px;
+  }
 
   /* Dialogs are full-height sheets with the buttons pinned to the bottom. */
   .scrim {
@@ -512,6 +712,8 @@ body {
     padding-top: calc(8px + env(safe-area-inset-top));
     align-items: end;
     place-items: end stretch;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
   .modal,
   .modal.wide {
