@@ -66,6 +66,15 @@ export interface GridView {
   freezeFirst?: boolean;
   /** Notes on cells, by "<column key>:<row>:<replicate>". */
   notes?: Record<string, string>;
+  /** Row filters by column width key: only rows that pass every filter are drawn. */
+  filters?: Record<string, ColumnFilter>;
+}
+
+/** Show only rows whose value in the column is one of `values` (as written), or within min to max. */
+export interface ColumnFilter {
+  values?: string[];
+  min?: number | null;
+  max?: number | null;
 }
 
 export interface NumberFormat {

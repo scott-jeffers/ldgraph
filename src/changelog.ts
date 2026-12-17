@@ -1,6 +1,18 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.94.0',
+    date: '2026-12-17',
+    notes: [
+      'Filter rows like a spreadsheet: right-click > Filter rows by a data set, then tick the values to keep or give a From/To range. Filtered tables show a funnel on the column letter and blue row numbers; Show all rows brings everything back. Filtering only hides rows from view.',
+      'Sort by several columns at once: right-click > Sort by several columns, then add levels (Sort by, Then by), each ascending or descending.',
+      'Cell notes: right-click > Add note. A small corner mark shows which cells have one, and hovering shows it.',
+      'Ctrl+G goes to a cell, a range such as B2:D9, a row number or a row title. Ctrl+; types today\'s date and Ctrl+Shift+; the time.',
+      'Remove duplicate rows from a selection, and split text into columns by comma, semicolon, tab, space or your own separator, with a preview.',
+      'Formulas suggest function names as you type (Tab takes the first one) and show the arguments of the function you are in, with the current one in bold.',
+    ],
+  },
+  {
     version: '0.93.0',
     date: '2026-12-17',
     notes: [

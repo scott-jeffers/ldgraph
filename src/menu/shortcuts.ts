@@ -87,6 +87,9 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: 'Mod+Shift+V', label: msg('Paste values only') },
       { keys: 'Mod+Shift+!', alt: 'Mod+Shift+%', label: msg('Show numbers with 2 decimals, or as percent') },
       { keys: 'Mod+Shift+^', alt: 'Mod+Shift+~', label: msg('Show numbers in scientific or general format') },
+      { keys: 'Mod+;', alt: 'Mod+Shift+;', label: msg("Today's date, or the time") },
+      { keys: 'Tab', label: msg('In a formula: take the function the hint offers') },
+      { keys: 'Mod+G', label: msg('Go to a cell, range, row or title') },
     ],
   },
   {

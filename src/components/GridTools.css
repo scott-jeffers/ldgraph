@@ -1,0 +1,264 @@
+/* Floating panels over the data table (filter, sort, note, go to, split), styled like Find. */
+.gridpop {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  z-index: 7;
+  width: min(300px, calc(100% - 32px));
+  max-height: calc(100% - 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px var(--shadow-strong);
+  font-size: 13px;
+  color: var(--text);
+}
+.gridpop.wide {
+  width: min(440px, calc(100% - 32px));
+}
+.gp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.gp-x {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+.gp-x:hover {
+  background: var(--cm-hover);
+  color: var(--text);
+}
+.gp-input {
+  font: inherit;
+  font-size: 13.5px;
+  width: 100%;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  padding: 6px 9px;
+  background: var(--paper);
+  color: var(--text);
+  box-sizing: border-box;
+}
+.gp-input.small {
+  width: 56px;
+}
+.gp-input:focus {
+  outline: none;
+  border-color: var(--select);
+  box-shadow: var(--focus);
+}
+.gp-note {
+  resize: vertical;
+  min-height: 72px;
+}
+.gp-list {
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  padding: 4px 0;
+}
+.gp-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.gp-check:hover {
+  background: var(--cm-hover);
+}
+.gp-check.all {
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 2px;
+  font-weight: 600;
+}
+.gp-check .gp-val {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.gp-check small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.gp-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.gp-range label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.gp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+.gp-btn {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+  color: var(--text);
+}
+.gp-btn:hover:not(:disabled) {
+  background: var(--cm-hover);
+}
+.gp-btn.primary {
+  background: var(--select);
+  border-color: var(--select);
+  color: var(--on-select);
+  font-weight: 600;
+}
+.gp-btn.primary:hover:not(:disabled) {
+  background: var(--select-strong);
+}
+.gp-btn:disabled {
+  opacity: 0.5;
+}
+.gp-levels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gp-levels li {
+  display: grid;
+  grid-template-columns: 64px 1fr 1fr 26px;
+  align-items: center;
+  gap: 6px;
+}
+.gp-levels select {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  color: var(--text);
+  min-width: 0;
+}
+.gp-then {
+  color: var(--muted);
+  font-size: 12px;
+}
+.gp-seps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+}
+.gp-seps .gp-check {
+  padding: 3px 6px;
+  border-radius: var(--radius-s);
+}
+.gp-preview {
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.gp-preview td {
+  border: 1px solid var(--rule);
+  padding: 3px 8px;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gp-note-text,
+.gp-err {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.gp-err {
+  color: #b3261e;
+}
+
+/* The hint under the formula bar while a formula is typed. */
+.fx-hint {
+  position: absolute;
+  left: 92px;
+  top: 100%;
+  z-index: 8;
+  min-width: 260px;
+  max-width: min(520px, calc(100% - 110px));
+  margin-top: 2px;
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px var(--shadow-strong);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
+}
+.fx-hint.args {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 6px 10px;
+}
+.fx-sug {
+  display: grid;
+  grid-template-columns: 86px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--text);
+  padding: 5px 8px;
+  border-radius: 6px;
+  font: inherit;
+}
+.fx-sug.on,
+.fx-sug:hover {
+  background: var(--cm-hover);
+}
+.fx-sug b,
+.fx-sig {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-weight: 500;
+}
+.fx-sig b {
+  font-weight: 700;
+  color: var(--select-strong);
+}
+.fx-sug span,
+.fx-about {
+  color: var(--muted);
+}
+.fx-sug kbd {
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0 5px;
+}

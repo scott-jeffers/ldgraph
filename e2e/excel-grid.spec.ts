@@ -173,3 +173,59 @@ test('column formats, widths, hiding, a frozen first column and formula errors',
   await expect(cell(1, c)).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('filter, sort by several columns, notes, Go to, formula hints, today, duplicates', async ({ page }) => {
+  const errors = watchErrors(page);
+  const [c] = await emptyColumns(page);
+  const cell = cellOf(page);
+  for (const [r, v] of [[0, '3'], [1, '1'], [2, '3'], [3, '2']] as const) await type(page, cell(r, c), v);
+  // Filter the new column to 3s only: rows 2 and 4 are hidden, row numbers turn blue.
+  await cell(0, c).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /^Filter rows by/ }).click();
+  const pop = page.getByRole('dialog', { name: /^Filter rows by/ });
+  await pop.getByRole('checkbox', { name: '1', exact: true }).uncheck();
+  await pop.getByRole('checkbox', { name: '2', exact: true }).uncheck();
+  await pop.getByRole('button', { name: 'Filter', exact: true }).click();
+  await expect(cell(1, c)).toHaveCount(0);
+  await expect(cell(2, c)).toHaveText('3');
+  await expect(page.locator(`.hdr-cols th[data-hc="${c}"] .filt-on`)).toBeVisible();
+  await page.locator(`.hdr-cols th[data-hc="${c}"] .filt-on`).click();
+  await page.getByRole('dialog', { name: /^Filter rows by/ }).getByRole('button', { name: 'Clear filter' }).click();
+  await expect(cell(1, c)).toHaveText('1');
+  // Remove duplicates in this column: one of the 3s goes.
+  await cell(0, c).click();
+  await cell(3, c).click({ modifiers: ['Shift'] });
+  await cell(0, c).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Remove duplicate rows' }).click();
+  await expect(page.locator('.grid-flash')).toContainText('Removed 1 duplicate rows');
+  await page.keyboard.press('Control+z');
+  // A note on a cell.
+  await cell(1, c).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Add note…' }).click();
+  await page.getByPlaceholder('What to remember about this value').fill('Pipetting error?');
+  await page.getByRole('button', { name: 'Save note' }).click();
+  await expect(cell(1, c)).toHaveClass(/has-note/);
+  await expect(cell(1, c)).toHaveAttribute('title', /Pipetting error/);
+  // Go to.
+  await page.keyboard.press('Control+g');
+  await page.getByLabel('Cell, range, row or title').fill('B5');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fx-where')).toHaveText('B5');
+  // Formula hint: typing =AV offers AVERAGE, Tab takes it, then the argument hint shows.
+  await cell(6, c).click();
+  await page.keyboard.type('=AV');
+  await expect(page.locator('.fx-hint')).toContainText('AVERAGE');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.cell-edit')).toHaveValue('=AVERAGE(');
+  await expect(page.locator('.fx-hint.args')).toContainText('number1');
+  await page.keyboard.press('Escape');
+  // Sort by several columns.
+  await cell(0, c).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Sort by several columns…' }).click();
+  const sort = page.getByRole('dialog', { name: 'Sort rows' });
+  await sort.getByRole('button', { name: 'Add a level' }).click();
+  await sort.getByRole('button', { name: 'Sort', exact: true }).click();
+  await expect(sort).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/excel-grid-tools.png' });
+  expect(errors).toEqual([]);
+});
