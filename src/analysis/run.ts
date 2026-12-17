@@ -3,6 +3,7 @@ import { pAdjustAnalysis } from "./padjust";
 import { anovaEffects, cohenDPaired, cohenDUnpaired, cohenDWelch, rmEffects, type DEffect } from "../stats/effectSize";
 import { anova3Analysis, blandAltmanAnalysis, gofAnalysis, outliers, rocAnalysis, rowStats } from "./column3";
 import { glmAnalysis } from "./glm";
+import { clusterAnalysis } from "./cluster";
 import { coxAnalysis, demingAnalysis, logisticAnalysis, multiRegAnalysis, pcaAnalysis, poissonAnalysis } from "./regress";
 import { runsTest } from "../stats/runs";
 import { cmhAnalysis, distFitAnalysis, equivalenceAnalysis, kappaAnalysis } from "./extras";
@@ -186,6 +187,8 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
         return multiRegAnalysis(a, t, idx);
       case "logistic":
         return logisticAnalysis(a, t, idx);
+      case "cluster":
+        return clusterAnalysis(a, t, idx);
       case "glm":
         return glmAnalysis(a, t, idx);
       case "poisson":

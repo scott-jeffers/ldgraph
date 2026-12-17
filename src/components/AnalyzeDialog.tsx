@@ -210,6 +210,10 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   const [timeVar, setTimeVar] = useState<string>(o0.timeVar ?? "");
   const [eventVar, setEventVar] = useState<string>(o0.eventVar ?? "");
   const [yVar, setYVar] = useState<string>(o0.yVar ?? "");
+  const [clMethod, setClMethod] = useState<"hierarchical" | "kmeans">(o0.clusterMethod ?? "hierarchical");
+  const [clLink, setClLink] = useState<"ward" | "average" | "complete" | "single">(o0.linkage ?? "ward");
+  const [clK, setClK] = useState(o0.clusterK ? String(o0.clusterK) : "");
+  const [clStd, setClStd] = useState(o0.clusterStandardize ?? true);
   const [glmFactors, setGlmFactors] = useState<string[] | undefined>(o0.glmFactors);
   const [glmInter, setGlmInter] = useState<"none" | "factors" | "all">(o0.glmInteractions ?? "factors");
   const [countModel, setCountModel] = useState<"poisson" | "quasi" | "negbin">(o0.countModel ?? "poisson");
@@ -425,6 +429,13 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                           ? { demingRatio: Number(demRatio) > 0 ? Number(demRatio) : 1 }
                         : type === "multireg" || type === "logistic"
                           ? { yVar: picked.includes(yVar) ? yVar : picked[0] }
+                        : type === "cluster"
+                          ? {
+                              clusterMethod: clMethod,
+                              linkage: clLink,
+                              clusterK: Number(clK) >= 2 ? Math.round(Number(clK)) : undefined,
+                              clusterStandardize: clStd,
+                            }
                         : type === "glm"
                           ? (() => {
                               const y = picked.includes(yVar) ? yVar : picked[0];
@@ -747,6 +758,39 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                   </span>
                 </label>
               ))}
+            </fieldset>
+          )}
+          {type === "cluster" && (
+            <fieldset>
+              <legend>{t("Method")}</legend>
+              <label className="radio">
+                <input type="radio" name="clmethod" checked={clMethod === "hierarchical"} onChange={() => setClMethod("hierarchical")} />
+                <span>{t("Hierarchical")}<small>{t("Joins the closest rows and groups step by step into a tree (dendrogram), then cuts it into clusters.")}</small></span>
+              </label>
+              {clMethod === "hierarchical" && (
+                <label className="field inline">
+                  <span>{t("Linkage")}</span>
+                  <select value={clLink} onChange={(e) => setClLink(e.target.value as typeof clLink)}>
+                    <option value="ward">{t("Ward (compact clusters)")}</option>
+                    <option value="average">{t("Average")}</option>
+                    <option value="complete">{t("Complete")}</option>
+                    <option value="single">{t("Single")}</option>
+                  </select>
+                </label>
+              )}
+              <label className="radio">
+                <input type="radio" name="clmethod" checked={clMethod === "kmeans"} onChange={() => setClMethod("kmeans")} />
+                <span>{t("k-means")}<small>{t("Splits the rows into k groups around k centers. Good for many rows.")}</small></span>
+              </label>
+              <label className="field inline">
+                <span>{t("Number of clusters")}</span>
+                <input type="number" min="2" max="10" step="1" placeholder={t("Best")} value={clK} onChange={(e) => setClK(e.target.value)} />
+              </label>
+              <p className="hint">{t("Leave empty to pick the number of clusters (2 to 10) with the best mean silhouette width.")}</p>
+              <label className="check">
+                <input type="checkbox" checked={clStd} onChange={(e) => setClStd(e.target.checked)} />
+                {t("Standardize each variable first (recommended when units differ)")}
+              </label>
             </fieldset>
           )}
           {type === "cmh" && (

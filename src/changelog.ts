@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.103.0',
+    date: '2026-12-17',
+    notes: [
+      'Cluster analysis on Multiple variables tables: group rows that are alike by hierarchical clustering (Ward, average, complete or single linkage) or k-means, on standardized values.',
+      "It suggests how many clusters by the mean silhouette width, shows each cluster's size and means, and lists the cluster of every row.",
+      'Clustered heatmaps: tick Cluster rows and columns on a cell plot to reorder rows and variables with their dendrograms drawn alongside.',
+    ],
+  },
+  {
     version: '0.102.0',
     date: '2026-12-17',
     notes: [
