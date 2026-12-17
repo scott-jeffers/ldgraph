@@ -1906,4 +1906,9 @@ export const ja: Record<string, string> = {
   "Sizes": "サイズ",
   "Markers": "マーカー",
   "Put this entry back in its row": "この項目を元の行に戻す",
+  "That formula has a problem: {why}": "この数式に問題があります: {why}",
+  "no value": "値なし",
+  "{name}, row {n}": "{name}、{n} 行目",
+  "Formula or value of the picked cell": "選んだセルの数式または値",
+  "Type a value, or a formula such as =AVERAGE(B1:D1)": "値または =AVERAGE(B1:D1) のような数式を入力",
 };

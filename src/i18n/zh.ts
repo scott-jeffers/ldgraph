@@ -1906,4 +1906,9 @@ export const zh: Record<string, string> = {
   "Sizes": "大小",
   "Markers": "标记",
   "Put this entry back in its row": "将此条目放回原行",
+  "That formula has a problem: {why}": "该公式有问题：{why}",
+  "no value": "无值",
+  "{name}, row {n}": "{name}，第 {n} 行",
+  "Formula or value of the picked cell": "所选单元格的公式或值",
+  "Type a value, or a formula such as =AVERAGE(B1:D1)": "输入数值或公式，例如 =AVERAGE(B1:D1)",
 };

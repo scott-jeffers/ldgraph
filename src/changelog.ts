@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.85.0',
+    date: '2026-12-17',
+    notes: [
+      'Formulas in data tables. Type = in any number cell, or in the new formula bar over the table, for example =AVERAGE(B1:D1), =B2*1000 or =LOG(C3). Columns are lettered under the headings (A, B, C...) and rows are numbered, as in a spreadsheet. Ranges (B1:B10), a $ to keep part of a reference fixed, and other tables by name (=\'Standards\'!B2) all work.',
+      'Functions: SUM, AVERAGE, MEDIAN, STDEV (sample SD), SEM, COUNT, MIN, MAX, LOG (base 10, or LOG(x, base)), LN, EXP, SQRT, ABS, ROUND, POWER, PI and IF, with + - * / ^ and the comparisons = <> < > <= >=.',
+      'Cells with a formula are tinted, recalculate whenever the data they read changes, and fill down with their references moving row by row (Ctrl+D). A formula column is an ordinary column to graphs and analyses, so it can be a Y data set or an error column. Typing a number over a formula replaces it. A formula with a mistake is refused with the reason.',
+      'Each formula cell keeps its last value too, so share links and files with formulas open in older versions of LDGraph with the numbers in place.',
+    ],
+  },
+  {
     version: '0.84.0',
     date: '2026-12-17',
     notes: [

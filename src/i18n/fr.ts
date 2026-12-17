@@ -1906,4 +1906,9 @@ export const fr: Record<string, string> = {
   "Sizes": "Tailles",
   "Markers": "Marqueurs",
   "Put this entry back in its row": "Remettre cette entrée à sa ligne",
+  "That formula has a problem: {why}": "Cette formule pose un problème : {why}",
+  "no value": "aucune valeur",
+  "{name}, row {n}": "{name}, ligne {n}",
+  "Formula or value of the picked cell": "Formule ou valeur de la cellule choisie",
+  "Type a value, or a formula such as =AVERAGE(B1:D1)": "Saisissez une valeur ou une formule comme =AVERAGE(B1:D1)",
 };

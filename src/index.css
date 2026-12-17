@@ -5415,3 +5415,80 @@ input.sheet-name:focus {
     position: static;
   }
 }
+
+/* Formulas: column letters under the headers, a formula bar, and tinted computed cells. */
+.grid .hdr-cols th {
+  top: 56px;
+  height: 17px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface-2);
+  letter-spacing: 0.02em;
+}
+.grid .hdr-cols.with-subs th {
+  top: 78px;
+}
+.grid .hdr-cols th.on {
+  color: var(--select-strong);
+  background: var(--select-wash);
+}
+.grid td.fx {
+  background: #f1f6f4;
+  color: #145c52;
+}
+.grid td.fx.sel {
+  background: color-mix(in srgb, var(--select-wash), #e2efeb);
+}
+.formula-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  padding-left: 12px;
+  background: var(--paper);
+  font-size: 13px;
+  min-height: 30px;
+}
+.formula-bar .fx-where {
+  min-width: 52px;
+  padding: 0 10px;
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--rule);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--select-strong);
+}
+.formula-bar .fx-sign {
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13.5px;
+  border-right: 1px solid var(--cell-rule);
+}
+.formula-bar .fx-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0 10px;
+  background: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.formula-bar .fx-input.is-formula {
+  color: #145c52;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+.formula-bar .fx-input:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--select);
+}
+.formula-bar .fx-input:disabled {
+  background: var(--surface-2);
+}

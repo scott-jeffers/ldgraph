@@ -33,6 +33,11 @@ export interface DataTable {
   xDate?: 'date' | 'datetime';
   /** Row titles (Grouped, Contingency and Parts of whole tables). */
   rowTitles?: string[];
+  /**
+   * Formulas typed into cells ("=AVERAGE(B1:D1)"), by "<data set id>:<row>:<replicate>" or "x:<row>:0" / "xe:<row>:0".
+   * Each cell also keeps the last value its formula gave, in the usual arrays above.
+   */
+  formulas?: Record<string, string>;
   datasets: DataSet[];
   /** Summary formats keep [mean, error, n] (or similar) in each row's subcolumns; replicates is then the subcolumn count. */
   yFormat?: YFormat;
