@@ -1740,6 +1740,52 @@ input.sheet-name:focus {
 .an-group:first-child h4 {
   margin-top: 0;
 }
+.an-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.an-fold:hover {
+  color: var(--text);
+}
+.an-fold:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: 3px;
+}
+.an-fold svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s ease;
+}
+.an-fold[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.an-fold-n {
+  margin-left: auto;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .an-fold svg {
+    transition: none;
+  }
+}
 .an-item.later {
   cursor: default;
   flex-direction: column;
@@ -4654,6 +4700,10 @@ input.sheet-name:focus {
   color: var(--muted);
   text-overflow: ellipsis;
 }
+.share-url.sealing,
+.share-parts.sealing input {
+  opacity: 0.55;
+}
 .share-url:focus {
   outline: none;
   box-shadow: var(--focus);
@@ -5952,6 +6002,31 @@ input.sheet-name:focus {
   border-left-width: 2px;
 }
 .grid td.pv-r::before {
+  border-right-width: 2px;
+}
+/* Cells pointed at while a formula is typed: the reference it will read, in the graph teal
+   so it never reads as the selection. */
+.grid td.pt {
+  background: color-mix(in srgb, var(--k-graph) 9%, var(--paper));
+}
+.grid td.pt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 0 dashed var(--k-graph);
+  z-index: 1;
+}
+.grid td.pt-t::before {
+  border-top-width: 2px;
+}
+.grid td.pt-b::before {
+  border-bottom-width: 2px;
+}
+.grid td.pt-l::before {
+  border-left-width: 2px;
+}
+.grid td.pt-r::before {
   border-right-width: 2px;
 }
 .grid td.clearing {

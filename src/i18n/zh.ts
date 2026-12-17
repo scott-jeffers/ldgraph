@@ -1424,6 +1424,8 @@ export const zh: Record<string, string> = {
   "Copy link": "复制链接",
   "Anyone who opens the link sees every table, result, graph and layout, view only, and can save their own copy.": "打开链接的任何人都能以只读方式查看所有表格、结果、图表和布局，并可保存自己的副本。",
   "The project travels inside the link itself, so it isn't uploaded anywhere.": "项目就在链接本身之中，不会上传到任何地方。",
+  "Locking…": "正在锁定…",
+  "Locking the link…": "正在锁定链接…",
   "Packing the project…": "正在打包项目…",
   "Share link": "共享链接",
   "{n} characters": "{n} 个字符",
