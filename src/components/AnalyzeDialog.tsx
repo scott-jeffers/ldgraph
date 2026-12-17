@@ -207,6 +207,8 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   const [timeVar, setTimeVar] = useState<string>(o0.timeVar ?? "");
   const [eventVar, setEventVar] = useState<string>(o0.eventVar ?? "");
   const [yVar, setYVar] = useState<string>(o0.yVar ?? "");
+  const [countModel, setCountModel] = useState<"poisson" | "quasi" | "negbin">(o0.countModel ?? "poisson");
+  const [exposureVar, setExposureVar] = useState<string>(o0.exposureVar ?? "");
   const [rowScope, setRowScope] = useState<"each" | "all">(o0.rowScope ?? "each");
   const [diag, setDiag] = useState(!!o0.diagnostic);
   const [contTest, setContTest] = useState<"fisher" | "chisq" | "mcnemar">(
@@ -415,6 +417,12 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                           ? { demingRatio: Number(demRatio) > 0 ? Number(demRatio) : 1 }
                         : type === "multireg" || type === "logistic"
                           ? { yVar: picked.includes(yVar) ? yVar : picked[0] }
+                        : type === "poisson"
+                          ? {
+                              yVar: picked.includes(yVar) ? yVar : picked[0],
+                              countModel,
+                              exposureVar: picked.includes(exposureVar) && exposureVar !== (picked.includes(yVar) ? yVar : picked[0]) ? exposureVar : undefined,
+                            }
                         : type === "outliers"
                           ? { outlierAlpha: Number(outAlpha), outlierIterate: outIterate }
                         : type === "onesample"
@@ -1180,11 +1188,11 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
               <p className="hint">{t("Use 1 when both methods are equally precise (orthogonal regression).")}</p>
             </fieldset>
           )}
-          {(type === "multireg" || type === "logistic") && picked.length > 0 && (
+          {(type === "multireg" || type === "logistic" || type === "poisson") && picked.length > 0 && (
             <fieldset>
               <legend>{t("Outcome")}</legend>
               <label className="field inline">
-                <span>{type === "logistic" ? "Y (coded 0 or 1)" : "Y, the variable to predict"}</span>
+                <span>{type === "logistic" ? t("Y (coded 0 or 1)") : type === "poisson" ? t("Y, the counts") : t("Y, the variable to predict")}</span>
                 <select value={picked.includes(yVar) ? yVar : picked[0]} onChange={(e) => setYVar(e.target.value)}>
                   {picked.map((id) => {
                     const d = table.datasets.find((x) => x.id === id);
@@ -1196,7 +1204,42 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                   })}
                 </select>
               </label>
+              {type === "poisson" && (
+                <label className="field inline">
+                  <span>{t("Exposure (optional)")}</span>
+                  <select value={picked.includes(exposureVar) ? exposureVar : ""} onChange={(e) => setExposureVar(e.target.value)}>
+                    <option value="">{t("None: every count covers the same time or space")}</option>
+                    {picked
+                      .filter((id) => id !== (picked.includes(yVar) ? yVar : picked[0]))
+                      .map((id) => {
+                        const d = table.datasets.find((x) => x.id === id);
+                        return (
+                          <option key={id} value={id}>
+                            {d?.title || id}
+                          </option>
+                        );
+                      })}
+                  </select>
+                </label>
+              )}
               <p className="hint">{t("Every other chosen variable is a predictor. Rows with a blank value in any of them are left out.")}</p>
+            </fieldset>
+          )}
+          {type === "poisson" && (
+            <fieldset>
+              <legend>{t("Model")}</legend>
+              <label className="radio">
+                <input type="radio" name="countmodel" checked={countModel === "poisson"} onChange={() => setCountModel("poisson")} />
+                <span>{t("Poisson")}<small>{t("The variance equals the mean. Check the dispersion in the results: well above 1 means the counts vary more.")}</small></span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="countmodel" checked={countModel === "negbin"} onChange={() => setCountModel("negbin")} />
+                <span>{t("Negative binomial")}<small>{t("For counts that vary more than the mean, which is common for cells, colonies and animals.")}</small></span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="countmodel" checked={countModel === "quasi"} onChange={() => setCountModel("quasi")} />
+                <span>{t("Quasi-Poisson")}<small>{t("Poisson estimates with standard errors widened by the dispersion.")}</small></span>
+              </label>
             </fieldset>
           )}
           {type === "rowstats" && (

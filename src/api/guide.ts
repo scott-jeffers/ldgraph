@@ -43,6 +43,7 @@ const OPTIONS: Partial<Record<string, string>> = {
   outliers: 'outlierAlpha (default 0.05); outlierIterate: true to keep removing.',
   multireg: 'yVar: the title of the outcome variable\'s data set (the others are predictors).',
   logistic: 'yVar: the title of the 0/1 outcome variable\'s data set.',
+  poisson: 'yVar: the title of the count outcome\'s data set; exposureVar: optional title of the exposure (time, area or volume each count covers, so rate ratios are per unit); countModel: "poisson" (default), "quasi" (SEs scaled by Pearson dispersion) or "negbin" (negative binomial, NB2). The other data sets are predictors.',
   cox: 'timeVar and eventVar: titles of the time and the 1/0 event variables; the rest are covariates.',
   deming: 'demingRatio: ratio of Y to X error variances (default 1).',
   normality: 'logValues: true to test lognormality.',

@@ -4,29 +4,34 @@ import { fmt, formatP, pStars } from "../stats/format";
 import { logisticRegression, multipleRegression } from "../stats/multireg";
 import { demingRegression, pca } from "../stats/pcaDeming";
 import { coxRegression } from "../stats/cox";
+import { countRegression } from "../stats/poisson";
 import { label, pEq, type AnalysisOutput, type KVRow } from "./output";
 
 /** The outcome is the chosen Y variable (or the first chosen); rows missing any used value are left out. */
-function design(a: Analysis, t: DataTable, idx: number[]) {
+function design(a: Analysis, t: DataTable, idx: number[], extra?: string) {
   if (idx.length < 2) throw new Error("Choose the outcome and at least one predictor.");
   const yId = a.options.yVar && idx.some((i) => t.datasets[i].id === a.options.yVar) ? a.options.yVar : t.datasets[idx[0]].id;
   const yi = idx.find((i) => t.datasets[i].id === yId)!;
-  const xi = idx.filter((i) => i !== yi);
+  const ei = extra ? idx.find((i) => i !== yi && t.datasets[i].id === extra) : undefined;
+  const xi = idx.filter((i) => i !== yi && i !== ei);
+  if (!xi.length) throw new Error("Choose at least one predictor besides the outcome.");
   const n = Math.max(...idx.map((i) => t.datasets[i].values.length));
   const y: number[] = [];
   const x: number[][] = [];
+  const e: number[] = [];
   let dropped = 0;
   for (let r = 0; r < n; r++) {
-    const v = [yi, ...xi].map((i) => t.datasets[i].values[r]?.[0]);
+    const v = [yi, ...xi, ...(ei !== undefined ? [ei] : [])].map((i) => t.datasets[i].values[r]?.[0]);
     if (v.every((u) => u == null)) continue;
     if (v.some((u) => u == null || !Number.isFinite(u))) {
       dropped++;
       continue;
     }
     y.push(v[0] as number);
-    x.push(v.slice(1) as number[]);
+    x.push(v.slice(1, 1 + xi.length) as number[]);
+    if (ei !== undefined) e.push(v[1 + xi.length] as number);
   }
-  return { y, x, yName: label(t, yi), names: xi.map((i) => label(t, i)), dropped };
+  return { y, x, yName: label(t, yi), names: xi.map((i) => label(t, i)), dropped, exposure: ei !== undefined ? e : undefined, eName: ei !== undefined ? label(t, ei) : "" };
 }
 
 export function multiRegAnalysis(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
@@ -100,6 +105,73 @@ export function logisticAnalysis(a: Analysis, t: DataTable, idx: number[]): Anal
       { name: "Goodness of fit", rows: fitRows },
     ],
     summary: `Logistic regression of ${d.yName} on ${d.names.join(", ")}: the predictors ${r.lrP < 0.05 ? "significantly predict" : "do not significantly predict"} the outcome (likelihood ratio test, ${pEq(r.lrP)}).`,
+  };
+}
+
+const COUNT_MODEL = {
+  poisson: "Poisson",
+  quasi: "Quasi-Poisson (SEs scaled by the dispersion)",
+  negbin: "Negative binomial (variance μ + αμ²)",
+} as const;
+
+/** Poisson, quasi-Poisson or negative binomial regression of a count on one or more predictors. */
+export function poissonAnalysis(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
+  const d = design(a, t, idx, a.options.exposureVar);
+  const model = a.options.countModel ?? "poisson";
+  const r = countRegression(d.y, d.x, d.names, model, d.exposure);
+  const coefRows: KVRow[] = [
+    { label: "Parameter", section: true, values: ["Estimate (log rate)", "Std. error", "Rate ratio", "95% CI of rate ratio", "z", "P value", ""] },
+    ...r.coefs.map((c) => ({
+      label: c.name === "Intercept" ? "β0 (intercept)" : c.name,
+      values: [fmt(c.estimate), fmt(c.se), fmt(c.rateRatio), `${fmt(c.rrCI[0])} to ${fmt(c.rrCI[1])}`, fmt(c.z), formatP(c.p), pStars(c.p)],
+    })),
+  ];
+  const fitRows: KVRow[] = [
+    { label: "Likelihood ratio test (vs. intercept only)", section: true },
+    { label: model === "quasi" ? "Chi-square ÷ dispersion, df" : "Chi-square, df", value: `${fmt(r.lrChi2)}, ${r.lrDf}` },
+    { label: "P value", value: formatP(r.lrP) },
+    { label: "Goodness of fit", section: true },
+    { label: "Log likelihood", value: fmt(r.logLik) },
+    { label: "Deviance", value: fmt(r.deviance) },
+    { label: "Pearson chi-square", value: fmt(r.pearson) },
+    { label: "Residual df", value: String(r.dfResid) },
+    { label: "Dispersion (Pearson chi-square ÷ df)", value: fmt(r.dispersion) },
+  ];
+  if (model !== "negbin") {
+    fitRows.push({ label: "Deviance test P value (small: more spread than Poisson)", value: formatP(r.devianceP) });
+  } else {
+    fitRows.push(
+      { label: "α (overdispersion)", value: `${fmt(r.alpha!)} (SE ${fmt(r.alphaSE!)})` },
+      { label: "Is there overdispersion? (α = 0 vs. Poisson)", section: true },
+      { label: "Chi-square (boundary corrected)", value: fmt(r.overdispChi2!) },
+      { label: "P value", value: formatP(r.overdispP!) },
+    );
+  }
+  fitRows.push(
+    { label: "AIC", value: fmt(r.aic) },
+    { label: "Data", section: true },
+    { label: "Outcome (Y, counts)", value: d.yName },
+    ...(d.exposure ? [{ label: "Exposure (log offset)", value: d.eName }] : []),
+    { label: "Rows analyzed", value: String(r.n) },
+    { label: "Total count", value: fmt(r.total) },
+    { label: "Rows left out (a blank value)", value: String(d.dropped) },
+    { label: "Model", value: COUNT_MODEL[model] },
+    { label: "Method", value: "Maximum likelihood, log link; Wald z tests and CIs" },
+  );
+  const sig = r.lrP < 0.05;
+  const note =
+    model === "poisson" && r.dispersion > 1.5
+      ? ` The counts vary more than a Poisson model expects (dispersion ${fmt(r.dispersion)}), so P values may be too small; try the negative binomial.`
+      : "";
+  return {
+    tabs: [
+      { name: "Parameter estimates", rows: coefRows, columns: Array(7).fill("") },
+      { name: "Goodness of fit", rows: fitRows },
+    ],
+    summary:
+      (sig
+        ? `Count regression of ${d.yName} on ${d.names.join(", ")}: the predictors significantly predict the counts (likelihood ratio test, ${pEq(r.lrP)}).`
+        : `Count regression of ${d.yName} on ${d.names.join(", ")}: the predictors do not significantly predict the counts (likelihood ratio test, ${pEq(r.lrP)}).`) + note,
   };
 }
 

@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.101.0',
+    date: '2026-12-17',
+    notes: [
+      'Poisson regression for counts (colonies, cells, events, defects) on Multiple variables tables, with a rate ratio and 95% CI for each predictor.',
+      'Choose an exposure column when counts cover different times, areas or volumes, so the model compares rates per unit.',
+      'Counts that vary more than Poisson allows are flagged by the dispersion; pick the negative binomial model (with a test for overdispersion) or quasi-Poisson instead. A new sample table, Ames test colonies, shows the difference.',
+    ],
+  },
+  {
     version: '0.100.0',
     date: '2026-12-17',
     notes: [

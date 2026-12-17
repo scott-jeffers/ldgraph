@@ -122,6 +122,7 @@ export type AnalysisType =
   | 'rowstats'
   | 'multireg'
   | 'logistic'
+  | 'poisson'
   | 'pca'
   | 'deming'
   | 'cox'
@@ -146,6 +147,10 @@ export interface AnalysisOptions {
   rowScope?: 'each' | 'all';
   /** Regression on a Multiple variables table: the outcome variable's data set id. */
   yVar?: string;
+  /** Count regression: Poisson, quasi-Poisson (SEs scaled by dispersion) or negative binomial. */
+  countModel?: 'poisson' | 'quasi' | 'negbin';
+  /** Count regression: data set id of the exposure (time, area, volume) each count was taken over. */
+  exposureVar?: string;
   /** Deming regression: ratio of the Y to the X error variance. */
   demingRatio?: number;
   /** Survival: comma-separated times at which to report the survival fraction. */
