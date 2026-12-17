@@ -658,6 +658,9 @@ export function FreeLayoutEditor({
     updateLayout(l.id, { ...grow, items: items.map((x) => (x.id === it.id ? { ...x, w, h: nat.h } : x)) });
   };
 
+  /** Graphs and pictures: what "Same size" changes when nothing is chosen. */
+  const allSizable = items.filter((i) => i.kind === "graph" || i.kind === "picture").map((i) => i.id);
+
   const onItemMenu = (id: string) =>
     menuHandler(t("Layout item"), () => {
       const ids = sel.includes(id) ? sel : expandGroups(items, [id]);
@@ -695,6 +698,20 @@ export function FreeLayoutEditor({
       { label: msg("Add text here"), run: () => addText(at) },
       { label: msg("Add a picture here…"), run: () => pickPicture(at) },
       { kind: "sub", label: msg("Place a table here"), disabled: tables.length ? false : msg("Make a table first"), items: tables.map((src) => ({ label: src.label, run: () => addTable(src.key, at) })) },
+      SEP,
+      // Nothing chosen: tidy the whole page at once.
+      allSizable.length > 1 && {
+        kind: "sub",
+        label: msg("Make every graph the same size"),
+        items: [
+          { label: msg("As the smallest"), run: () => setItems(sizeItems(items, allSizable, "smallest")) },
+          { label: msg("As the largest"), run: () => setItems(sizeItems(items, allSizable, "largest")) },
+          SEP,
+          { label: msg("Width only (the widest)"), run: () => setItems(sizeItems(items, allSizable, "width")) },
+          { label: msg("Height only (the tallest)"), run: () => setItems(sizeItems(items, allSizable, "height")) },
+        ],
+      },
+      items.length > 0 && { label: msg("Center everything on the page"), run: () => setItems(centerOnPage(items, items.map((i) => i.id), l, "both")) },
       SEP,
       ...sheetMenu({ kind: "layout", id: l.id }, { open: false }),
     ];
@@ -869,6 +886,33 @@ export function FreeLayoutEditor({
           <p className="hint">{t("Drag items to move them; they snap to the page, to each other and to whole millimetres. Drag the corner square to resize. Drag on the empty page or Shift-click to choose several, Ctrl+A for all. Alt-drag copies. Double-click text to type in it.")}</p>
         </fieldset>
 
+        {sel.length === 0 && allSizable.length > 1 && (
+          <fieldset data-learn="layout-all">
+            <legend>{t("All graphs and pictures")}</legend>
+            <div className="free-add">
+              <button
+                className="btn ghost small"
+                aria-haspopup="menu"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  useMenu.getState().show(r.left, r.bottom + 4, tidy([
+                    { label: msg("As the smallest"), run: () => setItems(sizeItems(items, allSizable, "smallest")) },
+                    { label: msg("As the largest"), run: () => setItems(sizeItems(items, allSizable, "largest")) },
+                    SEP,
+                    { label: msg("Width only (the widest)"), run: () => setItems(sizeItems(items, allSizable, "width")) },
+                    { label: msg("Height only (the tallest)"), run: () => setItems(sizeItems(items, allSizable, "height")) },
+                  ]), t("Same size"), e.currentTarget);
+                }}
+              >
+                {t("Same size")} <span aria-hidden>▾</span>
+              </button>
+              <button className="btn ghost small" onClick={() => setItems(centerOnPage(items, items.map((i) => i.id), l, "both"))}>
+                {t("Center on page")}
+              </button>
+            </div>
+            <p className="hint">{t("Nothing is chosen, so Same size changes every graph and picture, and Center moves everything on the page together. Choose some first to change only those.")}</p>
+          </fieldset>
+        )}
         {sel.length > 1 && (
           <fieldset>
             <legend>{sel.length} items chosen</legend>

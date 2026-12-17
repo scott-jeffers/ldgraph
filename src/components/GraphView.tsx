@@ -10,7 +10,7 @@ import type {
   Graph,
   YFormat,
 } from "../model/types";
-import { GraphSVG, PX_PER_MM } from "../graph/GraphSVG";
+import { GraphSVG, PX_PER_MM, graphBox } from "../graph/GraphSVG";
 import { useAnalysisOutput } from "../analysis/useOutput";
 import { resultsTable } from "../analysis/resultsGraph";
 import { draws } from "../analysis/registry";
@@ -338,7 +338,9 @@ export const GraphView = forwardRef<
   const [plotMm, setPlotMm] = useState<{ w: number; h: number } | null>(null);
   useLayoutEffect(() => {
     const r = zoomRef.current?.querySelector<SVGRectElement>('svg [data-el="plot"]');
-    const next = r ? { w: Math.round((+r.getAttribute("width")! / PX_PER_MM) * 10) / 10, h: Math.round((+r.getAttribute("height")! / PX_PER_MM) * 10) / 10 } : null;
+    // A graph too small for its text is drawn larger and scaled down (graphBox).
+    const k = PX_PER_MM * graphBox(o).scale;
+    const next = r ? { w: Math.round((+r.getAttribute("width")! / k) * 10) / 10, h: Math.round((+r.getAttribute("height")! / k) * 10) / 10 } : null;
     setPlotMm((prev) => (prev?.w === next?.w && prev?.h === next?.h ? prev : next));
   });
   const resizePlotTo = (w: number, h: number) => {
