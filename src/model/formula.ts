@@ -577,3 +577,23 @@ export function remapFormulaRows(t: DataTable, map: (row: number) => number): Da
   }
   return { ...t, formulas: Object.keys(formulas).length ? formulas : undefined };
 }
+
+/**
+ * F4 while typing a formula, as in spreadsheets: the reference at the caret turns
+ * A1 → $A$1 → A$1 → $A1 → A1. Returns null when the caret isn't on or just after a reference.
+ */
+export function cycleRef(src: string, caret: number): { text: string; caret: number } | null {
+  const re = /(\$?)([A-Za-z]{1,3})(\$?)(\d+)\b(?!\s*\()/g;
+  let best: RegExpExecArray | null = null;
+  for (let m = re.exec(src); m; m = re.exec(src)) {
+    const before = src[m.index - 1];
+    if (before && /[A-Za-z0-9_.'!]/.test(before) && before !== '!') continue;
+    if (m.index <= caret && caret <= m.index + m[0].length) best = m;
+    else if (m.index + m[0].length < caret) best = best && best.index + best[0].length >= caret ? best : m;
+  }
+  if (!best) return null;
+  const [, ca, letters, ra, digits] = best;
+  const next = !ca && !ra ? ['$', '$'] : ca && ra ? ['', '$'] : !ca && ra ? ['$', ''] : ['', ''];
+  const ref = `${next[0]}${letters.toUpperCase()}${next[1]}${digits}`;
+  return { text: src.slice(0, best.index) + ref + src.slice(best.index + best[0].length), caret: best.index + ref.length };
+}

@@ -2140,4 +2140,11 @@ export const zh: Record<string, string> = {
   "Value": "数值",
   "Works with PNG, JPEG and other pictures of graphs from papers, slides or screenshots. The picture must be upright.": "支持来自论文、幻灯片或截图的 PNG、JPEG 等图表图片。图片必须是端正的。",
   "XY table: points or a curve": "XY 表：点或曲线",
+  "Select the cell to copy and the cells to its right, then fill right.": "选择要复制的单元格及其右侧的单元格，然后向右填充。",
+  "Drag to fill. Double-click to fill down to the end of the data.": "拖动以填充。双击可向下填充到数据末尾。",
+  "Average": "平均值",
+  "Count": "计数",
+  "Sum": "求和",
+  "Min": "最小值",
+  "Max": "最大值",
 };

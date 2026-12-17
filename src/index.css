@@ -5883,3 +5883,149 @@ input.sheet-name:focus {
   font-size: 13.5px;
   color: var(--muted);
 }
+
+/* Spreadsheet selection: a washed range with one crisp outline, the active cell left white,
+   the fill handle at the corner, dashed outlines while filling or moving, and the column
+   letters and row numbers of the selection lit up. */
+.grid td.sel-t::after,
+.grid td.sel-b::after,
+.grid td.sel-l::after,
+.grid td.sel-r::after,
+.grid td.pv::before {
+  content: '';
+  position: absolute;
+  inset: -1px 0 0 -1px;
+  pointer-events: none;
+  border: 0 solid var(--select);
+  z-index: 0;
+}
+.grid td.sel-t::after {
+  border-top-width: 2px;
+}
+.grid td.sel-b::after {
+  border-bottom-width: 2px;
+}
+.grid td.sel-l::after {
+  border-left-width: 2px;
+}
+.grid td.sel-r::after {
+  border-right-width: 2px;
+}
+.grid td.focus {
+  box-shadow: none;
+}
+.grid td.sel.focus,
+.grid td.fx.sel.focus {
+  background: var(--paper);
+}
+.grid td.sel.focus:not(.sel-t.sel-b.sel-l.sel-r) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--select) 45%, transparent);
+}
+.grid td.sel.focus.sel-t.sel-b.sel-l.sel-r::after {
+  border-width: 2px;
+}
+.grid td.pv::before {
+  border-style: dashed;
+  border-color: var(--select-strong);
+  z-index: 1;
+}
+.grid td.pv-t::before {
+  border-top-width: 2px;
+}
+.grid td.pv-b::before {
+  border-bottom-width: 2px;
+}
+.grid td.pv-l::before {
+  border-left-width: 2px;
+}
+.grid td.pv-r::before {
+  border-right-width: 2px;
+}
+.grid td.clearing {
+  color: color-mix(in srgb, var(--text) 30%, transparent);
+  background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(0, 0, 0, 0.045) 5px 6px);
+}
+.grid td.has-handle {
+  overflow: visible;
+}
+.grid .fill-handle {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 7px;
+  height: 7px;
+  background: var(--select);
+  border: 1px solid var(--paper);
+  box-sizing: content-box;
+  cursor: crosshair;
+  z-index: 1;
+}
+.grid .fill-handle::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+@media (pointer: coarse) {
+  .grid .fill-handle {
+    display: none;
+  }
+}
+.grid[data-edge] td,
+.grid[data-drag='move'],
+.grid[data-drag='move'] td {
+  cursor: move;
+}
+.grid[data-drag='fill'],
+.grid[data-drag='fill'] td {
+  cursor: crosshair;
+}
+.grid[data-drag] {
+  user-select: none;
+}
+.grid .hdr-cols th {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='14'%3E%3Cpath d='M4 1h4v7h3l-5 5-5-5h3z' fill='%23111' stroke='%23fff'/%3E%3C/svg%3E") 6 13, s-resize;
+}
+.grid tbody th.rownum {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12'%3E%3Cpath d='M1 4v4h7v3l5-5-5-5v3z' fill='%23111' stroke='%23fff'/%3E%3C/svg%3E") 13 6, e-resize;
+  user-select: none;
+}
+.grid thead th.corner {
+  cursor: cell;
+}
+.grid .hdr-cols th.in {
+  background: color-mix(in srgb, var(--select) 16%, var(--paper));
+  color: var(--select-strong);
+  box-shadow: inset 0 -2px 0 var(--select);
+}
+.grid .hdr-cols th.full {
+  background: var(--select);
+  color: var(--on-select);
+  box-shadow: none;
+}
+.grid tbody th.rownum.in {
+  background: color-mix(in srgb, var(--select) 16%, var(--paper));
+  color: var(--select-strong);
+  box-shadow: inset -2px 0 0 var(--select);
+}
+.grid tbody th.rownum.full {
+  background: var(--select);
+  color: var(--on-select);
+  box-shadow: none;
+}
+.grid-status {
+  display: flex;
+  justify-content: flex-end;
+  gap: 18px;
+  min-height: 24px;
+  padding: 3px 14px;
+  border-top: 1px solid var(--rule);
+  background: var(--surface-2);
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.grid-status b {
+  color: var(--text);
+  font-weight: 600;
+  margin-left: 4px;
+}

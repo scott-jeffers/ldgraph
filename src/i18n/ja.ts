@@ -2140,4 +2140,11 @@ export const ja: Record<string, string> = {
   "Value": "値",
   "Works with PNG, JPEG and other pictures of graphs from papers, slides or screenshots. The picture must be upright.": "論文、スライド、スクリーンショットの PNG や JPEG などのグラフ画像に使えます。画像はまっすぐである必要があります。",
   "XY table: points or a curve": "XY 表：点または曲線",
+  "Select the cell to copy and the cells to its right, then fill right.": "コピーするセルとその右のセルを選択してから、右方向にフィルしてください。",
+  "Drag to fill. Double-click to fill down to the end of the data.": "ドラッグでフィル。ダブルクリックでデータの最後まで下にフィルします。",
+  "Average": "平均",
+  "Count": "個数",
+  "Sum": "合計",
+  "Min": "最小",
+  "Max": "最大",
 };
