@@ -11,7 +11,14 @@ import { keyRef, nextPick, screenOrder, sheetKey, useMultiSel } from '../model/m
 import type { SheetRef } from '../model/types';
 import { t, useT } from '../i18n';
 import { useUI } from '../model/ui';
+import { useViewPrefs } from '../model/viewPrefs';
 import { IconAnalyze, IconGraph, IconPlus, IconResults, IconTable } from './icons';
+
+/** Sheet tabs are optional: the navigator lists every sheet too. */
+export function tabsToggle() {
+  const { sheetTabs, setView } = useViewPrefs.getState();
+  return { label: sheetTabs ? t('Hide sheet tabs') : t('Show sheet tabs'), run: () => setView({ sheetTabs: !sheetTabs }) };
+}
 
 const ICON = { table: IconTable, analysis: IconResults, graph: IconGraph } as const;
 
@@ -49,7 +56,9 @@ export function FamilyTabs({ onAnalyze, onNewGraph }: { onAnalyze: () => void; o
   };
   /** Set after a drag so the click that ends it doesn't also open the tab. */
   const swallowClick = useRef(false);
-  const fam = familySheets(project, current);
+  const showTabs = useViewPrefs((v) => v.sheetTabs);
+  const family = familySheets(project, current);
+  const fam = showTabs ? family : [];
   const currentKey = sheetKey(current);
   const picked = new Set(ms.scope === 'tabs' && ms.keys.length > 1 ? ms.keys : []);
 
@@ -58,7 +67,7 @@ export function FamilyTabs({ onAnalyze, onNewGraph }: { onAnalyze: () => void; o
     if (st.scope === 'tabs' && st.keys.length && !st.keys.includes(currentKey)) st.clear();
   }, [currentKey]);
 
-  if (!fam.length) return null;
+  if (!family.length) return null;
   const isCurrent = (r: SheetRef) => sheetKey(r) === currentKey;
 
   const onClick = (e: React.MouseEvent, r: SheetRef) => {
@@ -161,9 +170,13 @@ export function FamilyTabs({ onAnalyze, onNewGraph }: { onAnalyze: () => void; o
 
   return (
     <nav
-      className={`family-tabs${drag ? ' dragging' : ''}${copying ? ' copying' : ''}`}
+      className={`family-tabs${drag ? ' dragging' : ''}${copying ? ' copying' : ''}${showTabs ? '' : ' no-tabs'}`}
       aria-label={t('This table, its results and graphs')}
       ref={stripRef}
+      onContextMenu={(e) => {
+        if (e.target !== e.currentTarget) return;
+        menuHandler(t('Sheet tabs'), () => [tabsToggle()])(e);
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && picked.size) {
           e.preventDefault();
@@ -204,7 +217,7 @@ export function FamilyTabs({ onAnalyze, onNewGraph }: { onAnalyze: () => void; o
             onContextMenu={menuHandler(name, () =>
               isPicked
                 ? bulkMenu([...picked].map(keyRef), { clicked: r, done: () => useMultiSel.getState().clear() })
-                : sheetMenu(r, { open: !on }),
+                : [...sheetMenu(r, { open: !on }), { kind: 'sep' as const }, tabsToggle()],
             )}
           >
             <Icon />

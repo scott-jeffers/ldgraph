@@ -11,6 +11,7 @@ import { THEMES, applyTheme, initialTheme, type ThemeKey } from "../theme";
 import { menuHandler, useMenu } from "../menu/menu";
 import { msg, t as tr, useT } from "../i18n";
 import { LanguagePicker } from "./LanguagePicker";
+import { ProjectTiles } from "./ProjectTiles";
 import { app, deleteSheet, sectionMenu, sheetMenu } from "../menu/sheets";
 import { bulkMenu, deleteAll } from "../menu/bulk";
 import { keyRef, nextPick, pickable, screenOrder, sheetKey, useMultiSel } from "../model/multiSel";
@@ -547,6 +548,8 @@ export function Navigator({
           </button>
         </span>
       </div>
+
+      <ProjectTiles />
 
       <section
         onContextMenu={menuHandler(tr("Data Tables"), () => [

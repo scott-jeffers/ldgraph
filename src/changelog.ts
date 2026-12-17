@@ -1,6 +1,17 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.89.0',
+    date: '2026-12-17',
+    notes: [
+      'Split links for big projects. When a project is too long for one link, Share can cut it into several links that each fit a text message or an email. Send them all: whoever opens them, in any order, gets the whole project, and the browser keeps the pieces for a week while the rest arrive. Pasting several links at once works too. Nothing goes through a server.',
+      'Links locked with a passphrase. Tick Lock with a passphrase in Share and only someone who types it can open the project. It is sealed in your browser with AES-GCM and never uploaded; tell them the passphrase another way.',
+      'Every link made before keeps opening exactly as it did. The new kinds of link have their own names, so old links are never touched.',
+      'Project tiles. This browser\'s projects sit as tiles above the navigator tree, with the open one marked, so switching projects is one click. Right-click them to hide them.',
+      'Sheet tabs are optional. Right-click a tab and choose Hide sheet tabs to work from the navigator alone; Analyze and Graph stay above the sheet. Both choices are also in Ctrl+K.',
+    ],
+  },
+  {
     version: '0.88.0',
     date: '2026-12-17',
     notes: [

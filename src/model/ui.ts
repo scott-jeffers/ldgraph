@@ -5,6 +5,8 @@ interface Toast {
   text: string;
 }
 
+export type LinkAsk = { kind: 'lock'; hash: string } | { kind: 'parts'; id: string; n: number; have: number[] };
+
 interface UI {
   toasts: Toast[];
   toast: (text: string) => void;
@@ -21,6 +23,9 @@ interface UI {
   setGotoCell: (c: GotoCell | null) => void;
   /** The Share dialog is open. */
   shareOpen: boolean;
+  /** A link that needs something before it opens: a passphrase, or the rest of its pieces. */
+  linkAsk: LinkAsk | null;
+  setLinkAsk: (a: LinkAsk | null) => void;
   setShareOpen: (v: boolean) => void;
 }
 
@@ -52,5 +57,7 @@ export const useUI = create<UI>((set) => ({
   gotoCell: null,
   setGotoCell: (c) => set({ gotoCell: c }),
   shareOpen: false,
+  linkAsk: null,
+  setLinkAsk: (a) => set({ linkAsk: a }),
   setShareOpen: (v) => set({ shareOpen: v }),
 }));
