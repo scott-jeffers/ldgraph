@@ -4,7 +4,7 @@
  * tags each part with data-el (and data-i, data-a, data-b, data-v, data-x).
  */
 import { useStore } from '../model/store';
-import type { DataTable, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle, TextLook, TextPart } from '../model/types';
+import type { AxisLook, DataTable, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle, TextLook, TextPart } from '../model/types';
 import { draws } from '../analysis/registry';
 import { colorFor, NAMED_COLORS, PALETTES, SHAPE_NAMES, SHAPES, type Shape } from '../graph/palette';
 import { fitCurve, modelName, QUICK_MODELS, suggestModel } from '../graph/quickFit';
@@ -13,7 +13,7 @@ import { defaultGraphOptions, letter } from '../model/factory';
 import { MAX_MM, MIN_MM, WIDTH_SNAPS } from '../graph/resize';
 import { pairKey } from '../graph/GraphSVG';
 import { isExcluded, setExcluded } from '../model/edit';
-import { SEP, type MenuSource, type MenuSub, type QuickControl, type QuickGroup } from './model';
+import { SEP, type MenuEntry, type MenuSource, type MenuSub, type QuickControl, type QuickGroup } from './model';
 import { clampPt, DEFAULT_FONT, fontInfo, FONTS, MAX_PT, MIN_PT, stepSize, TEXT_SIZES } from '../graph/fonts';
 import { currentType, typeStates, type TypeState } from '../graph/graphTypes';
 import { msg, t as tr } from '../i18n';
@@ -464,6 +464,7 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
         t.kind !== 'survival' && { label: msg('Logarithmic scale'), role: 'checkbox', checked: !!o.yLog, run: () => set({ yLog: !o.yLog }) },
         t.kind !== 'survival' && !o.yLog && { label: msg('Start at zero'), role: 'checkbox', checked: o.yFromZero, run: () => set({ yFromZero: !o.yFromZero }) },
         !o.yLog && { kind: 'sub', label: msg('Tick spacing'), items: axisStepItems(o.yStep, o.yStep || drawnStep(svg, 'y'), (v) => set({ yStep: v })) },
+        axisLookMenu(o, set, 'y'),
         anyRange && { label: msg('Automatic range'), run: () => set({ yMin: null, yMax: null }) },
         o.yTicks?.length && { label: msg('Automatic ticks'), run: () => set({ yTicks: null, yTickLabels: null }) },
         SEP,
@@ -480,6 +481,7 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
         SEP,
         isXY && { label: msg('Logarithmic scale'), role: 'checkbox', checked: !!o.xLog, run: () => set({ xLog: !o.xLog }) },
         isXY && !o.xLog && { kind: 'sub', label: msg('Tick spacing'), items: axisStepItems(o.xStep, o.xStep || drawnStep(svg, 'x'), (v) => set({ xStep: v })) },
+        axisLookMenu(o, set, isXY ? 'x' : null),
         isXY && anyRange && { label: msg('Automatic range'), run: () => set({ xMin: null, xMax: null }) },
         isXY && o.xTicks?.length && { label: msg('Automatic ticks'), run: () => set({ xTicks: null, xTickLabels: null }) },
         SEP,
@@ -692,6 +694,34 @@ const stepIn = (list: number[], cur: number, dir: 1 | -1) => (dir > 0 ? list.fin
  * since the bar stays open while it changes.
  */
 /** Which kind of text a right-click landed on, for its bold, italic and color. */
+/** Axis lines and plot area: gridlines, frame, tick direction and thickness, from an axis's right-click menu. */
+function axisLookMenu(o: GraphOptions, set: (p: Partial<GraphOptions>) => void, grid: 'x' | 'y' | null): MenuSub {
+  const a = o.axisLook ?? {};
+  const put = (p: Partial<AxisLook>) => {
+    const next: AxisLook = { ...a, ...p };
+    for (const k of Object.keys(next) as (keyof AxisLook)[]) if (next[k] === undefined || next[k] === false) delete next[k];
+    set({ axisLook: Object.keys(next).length ? next : undefined });
+  };
+  const ticks = [
+    { id: 'out', label: msg('Out') },
+    { id: 'in', label: msg('In') },
+    { id: 'cross', label: msg('Across') },
+    { id: 'none', label: msg('None') },
+  ] as const;
+  return {
+    kind: 'sub',
+    label: msg('Axis look'),
+    items: [
+      grid === 'y' && { label: msg('Gridlines across the plot'), role: 'checkbox', checked: !!a.grid, run: () => put({ grid: !a.grid }) },
+      grid === 'x' && { label: msg('Gridlines up the plot'), role: 'checkbox', checked: !!a.xGrid, run: () => put({ xGrid: !a.xGrid }) },
+      { label: msg('Frame round the plot'), role: 'checkbox', checked: !!a.frame, run: () => put({ frame: !a.frame }) },
+      SEP,
+      { kind: 'sub', label: msg('Tick marks'), items: ticks.map((k) => ({ label: k.label, role: 'radio' as const, checked: (a.ticks ?? 'out') === k.id, run: () => put({ ticks: k.id === 'out' ? undefined : k.id }) })) },
+      { kind: 'sub', label: msg('Axis thickness'), items: [0.5, 0.8, 1, 1.5, 2, 3].map((w) => ({ label: `${w} pt`, role: 'radio' as const, checked: (a.width ?? 0.8) === w, run: () => put({ width: w === 0.8 ? undefined : w }) })) },
+    ].filter(Boolean) as MenuEntry[],
+  };
+}
+
 export function textPartOf(tgt: GraphTarget | null): TextPart | null {
   if (!tgt) return null;
   if (tgt.el === 'title') return 'title';

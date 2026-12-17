@@ -23,7 +23,7 @@ import { MapGraph } from './mapDraw';
 import { kde } from '../stats/kde';
 import { formatTick, type NumFormat } from './numberFormat';
 import { BREAK_GAP, breakScale, isBroken } from './axisBreak';
-import type { DataSet, LineDash, SeriesStyle, TextLook, TextPart } from '../model/types';
+import type { DataSet, LineDash, SeriesStyle, TextLook, TextPart, AxisLook } from '../model/types';
 import { plainText, rich } from './richText';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
@@ -46,6 +46,45 @@ export function graphBox(o: Pick<GraphOptions, 'widthMm' | 'heightMm' | 'fontPt'
 /** Average glyph width of the graph's typeface, in em (graph/fonts.ts). */
 let FONT_EM = 0.55;
 const AXIS = 1.1; // ~0.8 pt
+// Axis looks, set per graph in applyStyle.
+let AXIS_W = AXIS;
+let AXIS_C = '#000';
+let AXIS_LOOK: AxisLook = {};
+const HEX = /^#[0-9a-f]{6}$/i;
+/** Stroke for axis lines, ticks and frames (scale: a fraction of the axis width, e.g. 0.8 for minor ticks). */
+export function axisStroke(scale = 1): { stroke: string; strokeWidth: number } {
+  return { stroke: AXIS_C, strokeWidth: AXIS_W * scale };
+}
+/** Where a tick runs, measured outward from the axis: [start, end] in px (minor ticks pass a shorter length). */
+export function tickSpan(len = TICK): [number, number] {
+  switch (AXIS_LOOK.ticks) {
+    case 'in': return [-len, 0];
+    case 'cross': return [-len, len];
+    case 'none': return [0, 0];
+    default: return [0, len];
+  }
+}
+/** Gridlines at each Y (and, where asked, X) tick, and the plot background and frame. */
+export function axisGrid(): { y: boolean; x: boolean } {
+  return { y: !!AXIS_LOOK.grid, x: !!AXIS_LOOK.xGrid };
+}
+const GRID_STROKE = { stroke: '#d6d6d6', strokeWidth: 0.7 };
+/** The plot area's fill, Y gridlines and frame, drawn behind the data. */
+function PlotBack({ left, top, right, bottom, ys }: { left: number; top: number; right: number; bottom: number; ys: number[] }) {
+  const bg = AXIS_LOOK.background && HEX.test(AXIS_LOOK.background) ? AXIS_LOOK.background : null;
+  return (
+    <>
+      {bg && <rect x={left} y={top} width={Math.max(1, right - left)} height={Math.max(1, bottom - top)} fill={bg} data-el="plot-back" />}
+      {AXIS_LOOK.grid && ys.filter((v) => v > top + 0.5 && v < bottom - 0.5).map((v) => <line key={`g${v}`} x1={left} x2={right} y1={v} y2={v} {...GRID_STROKE} data-grid="y" />)}
+      {AXIS_LOOK.frame && <rect x={left} y={top} width={Math.max(1, right - left)} height={Math.max(1, bottom - top)} fill="none" {...axisStroke()} data-frame="" />}
+    </>
+  );
+}
+/** Vertical gridlines at X ticks, for drawers with a number X axis. */
+export function XGrid({ xs, top, bottom }: { xs: number[]; top: number; bottom: number }) {
+  if (!AXIS_LOOK.xGrid) return null;
+  return <>{xs.map((v) => <line key={`gx${v}`} x1={v} x2={v} y1={top} y2={bottom} {...GRID_STROKE} data-grid="x" />)}</>;
+}
 const TICK = 4;
 // Text and marker sizes are set from each graph's options just before it is laid out.
 let LABEL_PT = 9;
@@ -193,6 +232,9 @@ function applyStyle(o: Graph['options'], datasets: DataSet[], graphId = '') {
   TICK_PT = o.fontPt ?? 8;
   LABEL_PT = o.labelPt ?? TICK_PT + 1;
   TEXT_LOOK = o.textLook ?? {};
+  AXIS_LOOK = o.axisLook ?? {};
+  AXIS_W = AXIS_LOOK.width && AXIS_LOOK.width > 0 ? Math.min(6, AXIS_LOOK.width) * PT : AXIS;
+  AXIS_C = AXIS_LOOK.color && HEX.test(AXIS_LOOK.color) ? AXIS_LOOK.color : '#000';
   TITLE_PT = o.titlePt ?? LABEL_PT * 1.1;
   FONT_EM = fontInfo(o.fontFamily).em;
   MARK = o.markerScale ?? 1;
@@ -598,25 +640,26 @@ function YAxis({ y, left, top, bottom, title, right }: { y: ReturnType<typeof sc
   const log = isLogScale(y);
   return (
     <>
+    {right !== undefined && <PlotBack left={left} top={top} right={right} bottom={bottom} ys={ticks.map((t) => y(t))} />}
     {right !== undefined && <PlotMark left={left} top={top} right={right} bottom={bottom} />}
     <g data-el="axis-y" tabIndex={-1} {...look('ticks')}>
       {/* A wider invisible target so the thin axis is easy to right-click. */}
       <rect data-screen-only x={left - widest - TICK - (title ? 8 + LABEL_PT * PT : 0) - 6} y={top} width={widest + TICK + (title ? 8 + LABEL_PT * PT : 0) + 10} height={Math.max(1, bottom - top)} fill="transparent" />
       {isBroken(y) ? (
         <>
-          <line x1={left} x2={left} y1={y.gapPx[0]} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
-          <line x1={left} x2={left} y1={top} y2={y.gapPx[1]} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
-          <path d={`M${left - 4},${y.gapPx[0] + 2}l8,-4M${left - 4},${y.gapPx[1] + 2}l8,-4`} stroke="#000" strokeWidth={AXIS} />
+          <line x1={left} x2={left} y1={y.gapPx[0]} y2={bottom} {...axisStroke()} strokeLinecap="square" />
+          <line x1={left} x2={left} y1={top} y2={y.gapPx[1]} {...axisStroke()} strokeLinecap="square" />
+          <path d={`M${left - 4},${y.gapPx[0] + 2}l8,-4M${left - 4},${y.gapPx[1] + 2}l8,-4`} {...axisStroke()} />
         </>
       ) : (
-        <line x1={left} x2={left} y1={top} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+        <line x1={left} x2={left} y1={top} y2={bottom} {...axisStroke()} strokeLinecap="square" />
       )}
       {(log && !Y_MINOR ? minorLogTicks(y.domain()) : minorTicks(ticks, Y_MINOR, y.domain(), log)).map((t) => (
-        <line key={`m${t}`} x1={left - TICK * 0.55} x2={left} y1={y(t)} y2={y(t)} stroke="#000" strokeWidth={AXIS * 0.8} />
+        <line key={`m${t}`} x1={left - tickSpan(TICK * 0.55)[0]} x2={left - tickSpan(TICK * 0.55)[1]} y1={y(t)} y2={y(t)} {...axisStroke(0.8)} />
       ))}
       {ticks.map((t) => (
         <g key={t} transform={`translate(${left},${y(t)})`}>
-          <line x1={-TICK} x2={0} stroke="#000" strokeWidth={AXIS} />
+          <line x1={-tickSpan()[0]} x2={-tickSpan()[1]} {...axisStroke()} />
           <text x={-TICK - 3} dy="0.32em" textAnchor="end" fontSize={TICK_PT * PT}>
             {ownLabel(Y_TICKS, Y_LABELS, t) ?? (log ? <PowerOfTen v={t} /> : fmtTick(t, step))}
           </text>
@@ -680,10 +723,10 @@ function RightYAxis({ y, right, top, bottom, title }: { y: ReturnType<typeof sca
   return (
     <g data-el="axis-y2" tabIndex={-1}>
       <rect data-screen-only x={right} y={top} width={widest + TICK + (title ? 8 + LABEL_PT * PT : 0) + 10} height={Math.max(1, bottom - top)} fill="transparent" />
-      <line x1={right} x2={right} y1={top} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <line x1={right} x2={right} y1={top} y2={bottom} {...axisStroke()} strokeLinecap="square" />
       {ticks.map((t) => (
         <g key={t} transform={`translate(${right},${y(t)})`}>
-          <line x1={0} x2={TICK} stroke="#000" strokeWidth={AXIS} />
+          <line x1={tickSpan()[0]} x2={tickSpan()[1]} {...axisStroke()} />
           <text x={TICK + 3} dy="0.32em" fontSize={TICK_PT * PT}>
             {fmtTick(t, step)}
           </text>
@@ -931,13 +974,13 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
       <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
       <rect data-screen-only x={left} y={xAxisY - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
-      <line x1={left} x2={right} y1={xAxisY} y2={xAxisY} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <line x1={left} x2={right} y1={xAxisY} y2={xAxisY} {...axisStroke()} strokeLinecap="square" />
       {y.domain()[0] < 0 && y.domain()[1] > 0 && <line x1={left} x2={right} y1={y(0)} y2={y(0)} stroke="#000" strokeWidth={0.6} strokeDasharray="2 2" />}
       {sets.map((s, k) => {
         const cx = x(k)! + bw / 2;
         return (
           <g key={s.i} transform={`translate(${cx},${xAxisY})`}>
-            <line y1={0} y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
             {rotate ? (
               <text
                 transform={upright ? `translate(0,${TICK + 3}) rotate(-90)` : `translate(4,${TICK + 4}) rotate(-45)`}
@@ -1106,16 +1149,17 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
+      <XGrid xs={xticks.map((t) => x(t))} top={titleH} bottom={bottom} />
       {y2 && RightYAxis({ y: y2, right, top: titleH, bottom, title: o.y2Title ?? '' })}
       <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={TICK_PT * PT + 13} fill="transparent" />
-      <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <line x1={left} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
       {xminor.map((t) => (
-        <line key={`m${t}`} x1={x(t)} x2={x(t)} y1={bottom} y2={bottom + TICK * 0.55} stroke="#000" strokeWidth={AXIS * 0.8} />
+        <line key={`m${t}`} x1={x(t)} x2={x(t)} y1={bottom + tickSpan(TICK * 0.55)[0]} y2={bottom + tickSpan(TICK * 0.55)[1]} {...axisStroke(0.8)} />
       ))}
       {xticks.map((t) => (
         <g key={t} transform={`translate(${x(t)},${bottom})`}>
-          <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+          <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
           <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
             {ownLabel(xOwn, o.xTickLabels, t) ?? (logX ? <PowerOfTen v={t} /> : xDateTicks ? xDateTicks.find((d) => d.v === t)?.label : fmtTick(t, xstep))}
           </text>
@@ -1396,12 +1440,12 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
       <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
-      <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <line x1={left} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
       {rows.map((_, a) => {
         const cx = outer(a)! + outer.bandwidth() / 2;
         return (
           <g key={a} transform={`translate(${cx},${bottom})`}>
-            <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
             <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT} data-tick="row" data-row={rows[a]}>
               {labels[a]}
             </text>
@@ -1535,10 +1579,10 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
       <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
-      <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <line x1={left} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
       {xticks.map((t) => (
         <g key={t} transform={`translate(${x(t)},${bottom})`}>
-          <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+          <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
           <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
             {fmtTick(t, xstep)}
           </text>

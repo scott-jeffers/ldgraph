@@ -8,7 +8,7 @@ import { scaleLinear, scaleLog } from 'd3-scale';
 import { ratioRows } from './ratios';
 import type { DataTable, Graph } from '../model/types';
 import { columnCellStats } from '../model/summary';
-import { look, AXIS, PlotMark, EmptyNote, LABEL_PT, TITLE_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand } from './GraphSVG';
+import { look, PlotMark, EmptyNote, LABEL_PT, TITLE_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand, axisStroke, tickSpan } from './GraphSVG';
 import { shapePath } from './palette';
 import { rich } from './richText';
 
@@ -115,10 +115,10 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
         </g>
       )}
       <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
-        <line x1={left + 6} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+        <line x1={left + 6} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
         {ticks.map((t) => (
           <g key={t} transform={`translate(${x(t)},${bottom})`}>
-            <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
             <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={fs}>
               {tickText(t)}
             </text>

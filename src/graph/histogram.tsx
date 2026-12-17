@@ -9,7 +9,7 @@ import type { DataTable, Graph } from '../model/types';
 import { flatValues } from '../model/factory';
 import { clean } from '../stats/descriptive';
 import { autoBins, binCounts } from '../stats/moreTests';
-import { look, wholeYTicks, AXIS, EmptyNote, LABEL_PT, TITLE_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth, titleBand } from './GraphSVG';
+import { look, wholeYTicks, EmptyNote, LABEL_PT, TITLE_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth, titleBand, axisStroke, tickSpan } from './GraphSVG';
 import { rich } from './richText';
 
 export function histogramGraph(table: DataTable, graph: Graph, W: number, H: number) {
@@ -65,10 +65,10 @@ export function histogramGraph(table: DataTable, graph: Graph, W: number, H: num
         );
       })}
       <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
-        <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+        <line x1={left} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
         {xticks.map((t) => (
           <g key={t} transform={`translate(${x(t)},${bottom})`}>
-            <line y1={0} y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
             <text y={TICK + 3 + TICK_PT * PT * 0.8} textAnchor="middle" fontSize={TICK_PT * PT}>
               {fmtTick(t, xstep)}
             </text>

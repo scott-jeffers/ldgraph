@@ -26,3 +26,6 @@ map), with their `multi` options set, so those options must keep reading the sam
 
 `v0.110.0-samples.txt` gives its first graph an axis title size (`labelPt`) and a look per kind of
 text (`textLook`: bold, italic and color for the title, axis titles, tick labels and legend).
+
+`v0.110.0-axes.txt` gives its first two graphs axis looks (`axisLook`: width, color, tick
+direction, gridlines both ways, frame and plot background).

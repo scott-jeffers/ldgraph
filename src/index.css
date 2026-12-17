@@ -6996,3 +6996,9 @@ input.sheet-name:focus {
   border-radius: 6px;
   background: var(--paper);
 }
+
+/* Axis look: thickness and color side by side, color wells the same size as the text-look ones. */
+.axis-look { display: grid; gap: 6px; margin-top: 6px; }
+.axis-look-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.axis-look-row .field { margin: 0; }
+.axis-color input[type="color"] { width: 34px; height: 26px; padding: 1px; border: 1px solid var(--line, #cfcfd8); border-radius: 4px; background: #fff; cursor: pointer; }

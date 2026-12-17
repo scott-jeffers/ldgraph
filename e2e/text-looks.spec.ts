@@ -27,3 +27,24 @@ test('right-click text for bold, italic and color; Format panel styles each kind
   await page.screenshot({ path: 'test-results/text-look-panel.png' });
   expect(errors).toEqual([]);
 });
+
+test('axis look: gridlines, frame and ticks from the Format panel and the axis menu', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openExample(page, 'Exponential decay');
+  await page.locator('.family-tabs [title^="Graph:"]').first().click();
+  const svg = page.locator('main svg[role="img"]').first();
+  await formatTab(page, 'Graph');
+  const box = page.locator('[data-section="axis-look"]');
+  await box.scrollIntoViewIfNeeded();
+  await box.getByRole('checkbox', { name: 'Gridlines across the plot' }).check();
+  await expect(svg.locator('[data-grid="y"]').first()).toBeAttached();
+  await box.getByRole('radio', { name: 'In' }).click();
+  await box.getByRole('combobox', { name: 'Axis thickness' }).selectOption('2');
+  await page.screenshot({ path: 'test-results/axis-look-panel.png' });
+
+  await svg.locator('[data-el="axis-y"]').first().click({ button: 'right', force: true });
+  await page.getByRole('menuitem', { name: 'Axis look' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Frame round the plot' }).click();
+  await expect(svg.locator('[data-frame]')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

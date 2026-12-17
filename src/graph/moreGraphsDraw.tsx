@@ -11,7 +11,7 @@ import { clean } from '../stats/descriptive';
 import { formatP } from '../stats/format';
 import { shapePath } from './palette';
 import { plainText, rich } from './richText';
-import { look, AXIS, EmptyNote, LABEL_PT, TITLE_PT, PT, PlotMark, TICK, TICK_PT, YAxis, colorOf, errorHalf, errorLow, fmtTick, markFill, niceY, shapeOf, textWidth, yAxisWidth, titleBand } from './GraphSVG';
+import { look, AXIS, EmptyNote, LABEL_PT, TITLE_PT, PT, PlotMark, TICK, TICK_PT, YAxis, colorOf, errorHalf, errorLow, fmtTick, markFill, niceY, shapeOf, textWidth, yAxisWidth, titleBand, axisStroke, tickSpan } from './GraphSVG';
 import { rowGroups } from './multiGraphs';
 import { HEAT_RAMP, VOLCANO_DEFAULT, bubbleKey, bubblePoints, bubbleRadius, bubbleTime, heatColor, heatInk, volcanoPoints } from './moreGraphs';
 
@@ -34,10 +34,10 @@ function xAxis({ x, left, right, bottom, H, title }: { x: Linear; left: number; 
     <>
       <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
         <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={TICK_PT * PT + 13} fill="transparent" />
-        <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+        <line x1={left} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
         {ticks.map((t) => (
           <g key={t} transform={`translate(${x(t)},${bottom})`}>
-            <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
             <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
               {fmtTick(t, step)}
             </text>
@@ -100,7 +100,7 @@ export function hbarGraph(table: DataTable, graph: Graph, W: number, H: number) 
       <PlotMark left={left} top={titleH} right={right} bottom={bottom} />
       {title(o, (left + right) / 2)}
       <g data-el="axis-y" tabIndex={-1} {...look('ticks')}>
-        <line x1={left} x2={left} y1={titleH} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+        <line x1={left} x2={left} y1={titleH} y2={bottom} {...axisStroke()} strokeLinecap="square" />
         {rows.map((row, k) => (
           <text key={row.i} x={left - 6} y={(band(k) ?? 0) + bh / 2} dy="0.32em" textAnchor="end" fontSize={TICK_PT * PT} data-tick="ds" data-i={row.i}>
             {row.title}
@@ -230,7 +230,7 @@ export function heatmapGraph(table: DataTable, graph: Graph, W: number, H: numbe
           const yy = keyH - ((t - lo) / span) * keyH;
           return (
             <g key={t} transform={`translate(${barW},${yy})`}>
-              <line x2={3} stroke="#000" strokeWidth={AXIS} />
+              <line x2={3} {...axisStroke()} />
               <text x={6} dy="0.32em" fontSize={fs}>
                 {fmtTick(t, keyStep)}
               </text>
