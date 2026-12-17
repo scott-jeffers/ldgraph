@@ -53,6 +53,32 @@ export const SAMPLES: Sample[] = [
       }),
   },
   {
+    key: 'stability',
+    kind: 'xy',
+    name: 'Tablet assay stability',
+    description: msg('Illustrative data: assay (% of label claim) of three batches stored at 25 °C, tested at 0 to 24 months. Try Stability and shelf life with a lower limit of 95.'),
+    build: () => {
+      const months = [0,  3,  6,  9,  12,  18,  24];
+      const t = newTable('xy', 'Tablet assay stability', { datasets: 3, rows: months.length });
+      t.xTitle = 'Months';
+      months.forEach((m, i) => (t.x[i] = m));
+      const v = [
+        [100.6, 101.3, 100.1],
+        [100.6, 100.7, 99.6],
+        [99.3, 100.4, 98.9],
+        [99.6, 100.1, 98.4],
+        [98.6, 99.1, 98.0],
+        [97.7, 98.3, 97.6],
+        [97.5, 96.8, 96.8],
+      ];
+      ['Batch 1', 'Batch 2', 'Batch 3'].forEach((title, j) => {
+        t.datasets[j].title = title;
+        v.forEach((row, i) => (t.datasets[j].values[i][0] = row[j]));
+      });
+      return t;
+    },
+  },
+  {
     key: 'growth',
     kind: 'xy',
     name: 'Bacterial growth',

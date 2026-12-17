@@ -15,7 +15,7 @@ export interface KVRow {
 export interface ResultTab {
   name: string;
   /** A tab drawn by its own component instead of a table (the DOE prediction profiler). */
-  kind?: 'profiler' | 'spc';
+  kind?: 'profiler' | 'spc' | 'stability';
   /** Column headings when the tab is a multi-column table (first column is the row label). */
   columns?: string[];
   rows: KVRow[];
@@ -41,6 +41,8 @@ export interface AnalysisOutput {
   profiler?: import('./doe').ProfilerSpec;
   /** Control charts: what the chart tab draws. */
   spc?: import('./spc').SpcSpec;
+  /** Stability: what the shelf-life chart draws. */
+  stability?: import('./stability').StabilitySpec;
 }
 
 export function sig(p: number) {

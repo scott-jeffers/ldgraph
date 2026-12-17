@@ -230,6 +230,8 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   const [specU, setSpecU] = useState(o0.specUSL != null ? String(o0.specUSL) : "");
   const [specT, setSpecT] = useState(o0.specTarget != null ? String(o0.specTarget) : "");
   const [grrRoles, setGrrRoles] = useState<{ part?: string; operator?: string; y?: string }>({ part: o0.grrPart, operator: o0.grrOperator, y: o0.yVar });
+  const [stabLo, setStabLo] = useState(o0.stabLower != null ? String(o0.stabLower) : "");
+  const [stabHi, setStabHi] = useState(o0.stabUpper != null ? String(o0.stabUpper) : "");
   const [grrTol, setGrrTol] = useState(o0.grrTolerance != null ? String(o0.grrTolerance) : "");
   const [doeFactors, setDoeFactors] = useState<string[] | undefined>(o0.doeFactors);
   const [doeModel, setDoeModel] = useState<"auto" | "linear" | "interactions" | "quadratic">(o0.doeModel ?? "auto");
@@ -387,6 +389,8 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
             specUSL: optNum(specU),
             specTarget: optNum(specT),
           }
+        : type === "stability"
+        ? { stabLower: optNum(stabLo), stabUpper: optNum(stabHi) }
         : type === "gaugerr"
         ? { grrPart: grr.part, grrOperator: grr.operator, yVar: grr.y, grrTolerance: optNum(grrTol) }
         : type === "kappa"
@@ -807,6 +811,22 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                 <p className="hint">{t("Leave empty for the control chart alone. With one or both limits you also get Cp, Cpk, Pp and Ppk.")}</p>
               </fieldset>
             </>
+          )}
+          {type === "stability" && (
+            <fieldset>
+              <legend>{t("Acceptance criterion")}</legend>
+              <div className="spec-row">
+                <label className="field inline">
+                  <span>{t("Lower limit")}</span>
+                  <input inputMode="decimal" value={stabLo} onChange={(e) => setStabLo(e.target.value)} />
+                </label>
+                <label className="field inline">
+                  <span>{t("Upper limit")}</span>
+                  <input inputMode="decimal" value={stabHi} onChange={(e) => setStabHi(e.target.value)} />
+                </label>
+              </div>
+              <p className="hint">{t("Enter the specification the product must meet until it expires, such as 95 for an assay of at least 95% of label claim. X is the storage time and each data set is one batch. With one limit the bound is one-sided 95%; with both, each side is 97.5%.")}</p>
+            </fieldset>
           )}
           {type === "gaugerr" && (
             <fieldset>

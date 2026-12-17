@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.106.0',
+    date: '2026-12-17',
+    notes: [
+      'Stability and shelf life on XY tables (ICH Q1E): enter storage time as X and one data set per batch, give the acceptance limit, and get the shelf life where the 95% confidence bound of the mean meets it.',
+      'Batches are tested for equal slopes and intercepts at the 0.25 level and pooled only when they agree. The shelf-life chart shows every batch, its line, the confidence bound and the crossing. A new sample table, Tablet assay stability, shows it.',
+    ],
+  },
+  {
     version: '0.105.0',
     date: '2026-12-17',
     notes: [

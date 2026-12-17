@@ -125,7 +125,7 @@ export type AnalysisType =
   | 'poisson'
   | 'glm'
   | 'cluster'
-  | 'doe' | 'spc' | 'gaugerr'
+  | 'doe' | 'spc' | 'gaugerr' | 'stability'
   | 'pca'
   | 'deming'
   | 'cox'
@@ -169,6 +169,9 @@ export interface AnalysisOptions {
   grrPart?: string;
   grrOperator?: string;
   grrTolerance?: number;
+  /** Stability: the acceptance criteria (one or both). */
+  stabLower?: number;
+  stabUpper?: number;
   /** Cluster analysis: hierarchical (default) or k-means, the linkage, the number of clusters (default: best silhouette) and z-scoring. */
   clusterMethod?: 'hierarchical' | 'kmeans';
   linkage?: 'ward' | 'average' | 'complete' | 'single';
