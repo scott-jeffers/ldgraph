@@ -2712,4 +2712,7 @@ export const de: Record<string, string> = {
   "Box round the legend": "Rahmen um die Legende",
   "Legend columns": "Legendenspalten",
   "Legend text size": "Textgröße der Legende",
+  "Center over the plot": "Über dem Plot zentrieren",
+  "Center beside the plot": "Neben dem Plot zentrieren",
+  "Type a label": "Beschriftung eingeben",
 };

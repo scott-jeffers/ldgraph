@@ -4,7 +4,7 @@
  * tags each part with data-el (and data-i, data-a, data-b, data-v, data-x).
  */
 import { useStore } from '../model/store';
-import type { AxisLook, DataTable, ErrorBarKind, PointLook, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle, TextLook, TextPart } from '../model/types';
+import type { AxisLook, DataTable, MovablePart, ErrorBarKind, PointLook, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle, TextLook, TextPart } from '../model/types';
 import { draws } from '../analysis/registry';
 import { colorFor, NAMED_COLORS, PALETTES, SHAPE_NAMES, SHAPES, type Shape } from '../graph/palette';
 import { fitCurve, modelName, QUICK_MODELS, suggestModel } from '../graph/quickFit';
@@ -220,6 +220,17 @@ function lineItems(ctx: GraphMenuContext, i: number): MenuSource {
       items: ERR_DIRS.map((k) => ({ label: k.label, role: 'radio' as const, checked: (own?.errorDir ?? 'both') === k.id, run: () => set(patchSeries(ctx, i, { errorDir: k.id === 'both' ? undefined : k.id })) })),
     },
   ];
+}
+
+/** The hidden-points style key of a right-clicked point ("set:row:rep", or "set:row" for a mean), if it has one. */
+export function pointKeyOf(t: DataTable, tgt: GraphTarget): string | null {
+  if (tgt.i === undefined || tgt.v === undefined) return null;
+  const ds = t.datasets[tgt.i];
+  if (!ds) return null;
+  const cell = pointCell(t, tgt.i, tgt.v, tgt.x);
+  const row = cell ? cell[0] : t.x.findIndex((xv) => xv === tgt.x);
+  if (row < 0) return null;
+  return cell ? `${ds.id}:${cell[0]}:${cell[1]}` : `${ds.id}:${row}`;
 }
 
 /** One point's own color, shape and label on this graph (the table is not changed). */
@@ -460,8 +471,10 @@ export function graphElementMenu(ctx: GraphMenuContext, tgt: GraphTarget, svg: S
       'y2-title': 'y2Title', equation: 'equation', 'at-risk': 'atRisk', 'row-labels': 'rowLabels', values: 'values',
     } as const
   )[tgt.el as 'title'];
+  const centers = part && svg ? centerItems(ctx, part, svg) : [];
   const moved = part && ctx.graph.options.moved?.[part];
-  if (!items || !moved) return items;
+  if (!items) return items;
+  if (!moved) return centers.length ? [...items, SEP, ...centers] : items;
   const rest = { ...ctx.graph.options.moved };
   delete rest[part];
   const names = {
@@ -476,7 +489,48 @@ export function graphElementMenu(ctx: GraphMenuContext, tgt: GraphTarget, svg: S
     rowLabels: msg('Put the row labels back in place'),
     values: msg('Put the values back in place'),
   };
-  return [...items, SEP, { label: tr(names[part]), run: () => ctx.set({ moved: rest }) }];
+  return [...items, SEP, ...centers, { label: tr(names[part]), run: () => ctx.set({ moved: rest }) }];
+}
+
+/** Where each movable part is drawn, and which ways it can be centered on the plot. */
+const CENTER_PARTS: Partial<Record<MovablePart, { sel: string; across: boolean; upDown: boolean }>> = {
+  title: { sel: '[data-el="title"]', across: true, upDown: false },
+  legend: { sel: '[data-el="legend"]', across: true, upDown: true },
+  xTitle: { sel: 'text[data-el="axis-x"]', across: true, upDown: false },
+  yTitle: { sel: '[data-el="y-title"]', across: false, upDown: true },
+  y2Title: { sel: '[data-el="y2-title"]', across: false, upDown: true },
+  equation: { sel: '[data-el="equation"]', across: true, upDown: true },
+};
+
+/**
+ * "Center over the plot" and "Center beside the plot": move a label so its middle lines up with
+ * the plot area's middle, across or up and down, keeping the other direction as it is.
+ */
+export function centerItems(ctx: GraphMenuContext, part: MovablePart, svg: SVGSVGElement): MenuSource {
+  const spec = CENTER_PARTS[part];
+  if (!spec) return [];
+  const node = svg.querySelector(spec.sel);
+  const plot = svg.querySelector('[data-el="plot"]');
+  if (!node || !plot) return [];
+  const center = (axis: 'x' | 'y') => {
+    const a = node.getBoundingClientRect();
+    const b = plot.getBoundingClientRect();
+    const box = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    if (!box.width || !box.height || !vb?.width || !vb?.height) return;
+    const cur = ctx.graph.options.moved?.[part] ?? [0, 0];
+    // Screen pixels to fractions of the graph (moved offsets are kept as fractions).
+    const next: [number, number] =
+      axis === 'x'
+        ? [cur[0] + (b.left + b.width / 2 - (a.left + a.width / 2)) / box.width, cur[1]]
+        : [cur[0], cur[1] + (b.top + b.height / 2 - (a.top + a.height / 2)) / box.height];
+    const round = (v: number) => (Math.abs(v) < 1e-4 ? 0 : +v.toFixed(5));
+    ctx.set({ moved: { ...ctx.graph.options.moved, [part]: [round(next[0]), round(next[1])] } });
+  };
+  return [
+    spec.across && { label: msg('Center over the plot'), run: () => center('x') },
+    spec.upDown && { label: msg('Center beside the plot'), run: () => center('y') },
+  ];
 }
 
 function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElement | null): MenuSource | null {
@@ -933,6 +987,33 @@ export function graphQuickBar(fresh: () => GraphMenuContext | null, tgt: GraphTa
       }
       if (hasMarkers(g, t)) sizes.push(markerStep(o, set));
       if (sizes.length) groups.push({ label: msg('Sizes'), controls: sizes });
+      // A point's own label, typed straight in.
+      const pk = tgt.el === 'point' ? pointKeyOf(t, tgt) : null;
+      if (pk) {
+        const all = o.pointLook ?? {};
+        const lk = all[pk] ?? {};
+        groups.push({
+          label: msg('Point label'),
+          controls: [
+            {
+              kind: 'text',
+              label: msg('Label'),
+              value: lk.label ?? '',
+              placeholder: msg('Type a label'),
+              run: (v) => {
+                const fresh2 = fresh()?.graph.options.pointLook ?? all;
+                const cur2 = fresh2[pk] ?? {};
+                const next: PointLook = { ...cur2, label: v.trim() || undefined };
+                if (!next.label) delete next.label;
+                const looks = { ...fresh2 };
+                if (Object.keys(next).length) looks[pk] = next;
+                else delete looks[pk];
+                set({ pointLook: Object.keys(looks).length ? looks : undefined });
+              },
+            },
+          ],
+        });
+      }
       return groups;
     }
     const titleLike = tgt?.el === 'title';

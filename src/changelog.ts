@@ -1,9 +1,17 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
-    version: '0.112.1',
+    version: '0.113.1',
     date: '2026-12-17',
     notes: ['Phones: a data table\'s header no longer cuts off its table type; Change type… now sits beside it.'],
+  },
+  {
+    version: '0.113.0',
+    date: '2026-12-17',
+    notes: [
+      'Type your own label for a point: right-click it and type in the Label box on the bar above the menu, then press Enter.',
+      'Center over the plot: right-click the title, legend, an axis title or the equation to line it up with the middle of the plot (the legend and equation can also be centered up and down).',
+    ],
   },
   {
     version: '0.112.0',
