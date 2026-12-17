@@ -1,6 +1,11 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.112.1',
+    date: '2026-12-17',
+    notes: ['Phones: a data table\'s header no longer cuts off its table type; Change type… now sits beside it.'],
+  },
+  {
     version: '0.112.0',
     date: '2026-12-17',
     notes: [

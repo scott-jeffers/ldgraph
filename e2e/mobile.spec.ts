@@ -35,6 +35,21 @@ test.describe('phone', () => {
     await expect(page.locator('.phone-bar')).toBeVisible();
   });
 
+  test('a data table header fits name, kind and Change type without clipping', async ({ page }) => {
+    await openExample(page, 'Body temperature by sex');
+    const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
+    const title = await box('.sheet-title');
+    const name = await box('.sheet-name');
+    const kind = await box('.sheet-kind');
+    const change = await box('.sheet-kind-change');
+    // Kind and link share the line under the name, inside the title box.
+    expect(kind.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+    expect(Math.abs(change.y + change.height / 2 - (kind.y + kind.height / 2))).toBeLessThan(2);
+    expect(change.x).toBeGreaterThanOrEqual(kind.x + kind.width);
+    expect(kind.y + kind.height).toBeLessThanOrEqual(title.y + title.height + 0.5);
+    expect(change.x + change.width).toBeLessThanOrEqual(title.x + title.width + 0.5);
+  });
+
   test('app bar, Analyze, navigator bar and More menu work by touch', async ({ page }) => {
     const errors = watchErrors(page);
     await openExample(page, 'Body temperature by sex');
