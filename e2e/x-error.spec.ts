@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSample, watchErrors } from './helpers';
+import { openSample, watchErrors, formatTab } from './helpers';
 
 test('an XY table takes an X error column and its graph shows horizontal error bars', async ({ page }) => {
   const errors = watchErrors(page);
@@ -15,6 +15,7 @@ test('an XY table takes an X error column and its graph shows horizontal error b
   const svg = page.locator('main svg[role="img"]').first();
   // One bar per data set with a value in that row.
   await expect(svg.locator('[data-el="x-error"]').first()).toBeAttached();
+  await formatTab(page, 'Data');
   await page.getByRole('checkbox', { name: 'Show X error bars' }).uncheck();
   await expect(svg.locator('[data-el="x-error"]')).toHaveCount(0);
   expect(errors).toEqual([]);

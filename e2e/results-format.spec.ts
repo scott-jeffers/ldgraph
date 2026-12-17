@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openExample, watchErrors } from './helpers';
+import { openExample, watchErrors, formatTab } from './helpers';
 
 const shots = process.env.SHOTS;
 
 /** Run a t test from the graph's Format panel, then open its results. */
 async function runTTest(page: Page) {
   await page.locator('.family-tabs [title^="Graph:"]').first().click();
+  await formatTab(page, 'Analysis');
   await page.locator('[data-section="significance"]').getByRole('button', { name: /Run Unpaired t test and add brackets/ }).click();
   await page.locator('.family-tabs [title^="Results:"]').first().click();
 }

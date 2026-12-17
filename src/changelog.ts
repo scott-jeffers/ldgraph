@@ -1,6 +1,17 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.84.0',
+    date: '2026-12-17',
+    notes: [
+      'The Format panel has three tabs: Data (what is plotted: data sets, error bars, excluded values), Graph (how it looks: type, titles, axes, colors, lines, size) and Analysis (fitted curves and comparison brackets). Picking a part of the graph opens the tab that formats it.',
+      'Right-click a data set for a quick bar over the menu: colors, marker shapes, line thickness and marker size apply at once and leave the menu open, so you can try several in a row. Right-click text for its size.',
+      'Double-click a data set, an axis or the graph for the full Format dialog. Every change shows on the graph as you make it, and Cancel puts the graph back as it was.',
+      'Use a template (Format panel, Graph tab, or right-click the graph): copy the look of another graph or of a template you saved, ticking which parts come along (size, fonts, colors and markers, lines, axis scales, ranges, legend, titles). Before and after pictures show the change, and it can go to every graph of the same table type at once. Saved templates stay in this browser and are offered in every project.',
+      'Legend entries can be dragged one at a time: click the legend, click an entry, then drag it (or nudge it with the arrow keys). Right-click a moved entry to put it back in its row.',
+    ],
+  },
+  {
     version: '0.83.0',
     date: '2026-12-17',
     notes: [

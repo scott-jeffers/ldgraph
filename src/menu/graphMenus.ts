@@ -13,7 +13,7 @@ import { defaultGraphOptions, letter } from '../model/factory';
 import { MAX_MM, MIN_MM, WIDTH_SNAPS } from '../graph/resize';
 import { pairKey } from '../graph/GraphSVG';
 import { isExcluded, setExcluded } from '../model/edit';
-import { SEP, type MenuSource, type MenuSub } from './model';
+import { SEP, type MenuSource, type MenuSub, type QuickControl, type QuickGroup } from './model';
 import { clampPt, DEFAULT_FONT, fontInfo, FONTS, MAX_PT, MIN_PT, stepSize, TEXT_SIZES } from '../graph/fonts';
 import { currentType, typeStates, type TypeState } from '../graph/graphTypes';
 import { msg, t as tr } from '../i18n';
@@ -340,7 +340,13 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
     case 'legend-item':
       // A legend entry stands for its data set, and also for the legend as a whole. Pie and
       // volcano legends have entries for rows or classes, which only the legend formats.
-      return tgt.i === undefined ? legendItems(ctx) : [...seriesItems(ctx, tgt.i), SEP, ...legendItems(ctx)];
+    {
+      const key = tgt.i !== undefined ? `i${tgt.i}` : tgt.row !== undefined ? `r${tgt.row}` : null;
+      const rest = { ...(o.legendMoved ?? {}) };
+      if (key) delete rest[key];
+      const back: MenuSource = key && o.legendMoved?.[key] ? [SEP, { label: msg('Put this entry back in its row'), run: () => set({ legendMoved: Object.keys(rest).length ? rest : undefined }) }] : [];
+      return tgt.i === undefined ? [...legendItems(ctx), ...back] : [...seriesItems(ctx, tgt.i), SEP, ...legendItems(ctx), ...back];
+    }
     case 'row-labels':
       return [
         { label: msg('Format data sets…'), primary: true, run: () => ctx.openFormat('datasets') },
@@ -672,4 +678,88 @@ export function sizeMenu(g: Graph, t: DataTable, resize: (w: number, h: number) 
       },
     ],
   };
+}
+
+const MARKER_SCALES = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+const stepIn = (list: number[], cur: number, dir: 1 | -1) => (dir > 0 ? list.find((v) => v > cur + 1e-9) : [...list].reverse().find((v) => v < cur - 1e-9));
+
+/**
+ * The quick bar for a right-click on a graph: colors, marker shapes, line thickness and sizes
+ * for a data set, or text size for words on the graph. `fresh` gives the graph as it is now,
+ * since the bar stays open while it changes.
+ */
+export function graphQuickBar(fresh: () => GraphMenuContext | null, tgt: GraphTarget | null): () => QuickGroup[] {
+  return () => {
+    const ctx = fresh();
+    if (!ctx) return [];
+    const { graph: g, table: t, set } = ctx;
+    const o = g.options;
+    const groups: QuickGroup[] = [];
+    const i = tgt?.i;
+    const seriesTarget = i !== undefined && !!t.datasets[i] && tgt && ['series', 'point', 'legend-item', 'excluded', 'curve'].includes(tgt.el);
+    if (seriesTarget && !ctx.viewed) {
+      const cur = seriesStyle(g, t, i);
+      const pal = colorFor(o.palette, i);
+      const colors = [pal, ...NAMED_COLORS.map((c) => c.color).filter((c) => c.toUpperCase() !== pal.toUpperCase())].slice(0, 9);
+      groups.push({
+        label: msg('Color'),
+        controls: colors.map((c, k) => ({
+          kind: 'swatch' as const,
+          label: k === 0 ? msg('Palette color') : (NAMED_COLORS.find((n) => n.color === c)?.name ?? c),
+          color: c,
+          on: cur.color.toUpperCase() === c.toUpperCase(),
+          run: () => set(patchSeries(ctx, i, { color: k === 0 ? undefined : c })),
+        })),
+      });
+      if (hasMarkers(g, t)) {
+        const owner = (sh: Shape) => t.datasets.findIndex((_, k) => k !== i && !seriesStyle(g, t, k).hidden && seriesStyle(g, t, k).shape === sh);
+        groups.push({
+          label: msg('Marker shape'),
+          controls: SHAPES.map((sh) => {
+            const by = owner(sh);
+            return {
+              kind: 'marker' as const,
+              label: SHAPE_NAMES[sh],
+              shape: sh,
+              color: by >= 0 && cur.shape !== sh ? '#A9A6C6' : cur.color,
+              open: cur.open,
+              on: cur.shape === sh,
+              disabled: by >= 0 && cur.shape !== sh ? `${setTitle(t, by)} uses this shape. Every data set keeps its own.` : false,
+              run: () => set(patchSeries(ctx, i, { shape: sh === SHAPES[i % SHAPES.length] ? undefined : sh })),
+            };
+          }),
+        });
+      }
+      const sizes: QuickControl[] = [];
+      if (hasLines(g, t)) {
+        const w = lineStyleOf(g, t, i).width;
+        const dn = stepIn(LINE_WIDTHS, w, -1);
+        const up = stepIn(LINE_WIDTHS, w, 1);
+        sizes.push({ kind: 'step', label: msg('Line'), value: `${w} pt`, dec: dn !== undefined ? () => set(patchSeries(ctx, i, { lineWidth: dn })) : undefined, inc: up !== undefined ? () => set(patchSeries(ctx, i, { lineWidth: up })) : undefined });
+      }
+      if (hasMarkers(g, t)) sizes.push(markerStep(o, set));
+      if (sizes.length) groups.push({ label: msg('Sizes'), controls: sizes });
+      return groups;
+    }
+    const titleLike = tgt?.el === 'title';
+    const textLike = !tgt || ['title', 'y-title', 'y2-title', 'legend', 'axis-x', 'axis-y', 'axis-y2', 'legend-item', 'note', 'equation', 'plot', 'graph'].includes(tgt.el);
+    if (textLike) {
+      const which = titleLike ? 'title' : 'text';
+      const cur = which === 'title' ? (o.titlePt ?? +(((o.fontPt ?? 8) + 1) * 1.1).toFixed(1)) : (o.fontPt ?? 8);
+      const apply = (pt: number) => set(which === 'title' ? { titlePt: clampPt(pt) } : { fontPt: clampPt(pt) });
+      const controls: QuickControl[] = [
+        { kind: 'step', label: which === 'title' ? msg('Title') : msg('Text'), value: `${cur} pt`, dec: cur > MIN_PT ? () => apply(stepSize(cur, -1)) : undefined, inc: cur < MAX_PT ? () => apply(stepSize(cur, 1)) : undefined },
+      ];
+      if (!tgt && t.kind !== 'parts' && t.kind !== 'contingency') controls.push(markerStep(o, set));
+      groups.push({ label: msg('Sizes'), controls });
+    }
+    return groups;
+  };
+}
+
+function markerStep(o: GraphOptions, set: (p: Partial<GraphOptions>) => void): QuickControl {
+  const m = o.markerScale ?? 1;
+  const dn = stepIn(MARKER_SCALES, m, -1);
+  const up = stepIn(MARKER_SCALES, m, 1);
+  return { kind: 'step', label: msg('Markers'), value: `${Math.round(m * 100)}%`, dec: dn !== undefined ? () => set({ markerScale: dn }) : undefined, inc: up !== undefined ? () => set({ markerScale: up }) : undefined };
 }

@@ -4,7 +4,8 @@ import { uiScale } from '../ui/zoom';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useMenu } from '../menu/menu';
-import { findByPrefix, first, formatShortcut, last, placeAtPoint, placeBeside, step, type MenuAction, type MenuEntry, type Rect } from '../menu/model';
+import { findByPrefix, first, formatShortcut, last, placeAtPoint, placeBeside, step, type MenuAction, type MenuEntry, type QuickGroup, type Rect } from '../menu/model';
+import { useStore } from '../model/store';
 import { typeIcon } from '../graph/typeIcons';
 
 type Place = (w: number, h: number) => { left: number; top: number };
@@ -17,7 +18,7 @@ export function ContextMenu() {
   useEffect(() => {
     if (!open) return;
     const outside = (e: Event) => {
-      if (!(e.target instanceof Element) || !e.target.closest('.cm')) close(false);
+      if (!(e.target instanceof Element) || !e.target.closest('.cm, .cm-quick')) close(false);
     };
     const onBlur = () => close(false);
     const onResize = () => close(false);
@@ -34,9 +35,10 @@ export function ContextMenu() {
   }, [open, close]);
 
   if (!open) return null;
-  const { x, y, items, label } = open;
+  const { x, y, items, label, bar } = open;
   return createPortal(
     <div className="cm-layer">
+      {bar && <QuickBar build={bar} menuAt={{ x, y }} />}
       <Panel
         key={`${x},${y}`}
         items={items}
@@ -253,5 +255,93 @@ function Panel({
         />
       )}
     </>
+  );
+}
+
+/**
+ * The quick bar over the menu: colors, markers and sizes that apply at once and leave the
+ * menu open, so several can be tried in a row. It redraws after each change.
+ */
+function QuickBar({ build, menuAt }: { build: () => QuickGroup[]; menuAt: { x: number; y: number } }) {
+  useStore((s) => s.project);
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const groups = build().filter((g) => g.controls.length);
+  useEffect(() => {
+    // Measured once the menu has placed itself.
+    const id = requestAnimationFrame(() => {
+      const el = ref.current;
+      const menu = document.querySelector<HTMLElement>('.cm:not(.cm-sub)');
+      if (!el || !menu) return;
+      const m = menu.getBoundingClientRect();
+      const w = el.offsetWidth * uiScale();
+      const h = el.offsetHeight * uiScale();
+      const left = Math.max(6, Math.min(m.left, window.innerWidth - w - 6));
+      // Above the menu when there is room, else below it.
+      const top = m.top - h - 6 >= 6 ? m.top - h - 6 : Math.min(window.innerHeight - h - 6, m.bottom + 6);
+      setPos({ left, top });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [menuAt.x, menuAt.y]);
+  if (!groups.length) return null;
+  return (
+    <div
+      ref={ref}
+      className="cm-quick"
+      role="toolbar"
+      aria-label={t('Quick format')}
+      style={pos ? { left: pos.left / uiScale(), top: pos.top / uiScale() } : { visibility: 'hidden', left: 0, top: 0 }}
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        useMenu.getState().close(true);
+      }}
+    >
+      {groups.map((g) => (
+        <div key={g.label} className="cm-quick-group" role="group" aria-label={t(g.label)}>
+          {g.controls.map((c, i) => {
+            if (c.kind === 'swatch')
+              return (
+                <button key={i} type="button" className={`cm-q-swatch${c.on ? ' on' : ''}`} aria-pressed={c.on} aria-label={t(c.label)} title={t(c.label)} onClick={c.run}>
+                  <i style={{ background: c.color }} />
+                </button>
+              );
+            if (c.kind === 'marker')
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={`cm-q-marker${c.on ? ' on' : ''}`}
+                  aria-pressed={c.on}
+                  aria-label={t(c.label)}
+                  title={c.disabled ? t(c.disabled) : t(c.label)}
+                  disabled={!!c.disabled}
+                  onClick={c.run}
+                >
+                  <svg viewBox="-7 -7 14 14" aria-hidden>
+                    <path d={shapePath(c.shape as Shape, 4.6)} fill={c.open ? '#fff' : c.color} stroke={c.color} strokeWidth={c.open ? 1.4 : 0} />
+                  </svg>
+                </button>
+              );
+            return (
+              <span key={i} className="cm-q-step">
+                <button type="button" disabled={!c.dec} aria-label={t('Smaller {what}', { what: t(c.label) })} title={t('Smaller {what}', { what: t(c.label) })} onClick={c.dec}>
+                  −
+                </button>
+                <span className="cm-q-value" title={t(c.label)}>
+                  <small>{t(c.label)}</small>
+                  {c.value}
+                </span>
+                <button type="button" disabled={!c.inc} aria-label={t('Larger {what}', { what: t(c.label) })} title={t('Larger {what}', { what: t(c.label) })} onClick={c.inc}>
+                  +
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      ))}
+    </div>
   );
 }

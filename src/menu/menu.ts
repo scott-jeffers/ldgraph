@@ -12,17 +12,17 @@
  */
 import type React from 'react';
 import { create } from 'zustand';
-import { tidy, wantsNativeMenu, type MenuEntry, type MenuSource } from './model';
+import { tidy, wantsNativeMenu, type MenuEntry, type MenuSource, type QuickGroup } from './model';
 
 interface MenuState {
-  open: { x: number; y: number; items: MenuEntry[]; label: string; returnFocus: HTMLElement | null } | null;
-  show: (x: number, y: number, items: MenuEntry[], label: string, returnFocus: HTMLElement | null) => void;
+  open: { x: number; y: number; items: MenuEntry[]; label: string; returnFocus: HTMLElement | null; bar?: () => QuickGroup[] } | null;
+  show: (x: number, y: number, items: MenuEntry[], label: string, returnFocus: HTMLElement | null, bar?: () => QuickGroup[]) => void;
   close: (restoreFocus?: boolean) => void;
 }
 
 export const useMenu = create<MenuState>((set, get) => ({
   open: null,
-  show: (x, y, items, label, returnFocus) => set({ open: { x, y, items, label, returnFocus } }),
+  show: (x, y, items, label, returnFocus, bar) => set({ open: { x, y, items, label, returnFocus, bar } }),
   close(restoreFocus = true) {
     const o = get().open;
     if (!o) return;
@@ -154,7 +154,7 @@ export function installContextMenus() {
  * `build` runs at click time, so it sees the current selection. Returning no
  * items shows nothing (and still no browser menu).
  */
-export function menuHandler(label: string, build: (e: React.MouseEvent) => MenuSource | null | undefined) {
+export function menuHandler(label: string, build: (e: React.MouseEvent) => MenuSource | null | undefined, quick?: (e: React.MouseEvent) => (() => QuickGroup[]) | null | undefined) {
   return (e: React.MouseEvent) => {
     // The window listener left the event alone: a text field, link or Shift+right-click.
     if (!e.nativeEvent.defaultPrevented) return;
@@ -163,7 +163,7 @@ export function menuHandler(label: string, build: (e: React.MouseEvent) => MenuS
     const items = src ? tidy(src) : [];
     if (!items.length) return;
     const returnFocus = (document.activeElement as HTMLElement | null) ?? null;
-    useMenu.getState().show(e.clientX, e.clientY, items, label, returnFocus === document.body ? (e.currentTarget as HTMLElement) : returnFocus);
+    useMenu.getState().show(e.clientX, e.clientY, items, label, returnFocus === document.body ? (e.currentTarget as HTMLElement) : returnFocus, quick?.(e) ?? undefined);
   };
 }
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openExample, watchErrors } from './helpers';
+import { openExample, watchErrors, formatTab } from './helpers';
 
 const shots = process.env.SHOTS;
 
@@ -7,6 +7,7 @@ test('a difference plot comes apart: row label, interval and values are picked, 
   const errors = watchErrors(page);
   await openExample(page, 'Body temperature by sex');
   await page.locator('.family-tabs [title^="Graph:"]').first().click();
+  await formatTab(page, 'Analysis');
   await page.locator('[data-section="significance"]').getByRole('button', { name: /Run Unpaired t test and add brackets/ }).click();
   await page.locator('.family-tabs [title^="Results:"]').first().click();
   await page.locator('[data-graph-results]').click();

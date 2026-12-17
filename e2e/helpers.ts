@@ -88,3 +88,8 @@ export async function exerciseTable(page: Page, errors: string[]): Promise<void>
   }
   test.info().annotations.push({ type: 'analyses', description: outcomes.join('; ') });
 }
+
+/** Shows one tab of the graph's Format panel: Data, Graph or Analysis. */
+export async function formatTab(page: Page, name: 'Data' | 'Graph' | 'Analysis'): Promise<void> {
+  await page.locator('.fmt-tabs').getByRole('tab', { name, exact: true }).click();
+}

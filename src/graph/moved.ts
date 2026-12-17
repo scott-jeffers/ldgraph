@@ -7,11 +7,13 @@
 import type { GraphOptions, MovablePart } from '../model/types';
 
 let MOVED: GraphOptions['moved'] = undefined;
+let ENTRIES: GraphOptions['legendMoved'] = undefined;
 let W = 0;
 let H = 0;
 
 export function setMoved(o: GraphOptions, w: number, h: number) {
   MOVED = o.moved;
+  ENTRIES = o.legendMoved;
   W = w;
   H = h;
 }
@@ -60,4 +62,14 @@ export function snapMove(part: MovablePart, dx: number, dy: number, snap: boolea
   }
   const r = (v: number) => Math.round(v * 10000) / 10000;
   return [r(x), r(y)];
+}
+
+/** Key of one legend entry: "i2" for data set 3, "r0" for the first row. */
+export const entryKey = (s: { i?: number; row?: number }): string | null => (s.i !== undefined ? `i${s.i}` : s.row !== undefined ? `r${s.row}` : null);
+
+/** A legend entry's own transform, after any offset it was dragged by inside the legend. */
+export function legendAt(key: string, base: string): string {
+  const d = ENTRIES?.[key];
+  if (!d || (!d[0] && !d[1])) return base;
+  return `translate(${(d[0] * W).toFixed(2)},${(d[1] * H).toFixed(2)}) ${base}`;
 }

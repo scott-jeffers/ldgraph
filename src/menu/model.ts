@@ -57,6 +57,20 @@ export interface MenuHeading {
 
 export type MenuEntry = MenuAction | MenuSub | MenuSeparator | MenuHeading;
 
+/**
+ * The quick bar over a right-click menu: the few formatting controls people reach for most,
+ * which apply at once and keep the menu open. Built afresh after every change.
+ */
+export type QuickControl =
+  | { kind: 'swatch'; label: string; color: string; on: boolean; run: () => void }
+  | { kind: 'marker'; label: string; shape: string; color: string; open?: boolean; on: boolean; disabled?: string | false; run: () => void }
+  | { kind: 'step'; label: string; value: string; dec?: () => void; inc?: () => void };
+
+export interface QuickGroup {
+  label: string;
+  controls: QuickControl[];
+}
+
 /** Items that can take focus: everything but separators and headings. */
 export const focusable = (e: MenuEntry): e is MenuAction | MenuSub => e.kind !== 'sep' && e.kind !== 'heading';
 
