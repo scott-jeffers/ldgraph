@@ -1,7 +1,7 @@
 State test scores (synthetic)
 
 This data set was made up by the LDGraph authors with a seeded random generator
-(scripts/make-state-scores.mjs in the LDGraph source). No real scores were used.
+(scripts/make-state-scores.ts in the LDGraph source). No real scores were used.
 
 To the extent possible under law, the authors have dedicated it to the public domain
 under CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/

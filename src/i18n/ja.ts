@@ -2065,7 +2065,7 @@ export const ja: Record<string, string> = {
   "Graph builder…": "グラフビルダー…",
   "Real data shared openly by researchers, and one made-up set to explore": "研究者が公開した実データと、探索用の架空データ1組",
   "State test scores (synthetic)": "州別のテスト得点（合成データ）",
-  "Made-up test scores, spending and class sizes for every US state and year from 2001 to 2008: 408 rows, with State and Region as text categories. Generated at random for exploring, not real data.": "2001〜2008年の米国各州・各年の架空の得点、支出、学級規模：408行。州と地域はテキストのカテゴリー。探索用にランダム生成したもので、実データではありません。",
+  "Made-up test scores, spending and class sizes for every US state and year from 2001 to 2008: 408 rows, plus five tables cut from them, six analyses, five graphs and a figure layout to explore. Generated at random, not real data.": "2001 年から 2008 年までの米国の各州・各年について作った架空のテスト得点、支出、クラス規模：408 行に加え、そこから作った 5 つの表、6 つの解析、5 つのグラフ、1 つの図レイアウトを試せます。ランダムに生成したもので、実データではありません。",
   "Explore it in the graph builder. Drag Verbal score to X, Math score to Y, Region to Color and Year to Panels.": "グラフビルダーで探索しましょう。Verbal score を X、Math score を Y、Region を色、Year をパネルへドラッグします。",
   "Hide sheet tabs": "シートタブを隠す",
   "Show sheet tabs": "シートタブを表示",

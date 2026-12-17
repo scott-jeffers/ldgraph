@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.91.0',
+    date: '2026-12-17',
+    notes: [
+      'The State test scores example, first on the start screen, is now a whole project to play with: the 408-row table of made-up scores for every state and year, four smaller tables cut from it, six analyses (descriptive statistics, a correlation matrix, multiple regression, one-way and two-way ANOVA, and linear regression), five finished graphs and a four-panel figure. It opens in the graph builder; close it to explore the rest.',
+      'Example projects that come with their own analyses, graphs and layouts now open with all of them.',
+    ],
+  },
+  {
     version: '0.90.0',
     date: '2026-12-17',
     notes: [

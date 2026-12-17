@@ -2065,7 +2065,7 @@ export const zh: Record<string, string> = {
   "Graph builder…": "图表构建器…",
   "Real data shared openly by researchers, and one made-up set to explore": "研究人员公开分享的真实数据，以及一组用于探索的虚构数据",
   "State test scores (synthetic)": "各州考试成绩（合成数据）",
-  "Made-up test scores, spending and class sizes for every US state and year from 2001 to 2008: 408 rows, with State and Region as text categories. Generated at random for exploring, not real data.": "2001 至 2008 年美国各州每年的虚构考试成绩、支出和班级规模：408 行，州和地区为文本类别。为探索而随机生成，并非真实数据。",
+  "Made-up test scores, spending and class sizes for every US state and year from 2001 to 2008: 408 rows, plus five tables cut from them, six analyses, five graphs and a figure layout to explore. Generated at random, not real data.": "为 2001 至 2008 年美国每个州每一年虚构的考试成绩、支出和班级规模：408 行，另有从中整理出的五张表、六项分析、五张图和一个图版布局可供探索。随机生成，并非真实数据。",
   "Explore it in the graph builder. Drag Verbal score to X, Math score to Y, Region to Color and Year to Panels.": "在图表构建器中探索。把 Verbal score 拖到 X，Math score 拖到 Y，Region 拖到颜色，Year 拖到面板。",
   "Hide sheet tabs": "隐藏工作表标签",
   "Show sheet tabs": "显示工作表标签",
