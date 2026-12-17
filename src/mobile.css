@@ -639,8 +639,33 @@ body {
   }
   .ff-phone .sheet-kind {
     font-size: 12px;
+    line-height: 16px;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* A data table also has "Change type…": it sits beside the kind on the second line,
+     so the name, kind and link fit the 44px title like every other sheet. */
+  .ff-phone .sheet-title:has(.sheet-kind-change) {
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    align-items: baseline;
+    align-content: center;
+    column-gap: 10px;
+  }
+  .ff-phone .sheet-title:has(.sheet-kind-change) .sheet-name {
+    flex: 0 0 100%;
+  }
+  .ff-phone .sheet-title:has(.sheet-kind-change) .sheet-kind {
+    flex: 0 1 auto;
+  }
+  .ff-phone .sheet-kind-change {
+    /* Taller hit area for a thumb without growing the row. */
+    margin: -10px 0;
+    padding: 10px 0;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
   }
   .phone-analyze {
     min-height: 40px;
