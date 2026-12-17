@@ -28,3 +28,54 @@ it('writes many cells, formulas and row titles as one change', () => {
   const v = applyWrites(u, [{ col: 0, rep: 0, row: 1, value: 4, formula: null }]);
   expect(fAt(v, 0, 1, 0)).toBeUndefined();
 });
+
+import { formatNumber, remapGridRows, setGridView } from '../src/model/gridView';
+import { formulaIssue, recalcProject, setFormula } from '../src/model/formula';
+import { emptyProject } from '../src/model/factory';
+import { insertRows, deleteRows } from '../src/model/edit';
+it('writes numbers in a column format', () => {
+  expect(formatNumber(1234.5678, { kind: 'fixed', decimals: 2 })).toBe('1234.57');
+  expect(formatNumber(0.256, { kind: 'percent', decimals: 1 })).toBe('25.6%');
+  expect(formatNumber(12345, { kind: 'scientific', decimals: 2 })).toBe('1.23E+04');
+  expect(formatNumber(0.00012, { kind: 'scientific', decimals: 1 })).toBe('1.2E-04');
+  expect(formatNumber(-1234567.8, { kind: 'thousands' })).toBe('−1,234,568');
+  expect(formatNumber(3.5, undefined)).toBe('3.5');
+});
+it('keeps hidden rows and notes on their rows and drops empty settings', () => {
+  let t = newTable('column', 'T', { datasets: 1, rows: 6 });
+  t = setGridView(t, { hiddenRows: [2, 4], notes: { [`${t.datasets[0].id}:4:0`]: 'checked' } });
+  const u = insertRows(t, 0, 1);
+  expect(u.grid?.hiddenRows).toEqual([3, 5]);
+  expect(Object.keys(u.grid!.notes!)).toEqual([`${t.datasets[0].id}:5:0`]);
+  const v = deleteRows(u, [3]);
+  expect(v.grid?.hiddenRows).toEqual([4]);
+  expect(setGridView(v, { hiddenRows: [], notes: {} }).grid).toBeUndefined();
+  expect(remapGridRows(newTable('column', 'T'), (r) => r).grid).toBeUndefined();
+});
+it('explains formula errors and where they come from', () => {
+  let t = newTable('column', 'T', { datasets: 3, rows: 3 });
+  t.datasets[0].values[0] = [6];
+  t.datasets[1].values[0] = [0];
+  t = setFormula(t, 2, 0, 0, '=A1/B1');
+  t = setFormula(t, 2, 1, 0, '=C1+1');
+  t = setFormula(t, 2, 2, 0, '=SQRT(-1)+Z1');
+  const p = recalcProject({ ...emptyProject(), tables: [t] });
+  const tb = p.tables[0];
+  expect(formulaIssue(p, tb, '=A1/B1')).toMatchObject({ code: '#DIV/0!' });
+  expect(formulaIssue(p, tb, '=C1+1')).toMatchObject({ code: '#DIV/0!', from: 'C1' });
+  expect(formulaIssue(p, tb, '=Z1')).toMatchObject({ code: '#REF!' });
+  expect(formulaIssue(p, tb, '=#REF+1')).toMatchObject({ code: '#REF!' });
+  expect(formulaIssue(p, tb, '=FOO(1)')).toMatchObject({ code: '#NAME?' });
+  expect(formulaIssue(p, tb, '=A1*2')).toBeNull();
+});
+
+import { readFileSync } from 'node:fs';
+import { decodeProject } from '../src/io/shareLink';
+it('keeps view settings in share links (v0.93.0 golden link)', () => {
+  const p = decodeProject(readFileSync('tests/fixtures/share-links/v0.93.0-samples.txt', 'utf8').trim());
+  const g = p.tables[0].grid!;
+  expect(g.freezeFirst).toBe(true);
+  expect(g.hiddenRows).toEqual([1]);
+  expect(Object.values(g.formats!)[0]).toEqual({ kind: 'fixed', decimals: 3 });
+  expect(Object.values(g.notes!)[0]).toBe('Checked twice');
+});

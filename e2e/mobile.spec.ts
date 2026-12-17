@@ -109,9 +109,9 @@ test.describe('phone data entry', () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] });
     await page.waitForTimeout(700);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    const menu = page.getByRole('menu');
+    const menu = page.getByRole('menu', { name: /data$/ });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: 'Copy' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Copy', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   });
 });

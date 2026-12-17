@@ -123,3 +123,53 @@ test('keyboard and mouse selection: Ctrl+arrows, headers, Ctrl+Enter, Tab then E
   await page.screenshot({ path: 'test-results/excel-grid.png' });
   expect(errors).toEqual([]);
 });
+
+test('column formats, widths, hiding, a frozen first column and formula errors', async ({ page }) => {
+  const errors = watchErrors(page);
+  const [c, d] = await emptyColumns(page);
+  const cell = cellOf(page);
+  const letter = await letterAt(page, c);
+  await type(page, cell(0, c), '0.1234');
+  await type(page, cell(1, c), '12345.6');
+  // Percent from the menu, then one more decimal: display only, the value stays.
+  await cell(0, c).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Number format' }).click();
+  await page.getByRole('menuitemradio', { name: 'Percent' }).click();
+  await expect(cell(0, c)).toHaveText('12%');
+  await cell(0, c).click();
+  await expect(fx(page)).toHaveValue('0.1234');
+  await page.keyboard.press('Control+Shift+^');
+  await expect(cell(1, c)).toHaveText('1.23E+04');
+  // A formula that divides by zero shows #DIV/0!, and the one reading it says where it came from.
+  await type(page, cell(0, d), '=' + letter + '1/0');
+  await expect(cell(0, d)).toHaveText('#DIV/0!');
+  await type(page, cell(1, d), '=' + (await letterAt(page, d)) + '1+1');
+  await expect(cell(1, d)).toHaveText('#DIV/0!');
+  await cell(1, d).click();
+  await expect(page.locator('.fx-problem')).toContainText('from');
+  // Drag a column edge wider; double-click fits it.
+  const th = page.locator(`.hdr-cols th[data-hc="${c}"]`);
+  const w0 = (await th.boundingBox())!.width;
+  const grip = (await th.locator('.col-resize').boundingBox())!;
+  await page.mouse.move(grip.x + 4, grip.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 64, grip.y + 4, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await th.boundingBox())!.width).toBeGreaterThan(w0 + 40);
+  // Freeze the first column and hide row 2.
+  await cell(1, 0).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Hide and show' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Keep the first column in view' }).click();
+  await expect(cell(0, 0)).toHaveClass(/\bfrozen\b/);
+  await cell(1, c).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Hide and show' }).click();
+  await page.getByRole('menuitem', { name: 'Hide row 2' }).click();
+  await expect(cell(1, c)).toHaveCount(0);
+  await expect(page.locator('th[data-hr="2"]')).toHaveClass(/gap-before/);
+  await page.screenshot({ path: 'test-results/excel-grid-formats.png' });
+  await cell(2, c).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Hide and show' }).click();
+  await page.getByRole('menuitem', { name: 'Show hidden rows' }).click();
+  await expect(cell(1, c)).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

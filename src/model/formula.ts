@@ -12,6 +12,7 @@
  */
 import type { Cell, DataTable, Project } from './types';
 import { KINDS } from './kinds';
+import { remapGridRows } from './gridView';
 
 // ---------- Columns and addresses ----------
 
@@ -247,6 +248,8 @@ export interface EvalContext {
   get: (table: string | undefined, c: number, r: number) => Cell;
   /** Number of lettered columns in a table, to check references. */
   width: (table: string | undefined) => number;
+  /** Told when a step can't give a number, so the cell can say why (dividing by zero). */
+  issue?: (code: string, why: string) => void;
 }
 
 const nums = (vs: Value[]): number[] => vs.flatMap((v) => (Array.isArray(v) ? v : v === null ? [] : [v]));
@@ -294,7 +297,9 @@ function evalNode(n: Node, ctx: EvalContext): Value {
         case '+': return x + y;
         case '-': return x - y;
         case '*': return x * y;
-        case '/': return y === 0 ? null : x / y;
+        case '/':
+          if (y === 0) ctx.issue?.('#DIV/0!', 'It divides by zero (or by an empty cell).');
+          return y === 0 ? null : x / y;
         case '^': return x ** y;
         case '=': return x === y ? 1 : 0;
         case '<>': return x !== y ? 1 : 0;
@@ -483,6 +488,7 @@ export function recalcProject(p: Project): Project {
   for (let pass = 0; pass < Math.min(total + 1, 50); pass++) {
     let changed = false;
     const snapshot = { ...p, tables };
+    const bad = new Map<string, boolean>();
     const before = tables;
     tables = tables.map((t) => {
       if (!t.formulas) return t;
@@ -498,7 +504,18 @@ export function recalcProject(p: Project): Project {
               const tb = name ? tableByName(snapshot, name) : snapshot.tables.find((x) => x.id === t.id);
               if (!tb) throw new FormulaError(`There is no table called “${name}”.`);
               const g = cols(tb)[c];
-              return g ? cellValue(tb, g.col, r, g.rep) : null;
+              if (!g) return null;
+              const v = cellValue(tb, g.col, r, g.rep);
+              // An error in a cell it reads passes on, as in a spreadsheet (#DIV/0! stays #DIV/0!).
+              if (v === null) {
+                const f = formulaAt(tb, g.col, r, g.rep);
+                if (f) {
+                  const k = `${tb.id}|${f}`;
+                  if (!bad.has(k)) bad.set(k, !!formulaIssue(snapshot, tb, f));
+                  if (bad.get(k)) throw new FormulaError('A cell it reads has an error.');
+                }
+              }
+              return v;
             },
             width: (name) => {
               const tb = name ? tableByName(snapshot, name) : t;
@@ -568,6 +585,8 @@ export function setFormula(t: DataTable, col: number, row: number, rep: number, 
 
 /** Keep formulas on their rows when rows are inserted, deleted or reordered: `map` gives each old row's new row, or -1. */
 export function remapFormulaRows(t: DataTable, map: (row: number) => number): DataTable {
+  // Hidden rows and cell notes stay on their rows too.
+  t = remapGridRows(t, map);
   if (!t.formulas) return t;
   const formulas: Record<string, string> = {};
   for (const [key, src] of Object.entries(t.formulas)) {
@@ -596,4 +615,67 @@ export function cycleRef(src: string, caret: number): { text: string; caret: num
   const next = !ca && !ra ? ['$', '$'] : ca && ra ? ['', '$'] : !ca && ra ? ['$', ''] : ['', ''];
   const ref = `${next[0]}${letters.toUpperCase()}${next[1]}${digits}`;
   return { text: src.slice(0, best.index) + ref + src.slice(best.index + best[0].length), caret: best.index + ref.length };
+}
+
+/** Why a formula cell has no value, as a spreadsheet error code, and the cell it came from. */
+export interface FormulaIssue {
+  code: '#DIV/0!' | '#REF!' | '#NAME?' | '#VALUE!' | '#NUM!' | '#ERROR!';
+  why: string;
+  /** The address of the cell the error came from, when it came through another formula. */
+  from?: string;
+}
+
+/**
+ * Explain a formula that gives no number: #DIV/0! for dividing by zero, #REF! for a reference
+ * off the table, #NAME? for an unknown function or table, #NUM! for a result too big or not a
+ * number, #VALUE! for other mistakes and #ERROR! when it can't be read. Errors that come from
+ * a cell the formula reads say which cell. Null when the formula is fine (or just reads empty cells).
+ */
+export function formulaIssue(p: Project, t: DataTable, src: string, depth = 0): FormulaIssue | null {
+  if (/#REF/i.test(src)) return { code: '#REF!', why: 'A reference points off the table: it was moved above the first row or left of the first column when the formula was copied.' };
+  let node: Node;
+  try {
+    node = parseFormula(src);
+  } catch (e) {
+    return { code: /isn't a function/.test(String((e as Error).message)) ? '#NAME?' : '#ERROR!', why: (e as Error).message };
+  }
+  let found: FormulaIssue | null = null;
+  const ctx: EvalContext = {
+    get: (name, c, r) => {
+      const tb = name ? tableByName(p, name) : t;
+      if (!tb) throw new FormulaError(`There is no table called “${name}”.`);
+      const g = formulaCols(tb)[c];
+      if (!g) return null;
+      const v = cellValue(tb, g.col, r, g.rep);
+      // A formula cell it reads that has an error of its own passes it on.
+      if (v === null && !found && depth < 6) {
+        const f = formulaAt(tb, g.col, r, g.rep);
+        const inner = f ? formulaIssue(p, tb, f, depth + 1) : null;
+        if (inner) found = { code: inner.code, why: inner.why, from: inner.from ?? `${name ? `'${name}'!` : ''}${colLetters(c)}${r + 1}` };
+      }
+      return v;
+    },
+    width: (name) => {
+      const tb = name ? tableByName(p, name) : t;
+      if (!tb) throw new FormulaError(`There is no table called “${name}”.`);
+      return formulaCols(tb).length;
+    },
+    issue: (code, why) => {
+      if (!found) found = { code: code as FormulaIssue['code'], why };
+    },
+  };
+  let v: Value;
+  try {
+    v = evalNode(node, ctx);
+    if (found) return found;
+    const x = scalar(v);
+    if (x !== null && !Number.isFinite(x)) return { code: '#NUM!', why: 'The result is too large, or not a number (such as the square root or log of a negative number).' };
+    return null;
+  } catch (e) {
+    if (found) return found;
+    const m = String((e as Error).message);
+    if (/isn't in/.test(m)) return { code: '#REF!', why: m };
+    if (/no table called|isn't a function/.test(m)) return { code: '#NAME?', why: m };
+    return { code: '#VALUE!', why: m };
+  }
 }

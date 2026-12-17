@@ -5894,7 +5894,7 @@ input.sheet-name:focus {
 .grid td.pv::before {
   content: '';
   position: absolute;
-  inset: -1px 0 0 -1px;
+  inset: 0;
   pointer-events: none;
   border: 0 solid var(--select);
   z-index: 0;
@@ -6005,7 +6005,7 @@ input.sheet-name:focus {
 .grid tbody th.rownum.in {
   background: color-mix(in srgb, var(--select) 16%, var(--paper));
   color: var(--select-strong);
-  box-shadow: inset -2px 0 0 var(--select);
+  border-right-color: var(--select);
 }
 .grid tbody th.rownum.full {
   background: var(--select);
@@ -6028,4 +6028,91 @@ input.sheet-name:focus {
   color: var(--text);
   font-weight: 600;
   margin-left: 4px;
+}
+
+/* Column widths, hidden columns and rows, a frozen first column, and formula errors. */
+.grid .hdr-cols th .col-resize {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 3;
+}
+.grid .hdr-cols th .col-resize::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+}
+.grid .hdr-cols th:hover .col-resize::after {
+  background: var(--rule-strong);
+}
+.grid .hdr-cols th .col-resize:hover::after {
+  background: var(--select);
+}
+.grid .hdr-cols th.gap-before {
+  box-shadow: inset 3px 0 0 -1px var(--paper), inset 4px 0 0 -1px var(--rule-strong);
+  border-left: 1px solid var(--rule-strong);
+}
+.grid tbody th.rownum.gap-before {
+  border-top: 3px double var(--rule-strong);
+}
+.grid tbody td.frozen,
+.grid thead th.frozen {
+  position: sticky;
+  left: 46px;
+}
+.grid tbody td.frozen {
+  z-index: 1;
+  background-color: var(--paper);
+  box-shadow: 3px 0 4px -3px rgba(27, 26, 46, 0.22);
+}
+.grid tbody td.frozen.xcell {
+  background-color: var(--x-tint);
+}
+.grid tbody td.frozen.sel {
+  background-color: color-mix(in srgb, var(--select) 10%, var(--paper));
+}
+.grid tbody td.frozen.sel.focus {
+  background-color: var(--paper);
+}
+.grid thead th.frozen {
+  z-index: 3;
+}
+.grid td.err {
+  color: #b3261e;
+  font-weight: 600;
+  background: #fdf1f0;
+}
+.grid td.err.sel {
+  background: color-mix(in srgb, var(--select) 8%, #fdf1f0);
+}
+.formula-bar .fx-problem {
+  align-self: center;
+  max-width: 46%;
+  margin: 0 10px 0 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fdf1f0;
+  color: #b3261e;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Excel-like selection fill: a light tint that keeps the grid lines visible inside the range. */
+.grid td.sel {
+  background: color-mix(in srgb, var(--select) 7%, var(--paper));
+  border-right-color: color-mix(in srgb, var(--select) 20%, var(--cell-rule));
+  border-bottom-color: color-mix(in srgb, var(--select) 20%, var(--cell-rule));
+}
+.grid td.xcell.sel {
+  background: color-mix(in srgb, var(--select) 9%, var(--x-tint));
 }
