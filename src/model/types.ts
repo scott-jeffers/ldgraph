@@ -218,6 +218,25 @@ export interface GraphOptions {
   binWidth?: number;
   /** Per-data-set overrides, keyed by data set id. */
   series?: Record<string, SeriesStyle>;
+  /** Line thickness for connecting lines and fitted curves, in points. Absent: 1.1 pt. */
+  lineWidth?: number;
+  /** Line pattern for connecting lines and fitted curves. Absent: solid. */
+  lineDash?: LineDash;
+  /** Error bar thickness, in points. Absent: 0.8 pt. */
+  errorWidth?: number;
+  /** Error bar cap width, in points (0 = no caps). Absent: sized to the graph. */
+  capWidth?: number;
+  /** XY graphs: draw the connecting line as well as a fitted curve (by default a fit replaces it). */
+  lineWithFit?: boolean;
+  /** Pattern of the connecting line when it is drawn with a fitted curve. Absent: dashed. */
+  lineWithFitDash?: LineDash;
+  /**
+   * Single values hidden on this graph only (still analyzed), as "dataSetId:row:replicate".
+   * Different from excluding a value, which leaves it out of analyses too.
+   */
+  hiddenPoints?: string[];
+  /** Excluded values are drawn faded with a dashed ring (default). False leaves them off the graph. */
+  showExcluded?: boolean;
   /** Logarithmic (base 10) Y axis. Falls back to linear if any value is zero or below. */
   yLog?: boolean;
   /** Distance between Y ticks; null or absent means automatic. */
@@ -309,7 +328,17 @@ export interface SeriesStyle {
   rightAxis?: boolean;
   /** Bar fill: hatching for black-and-white printing. */
   pattern?: 'hatch' | 'crosshatch' | 'dots';
+  /** Connecting line and fitted curve thickness, in points. Default: the graph's. */
+  lineWidth?: number;
+  /** Connecting line and fitted curve pattern. Default: the graph's. */
+  dash?: LineDash;
+  /** Error bar thickness, in points. Default: the graph's. */
+  errorWidth?: number;
+  /** Error bar cap width, in points (0 = no caps). Default: the graph's. */
+  capWidth?: number;
 }
+
+export type LineDash = 'solid' | 'dash' | 'dot' | 'dashdot' | 'long';
 
 export interface Graph {
   id: string;

@@ -18,12 +18,12 @@ import { quickTest, runQuickTest } from "../graph/quickFit";
 import { menuHandler } from "../menu/menu";
 import { SEP, type MenuSource } from "../menu/model";
 import { app, pictureItems, sheetMenu } from "../menu/sheets";
-import { colorsMenu, fitCurveMenu, fitItems, graphElementMenu, graphTarget, graphTypeMenu, seriesStyle, sizeMenu, textMenus } from "../menu/graphMenus";
+import { CAP_WIDTHS, colorsMenu, fitCurveMenu, fitItems, graphElementMenu, graphTarget, graphTypeMenu, hasErrorBars as hasErrorBarsDrawn, hasLines, LINE_DASHES, LINE_WIDTHS, seriesStyle, sizeMenu, textMenus } from "../menu/graphMenus";
 import { SHAPES, colorFor } from "../graph/palette";
 import { ColorSwatches, ShapeButtons } from "./SeriesPick";
 import { AxisDialog } from "./AxisDialog";
 import { FontFields } from "./FontFields";
-import type { GraphNote, SeriesStyle } from "../model/types";
+import type { GraphNote, LineDash, SeriesStyle } from "../model/types";
 import { uid } from "../model/ids";
 import { lookFrom } from "../graph/template";
 import { GraphTypePicker } from "./GraphTypePicker";
@@ -39,7 +39,7 @@ import { MAX_MM, MIN_MM, scaledFont, widthLabel, WIDTH_SNAPS, type ResizeResult 
 import { usePref } from "../ui/usePref";
 import { useUI } from "../model/ui";
 import { useFormFactor } from "../ui/formFactor";
-import { msg, t, useT } from "../i18n";
+import { msg, t, tn, useT } from "../i18n";
 
 function Seg<T extends string>({
   value,
@@ -542,6 +542,23 @@ export const GraphView = forwardRef<
     <div className="graph-view">
       {axisDlg && <AxisDialog axis={axisDlg} graph={graph} table={table} set={set} onClose={() => setAxisDlg(null)} />}
       <div className="canvas-wrap">
+      {(() => {
+        const hidden = graph.options.hiddenPoints?.length ?? 0;
+        if (!hidden) return null;
+        return (
+          <div className="graph-hidden-chip" role="status">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+              <path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8Z" fill="none" stroke="currentColor" strokeWidth="1.3" />
+              <circle cx="8" cy="8" r="2" fill="currentColor" />
+              <path d="M2.5 13.5 13.5 2.5" stroke="currentColor" strokeWidth="1.4" />
+            </svg>
+            <span>{tn(hidden, "{n} point hidden on this graph", "{n} points hidden on this graph")}</span>
+            <button className="btn ghost small" onClick={() => set({ hiddenPoints: undefined })}>
+              {t("Show all")}
+            </button>
+          </div>
+        );
+      })()}
       <div
         className="desk"
         {...canvas.deskProps}
@@ -855,6 +872,60 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
 
+        {(hasLines(graph, table) || hasErrorBarsDrawn(graph, table)) && (
+          <fieldset data-section="lines">
+            <legend>{t("Lines and error bars")}</legend>
+            {hasLines(graph, table) && (
+              <>
+                <label className="field">
+                  <span>{t("Line thickness")}</span>
+                  <select value={o.lineWidth ?? 1.1} onChange={(e) => set({ lineWidth: +e.target.value === 1.1 ? undefined : +e.target.value })}>
+                    {!LINE_WIDTHS.includes(o.lineWidth ?? 1.1) && <option value={o.lineWidth ?? 1.1}>{o.lineWidth ?? 1.1} pt</option>}
+                    {[...new Set([...LINE_WIDTHS, 1.1])].sort((a, b) => a - b).map((w) => (
+                      <option key={w} value={w}>{w} pt</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{t("Line pattern")}</span>
+                  <select value={o.lineDash ?? "solid"} onChange={(e) => set({ lineDash: e.target.value === "solid" ? undefined : (e.target.value as LineDash) })}>
+                    {LINE_DASHES.map((d) => (
+                      <option key={d.id} value={d.id}>{t(d.label)}</option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+            {hasErrorBarsDrawn(graph, table) && (
+              <>
+                <label className="field">
+                  <span>{t("Error bar thickness")}</span>
+                  <select value={o.errorWidth ?? 0.8} onChange={(e) => set({ errorWidth: +e.target.value === 0.8 ? undefined : +e.target.value })}>
+                    {[...new Set([...LINE_WIDTHS, 0.8])].sort((a, b) => a - b).map((w) => (
+                      <option key={w} value={w}>{w} pt</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{t("Error bar caps")}</span>
+                  <select value={o.capWidth ?? ""} onChange={(e) => set({ capWidth: e.target.value === "" ? undefined : +e.target.value })}>
+                    <option value="">{t("Automatic")}</option>
+                    {CAP_WIDTHS.map((w) => (
+                      <option key={w} value={w}>{w === 0 ? t("None") : `${w} pt`}</option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+            <p className="hint">{t("These apply to every data set. Right-click a data set to set its own.")}</p>
+          </fieldset>
+        )}
+        {(isXY || isColumn) && !isSummary(table) && table.datasets.some((d) => d.excluded?.some((r) => r?.some(Boolean))) && (
+          <label className="check">
+            <input type="checkbox" checked={o.showExcluded !== false} onChange={(e) => set({ showExcluded: e.target.checked ? undefined : false })} />
+            {t("Show excluded values, faded")}
+          </label>
+        )}
         {(isColumn || isXY || k === "grouped") && !isSummary(table) && !NO_POINTS.has(o.style) && (
           <label className="check">
             <input
@@ -1317,6 +1388,10 @@ export const GraphView = forwardRef<
                     onChange={(e) => set({ fitEquation: e.target.checked })}
                   />
                   {t("Show the equation and R²")}
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={!!o.lineWithFit} onChange={(e) => set({ lineWithFit: e.target.checked, ...(e.target.checked && o.style === "points" ? { style: "points-line" as const } : {}) })} />
+                  {t("Also connect the data points")}
                 </label>
                 {fitOut?.curves?.some((c) => c.band) && (
                   <label className="check">

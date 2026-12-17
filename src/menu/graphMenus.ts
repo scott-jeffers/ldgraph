@@ -4,7 +4,7 @@
  * tags each part with data-el (and data-i, data-a, data-b, data-v, data-x).
  */
 import { useStore } from '../model/store';
-import type { DataTable, Graph, GraphOptions, PaletteName, SeriesStyle } from '../model/types';
+import type { DataTable, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle } from '../model/types';
 import { draws } from '../analysis/registry';
 import { colorFor, NAMED_COLORS, PALETTES, SHAPE_NAMES, SHAPES, type Shape } from '../graph/palette';
 import { fitCurve, modelName, QUICK_MODELS, suggestModel } from '../graph/quickFit';
@@ -68,6 +68,9 @@ export interface GraphTarget {
   x?: number;
   /** A table row (pie slices and their legend entries). */
   row?: number;
+  /** An excluded value's row and replicate. */
+  r?: number;
+  k?: number;
 }
 
 export function graphTarget(target: EventTarget | null): GraphTarget | null {
@@ -75,7 +78,7 @@ export function graphTarget(target: EventTarget | null): GraphTarget | null {
   if (!node) return null;
   const n = (k: string) => (node.dataset[k] !== undefined ? Number(node.dataset[k]) : undefined);
   const el = node.dataset.el === 'y-title' ? 'axis-y' : node.dataset.el!;
-  return { el, i: n('i'), a: n('a'), b: n('b'), v: n('v'), x: n('x'), row: n('row') };
+  return { el, i: n('i'), a: n('a'), b: n('b'), v: n('v'), x: n('x'), row: n('row'), r: n('r'), k: n('k') };
 }
 
 function setTitle(t: DataTable, i: number) {
@@ -112,6 +115,76 @@ function hasMarkers(g: Graph, t: DataTable) {
   if (t.kind === 'parts' || t.kind === 'survival' || t.kind === 'contingency') return false;
   if (t.kind === 'xy') return true;
   return g.options.showPoints && g.options.style !== 'box';
+}
+
+/** Thicknesses offered for lines and error bars, in points. */
+export const LINE_WIDTHS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+/** Line patterns, in menu order. */
+export const LINE_DASHES: { id: LineDash; label: string }[] = [
+  { id: 'solid', label: msg('Solid') },
+  { id: 'dash', label: msg('Dashed') },
+  { id: 'dot', label: msg('Dotted') },
+  { id: 'dashdot', label: msg('Dash-dot') },
+  { id: 'long', label: msg('Long dashes') },
+];
+/** Cap widths offered for error bars, in points (0: no caps). */
+export const CAP_WIDTHS = [0, 2, 3, 4.5, 6, 8, 10];
+
+/** Whether a graph draws connecting lines or fitted curves for its data sets. */
+export function hasLines(g: Graph, t: DataTable) {
+  return t.kind === 'xy' && (g.options.style === 'points-line' || g.options.style === 'area' || !!g.options.fitFrom);
+}
+/** Whether a graph draws error bars. */
+export function hasErrorBars(g: Graph, t: DataTable) {
+  if (g.options.errorBar === 'none' && !t.xErr) return false;
+  return t.kind === 'xy' || (t.kind === 'column' && !['box', 'violin', 'before-after', 'histogram', 'heatmap', 'volcano', 'bubble', 'forest'].includes(g.options.style));
+}
+
+/** The effective line and error bar settings of one data set (its own, else the graph's). */
+export function lineStyleOf(g: Graph, t: DataTable, i: number) {
+  const st = g.options.series?.[t.datasets[i]?.id ?? ''];
+  const o = g.options;
+  return {
+    width: st?.lineWidth ?? o.lineWidth ?? 1.1,
+    dash: st?.dash ?? o.lineDash ?? 'solid',
+    errorWidth: st?.errorWidth ?? o.errorWidth ?? 0.8,
+    capWidth: st?.capWidth ?? o.capWidth,
+  };
+}
+
+/** Line, dash, error bar and cap submenus for one data set. */
+function lineItems(ctx: GraphMenuContext, i: number): MenuSource {
+  const { graph: g, table: t, set } = ctx;
+  const cur = lineStyleOf(g, t, i);
+  return [
+    hasLines(g, t) && {
+      kind: 'sub',
+      label: msg('Line thickness'),
+      value: `${cur.width} pt`,
+      items: LINE_WIDTHS.map((w) => ({ label: `${w} pt`, role: 'radio' as const, checked: cur.width === w, run: () => set(patchSeries(ctx, i, { lineWidth: w })) })),
+    },
+    hasLines(g, t) && {
+      kind: 'sub',
+      label: msg('Line pattern'),
+      value: tr(LINE_DASHES.find((d) => d.id === cur.dash)!.label),
+      items: LINE_DASHES.map((d) => ({ label: d.label, role: 'radio' as const, checked: cur.dash === d.id, run: () => set(patchSeries(ctx, i, { dash: d.id === 'solid' && !g.options.lineDash ? undefined : d.id })) })),
+    },
+    hasErrorBars(g, t) && {
+      kind: 'sub',
+      label: msg('Error bar thickness'),
+      value: `${cur.errorWidth} pt`,
+      items: LINE_WIDTHS.map((w) => ({ label: `${w} pt`, role: 'radio' as const, checked: cur.errorWidth === w, run: () => set(patchSeries(ctx, i, { errorWidth: w })) })),
+    },
+    hasErrorBars(g, t) && {
+      kind: 'sub',
+      label: msg('Error bar caps'),
+      value: cur.capWidth === undefined ? tr('Automatic') : cur.capWidth === 0 ? tr('None') : `${cur.capWidth} pt`,
+      items: [
+        { label: msg('Automatic'), role: 'radio' as const, checked: cur.capWidth === undefined, run: () => set(patchSeries(ctx, i, { capWidth: undefined })) },
+        ...CAP_WIDTHS.map((w) => ({ label: w === 0 ? msg('None') : `${w} pt`, role: 'radio' as const, checked: cur.capWidth === w, run: () => set(patchSeries(ctx, i, { capWidth: w })) })),
+      ],
+    },
+  ];
 }
 
 function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
@@ -157,8 +230,9 @@ function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
       }),
     },
     hasMarkers(g, t) && { label: msg('Open markers'), role: 'checkbox', checked: cur.open, run: () => set(patchSeries(ctx, i, { open: !cur.open })) },
+    ...lineItems(ctx, i),
     {
-      label: msg('Hide on this graph'),
+      label: msg('Hide data set on this graph'),
       role: 'checkbox',
       checked: cur.hidden,
       disabled: !cur.hidden && visible <= 1 ? msg('The graph needs at least one data set') : false,
@@ -340,12 +414,34 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
           SEP,
           ...seriesItems(ctx, tgt.i),
         ];
+      const ds = t.datasets[tgt.i];
+      // A mean stands for its row: hiding it hides the row's values on this graph.
+      const row = cell ? cell[0] : t.x.findIndex((xv) => xv === tgt.x);
+      const key = ds && row >= 0 ? (cell ? `${ds.id}:${cell[0]}:${cell[1]}` : `${ds.id}:${row}`) : null;
       return [
         {
+          label: msg('Hide this point'),
+          badge: msg('graph only'),
+          disabled: key ? false : msg('This point is drawn from several values. Hide them in the data table.'),
+          run: () => key && set({ hiddenPoints: [...(o.hiddenPoints ?? []), key] }),
+        },
+        {
           label: cell ? msg('Exclude this value') : msg('Exclude this value (it is a mean)'),
+          badge: msg('graph and analyses'),
           disabled: cell ? false : msg('This point is a mean. Exclude its values in the data table.'),
           run: () => cell && s.editTable(t.id, (tt) => setExcluded(tt, [[tgt.i!, cell[0], cell[1]]], true)),
         },
+        SEP,
+        ...seriesItems(ctx, tgt.i),
+      ];
+    }
+    case 'excluded': {
+      if (tgt.i === undefined || tgt.r === undefined || tgt.k === undefined) return null;
+      const ds = t.datasets[tgt.i];
+      return [
+        { label: msg('Include this value again'), primary: true, run: () => s.editTable(t.id, (tt) => setExcluded(tt, [[tgt.i!, tgt.r!, tgt.k!]], false)) },
+        ds && { label: msg('Hide this point'), badge: msg('graph only'), run: () => set({ hiddenPoints: [...(o.hiddenPoints ?? []), `${ds.id}:${tgt.r}:${tgt.k}`] }) },
+        { label: msg('Show excluded values on the graph'), role: 'checkbox', checked: o.showExcluded !== false, run: () => set({ showExcluded: o.showExcluded === false ? undefined : false }) },
         SEP,
         ...seriesItems(ctx, tgt.i),
       ];
@@ -416,6 +512,7 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
       return [
         o.fitFrom && { label: msg('Go to the fit results'), primary: true, run: () => s.select({ kind: 'analysis', id: o.fitFrom! }) },
         { label: msg('Hide fitted curves'), run: () => set({ fitFrom: null }) },
+        t.kind === 'xy' && { label: msg('Also connect the data points'), role: 'checkbox', checked: !!o.lineWithFit, run: () => set({ lineWithFit: !o.lineWithFit, ...(o.style === 'points' && !o.lineWithFit ? { style: 'points-line' as const } : {}) }) },
         SEP,
         ...(tgt.i !== undefined ? seriesItems(ctx, tgt.i) : []),
       ];
