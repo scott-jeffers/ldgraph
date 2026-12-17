@@ -6880,6 +6880,70 @@ input.sheet-name:focus {
   font-size: 0.82rem;
   max-width: 62ch;
 }
+.stab {
+  margin: 16px 22px 40px;
+  max-width: min(960px, calc(100% - 44px));
+}
+.stab-verdict {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--k-graph);
+  font-variant-numeric: tabular-nums;
+}
+.stab-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.stab-grid {
+  stroke: var(--cell-rule);
+  stroke-width: 1;
+}
+.stab-axis {
+  stroke: var(--text);
+  stroke-width: 1;
+}
+.stab-title {
+  font-size: 12px;
+  fill: var(--muted);
+}
+.stab-fit {
+  stroke-width: 1.6;
+}
+.stab-bound {
+  fill: none;
+  stroke-width: 1.3;
+  stroke-dasharray: 5 4;
+}
+.stab-shelf {
+  stroke: var(--k-graph);
+  stroke-width: 1.5;
+}
+.stab-shelf-tag {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--k-graph);
+}
+.stab-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  list-style: none;
+  margin: 6px 0 4px;
+  padding: 0 0 0 58px;
+  font-size: 12px;
+}
+.stab-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stab-hint {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  max-width: 70ch;
+}
 .spec-row {
   display: flex;
   flex-wrap: wrap;

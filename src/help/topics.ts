@@ -611,6 +611,28 @@ export const TOPICS: HelpTopic[] = [
     related: ['analysis-spc'],
     keywords: 'gauge gage r&r grr msa measurement system analysis repeatability reproducibility operator variance components ndc distinct categories precision tolerance',
   }),
+  A('stability', {
+    title: 'Stability and shelf life',
+    summary: 'Estimates a shelf life from a stability study: how long the batch means stay inside the acceptance limit, judged by the 95% confidence bound of a fitted line, as described in ICH Q1E.',
+    body: [
+      'Use an XY table. Enter the storage time as X (months, for example) and each batch as a data set, with replicate results side by side. Give the acceptance criterion: a lower limit for something that falls over time, such as assay, an upper limit for something that rises, such as a degradation product, or both.',
+      'First the batches are tested for poolability. An analysis of covariance compares the slopes, and if they agree, the intercepts. Each test uses a significance level of 0.25 rather than 0.05, so that batches are only combined when there is little sign that they differ. The result is one of three models: separate lines for each batch, a common slope with separate intercepts, or a single pooled line.',
+      'The shelf life is the earliest time at which the one-sided 95% confidence bound of the mean line meets the limit. With separate lines, the shortest batch decides. With both a lower and an upper limit, each side uses a 97.5% bound. The chart shows the results, the lines, the bounds and where the bound crosses the limit. ICH Q1E allows extrapolation beyond the data only with care: up to twice the time covered, and at most 12 months beyond it.',
+    ],
+    checks: [
+      'The change over time is close to a straight line. If it curves, transform the results (for example log for a first-order loss) before fitting.',
+      'Results scatter evenly about the lines, with the same spread at every time.',
+      'There are at least three batches for a registration claim; with fewer, the poolability tests have little power.',
+    ],
+    defaults: 'Poolability tested at the 0.25 level (slopes first, then intercepts), one-sided 95% confidence bound of the mean (97.5% each side with two limits), shelf life searched up to five times the longest time tested.',
+    cite: [
+      'ICH Q1E (2003). Evaluation for stability data. International Council for Harmonisation, step 4 guideline, appendix B.',
+      'Chow SC (2007). Statistical Design and Analysis of Stability Studies. Chapman & Hall/CRC.',
+      'Ruberg SJ, Hsu JC (1992). Multiple comparison procedures for pooling batches in stability studies. Technometrics 34:465-72.',
+    ],
+    related: ['analysis-linreg', 'analysis-spc'],
+    keywords: 'stability shelf life expiry expiration dating ich q1e q1a batch pooling poolability ancova degradation assay impurity retest period drug product',
+  }),
   A('cluster', {
     title: 'Cluster analysis',
     summary: 'Groups rows (samples, patients, batches) that are alike across several variables, without being told the groups in advance.',

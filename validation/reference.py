@@ -1293,6 +1293,36 @@ import patsy
 out["spc"] = _spc()
 out["spc_gauge_data"] = SPC_G
 
+# ---- Stability and shelf life (ICH Q1E): ANCOVA poolability (statsmodels, Type I), confidence-bound crossing ----
+STAB_T = [0, 3, 6, 9, 12, 18, 24]
+STAB_B = {"Batch 1": [100.6, 100.6, 99.3, 99.6, 98.6, 97.7, 97.5], "Batch 2": [101.3, 100.7, 100.4, 100.1, 99.1, 98.3, 96.8], "Batch 3": [100.1, 99.6, 98.9, 98.4, 98.0, 97.6, 96.8]}
+def _stability():
+    from scipy.optimize import brentq
+    rows = [(b, t, y) for b, ys in STAB_B.items() for t, y in zip(STAB_T, ys)]
+    df = pd.DataFrame(rows, columns=["batch", "t", "y"])
+    env = patsy.EvalEnvironment([{"np": np}])
+    full = smf.ols("y ~ t + C(batch) + t:C(batch)", data=df, eval_env=env).fit()
+    a = anova_lm(full, typ=1)
+    res = {"p_intercepts": float(a.loc["C(batch)", "PR(>F)"]), "p_slopes": float(a.loc["t:C(batch)", "PR(>F)"]),
+           "ss": [float(v) for v in a["sum_sq"]]}
+    if res["p_slopes"] < 0.25: m = full; model = "separate"
+    elif res["p_intercepts"] < 0.25: m = smf.ols("y ~ t + C(batch)", data=df, eval_env=env).fit(); model = "commonSlope"
+    else: m = smf.ols("y ~ t", data=df, eval_env=env).fit(); model = "pooled"
+    res["model"] = model
+    def lower(batch, t):
+        p = m.get_prediction(pd.DataFrame({"t": [t], "batch": [batch]})).conf_int(alpha=0.10)
+        return float(p[0][0])
+    names = list(STAB_B) if model != "pooled" else [list(STAB_B)[0]]
+    res["shelf"] = [brentq(lambda t: lower(b, t) - 95.0, 0, 200) for b in names]
+    res["lower_at_24"] = [lower(b, 24.0) for b in names]
+    # one batch alone, both limits 95 and 105 (97.5% each side)
+    one = df[df.batch == "Batch 1"]
+    m1 = smf.ols("y ~ t", data=one, eval_env=env).fit()
+    lo = lambda t: float(m1.get_prediction(pd.DataFrame({"t": [t]})).conf_int(alpha=0.05)[0][0])
+    res["one_two_sided"] = brentq(lambda t: lo(t) - 95.0, 0, 300)
+    return res
+out["stability"] = _stability()
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

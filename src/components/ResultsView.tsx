@@ -25,6 +25,7 @@ import { topicForAnalysis } from '../help/topics';
 import { t as tr } from '../i18n';
 import { Profiler } from './Profiler';
 import { SpcChart } from './SpcChart';
+import { StabilityChart } from './StabilityChart';
 import { localizeOutput, translateLabel, useResultsTranslator } from '../i18n/results';
 
 const EMPTY: AnalysisOutput = { tabs: [] };
@@ -284,6 +285,8 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
             <Profiler analysis={analysis} spec={raw.profiler} />
           ) : t?.kind === 'spc' && raw.spc ? (
             <SpcChart spec={raw.spc} />
+          ) : t?.kind === 'stability' && raw.stability ? (
+            <StabilityChart spec={raw.stability} />
           ) : t && (
             <div className="results-sheet">
               <table>

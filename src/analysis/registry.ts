@@ -231,6 +231,15 @@ export const ANALYSES: AnalysisDef[] = [
     minSets: 1,
   },
   {
+    type: 'stability',
+    name: msg('Stability and shelf life'),
+    group: msg('XY analyses'),
+    blurb: msg('Shelf life from a stability study (ICH Q1E): a line for each batch, a test of whether batches can be pooled, and the time where the 95% confidence bound of the mean meets your acceptance limit.'),
+    tables: ['xy'],
+    minSets: 1,
+    draws: 'curve',
+  },
+  {
     type: 'rowstats',
     name: msg('Row statistics'),
     group: msg('Grouped analyses'),
