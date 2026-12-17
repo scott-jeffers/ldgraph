@@ -157,7 +157,8 @@ button:disabled {
   padding: 6px 12px 4px;
   border-right: 1px solid var(--rule);
 }
-.tb-group[hidden] {
+.tb-group[hidden],
+.tb[hidden] {
   display: none;
 }
 .tb-buttons {
@@ -169,6 +170,8 @@ button:disabled {
   color: var(--muted);
   text-align: center;
   margin-top: 3px;
+  /* One line in every language, so the toolbar keeps its height. */
+  white-space: nowrap;
 }
 .tb {
   display: inline-flex;

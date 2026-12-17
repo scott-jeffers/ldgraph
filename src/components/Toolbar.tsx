@@ -50,7 +50,8 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
   const barRef = useRef<HTMLElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
-  const widths = useRef({ export: 0, app: 0 });
+  const powerRef = useRef<HTMLButtonElement>(null);
+  const widths = useRef({ export: 0, app: 0, power: 0 });
   const [folded, setFolded] = useState(0);
   const hasApp = updateReady || !installed || canInstall;
   useLayoutEffect(() => {
@@ -59,10 +60,13 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
     const fit = () => {
       if (exportRef.current && !exportRef.current.hidden) widths.current.export = exportRef.current.offsetWidth;
       if (appRef.current && !appRef.current.hidden) widths.current.app = appRef.current.offsetWidth;
-      const shown = bar.scrollWidth - (folded >= 2 ? 0 : widths.current.export) - (folded >= 1 || !hasApp ? 0 : widths.current.app);
+      if (powerRef.current && !powerRef.current.hidden) widths.current.power = powerRef.current.offsetWidth + 2;
+      const shown = bar.scrollWidth - (folded >= 2 ? 0 : widths.current.export + widths.current.power) - (folded >= 1 || !hasApp ? 0 : widths.current.app);
       const base = folded > 0 ? shown - MORE_W : shown;
       const room = bar.clientWidth;
-      const next = base + widths.current.export + (hasApp ? widths.current.app : 0) <= room ? 0 : hasApp && base + widths.current.export + MORE_W <= room ? 1 : 2;
+      // The Sample size button folds into More with Export, the first to go when the window is narrow.
+      const keep = widths.current.export + widths.current.power;
+      const next = base + keep + (hasApp ? widths.current.app : 0) <= room ? 0 : hasApp && base + keep + MORE_W <= room ? 1 : 2;
       if (next !== folded) setFolded(next);
     };
     fit();
@@ -180,7 +184,7 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
           <button className="tb analyze" disabled={!tableId} onClick={onAnalyze} title={t('Analyze the data in this table')}>
             <IconAnalyze /> {t('Analyze')}
           </button>
-          <button className="tb" onClick={() => useUI.getState().setPowerOpen(true)} title={t('Sample size and power for planning an experiment')} data-power="">
+          <button className="tb" ref={powerRef} hidden={folded >= 2} onClick={() => useUI.getState().setPowerOpen(true)} title={t('Sample size and power for planning an experiment')} data-power="">
             <IconPower /> {t('Sample size')}
           </button>
         </div>
@@ -243,6 +247,8 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
                 openMenu(
                   e.currentTarget,
                   [
+                    folded >= 2 && { label: t('Sample size and power…'), run: () => useUI.getState().setPowerOpen(true) },
+                    folded >= 2 && SEP,
                     folded >= 2 && { kind: 'sub', label: t('Picture'), items: pictureItems() },
                     folded >= 2 && { label: t('Save tables as .pzfx'), disabled: !s.project.tables.length && t('This project has no tables yet'), run: savePzfx },
                     folded >= 2 && { kind: 'sub', label: t('Report'), items: reportItems() },
