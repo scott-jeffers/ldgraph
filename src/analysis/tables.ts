@@ -18,7 +18,7 @@ export function rowLabel(t: DataTable, r: number): string {
 }
 
 /** Rows that hold any value in the chosen data sets. */
-function usedRowIndexes(t: DataTable, idx: number[]): number[] {
+export function usedRowIndexes(t: DataTable, idx: number[]): number[] {
   const n = Math.max(0, ...idx.map((i) => t.datasets[i].values.length));
   const out: number[] = [];
   for (let r = 0; r < n; r++) if (idx.some((i) => t.datasets[i].values[r]?.some(num))) out.push(r);

@@ -4,6 +4,7 @@ import { anovaEffects, cohenDPaired, cohenDUnpaired, cohenDWelch, rmEffects, typ
 import { anova3Analysis, blandAltmanAnalysis, gofAnalysis, outliers, rocAnalysis, rowStats } from "./column3";
 import { coxAnalysis, demingAnalysis, logisticAnalysis, multiRegAnalysis, pcaAnalysis } from "./regress";
 import { runsTest } from "../stats/runs";
+import { cmhAnalysis, distFitAnalysis, equivalenceAnalysis, kappaAnalysis } from "./extras";
 import { mixedRM } from "../stats/mixedRM";
 import { compareRegressions } from "../stats/regressionCompare";
 import type { Analysis, DataTable, YFormat } from "../model/types";
@@ -192,6 +193,14 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
         return coxAnalysis(a, t, idx);
       case "anova3":
         return anova3Analysis(a, t, idx);
+      case "equivalence":
+        return equivalenceAnalysis(a, t, idx);
+      case "distfit":
+        return distFitAnalysis(a, t, idx);
+      case "kappa":
+        return kappaAnalysis(a, t, idx);
+      case "cmh":
+        return cmhAnalysis(a, t, idx);
       case "transform":
       case "normalize":
         return { tabs: [], error: "This makes a new data table rather than results." };
@@ -556,6 +565,10 @@ function anova(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
       { label: "F (DFn, DFd)", value: `${fmt(ord.brownForsythe.F)} (${ord.brownForsythe.dfn}, ${ord.brownForsythe.dfd})` },
       { label: "P value", value: formatP(ord.brownForsythe.p) },
       { label: "Are SDs significantly different (P < 0.05)?", value: sig(ord.brownForsythe.p) },
+      { label: "Levene's test for equal SDs", section: true },
+      { label: "F (DFn, DFd)", value: `${fmt(ord.levene.F)} (${ord.levene.dfn}, ${ord.levene.dfd})` },
+      { label: "P value", value: formatP(ord.levene.p) },
+      { label: "Are SDs significantly different (P < 0.05)?", value: sig(ord.levene.p) },
       { label: "Data summary", section: true },
       { label: "Number of treatments (columns)", value: String(k) },
       { label: "Number of values (total)", value: String(ns.reduce((a, b) => a + b, 0)) },
@@ -592,6 +605,17 @@ function anova(a: Analysis, t: DataTable, idx: number[]): AnalysisOutput {
       {
         label: "Are SDs significantly different (P < 0.05)?",
         value: sig(r.brownForsythe.p),
+      },
+      { label: "Levene's test", section: true },
+      {
+        label: "F (DFn, DFd)",
+        value: `${fmt(r.levene.F)} (${r.levene.dfn}, ${r.levene.dfd})`,
+      },
+      { label: "P value", value: formatP(r.levene.p) },
+      { label: "P value summary", value: pStars(r.levene.p) },
+      {
+        label: "Are SDs significantly different (P < 0.05)?",
+        value: sig(r.levene.p),
       },
     );
     if (r.bartlett) {

@@ -44,6 +44,16 @@ export const ANALYSES: AnalysisDef[] = [
     draws: 'comparisons',
   },
   {
+    type: 'equivalence',
+    name: msg('Equivalence test (TOST)'),
+    group: msg('Column analyses'),
+    blurb: msg('Show that two means are the same within bounds you choose, such as a new batch against a reference: two one-sided t tests and the 90% CI of the difference.'),
+    tables: ['column'],
+    minSets: 2,
+    maxSets: 2,
+    rawOnly: true,
+  },
+  {
     type: 'anova1',
     name: msg('One-way ANOVA'),
     group: msg('Column analyses'),
@@ -70,6 +80,15 @@ export const ANALYSES: AnalysisDef[] = [
     minSets: 2,
     rawOnly: true,
     draws: 'comparisons',
+  },
+  {
+    type: 'distfit',
+    name: msg('Fit a distribution and tolerance interval'),
+    group: msg('Column analyses'),
+    blurb: msg('Fit normal, lognormal, gamma, Weibull and exponential distributions and rank them by AICc. Also the normal tolerance interval: the range that holds, say, 95% of the population with 95% confidence.'),
+    tables: ['column'],
+    minSets: 1,
+    rawOnly: true,
   },
   {
     type: 'frequency',
@@ -263,6 +282,23 @@ export const ANALYSES: AnalysisDef[] = [
     minSets: 2,
   },
   {
+    type: 'kappa',
+    name: msg("Agreement between two raters (Cohen's kappa)"),
+    group: msg('Contingency analyses'),
+    blurb: msg('How well two raters or methods agree beyond chance. Rows are rater 1, columns rater 2, with the same categories in the same order. Weighted kappa for ordered categories.'),
+    tables: ['contingency'],
+    minSets: 2,
+  },
+  {
+    type: 'cmh',
+    name: msg('Stratified 2×2 tables (Cochran-Mantel-Haenszel)'),
+    group: msg('Contingency analyses'),
+    blurb: msg('One 2×2 table per stratum (site, batch, sex), as pairs of rows: the common odds ratio, the Cochran-Mantel-Haenszel test and the Breslow-Day test of equal odds ratios.'),
+    tables: ['contingency'],
+    minSets: 2,
+    maxSets: 2,
+  },
+  {
     type: 'fraction',
     name: msg('Fraction of total'),
     group: msg('Parts of whole analyses'),
@@ -373,8 +409,31 @@ export const ANALYSES: AnalysisDef[] = [
   },
 ];
 
-/** Listed so users can see what is coming; not yet selectable. */
-export const PLANNED: { group: string; names: string[] }[] = [];
+/**
+ * Listed so people can discover that these methods exist and what they are for; shown
+ * greyed out and not selectable.
+ */
+export const PLANNED: { group: string; items: { name: string; what: string }[] }[] = [
+  {
+    group: msg('Machine learning (not built yet)'),
+    items: [
+      { name: msg('Decision tree'), what: msg('Splits the data into yes/no rules that predict an outcome, such as "pH below 6 and temperature above 30: the batch fails".') },
+      { name: msg('Random forest and boosted trees'), what: msg('Many decision trees voting together: usually more accurate than one tree, but harder to read.') },
+      { name: msg('Neural network'), what: msg('Layers of simple units that learn curved, tangled relationships from many examples.') },
+      { name: msg('k-nearest neighbors'), what: msg('Predicts a sample from the most similar samples already known.') },
+      { name: msg('Support vector machine'), what: msg('Finds the widest gap that separates two groups of samples.') },
+      { name: msg('Naive Bayes'), what: msg('Classifies samples from the probability of each feature in each group, treating features as independent.') },
+    ],
+  },
+  {
+    group: msg('Text analysis (not built yet)'),
+    items: [
+      { name: msg('Word and phrase counts'), what: msg('Counts how often words and phrases appear, such as in lab notes or deviation reports.') },
+      { name: msg('Topic modeling'), what: msg('Finds groups of words that tend to appear together, the themes running through many documents.') },
+      { name: msg('Sentiment scoring'), what: msg('Scores how positive or negative each piece of text is, such as free-text survey answers.') },
+    ],
+  },
+];
 
 /** The definition for an analysis type; when a type works on several table kinds, the one for this kind. */
 export function analysisDef(type: AnalysisType, kind?: TableKind): AnalysisDef {

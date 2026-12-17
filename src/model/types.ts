@@ -125,9 +125,20 @@ export type AnalysisType =
   | 'pca'
   | 'deming'
   | 'cox'
-  | 'anova3';
+  | 'anova3'
+  | 'equivalence'
+  | 'distfit'
+  | 'kappa'
+  | 'cmh';
 
 export interface AnalysisOptions {
+  /** Equivalence test (TOST): the bounds on the difference (B minus A). */
+  eqLow?: number;
+  eqHigh?: number;
+  /** Distribution fits: the proportion of the population the tolerance interval covers (0.95 = 95%). */
+  tolCoverage?: number;
+  /** Cohen's kappa for ordered categories: linear or quadratic weights. */
+  kappaWeights?: 'none' | 'linear' | 'quadratic';
   tKind?: 'unpaired' | 'welch' | 'paired';
   /** Multiple comparisons per row: Mann-Whitney tests instead of t tests. */
   multiNonparam?: boolean;

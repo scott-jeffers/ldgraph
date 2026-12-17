@@ -1,6 +1,17 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.99.0',
+    date: '2026-12-17',
+    notes: [
+      'Equivalence test (TOST) on Column tables: show that two means match within bounds you set, such as a new batch against a reference, with two one-sided t tests and the 90% CI of the difference.',
+      'Fit a distribution: normal, lognormal, gamma, Weibull and exponential fits ranked by AICc, plus the exact normal tolerance interval (say, 99% of the population with 95% confidence) for specification limits.',
+      "Cohen's kappa for agreement between two raters or methods, with linear or quadratic weights for ordered categories, and stratified 2×2 tables (Cochran-Mantel-Haenszel) with the common odds ratio and the Breslow-Day test.",
+      "One-way ANOVA also reports Levene's test for equal SDs.",
+      'The Analyze list now shows machine learning and text analysis methods, greyed out, each with a line on what it does, so you can see what exists even before it is built.',
+    ],
+  },
+  {
     version: '0.98.0',
     date: '2026-12-17',
     notes: [

@@ -28,6 +28,8 @@ export interface OneWayAnovaResult {
   p: number;
   rSquared: number;
   brownForsythe: { F: number; dfn: number; dfd: number; p: number };
+  /** Levene's test (Levene 1960): ANOVA on absolute deviations from each group's mean. */
+  levene: { F: number; dfn: number; dfd: number; p: number };
   bartlett: { chi2: number; df: number; p: number } | null;
   tukey: TukeyRow[];
 }
@@ -65,6 +67,12 @@ export function oneWayAnova(rawGroups: ReadonlyArray<ReadonlyArray<number | null
     return g.map((x) => Math.abs(x - md));
   });
   const bf = anovaCore(dev);
+  const lev = anovaCore(
+    groups.map((g) => {
+      const m = mean(g);
+      return g.map((x) => Math.abs(x - m));
+    }),
+  );
 
   // Bartlett's test for equal variances (requires n >= 2 in every group).
   let bartlett: OneWayAnovaResult['bartlett'] = null;
@@ -116,6 +124,7 @@ export function oneWayAnova(rawGroups: ReadonlyArray<ReadonlyArray<number | null
     p: core.p,
     rSquared: core.ssb / core.sst,
     brownForsythe: { F: bf.F, dfn: bf.dfb, dfd: bf.dfw, p: bf.p },
+    levene: { F: lev.F, dfn: lev.dfb, dfd: lev.dfw, p: lev.p },
     bartlett,
     tukey,
   };

@@ -264,6 +264,18 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   const [tKind, setTKind] = useState<"unpaired" | "welch" | "paired">(
     existing?.options.tKind ?? "unpaired",
   );
+  // Equivalence bounds start at ±20% of the first data set's mean, a common margin, until edited.
+  const eqGuess = (() => {
+    const vals = (table.datasets.find((d) => chosen.includes(d.id))?.values ?? []).flat().filter((v): v is number => typeof v === "number");
+    const m = vals.length ? Math.abs(vals.reduce((x, y) => x + y, 0) / vals.length) : 1;
+    return Number((0.2 * (m || 1)).toPrecision(2));
+  })();
+  const [eqLow, setEqLow] = useState(o0.eqLow !== undefined ? String(o0.eqLow) : "");
+  const [eqHigh, setEqHigh] = useState(o0.eqHigh !== undefined ? String(o0.eqHigh) : "");
+  const eqLowN = eqLow.trim() === "" ? -eqGuess : Number(eqLow);
+  const eqHighN = eqHigh.trim() === "" ? eqGuess : Number(eqHigh);
+  const [tolCov, setTolCov] = useState(String(o0.tolCoverage ?? 0.95));
+  const [kappaW, setKappaW] = useState<"none" | "linear" | "quadratic">(o0.kappaWeights ?? "none");
 
   const picked = table.datasets
     .filter((d) => chosen.includes(d.id))
@@ -325,7 +337,15 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
       return;
     }
     const options: AnalysisOptions =
-      type === "ttest"
+      type === "equivalence"
+        ? { tKind, eqLow: eqLowN, eqHigh: eqHighN }
+        : type === "distfit"
+        ? { tolCoverage: Number(tolCov) }
+        : type === "kappa"
+        ? { kappaWeights: kappaW }
+        : type === "cmh"
+        ? { yates }
+        : type === "ttest"
         ? { tKind }
         : type === "nonparam"
           ? { paired }
@@ -565,7 +585,7 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
           )}
           {!guiding && groups.map((g) => {
             const ready = available.filter((a) => a.group === g);
-            const later = PLANNED.find((p) => p.group === g)?.names ?? [];
+            const later = PLANNED.find((p) => p.group === g)?.items ?? [];
             if (!ready.length && !later.length) return null;
             return (
               <div key={g} className="an-group">
@@ -582,9 +602,9 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                   </button>
                 ))}
                 {later.map((n) => (
-                  <div key={n} className="an-item later" aria-disabled>
-                    {n}
-                    <small>{t("Planned")}</small>
+                  <div key={n.name} className="an-item later" aria-disabled title={t(n.what)}>
+                    {t(n.name)}
+                    <small>{t(n.what)}</small>
                   </div>
                 ))}
               </div>
@@ -643,6 +663,79 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                   </span>
                 </label>
               ))}
+            </fieldset>
+          )}
+          {type === "equivalence" && (
+            <>
+              <fieldset>
+                <legend>{t("Equivalence bounds")}</legend>
+                <label className="field inline">
+                  <span>{t("Lower bound")}</span>
+                  <input type="number" step="any" value={eqLow} placeholder={String(-eqGuess)} onChange={(e) => setEqLow(e.target.value)} />
+                </label>
+                <label className="field inline">
+                  <span>{t("Upper bound")}</span>
+                  <input type="number" step="any" value={eqHigh} placeholder={String(eqGuess)} onChange={(e) => setEqHigh(e.target.value)} />
+                </label>
+                <p className="hint">{t("Bounds on the difference (second minus first): the smallest differences that would matter. Until you enter them, ±20% of the first data set's mean is used.")}</p>
+              </fieldset>
+              <fieldset>
+                <legend>{t("Experimental design")}</legend>
+                {T_KINDS.map((k) => (
+                  <label key={k.v} className="radio">
+                    <input type="radio" name="eqkind" checked={tKind === k.v} onChange={() => setTKind(k.v)} />
+                    <span>
+                      {t(k.name)}
+                      <small>{t(k.note)}</small>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            </>
+          )}
+          {type === "distfit" && (
+            <fieldset>
+              <legend>{t("Tolerance interval")}</legend>
+              <label className="field inline">
+                <span>{t("Proportion of the population to cover")}</span>
+                <select value={tolCov} onChange={(e) => setTolCov(e.target.value)}>
+                  <option value="0.9">90%</option>
+                  <option value="0.95">95%</option>
+                  <option value="0.99">99%</option>
+                  <option value="0.999">99.9%</option>
+                </select>
+              </label>
+              <p className="hint">{t("With 95% confidence. The interval assumes a Gaussian population; check the fits first.")}</p>
+            </fieldset>
+          )}
+          {type === "kappa" && (
+            <fieldset>
+              <legend>{t("Weights")}</legend>
+              {(
+                [
+                  ["none", msg("Unweighted"), msg("Every disagreement counts the same. Right for categories with no order.")],
+                  ["linear", msg("Linear weights"), msg("Ordered categories: near misses count as partial agreement.")],
+                  ["quadratic", msg("Quadratic weights"), msg("Ordered categories: near misses count more, far misses less.")],
+                ] as const
+              ).map(([v, n, note]) => (
+                <label key={v} className="radio">
+                  <input type="radio" name="kw" checked={kappaW === v} onChange={() => setKappaW(v)} />
+                  <span>
+                    {t(n)}
+                    <small>{t(note)}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {type === "cmh" && (
+            <fieldset>
+              <legend>{t("Strata")}</legend>
+              <p className="hint">{t("Enter each stratum as two rows: rows 1 and 2 are the first stratum, rows 3 and 4 the second, and so on. The columns are the two outcomes.")}</p>
+              <label className="check">
+                <input type="checkbox" checked={yates} onChange={(e) => setYates(e.target.checked)} />
+                {t("Apply a continuity correction")}
+              </label>
             </fieldset>
           )}
           {type === "anova1" && (
