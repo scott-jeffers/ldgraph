@@ -1,5 +1,6 @@
 /**
- * Labels the person dragged: the title, legend, axis titles and comparison brackets.
+ * Labels the person dragged: the title, legend, axis titles, comparison brackets, the fit
+ * equation, the number-at-risk table, and a forest plot's row labels and value column.
  * Offsets are fractions of the graph's width and height, so a moved legend stays in the
  * same corner when the graph is resized. GraphSVG sets the current graph before drawing.
  */
@@ -35,16 +36,24 @@ export function movablePart(el: string, isLabel?: boolean): MovablePart | null {
   if (el === 'y-title') return 'yTitle';
   if (el === 'axis-x' && isLabel) return 'xTitle';
   if (el === 'bracket') return 'brackets';
+  if (el === 'y2-title') return 'y2Title';
+  if (el === 'equation') return 'equation';
+  if (el === 'at-risk') return 'atRisk';
+  if (el === 'row-labels') return 'rowLabels';
+  if (el === 'values') return 'values';
   return null;
 }
 
 /**
  * A dragged offset, snapped back to the usual place when within `tol` of it (fractions).
- * Brackets only move up and down.
+ * Brackets and the number-at-risk table only move up and down; row labels and values only sideways.
  */
 export function snapMove(part: MovablePart, dx: number, dy: number, snap: boolean, tol = 0.012): [number, number] {
-  let x = part === 'brackets' ? 0 : dx;
-  let y = dy;
+  // Brackets and the number-at-risk table only move up and down, since they line up with
+  // the groups or ticks above them; a forest plot's row labels and values only move sideways,
+  // since each lines up with its row.
+  let x = part === 'brackets' || part === 'atRisk' ? 0 : dx;
+  let y = part === 'rowLabels' || part === 'values' ? 0 : dy;
   if (snap) {
     if (Math.abs(x) < tol) x = 0;
     if (Math.abs(y) < tol) y = 0;

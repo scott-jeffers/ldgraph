@@ -263,6 +263,8 @@ export interface GraphOptions {
   xErrorBars?: boolean;
   /** Heatmaps: write each cell's value inside it. */
   cellValues?: boolean;
+  /** Forest plots: write each row's estimate and interval at the right. Default true. */
+  forestValues?: boolean;
   /** Forest plots: where the vertical reference line sits (0 for differences, 1 for ratios). */
   refLine?: number | null;
   /** Forest plots of Contingency tables: odds ratios (default) or relative risks. */
@@ -280,7 +282,7 @@ export interface GraphOptions {
 }
 
 /** Parts of a graph that can be dragged to a new place. */
-export type MovablePart = 'title' | 'legend' | 'xTitle' | 'yTitle' | 'brackets';
+export type MovablePart = 'title' | 'legend' | 'xTitle' | 'yTitle' | 'brackets' | 'y2Title' | 'equation' | 'atRisk' | 'rowLabels' | 'values';
 
 /** A text label placed on a graph by the person. */
 export interface GraphNote {

@@ -113,9 +113,9 @@ describe('visual cues match what a part can do', () => {
 
   it('labels that drag are the only ones that say so', async () => {
     const { partCaps } = await import('../src/graph/selection');
-    for (const s of [{ el: 'title' }, { el: 'legend' }, { el: 'legend-item', i: 0 }, { el: 'y-title' }, { el: 'axis-x', label: true }, { el: 'bracket', a: 0, b: 1 }, { el: 'note', id: 'n' }])
+    for (const s of [{ el: 'title' }, { el: 'legend' }, { el: 'legend-item', i: 0 }, { el: 'y-title' }, { el: 'axis-x', label: true }, { el: 'bracket', a: 0, b: 1 }, { el: 'note', id: 'n' }, { el: 'y2-title' }, { el: 'equation' }, { el: 'at-risk' }, { el: 'row-labels' }, { el: 'values' }])
       expect(partCaps(s).move).toBe(true);
-    for (const s of [{ el: 'axis-x' }, { el: 'axis-y' }, { el: 'axis-y2' }, { el: 'series', i: 0 }, { el: 'point', i: 0, v: 1 }, { el: 'curve', i: 0 }, { el: 'graph' }, { el: 'plot' }, { el: 'equation' }, { el: 'ref-line' }, { el: 'axis-x', tick: 'ds' as const, i: 0 }])
+    for (const s of [{ el: 'axis-x' }, { el: 'axis-y' }, { el: 'axis-y2' }, { el: 'series', i: 0 }, { el: 'point', i: 0, v: 1 }, { el: 'curve', i: 0 }, { el: 'graph' }, { el: 'plot' }, { el: 'ref-line' }, { el: 'slice', row: 0 }, { el: 'axis-x', tick: 'ds' as const, i: 0 }])
       expect(partCaps(s).move).toBe(false);
   });
 
@@ -136,5 +136,29 @@ describe('visual cues match what a part can do', () => {
     expect(selName(ds, col)).toBe('Control');
     expect(sameSel(ds, { el: 'axis-x' })).toBe(false);
     expect(sameSel({ el: 'axis-x', tick: 'row', row: 1 }, { el: 'axis-x', tick: 'row', row: 2 })).toBe(false);
+  });
+});
+
+describe('every part of a forest plot is its own part', () => {
+  it('row labels, each row and the values column are picked apart and move along their rows', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { GraphSVG } = await import('../src/graph/GraphSVG');
+    const { snapMove } = await import('../src/graph/moved');
+    const table = newTable('column', 'F', { datasets: 2, rows: 3 });
+    table.datasets.forEach((d, k) => (d.values = [[1 + k], [2 + k], [4 + k]]));
+    const graph = { id: 'g', name: 'G', tableId: table.id, options: { ...defaultGraphOptions(table), style: 'forest' as const, errorBar: 'ci95' as const } } as never;
+    const svg = renderToStaticMarkup(createElement(GraphSVG, { table, graph }));
+    expect(svg).toContain('data-el="row-labels"');
+    expect(svg).toContain('data-el="values"');
+    // A row's group holds only its mark and interval, not its label or its numbers.
+    const row = svg.match(/<g data-el="series"[^>]*>([\s\S]*?)<\/g>/)![1];
+    expect(row).not.toContain('<text');
+    // Labels and values slide sideways only; the number at risk only up and down.
+    expect(snapMove('rowLabels', 0.1, 0.2, false)).toEqual([0.1, 0]);
+    expect(snapMove('values', -0.1, 0.2, false)).toEqual([-0.1, 0]);
+    expect(snapMove('atRisk', 0.1, 0.2, false)).toEqual([0, 0.2]);
+    const hidden = renderToStaticMarkup(createElement(GraphSVG, { table, graph: { ...(graph as { options: object }), options: { ...(graph as { options: object }).options, forestValues: false } } as never }));
+    expect(hidden).not.toContain('data-el="values"');
   });
 });

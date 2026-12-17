@@ -86,7 +86,7 @@ export function graphSvg(p: Project, g: Graph): string {
   const markup = renderToStaticMarkup(createElement(GraphSVG, { table: t, graph: g, comparisons, fit }));
   // Same clean-up as the app's SVG export: the parts that only help on screen go.
   const clean = markup
-    .replace(/<(rect|circle|polyline|path)\b[^>]*\sdata-screen-only\b[^>]*?(?:\/>|>\s*<\/\1>)/g, '')
+    .replace(/<(rect|circle|polyline|path|line)\b[^>]*\sdata-screen-only\b[^>]*?(?:\/>|>\s*<\/\1>)/g, '')
     .replace(/\s(?:data-[a-z-]+|tabindex)="[^"]*"/g, '')
     .replace(/\sstyle="[^"]*"/, '');
   return '<?xml version="1.0" encoding="UTF-8"?>\n' + clean;

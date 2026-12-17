@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.81.0',
+    date: '2026-12-17',
+    notes: [
+      'Every part of a graph can be picked on its own. On a forest plot or a graph of a difference with its 95% CI, the row labels, each row\'s mark and interval, and the column of values are separate: click one to select it, drag the labels or the values sideways, and right-click each for its own menu (hide the values, change the error bars, font and text size, or put them back in place).',
+      'More labels can be dragged: the right Y axis title, a fitted curve\'s equation, and the number-at-risk table under a survival curve (up and down). Each has a right-click menu to hide it or put it back.',
+      'Pie and donut slices can be clicked and right-clicked, and double-click a slice\'s legend entry to rename its row. Row and column names on heatmaps and data set names on sideways bars rename on double-click, as category labels already did. A histogram\'s X axis title can be dragged.',
+    ],
+  },
+  {
     version: '0.80.0',
     date: '2026-12-16',
     notes: [

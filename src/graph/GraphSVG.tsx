@@ -547,7 +547,7 @@ function RightYAxis({ y, right, top, bottom, title }: { y: ReturnType<typeof sca
         </g>
       ))}
       {title && (
-        <text transform={`translate(${right + TICK + 8 + widest},${(top + bottom) / 2}) rotate(90)`} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700}>
+        <text transform={withMove('y2Title', `translate(${right + TICK + 8 + widest},${(top + bottom) / 2}) rotate(90)`)} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="y2-title" tabIndex={-1}>
           {rich(title, LABEL_PT * PT)}
         </text>
       )}
@@ -1048,7 +1048,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       })}
       {BreakBand({ y, left, right })}
       {equations.length > 0 && (
-        <g data-el="equation" fontSize={TICK_PT * PT}>
+        <g data-el="equation" fontSize={TICK_PT * PT} tabIndex={-1} transform={mv('equation')}>
           {equations.map((c, k) => (
             <text key={c.datasetIndex} x={left + 8} y={titleH + 4 + TICK_PT * PT * (k + 1) * 1.3} fill={equations.length > 1 ? colorOf(o.palette, c.datasetIndex) : '#000'}>
               {c.label}
@@ -1393,7 +1393,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
         </text>
       )}
       {o.atRisk && (
-        <g data-el="at-risk" fontSize={TICK_PT * PT}>
+        <g data-el="at-risk" fontSize={TICK_PT * PT} tabIndex={-1} transform={mv('atRisk')}>
           <text x={4} y={bottom + axisBlock + 6 + riskLine * 0.7} fontWeight={700}>
             Number at risk
           </text>
@@ -1488,7 +1488,7 @@ function partsGraph(table: DataTable, graph: Graph, W: number, H: number) {
     // More parts than palette colors fall back to grey rather than repeating a hue.
     const fill = k < 6 ? colorFor(o.palette, k) : '#9a9a9a';
     return (
-      <path key={p.r} d={d} fill={fill} stroke="#fff" strokeWidth={1.5} fillRule="evenodd">
+      <path key={p.r} d={d} fill={fill} stroke="#fff" strokeWidth={1.5} fillRule="evenodd" data-el="slice" data-row={p.r} tabIndex={-1}>
         <title>{`${p.label}: ${p.v} (${((100 * p.v) / total).toFixed(1)}%)`}</title>
       </path>
     );
@@ -1503,9 +1503,9 @@ function partsGraph(table: DataTable, graph: Graph, W: number, H: number) {
       {arcs}
       <g transform={withMove('legend', `translate(${cx + R + 14},${cy - (parts.length * (TICK_PT * PT + 6)) / 2 + 6})`)} data-el="legend" tabIndex={-1}>
         {parts.map((p, k) => (
-          <g key={p.r} transform={`translate(0,${k * (TICK_PT * PT + 6)})`}>
+          <g key={p.r} transform={`translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-row={p.r}>
             <rect x={0} y={-4} width={9} height={8} fill={k < 6 ? colorFor(o.palette, k) : '#9a9a9a'} />
-            <text x={14} dy="0.32em" fontSize={TICK_PT * PT}>
+            <text x={14} dy="0.32em" fontSize={TICK_PT * PT} data-tick="row" data-row={p.r}>
               {p.label}
               <tspan fill="#555">{`  ${((100 * p.v) / total).toFixed(1)}%`}</tspan>
             </text>
