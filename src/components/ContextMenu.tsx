@@ -308,6 +308,12 @@ function QuickBar({ build, menuAt }: { build: () => QuickGroup[]; menuAt: { x: n
                   <i style={{ background: c.color }} />
                 </button>
               );
+            if (c.kind === 'toggle')
+              return (
+                <button key={i} type="button" className={`cm-q-toggle${c.on ? ' on' : ''}`} aria-pressed={c.on} aria-label={t(c.label)} title={t(c.label)} onClick={c.run}>
+                  <span style={c.glyph === 'B' ? { fontWeight: 800 } : { fontStyle: 'italic', fontFamily: 'Georgia, serif' }}>{c.glyph}</span>
+                </button>
+              );
             if (c.kind === 'marker')
               return (
                 <button

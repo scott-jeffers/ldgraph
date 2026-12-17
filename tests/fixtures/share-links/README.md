@@ -23,3 +23,6 @@ added in v0.97.0 (scatterplot matrix, parallel coordinates, cell plot, ternary, 
 map), with their `multi` options set, so those options must keep reading the same.
 
 `v0.98.0-samples.txt` adds a bubble plot over time (`bubble.time`, `bubble.at`, `bubble.color`).
+
+`v0.110.0-samples.txt` gives its first graph an axis title size (`labelPt`) and a look per kind of
+text (`textLook`: bold, italic and color for the title, axis titles, tick labels and legend).

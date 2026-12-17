@@ -4,7 +4,7 @@
  * tags each part with data-el (and data-i, data-a, data-b, data-v, data-x).
  */
 import { useStore } from '../model/store';
-import type { DataTable, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle } from '../model/types';
+import type { DataTable, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle, TextLook, TextPart } from '../model/types';
 import { draws } from '../analysis/registry';
 import { colorFor, NAMED_COLORS, PALETTES, SHAPE_NAMES, SHAPES, type Shape } from '../graph/palette';
 import { fitCurve, modelName, QUICK_MODELS, suggestModel } from '../graph/quickFit';
@@ -71,6 +71,8 @@ export interface GraphTarget {
   /** An excluded value's row and replicate. */
   r?: number;
   k?: number;
+  /** Set when the click was on an axis title rather than its ticks. */
+  title?: 'x' | 'y';
 }
 
 export function graphTarget(target: EventTarget | null): GraphTarget | null {
@@ -78,7 +80,8 @@ export function graphTarget(target: EventTarget | null): GraphTarget | null {
   if (!node) return null;
   const n = (k: string) => (node.dataset[k] !== undefined ? Number(node.dataset[k]) : undefined);
   const el = node.dataset.el === 'y-title' ? 'axis-y' : node.dataset.el!;
-  return { el, i: n('i'), a: n('a'), b: n('b'), v: n('v'), x: n('x'), row: n('row'), r: n('r'), k: n('k') };
+  const title = node.dataset.el === 'y-title' || node.dataset.el === 'y2-title' ? 'y' : node.dataset.el === 'axis-x' && node.tagName.toLowerCase() === 'text' ? 'x' : undefined;
+  return { el, i: n('i'), a: n('a'), b: n('b'), v: n('v'), x: n('x'), row: n('row'), r: n('r'), k: n('k'), ...(title ? { title } : {}) };
 }
 
 function setTitle(t: DataTable, i: number) {
@@ -688,6 +691,17 @@ const stepIn = (list: number[], cur: number, dir: 1 | -1) => (dir > 0 ? list.fin
  * for a data set, or text size for words on the graph. `fresh` gives the graph as it is now,
  * since the bar stays open while it changes.
  */
+/** Which kind of text a right-click landed on, for its bold, italic and color. */
+export function textPartOf(tgt: GraphTarget | null): TextPart | null {
+  if (!tgt) return null;
+  if (tgt.el === 'title') return 'title';
+  if (tgt.title === 'y' || tgt.el === 'y-title' || tgt.el === 'y2-title') return 'yTitle';
+  if (tgt.title === 'x') return 'xTitle';
+  if (tgt.el === 'axis-x' || tgt.el === 'axis-y' || tgt.el === 'axis-y2') return 'ticks';
+  if (tgt.el === 'legend' || tgt.el === 'legend-item') return 'legend';
+  return null;
+}
+
 export function graphQuickBar(fresh: () => GraphMenuContext | null, tgt: GraphTarget | null): () => QuickGroup[] {
   return () => {
     const ctx = fresh();
@@ -752,6 +766,31 @@ export function graphQuickBar(fresh: () => GraphMenuContext | null, tgt: GraphTa
       ];
       if (!tgt && t.kind !== 'parts' && t.kind !== 'contingency') controls.push(markerStep(o, set));
       groups.push({ label: msg('Sizes'), controls });
+      // Bold, italic and color for the kind of text that was clicked.
+      const part = textPartOf(tgt);
+      if (part) {
+        const lk = o.textLook?.[part] ?? {};
+        const boldNow = lk.bold ?? (part === 'title' || part === 'xTitle' || part === 'yTitle');
+        const setLook = (patch: Partial<TextLook>) => set({ textLook: { ...o.textLook, [part]: { ...lk, ...patch } } });
+        groups.push({
+          label: msg('Style'),
+          controls: [
+            { kind: 'toggle', label: msg('Bold'), glyph: 'B', on: boldNow, run: () => setLook({ bold: !boldNow }) },
+            { kind: 'toggle', label: msg('Italic'), glyph: 'I', on: !!lk.italic, run: () => setLook({ italic: !lk.italic || undefined }) },
+          ],
+        });
+        const textColors = [{ color: '#000000', name: msg('Black') }, { color: '#555555', name: msg('Dark gray') }, ...NAMED_COLORS.slice(0, 6)];
+        groups.push({
+          label: msg('Text color'),
+          controls: textColors.map((c, k) => ({
+            kind: 'swatch' as const,
+            label: c.name,
+            color: c.color,
+            on: (lk.color ?? '#000000').toUpperCase() === c.color.toUpperCase(),
+            run: () => setLook({ color: k === 0 ? undefined : c.color }),
+          })),
+        });
+      }
     }
     return groups;
   };

@@ -423,6 +423,10 @@ export interface GraphOptions {
   };
   /** Scatterplot matrix, parallel coordinates, cell plot, ternary, 3D scatter, contour and maps. */
   multi?: MultiPick;
+  /** Axis title size in points. Default: a point larger than the text size. */
+  labelPt?: number;
+  /** Bold, italic and color for each kind of text: the title, each axis title, tick labels and the legend. */
+  textLook?: Partial<Record<TextPart, TextLook>>;
   /** Volcano plots (Multiple variables tables): the effect and P value variables by data set index, and the cut-offs that mark a change as notable. */
   volcano?: { fc: number; p: number; fcCut: number; pCut: number };
   /** XY graphs of tables with an X error column: draw the horizontal error bars. Default true. */
@@ -464,6 +468,16 @@ export interface GraphNote {
 }
 
 /** How one data set is drawn, when it differs from the palette's defaults. */
+/** How one kind of text on a graph looks, beyond its size. Absent fields keep the usual look. */
+export interface TextLook {
+  bold?: boolean;
+  italic?: boolean;
+  /** A #rrggbb color; black when absent. */
+  color?: string;
+}
+/** The kinds of text a graph styles on their own. */
+export type TextPart = 'title' | 'xTitle' | 'yTitle' | 'ticks' | 'legend';
+
 export interface SeriesStyle {
   /** A color from one of the validated palettes. */
   color?: string;

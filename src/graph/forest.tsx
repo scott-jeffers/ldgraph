@@ -8,7 +8,7 @@ import { scaleLinear, scaleLog } from 'd3-scale';
 import { ratioRows } from './ratios';
 import type { DataTable, Graph } from '../model/types';
 import { columnCellStats } from '../model/summary';
-import { AXIS, PlotMark, EmptyNote, LABEL_PT, TITLE_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand } from './GraphSVG';
+import { look, AXIS, PlotMark, EmptyNote, LABEL_PT, TITLE_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand } from './GraphSVG';
 import { shapePath } from './palette';
 import { rich } from './richText';
 
@@ -76,7 +76,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
     <g>
       <PlotMark left={left} top={titleH} right={right} bottom={bottom} />
       {o.title && (
-        <text x={W / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={W / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
@@ -114,7 +114,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
           ))}
         </g>
       )}
-      <g data-el="axis-x" tabIndex={-1}>
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
         <line x1={left + 6} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
         {ticks.map((t) => (
           <g key={t} transform={`translate(${x(t)},${bottom})`}>
@@ -126,7 +126,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
         ))}
       </g>
       {xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(xTitle, LABEL_PT * PT)}
         </text>
       )}

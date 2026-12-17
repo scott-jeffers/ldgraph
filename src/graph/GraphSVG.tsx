@@ -23,7 +23,7 @@ import { MapGraph } from './mapDraw';
 import { kde } from '../stats/kde';
 import { formatTick, type NumFormat } from './numberFormat';
 import { BREAK_GAP, breakScale, isBroken } from './axisBreak';
-import type { DataSet, LineDash, SeriesStyle } from '../model/types';
+import type { DataSet, LineDash, SeriesStyle, TextLook, TextPart } from '../model/types';
 import { plainText, rich } from './richText';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
@@ -52,6 +52,18 @@ let LABEL_PT = 9;
 /** Graph title size in points: its own when set, else a little larger than the axis titles. */
 let TITLE_PT = 9.9;
 let TICK_PT = 8;
+let TEXT_LOOK: Partial<Record<TextPart, TextLook>> = {};
+/** Weight, slant and color for a kind of text, from the graph's text looks. Titles are bold unless turned off. */
+function look(part: TextPart): { fontWeight?: number; fontStyle?: string; fill?: string } {
+  const l = TEXT_LOOK[part] ?? {};
+  const boldByDefault = part === 'title' || part === 'xTitle' || part === 'yTitle';
+  const bold = l.bold ?? boldByDefault;
+  return {
+    fontWeight: bold ? 700 : boldByDefault ? 400 : undefined,
+    ...(l.italic ? { fontStyle: 'italic' } : {}),
+    ...(l.color && /^#[0-9a-f]{6}$/i.test(l.color) ? { fill: l.color } : {}),
+  };
+}
 let MARK = 1;
 let Y_RANGE: { min?: number; max?: number } = {};
 /** Y ticks typed by the person, their labels (any text) and minor ticks between them. */
@@ -179,7 +191,8 @@ function capOf(i: number, base: number): number {
 function applyStyle(o: Graph['options'], datasets: DataSet[], graphId = '') {
   GRAPH_ID = graphId;
   TICK_PT = o.fontPt ?? 8;
-  LABEL_PT = TICK_PT + 1;
+  LABEL_PT = o.labelPt ?? TICK_PT + 1;
+  TEXT_LOOK = o.textLook ?? {};
   TITLE_PT = o.titlePt ?? LABEL_PT * 1.1;
   FONT_EM = fontInfo(o.fontFamily).em;
   MARK = o.markerScale ?? 1;
@@ -586,7 +599,7 @@ function YAxis({ y, left, top, bottom, title, right }: { y: ReturnType<typeof sc
   return (
     <>
     {right !== undefined && <PlotMark left={left} top={top} right={right} bottom={bottom} />}
-    <g data-el="axis-y" tabIndex={-1}>
+    <g data-el="axis-y" tabIndex={-1} {...look('ticks')}>
       {/* A wider invisible target so the thin axis is easy to right-click. */}
       <rect data-screen-only x={left - widest - TICK - (title ? 8 + LABEL_PT * PT : 0) - 6} y={top} width={widest + TICK + (title ? 8 + LABEL_PT * PT : 0) + 10} height={Math.max(1, bottom - top)} fill="transparent" />
       {isBroken(y) ? (
@@ -614,7 +627,7 @@ function YAxis({ y, left, top, bottom, title, right }: { y: ReturnType<typeof sc
           transform={withMove('yTitle', `translate(${left - TICK - 8 - widest},${mid}) rotate(-90)`)}
           textAnchor="middle"
           fontSize={LABEL_PT * PT}
-          fontWeight={700}
+          {...look('yTitle')}
           data-el="y-title"
         >
           {rich(title, LABEL_PT * PT)}
@@ -677,7 +690,7 @@ function RightYAxis({ y, right, top, bottom, title }: { y: ReturnType<typeof sca
         </g>
       ))}
       {title && (
-        <text transform={withMove('y2Title', `translate(${right + TICK + 8 + widest},${(top + bottom) / 2}) rotate(90)`)} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="y2-title" tabIndex={-1}>
+        <text transform={withMove('y2Title', `translate(${right + TICK + 8 + widest},${(top + bottom) / 2}) rotate(90)`)} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('yTitle')} data-el="y2-title" tabIndex={-1}>
           {rich(title, LABEL_PT * PT)}
         </text>
       )}
@@ -910,13 +923,13 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={top} bottom={bottom} title={o.yTitle} right={right} />
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
-      <g data-el="axis-x" tabIndex={-1}>
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
       <rect data-screen-only x={left} y={xAxisY - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
       <line x1={left} x2={right} y1={xAxisY} y2={xAxisY} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
       {y.domain()[0] < 0 && y.domain()[1] > 0 && <line x1={left} x2={right} y1={y(0)} y2={y(0)} stroke="#000" strokeWidth={0.6} strokeDasharray="2 2" />}
@@ -950,7 +963,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
       })}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
@@ -1087,14 +1100,14 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
       {y2 && RightYAxis({ y: y2, right, top: titleH, bottom, title: o.y2Title ?? '' })}
-      <g data-el="axis-x" tabIndex={-1}>
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={TICK_PT * PT + 13} fill="transparent" />
       <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
       {xminor.map((t) => (
@@ -1110,7 +1123,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       ))}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
@@ -1199,7 +1212,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
         </g>
       )}
       {showLegend && (
-        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + rightW + 12},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + rightW + 12},${titleH + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
           {series.map((s, k) => (
             <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={s.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, s.i)} {...lineProps(s.i)} />
@@ -1375,13 +1388,13 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
-      <g data-el="axis-x" tabIndex={-1}>
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
       <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
       {rows.map((_, a) => {
@@ -1397,7 +1410,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       })}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
@@ -1457,7 +1470,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       )}
       {BreakBand({ y, left, right })}
       {showLegend && (
-        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
           {sets.map((s, k) => (
             <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={s.i}>
               <rect x={0} y={-4} width={9} height={8} {...(isBar ? barFill(s.i, colorOf(o.palette, s.i), isStacked ? 0.55 : 0.22) : { fill: colorOf(o.palette, s.i) })} stroke={colorOf(o.palette, s.i)} />
@@ -1515,13 +1528,13 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
-      <g data-el="axis-x" tabIndex={-1}>
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
       <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
       {xticks.map((t) => (
         <g key={t} transform={`translate(${x(t)},${bottom})`}>
@@ -1533,7 +1546,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
       ))}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={bottom + TICK_PT * PT + 16 + LABEL_PT * PT} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={bottom + TICK_PT * PT + 16 + LABEL_PT * PT} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
@@ -1587,7 +1600,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
         );
       })}
       {showLegend && (
-        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 12},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 12},${titleH + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
           {curves.map((c, k) => (
             <g key={c.i} transform={legendAt(`i${c.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={c.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, c.i)} strokeWidth={1.5} strokeDasharray={k % 2 ? '4 2' : undefined} />
@@ -1641,12 +1654,12 @@ function partsGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={W / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={W / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       {arcs}
-      <g transform={withMove('legend', `translate(${cx + R + 14},${cy - (parts.length * (TICK_PT * PT + 6)) / 2 + 6})`)} data-el="legend" tabIndex={-1}>
+      <g transform={withMove('legend', `translate(${cx + R + 14},${cy - (parts.length * (TICK_PT * PT + 6)) / 2 + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
         {parts.map((p, k) => (
           <g key={p.r} transform={legendAt(`r${p.r}`, `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-row={p.r}>
             <rect x={0} y={-4} width={9} height={8} fill={k < 6 ? colorFor(o.palette, k) : '#9a9a9a'} />
@@ -1735,4 +1748,4 @@ function EmptyNote({ W, H, text }: { W: number; H: number; text: string }) {
 }
 
 /** Shared with graph renderers in their own files (histogram.tsx). */
-export { TITLE_PT, errorHalf, errorLow, markFill, shapeOf, wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth };
+export { look, TITLE_PT, errorHalf, errorLow, markFill, shapeOf, wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth };

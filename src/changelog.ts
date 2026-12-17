@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.110.0',
+    date: '2026-12-17',
+    notes: [
+      'Style each kind of graph text on its own: bold, italic and color for the title, axis titles, tick labels and legend, in Format > Graph > Fonts and on the quick bar when you right-click any text.',
+      'Axis titles get their own size (Axis title size); by default they stay a point larger than the other text.',
+    ],
+  },
+  {
     version: '0.108.0',
     date: '2026-12-17',
     notes: [
