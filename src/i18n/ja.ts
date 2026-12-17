@@ -1424,6 +1424,8 @@ export const ja: Record<string, string> = {
   "Copy link": "リンクをコピー",
   "Anyone who opens the link sees every table, result, graph and layout, view only, and can save their own copy.": "リンクを開いた人は、すべての表、結果、グラフ、レイアウトを閲覧のみで見られ、自分用のコピーを保存できます。",
   "The project travels inside the link itself, so it isn't uploaded anywhere.": "プロジェクトはリンクそのものに入っているので、どこにもアップロードされません。",
+  "Locking…": "ロック中…",
+  "Locking the link…": "リンクをロックしています…",
   "Packing the project…": "プロジェクトをまとめています…",
   "Share link": "共有リンク",
   "{n} characters": "{n} 文字",

@@ -6,7 +6,7 @@ import { uid } from './ids';
 import { t } from '../i18n';
 import { useUI } from './ui';
 import { schedulePersist as persist, type ProjectFile } from '../io/library';
-import { formulaAt, recalcProject, setFormula } from './formula';
+import { formulaAt, formulaKey, recalcProject, setFormula } from './formula';
 
 const HISTORY_LIMIT = 200;
 
@@ -133,6 +133,53 @@ export function writeCell(t: DataTable, col: number, row: number, rep: number, v
   return { ...t, datasets };
 }
 
+/**
+ * Many writeCell calls at once. The table's arrays are copied once, not once per cell,
+ * so filling a formula down a long column stays quick.
+ */
+export function writeCells(t: DataTable, edits: { col: number; row: number; rep: number; value: Cell; formula?: string | null }[]): DataTable {
+  if (edits.length < 4) return edits.reduce((acc, e) => writeCell(acc, e.col, e.row, e.rep, e.value, e.formula), t);
+  let maxRow = 0;
+  let maxCol = 0;
+  for (const e of edits) {
+    maxRow = Math.max(maxRow, e.row);
+    maxCol = Math.max(maxCol, e.col);
+  }
+  t = ensureSize(t, maxRow, maxCol);
+  let formulas: Record<string, string> | undefined;
+  const x = [...t.x];
+  let xErr: Cell[] | undefined;
+  const values = new Map<number, Cell[][]>();
+  const copied = new Set<string>();
+  for (const e of edits) {
+    const key = formulaKey(t, e.col, e.row, e.rep);
+    if (key && (e.formula !== undefined || (formulas ?? t.formulas)?.[key])) {
+      formulas ??= { ...(t.formulas ?? {}) };
+      if (e.formula) formulas[key] = e.formula.trim().startsWith('=') ? e.formula.trim() : `=${e.formula.trim()}`;
+      else delete formulas[key];
+    }
+    if (e.col === -3) {
+      xErr ??= [...(t.xErr ?? [])];
+      while (xErr.length < e.row) xErr.push(null);
+      xErr[e.row] = e.value;
+    } else if (e.col < 0) x[e.row] = e.value;
+    else {
+      let v = values.get(e.col);
+      if (!v) values.set(e.col, (v = [...t.datasets[e.col].values]));
+      const rk = `${e.col}:${e.row}`;
+      if (!copied.has(rk)) {
+        v[e.row] = [...v[e.row]];
+        copied.add(rk);
+      }
+      v[e.row][e.rep] = e.value;
+    }
+  }
+  const out: DataTable = { ...t, x, datasets: values.size ? t.datasets.map((d, i) => (values.has(i) ? { ...d, values: values.get(i)! } : d)) : t.datasets };
+  if (xErr) out.xErr = xErr;
+  if (formulas) out.formulas = Object.keys(formulas).length ? formulas : undefined;
+  return out;
+}
+
 function withoutSheet(p: Project, ref: SheetRef): Project {
   if (ref.kind === 'table') {
     const analyses = p.analyses.filter((a) => a.tableId !== ref.id);
@@ -256,7 +303,7 @@ export const useStore = create<State>((set, get) => ({
     get().update((p) => mapTable(p, tableId, (t) => writeCell(t, col, row, rep, value)));
   },
   setCells(tableId, edits) {
-    get().update((p) => mapTable(p, tableId, (t) => edits.reduce((acc, e) => writeCell(acc, e.col, e.row, e.rep, e.value, e.formula), t)));
+    get().update((p) => mapTable(p, tableId, (t) => writeCells(t, edits)));
   },
   renameTable(tableId, name) {
     get().update((p) => mapTable(p, tableId, (t) => ({ ...t, name })), `rename-${tableId}`);

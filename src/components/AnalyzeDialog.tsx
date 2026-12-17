@@ -142,6 +142,8 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   // Help me choose: plain-language questions, each leading to the analysis that answers it.
   const goals = goalsFor(table, available.map((a) => a.type));
   const [guiding, setGuiding] = useState(false);
+  /** Not-built-yet groups the person has unfolded; all start folded. */
+  const [openLater, setOpenLater] = useState<string[]>([]);
   const [goal, setGoal] = useState<Goal | null>(null);
   const def = analysisDef(type, table.kind);
   // Single-data-set analyses start with just the first data set ticked; switching back to
@@ -659,9 +661,28 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
             const ready = available.filter((a) => a.group === g);
             const later = PLANNED.find((p) => p.group === g)?.items ?? [];
             if (!ready.length && !later.length) return null;
+            // Groups with nothing built yet start folded so they don't crowd the usable list.
+            const foldable = !ready.length;
+            const open = !foldable || openLater.includes(g);
             return (
-              <div key={g} className="an-group">
-                <h4>{t(g)}</h4>
+              <div key={g} className={`an-group${foldable ? " an-later" : ""}`}>
+                {foldable ? (
+                  <h4>
+                    <button
+                      className="an-fold"
+                      aria-expanded={open}
+                      onClick={() => setOpenLater(open ? openLater.filter((x) => x !== g) : [...openLater, g])}
+                    >
+                      <svg viewBox="0 0 12 12" aria-hidden>
+                        <path d="M4 2.5 7.5 6 4 9.5" />
+                      </svg>
+                      {t(g)}
+                      <span className="an-fold-n">{later.length}</span>
+                    </button>
+                  </h4>
+                ) : (
+                  <h4>{t(g)}</h4>
+                )}
                 {ready.map((a) => (
                   <button
                     key={a.type + a.group}
@@ -673,7 +694,7 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                     {t(a.name)}
                   </button>
                 ))}
-                {later.map((n) => (
+                {open && later.map((n) => (
                   <div key={n.name} className="an-item later" aria-disabled title={t(n.what)}>
                     {t(n.name)}
                     <small>{t(n.what)}</small>

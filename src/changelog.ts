@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.109.0',
+    date: '2026-12-17',
+    notes: [
+      'Formulas: type = (or an operator) and click a cell to put its reference in, drag across cells for a range such as B1:B3, Shift-click to stretch it, or use the arrow keys. Works in the cell and in the formula bar.',
+      'Filling a formula down a long column is much quicker, and a running total filled down any number of rows now always adds up.',
+      'Locking a Share link with a passphrase no longer blanks the link on every letter: the last link stays, dimmed, while the new one is sealed.',
+      'In Analyze, the Machine learning and Text analysis groups, which are not built yet, start folded behind an arrow.',
+    ],
+  },
+  {
     version: '0.108.0',
     date: '2026-12-17',
     notes: [

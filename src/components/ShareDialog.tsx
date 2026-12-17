@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../model/store';
 import { useUI } from '../model/ui';
 import { LINK_TIERS, encodeProject, linkTier, type LinkTier } from '../io/shareLink';
@@ -47,7 +47,9 @@ export function ShareDialog() {
   const [plain, setPlain] = useState<string | null>(null);
   const [locking, setLocking] = useState(false);
   const [pass, setPass] = useState('');
-  const [locked, setLocked] = useState<string | null>(null);
+  /** The last sealed link and the passphrase it was sealed with. It stays on screen while a new
+   * passphrase is being sealed, so the dialog doesn't blank and jump on every keystroke. */
+  const [locked, setLocked] = useState<{ pass: string; hash: string } | null>(null);
   /** Split into links that each fit this place (a LINK_TIERS max), or 0 for one link. */
   const [splitAt, setSplitAt] = useState(0);
   const [copied, setCopied] = useState<number | 'all' | null>(null);
@@ -60,10 +62,12 @@ export function ShareDialog() {
   }, [project]);
   // Sealing takes about half a second on purpose (it slows guessing), so it waits for typing to pause.
   useEffect(() => {
-    setLocked(null);
-    if (!locking || !pass || !plain) return;
+    if (!locking || !pass || !plain) {
+      setLocked(null);
+      return;
+    }
     let live = true;
-    const id = setTimeout(() => void lockFragment(plain, pass).then((h) => live && setLocked(h)), 400);
+    const id = setTimeout(() => void lockFragment(plain, pass).then((h) => live && setLocked({ pass, hash: h })), 400);
     return () => {
       live = false;
       clearTimeout(id);
@@ -71,19 +75,27 @@ export function ShareDialog() {
   }, [locking, pass, plain]);
 
   const base = linkBase();
-  const hash = locking ? (pass ? locked : null) : plain;
+  const hash = locking ? (pass ? (locked?.hash ?? null) : null) : plain;
+  /** A new passphrase is still being sealed: what shows is the link for the previous one. */
+  const sealing = locking && !!pass && !!plain && locked?.pass !== pass;
+  const ready = !!hash && !sealing;
   const url = hash ? base + hash : null;
   const len = url?.length ?? 0;
   const tier = url ? linkTier(len) : null;
   const tooLong = tier === 'too-long';
   // A link too long for a browser can still go as pieces that fit in email.
   const split = splitAt || (tooLong ? LINK_TIERS[1].max : 0);
-  const parts = url && hash && split && len > split ? splitFragment(hash, base, split) : null;
+  const parts = useMemo(() => (url && hash && split && len > split ? splitFragment(hash, base, split) : null), [url, hash, split, len, base]);
   const tooMany = !!parts && parts.length > MAX_PARTS;
   const fileOnly = tooMany || (tooLong && !parts);
   const canShareLink = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   const title = project.info.title || t('Untitled project');
-  const count = (max: number) => (hash ? splitFragment(hash, base, max).length : 0);
+  // Splitting walks the whole link, so the counts are worked out once per link, not on every render.
+  const counts = useMemo(
+    () => (hash ? LINK_TIERS.slice(0, 2).map((x) => (len > x.max ? splitFragment(hash, base, x.max).length : 1)) : [0, 0]),
+    [hash, base, len],
+  );
+  const count = (max: number) => counts[max === LINK_TIERS[0].max ? 0 : 1];
 
   const copyText = async (text: string, which: number | 'all') => {
     try {
@@ -97,11 +109,12 @@ export function ShareDialog() {
     setTimeout(() => setCopied(null), 2000);
   };
   const copy = () => {
+    if (!ready) return;
     if (parts) void copyText(parts.join('\n\n'), 'all');
     else if (url) void copyText(url, 0);
   };
   const shareLink = () => {
-    if (url && !parts) navigator.share({ title, url }).catch(() => undefined);
+    if (ready && url && !parts) navigator.share({ title, url }).catch(() => undefined);
   };
   const sendFile = () =>
     void sendProjectFile().then((r) => {
@@ -127,13 +140,13 @@ export function ShareDialog() {
             {t('Send the file instead')}
           </button>
           {canShareLink && !fileOnly && !parts && (
-            <button className="btn" disabled={!url} onClick={shareLink}>
+            <button className="btn" disabled={!ready} onClick={shareLink}>
               {t('Share…')}
             </button>
           )}
           {!fileOnly && (
-            <button className="btn primary" disabled={!url} onClick={copy} data-autofocus data-learn="copy-link" data-copied={copied !== null || undefined}>
-              {copied !== null ? t('Copied') : parts ? t('Copy all {n} links', { n: parts.length }) : t('Copy link')}
+            <button className="btn primary" disabled={!ready} onClick={copy} data-autofocus data-learn="copy-link" data-copied={copied !== null || undefined}>
+              {sealing ? t('Locking…') : copied !== null ? t('Copied') : parts ? t('Copy all {n} links', { n: parts.length }) : t('Copy link')}
             </button>
           )}
         </>
@@ -167,9 +180,9 @@ export function ShareDialog() {
         {!parts && (
           <input
             ref={field}
-            className="share-url"
+            className={`share-url${sealing ? ' sealing' : ''}`}
             readOnly
-            value={url ? (fileOnly ? '' : url) : locking && !pass ? t('Type a passphrase to make the link') : t('Packing the project…')}
+            value={url ? (fileOnly ? '' : url) : locking && !pass ? t('Type a passphrase to make the link') : sealing ? t('Locking the link…') : t('Packing the project…')}
             aria-label={t('Share link')}
             onFocus={(e) => e.currentTarget.select()}
             hidden={fileOnly}
@@ -198,12 +211,12 @@ export function ShareDialog() {
           </fieldset>
         )}
         {parts && !tooMany && (
-          <ol className="share-parts" aria-label={t('Links to send')}>
+          <ol className={`share-parts${sealing ? ' sealing' : ''}`} aria-label={t('Links to send')}>
             {parts.map((p, k) => (
               <li key={k}>
                 <span className="share-part-n">{t('Link {i} of {n}', { i: k + 1, n: parts.length })}</span>
                 <input readOnly value={p} aria-label={t('Link {i} of {n}', { i: k + 1, n: parts.length })} onFocus={(e) => e.currentTarget.select()} />
-                <button className="btn ghost" onClick={() => void copyText(p, k + 1)}>
+                <button className="btn ghost" disabled={sealing} onClick={() => void copyText(p, k + 1)}>
                   {copied === k + 1 ? t('Copied') : t('Copy')}
                 </button>
               </li>

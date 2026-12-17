@@ -483,26 +483,40 @@ export function recalcProject(p: Project): Project {
     return n;
   };
   const total = tables.reduce((s, t) => s + Object.keys(t.formulas ?? {}).length, 0);
+  // Each table's formulas run top to bottom, left to right, and each one reads the values worked
+  // out before it in the same pass, so a column filled down with =B1+A2 settles in one pass
+  // instead of one pass per row.
+  const order = new Map<string, { at: { col: number; row: number; rep: number }; src: string }[]>();
+  for (const t of tables) {
+    if (!t.formulas) continue;
+    const list: { at: { col: number; row: number; rep: number }; src: string }[] = [];
+    for (const [key, src] of Object.entries(t.formulas)) {
+      const at = parseKey(t, key);
+      if (at) list.push({ at, src });
+    }
+    list.sort((a, b) => a.at.row - b.at.row || a.at.col - b.at.col || a.at.rep - b.at.rep);
+    order.set(t.id, list);
+  }
   let any = false;
-  // Each pass settles at least one more level of formulas that read formulas.
   for (let pass = 0; pass < Math.min(total + 1, 50); pass++) {
     let changed = false;
     const snapshot = { ...p, tables };
     const bad = new Map<string, boolean>();
-    const before = tables;
-    tables = tables.map((t) => {
-      if (!t.formulas) return t;
-      let out = t;
-      for (const [key, src] of Object.entries(t.formulas)) {
-        const at = parseKey(t, key);
-        if (!at) continue;
+    /** Tables written in this pass, copied once and then filled in place. */
+    const work = new Map<string, DataTable>();
+    const live = (tb: DataTable) => work.get(tb.id) ?? tb;
+    for (const t of tables) {
+      const list = order.get(t.id);
+      if (!list) continue;
+      for (const { at, src } of list) {
         const node = parse(src);
         let v: Cell = null;
         if (!(node instanceof Error)) {
           const ctx: EvalContext = {
             get: (name, c, r) => {
-              const tb = name ? tableByName(snapshot, name) : snapshot.tables.find((x) => x.id === t.id);
-              if (!tb) throw new FormulaError(`There is no table called “${name}”.`);
+              const found = name ? tableByName(snapshot, name) : t;
+              if (!found) throw new FormulaError(`There is no table called “${name}”.`);
+              const tb = live(found);
               const g = cols(tb)[c];
               if (!g) return null;
               const v = cellValue(tb, g.col, r, g.rep);
@@ -511,7 +525,7 @@ export function recalcProject(p: Project): Project {
                 const f = formulaAt(tb, g.col, r, g.rep);
                 if (f) {
                   const k = `${tb.id}|${f}`;
-                  if (!bad.has(k)) bad.set(k, !!formulaIssue(snapshot, tb, f));
+                  if (!bad.has(k)) bad.set(k, !!formulaIssue(snapshot, found, f));
                   if (bad.get(k)) throw new FormulaError('A cell it reads has an error.');
                 }
               }
@@ -529,48 +543,47 @@ export function recalcProject(p: Project): Project {
             v = null;
           }
         }
-        if (cellValue(out, at.col, at.row, at.rep) !== v) {
-          out = writeValue(out, at.col, at.row, at.rep, v);
+        let out = work.get(t.id);
+        if (cellValue(out ?? t, at.col, at.row, at.rep) !== v) {
+          if (!out) work.set(t.id, (out = copyValues(t)));
+          writeValueInPlace(out, at.col, at.row, at.rep, v);
           changed = true;
         }
       }
-      return out;
-    });
-    if (!changed) {
-      tables = before;
-      break;
     }
+    if (!changed) break;
+    tables = tables.map(live);
     any = true;
   }
   return any ? { ...p, tables } : p;
 }
 
-function writeValue(t: DataTable, col: number, row: number, rep: number, v: Cell): DataTable {
-  const pad = <T>(arr: T[], make: () => T) => {
-    const a = [...arr];
-    while (a.length <= row) a.push(make());
-    return a;
-  };
-  if (col === -1) {
-    const x = pad(t.x, () => null);
-    x[row] = v;
-    return { ...t, x };
-  }
-  if (col === -3) {
-    const xErr = pad(t.xErr ?? [], () => null);
-    xErr[row] = v;
-    return { ...t, xErr };
-  }
+/** A copy of a table whose value arrays can be written in place. */
+function copyValues(t: DataTable): DataTable {
   return {
     ...t,
-    x: t.x.length > row ? t.x : pad(t.x, () => null),
-    datasets: t.datasets.map((d, i) => {
-      if (i !== col) return d;
-      const values = pad(d.values, () => Array.from({ length: t.replicates }, () => null as Cell));
-      values[row] = values[row].map((x, k) => (k === rep ? v : x));
-      return { ...d, values };
-    }),
+    x: [...t.x],
+    ...(t.xErr ? { xErr: [...t.xErr] } : {}),
+    datasets: t.datasets.map((d) => ({ ...d, values: d.values.map((r) => [...r]) })),
   };
+}
+
+/** Write one value into a table made by copyValues, padding rows as needed. */
+function writeValueInPlace(t: DataTable, col: number, row: number, rep: number, v: Cell): void {
+  if (col === -3) {
+    const xErr = (t.xErr ??= []);
+    while (xErr.length <= row) xErr.push(null);
+    xErr[row] = v;
+    return;
+  }
+  while (t.x.length <= row) t.x.push(null);
+  if (col === -1) {
+    t.x[row] = v;
+    return;
+  }
+  const d = t.datasets[col];
+  while (d.values.length <= row) d.values.push(Array.from({ length: t.replicates }, () => null as Cell));
+  d.values[row][rep] = v;
 }
 
 /** Set or clear the formula of one cell. */
@@ -678,4 +691,20 @@ export function formulaIssue(p: Project, t: DataTable, src: string, depth = 0): 
     if (/no table called|isn't a function/.test(m)) return { code: '#NAME?', why: m };
     return { code: '#VALUE!', why: m };
   }
+}
+
+/**
+ * Whether a click on a cell, while a formula is being typed, should drop that cell's
+ * reference in at the caret, as spreadsheets do: the text is a formula and the caret
+ * follows "=", an operator, "(", "," or ":" (spaces allowed between).
+ */
+export function canPoint(text: string, caret: number): boolean {
+  if (!text.trimStart().startsWith('=')) return false;
+  const before = text.slice(0, caret).trimEnd();
+  return /[=(,+\-*/^&<>:;]$/.test(before);
+}
+
+/** The reference a pointed range writes: "B2" for one cell, "B2:C5" for more. */
+export function pointRef(a: string, b: string): string {
+  return a === b ? a : `${a}:${b}`;
 }
