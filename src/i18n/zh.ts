@@ -2336,4 +2336,12 @@ export const zh: Record<string, string> = {
   "Needs three numbers for each row: X, Y and Z, as in a Multiple variables table.": "每行需要三个数：X、Y 和 Z，如多变量表。",
   "Needs three parts of a whole for each row, as in a Multiple variables table.": "每行需要一个整体的三个组成部分，如多变量表。",
   "Needs a column of place names (US states or countries) and a value for each, as in a Multiple variables table.": "需要一列地名（美国各州或国家）以及每个地点的值，如多变量表。",
+  "Play through time": "按时间播放",
+  "Previous time": "上一时间",
+  "Pause": "暂停",
+  "Play": "播放",
+  "Next time": "下一时间",
+  "Time shown": "显示的时间",
+  "Play through": "播放依据",
+  "The graph shows one time at a time; play through them with the bar under the graph. Pictures and links keep the time where you stop.": "图一次显示一个时间点；用图下方的播放条逐一播放。图片和链接保留您停下时的时间点。",
 };

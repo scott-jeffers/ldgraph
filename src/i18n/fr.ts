@@ -2336,4 +2336,12 @@ export const fr: Record<string, string> = {
   "Needs three numbers for each row: X, Y and Z, as in a Multiple variables table.": "Nécessite trois nombres par ligne : X, Y et Z, comme dans un tableau à variables multiples.",
   "Needs three parts of a whole for each row, as in a Multiple variables table.": "Nécessite trois parties d'un tout par ligne, comme dans un tableau à variables multiples.",
   "Needs a column of place names (US states or countries) and a value for each, as in a Multiple variables table.": "Nécessite une colonne de noms de lieux (États des États-Unis ou pays) et une valeur pour chacun, comme dans un tableau à variables multiples.",
+  "Play through time": "Lire dans le temps",
+  "Previous time": "Temps précédent",
+  "Pause": "Pause",
+  "Play": "Lire",
+  "Next time": "Temps suivant",
+  "Time shown": "Temps affiché",
+  "Play through": "Lire selon",
+  "The graph shows one time at a time; play through them with the bar under the graph. Pictures and links keep the time where you stop.": "Le graphique montre un temps à la fois ; parcourez-les avec la barre sous le graphique. Les images et les liens gardent le temps où vous vous arrêtez.",
 };
