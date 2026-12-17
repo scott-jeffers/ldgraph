@@ -57,6 +57,8 @@ function sheetItems(p: Project, select: (r: SheetRef) => void): Item[] {
     out.push({ key: `graph:${g.id}`, label: g.name, detail: tr("Graph of {name}", { name: tableName(g.tableId) }), keywords: "graph chart plot", icon: <IconGraph />, run: () => select({ kind: "graph", id: g.id }), group: "Sheets" });
   for (const l of p.layouts ?? [])
     out.push({ key: `layout:${l.id}`, label: l.name, detail: tr("Figure layout"), keywords: "layout figure", icon: <IconLayout />, run: () => select({ kind: "layout", id: l.id }), group: "Sheets" });
+  for (const r of p.reports ?? [])
+    out.push({ key: `report:${r.id}`, label: r.name, detail: tr("Report"), keywords: "report document print word pdf", icon: <IconResults />, run: () => select({ kind: "report", id: r.id }), group: "Sheets" });
   out.push({ key: "info", label: tr("Project info"), detail: tr("Title, experimenter and notes"), keywords: "project info", icon: <IconInfo />, run: () => select({ kind: "info" }), group: "Sheets" });
   return out;
 }

@@ -341,3 +341,37 @@ export function describeChoice(items: LayoutItem[], ids: string[], graphName: (i
   ].filter(Boolean);
   return `Chosen: ${head}${extra.length ? `, ${extra.join(", ")}` : ""}. At ${mmText(b.x)}, ${mmText(b.y)} mm, ${mmText(b.w)} × ${mmText(b.h)} mm.`;
 }
+
+export type SizeHow = 'first' | 'smallest' | 'largest' | 'width' | 'height';
+
+/**
+ * Give the chosen items one size: the first chosen item's, the smallest's or the largest's
+ * (by area), or only the widest width or the tallest height. Locked items keep theirs.
+ */
+export function sizeItems(items: LayoutItem[], ids: string[], how: SizeHow): LayoutItem[] {
+  const chosen = items.filter((it) => ids.includes(it.id));
+  if (chosen.length < 2) return items;
+  const byArea = [...chosen].sort((a, b) => a.w * a.h - b.w * b.h);
+  const ref = how === 'first' ? chosen.find((it) => it.id === ids[0]) ?? chosen[0] : how === 'smallest' ? byArea[0] : byArea[byArea.length - 1];
+  const w = how === 'width' ? Math.max(...chosen.map((it) => it.w)) : ref.w;
+  const h = how === 'height' ? Math.max(...chosen.map((it) => it.h)) : ref.h;
+  return items.map((it) => {
+    if (!ids.includes(it.id) || it.locked) return it;
+    if (how === 'width') return { ...it, w };
+    if (how === 'height') return { ...it, h };
+    return { ...it, w, h };
+  });
+}
+
+/** Move the chosen items together so their bounding box sits in the middle of the page (across, down or both). */
+export function centerOnPage(items: LayoutItem[], ids: string[], page: { widthMm: number; heightMm: number }, axis: 'x' | 'y' | 'both' = 'both'): LayoutItem[] {
+  const chosen = items.filter((it) => ids.includes(it.id) && !it.locked);
+  if (!chosen.length) return items;
+  const x0 = Math.min(...chosen.map((it) => it.x));
+  const y0 = Math.min(...chosen.map((it) => it.y));
+  const x1 = Math.max(...chosen.map((it) => it.x + it.w));
+  const y1 = Math.max(...chosen.map((it) => it.y + it.h));
+  const dx = axis === 'y' ? 0 : +((page.widthMm - (x1 - x0)) / 2 - x0).toFixed(2);
+  const dy = axis === 'x' ? 0 : +((page.heightMm - (y1 - y0)) / 2 - y0).toFixed(2);
+  return items.map((it) => (chosen.includes(it) ? { ...it, x: +(it.x + dx).toFixed(2), y: +(it.y + dy).toFixed(2) } : it));
+}

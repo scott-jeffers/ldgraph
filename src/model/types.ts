@@ -428,11 +428,29 @@ export interface Project {
   layouts?: Layout[];
   /** Folders for organizing data tables in the navigator. A table is in at most one. */
   folders?: Folder[];
+  /** Reports: documents put together from the project's tables, results, graphs and layouts. */
+  reports?: Report[];
   /**
    * The LDGraph version that wrote this share link (only links carry it). An older copy of the
    * app compares it with its own to say "made with a newer LDGraph, reload to see everything".
    */
   savedBy?: string;
+}
+
+/** One part of a report, in reading order. */
+export interface ReportBlock {
+  id: string;
+  kind: 'heading' | 'text' | 'info' | 'table' | 'results' | 'graph' | 'layout' | 'pagebreak';
+  /** The table, analysis, graph or layout it shows. */
+  ref?: string;
+  /** Heading or paragraph text. */
+  text?: string;
+}
+
+export interface Report {
+  id: string;
+  name: string;
+  blocks: ReportBlock[];
 }
 
 export interface Folder {
@@ -447,4 +465,5 @@ export type SheetRef =
   | { kind: 'analysis'; id: string }
   | { kind: 'graph'; id: string }
   | { kind: 'layouts' }
-  | { kind: 'layout'; id: string };
+  | { kind: 'layout'; id: string }
+  | { kind: 'report'; id: string };

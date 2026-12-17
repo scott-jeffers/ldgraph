@@ -16,7 +16,14 @@ export function watchErrors(page: Page): string[] {
 /** Opens a bundled example as a new project from the start screen. */
 /** The first-run tour offer would sit over the page; tests mark it as seen. */
 async function skipTour(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('ldgraph.tour', 'seen'));
+  await page.addInitScript(() => {
+    // Sandboxed frames (the report preview) have no storage; init scripts run there too.
+    try {
+      localStorage.setItem('ldgraph.tour', 'seen');
+    } catch {
+      /* not this frame */
+    }
+  });
 }
 
 export async function openExample(page: Page, title: string): Promise<void> {

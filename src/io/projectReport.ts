@@ -22,7 +22,7 @@ const VERSION = __APP_VERSION__;
 /** Longer tables are cut in the report; the project file keeps every row. */
 const MAX_ROWS = 60;
 
-function dataHtml(csv: string): string {
+export function dataHtml(csv: string): string {
   const rows = parseCsv(csv).filter((r) => r.some((c) => c !== ""));
   if (!rows.length) return "";
   const [head, ...body] = rows;
@@ -31,6 +31,11 @@ function dataHtml(csv: string): string {
   return `<table class="data"><tr class="h">${head.map((c) => `<th>${xml(c)}</th>`).join("")}</tr>${shown
     .map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th>${xml(c)}</th>` : `<td>${xml(c)}</td>`)).join("")}</tr>`)
     .join("")}</table>${more > 0 ? `<p class="note">${more} more rows are in the project file.</p>` : ""}`;
+}
+
+/** One graph as a figure with its name, for reports. */
+export function graphSvgHtml(project: Project, graphId: string): string {
+  return graphHtml(project, graphId);
 }
 
 function graphHtml(project: Project, graphId: string): string {

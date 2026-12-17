@@ -8,6 +8,7 @@ import { runAnalysis } from '../src/analysis/run';
 import { GraphSVG } from '../src/graph/GraphSVG';
 import { graphOutputs, graphSource } from '../src/graph/outputs';
 import { LayoutSVG } from '../src/components/LayoutView';
+import { reportHtml } from '../src/io/report';
 
 // Share links made by past versions (see tests/fixtures/share-links/README.md). Every one must
 // keep opening, drawing and computing the same, forever.
@@ -49,6 +50,14 @@ describe('golden share links', () => {
         const file = `${DIR}/${f.replace(/\.txt$/, '.expect.json')}`;
         if (!existsSync(file) || process.env.UPDATE_GOLDEN) writeFileSync(file, JSON.stringify(got, null, 1) + '\n');
         expect(got).toEqual(JSON.parse(readFileSync(file, 'utf8')));
+      });
+      it('prints every report it holds', () => {
+        const draw = (q: typeof p, id: string) => renderToStaticMarkup(createElement(LayoutSVG, { layout: q.layouts!.find((l) => l.id === id)!, project: q }));
+        for (const r of p.reports ?? []) {
+          const html = reportHtml(p, r, draw);
+          expect(html).toContain('<svg');
+          expect(html).not.toContain('could not be drawn');
+        }
       });
       it('keeps the values its formulas gave', () => {
         expect(recalcProject(p)).toBe(p);

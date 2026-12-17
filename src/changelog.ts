@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.86.0',
+    date: '2026-12-17',
+    notes: [
+      'Reports. A new Reports branch in the navigator makes a printable document from your project, from a template: Whole project, Results and graphs, Figures, Methods and results, or Blank. Add headings, text, data tables, results, graphs and layouts, put them in order, and see the page as it prints beside the list. Every part follows the project, so editing the data updates the report.',
+      'Save a report as a PDF (through Print), a Word document or a web page.',
+      'Layouts: Make the same size now offers as the first chosen, the smallest, the largest, width only or height only, and a new Center on page button moves the chosen items to the middle of the page, across, down or both.',
+      'Graph pictures carry their graph. PNG and SVG files exported from a graph hold a link to it and its data inside the file, invisibly. Drop one back on LDGraph and the graph opens again, ready to edit. Copy graph with its link (right-click a graph) puts the picture, a clickable link under it and the bare link on the clipboard, for email and documents.',
+    ],
+  },
+  {
     version: '0.85.0',
     date: '2026-12-17',
     notes: [

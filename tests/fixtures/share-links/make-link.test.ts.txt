@@ -5,6 +5,7 @@ import { useStore } from '../src/model/store';
 import { ANALYSES } from '../src/analysis/registry';
 import { emptyProject } from '../src/model/factory';
 import { encodeProject } from '../src/io/shareLink';
+import { newReport } from '../src/io/report';
 it('gen', () => {
   useStore.setState({ project: { ...emptyProject(), info: { title: 'Golden link', experimenter: 'Lab', notes: 'Every sample table, two analyses each, a layout and a folder.' } } } as never);
   useStore.getState().importTables(SAMPLES.map((x) => x.build()));
@@ -15,5 +16,6 @@ it('gen', () => {
   }
   useStore.getState().addLayout();
   useStore.getState().addFolder('First folder', [p.tables[0].id]);
+  useStore.getState().addReport(newReport(useStore.getState().project, 'methods'));
   writeFileSync(process.env.GOLD_OUT!, encodeProject(useStore.getState().project));
 });
