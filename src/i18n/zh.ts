@@ -2695,4 +2695,12 @@ export const zh: Record<string, string> = {
   "Axis look": "坐标轴外观",
   "Curve thickness": "曲线粗细",
   "Curve pattern": "曲线线型",
+  "This point only": "仅此点",
+  "Point color": "点的颜色",
+  "Same as its data set": "与其数据集相同",
+  "Point shape": "点的形状",
+  "Point label": "点的标签",
+  "Its value: {v}": "其值：{v}",
+  "Its row title: {v}": "其行标题：{v}",
+  "Reset this point": "重置此点",
 };

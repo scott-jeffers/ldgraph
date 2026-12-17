@@ -3,7 +3,7 @@ import { viewTable } from '../model/convert';
 import { describeGraph } from './describe';
 import { legendAt, mv, setMoved, withMove } from './moved';
 import { dateTicks } from '../model/dates';
-import { forwardRef, useId, useMemo } from 'react';
+import { Fragment, forwardRef, useId, useMemo } from 'react';
 import { withoutExcluded } from '../model/edit';
 import { scaleBand, scaleLinear, scaleLog } from 'd3-scale';
 import { kaplanMeier } from '../stats/survival';
@@ -23,7 +23,7 @@ import { MapGraph } from './mapDraw';
 import { kde } from '../stats/kde';
 import { formatTick, type NumFormat } from './numberFormat';
 import { BREAK_GAP, breakScale, isBroken } from './axisBreak';
-import type { DataSet, LineDash, SeriesStyle, TextLook, TextPart, AxisLook } from '../model/types';
+import type { DataSet, LineDash, SeriesStyle, TextLook, TextPart, AxisLook, PointLook } from '../model/types';
 import { plainText, rich } from './richText';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
@@ -193,6 +193,43 @@ function barFill(i: number, color: string, opacity: number) {
 function fillOf(i: number): number | undefined {
   const f = SERIES[i]?.fillOpacity;
   return f != null && Number.isFinite(f) ? Math.max(0, Math.min(1, f)) : undefined;
+}
+/** Looks given to single points, by data set index: the value (and X, or row) they belong to. */
+let PT_LOOKS: { i: number; v: number; x?: number; row: number; mean: boolean; look: PointLook }[] = [];
+/** Build PT_LOOKS from the graph's point looks, keyed like hidden points ("set:row:replicate", or "set:row" for a mean). */
+function setPointLooks(o: GraphOptions, t: DataTable) {
+  PT_LOOKS = [];
+  for (const [key, look] of Object.entries(o.pointLook ?? {})) {
+    const [id, rs, ks] = key.split(':');
+    const i = t.datasets.findIndex((d) => d.id === id);
+    const row = Number(rs);
+    if (i < 0 || !Number.isInteger(row)) continue;
+    const d = t.datasets[i];
+    if (ks === undefined) {
+      const vals = (d.values[row] ?? []).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      if (!vals.length) continue;
+      PT_LOOKS.push({ i, v: vals.reduce((a, b) => a + b, 0) / vals.length, x: t.x[row] ?? undefined, row, mean: true, look });
+    } else {
+      const v = d.values[row]?.[Number(ks)];
+      if (typeof v === 'number' && Number.isFinite(v)) PT_LOOKS.push({ i, v, x: t.kind === 'xy' ? (t.x[row] ?? undefined) : undefined, row, mean: false, look });
+    }
+  }
+}
+/** A single point's own color, shape and label, if it has any. `row` narrows grouped graphs to their row. */
+function ptLook(i: number, v: number, x?: number, mean = false, row?: number): { color?: string; shape?: Shape; label?: string } | undefined {
+  if (!PT_LOOKS.length) return undefined;
+  const hit = PT_LOOKS.find((p) => p.i === i && (row === undefined || p.row === row) && (p.x === undefined || x === undefined || p.x === x) && (mean ? p.mean || Math.abs(p.v - v) < 1e-9 * Math.max(1, Math.abs(v)) : !p.mean && p.v === v));
+  if (!hit) return undefined;
+  const l = hit.look;
+  return { color: l.color && HEX.test(l.color) ? l.color : undefined, shape: l.shape && SHAPES.includes(l.shape) ? l.shape : undefined, label: l.label?.trim() ? l.label.trim().slice(0, 80) : undefined };
+}
+/** A point's own label, beside it on the right. */
+function PtLabel({ x, y, r, text }: { x: number; y: number; r: number; text: string }) {
+  return (
+    <text x={x + r + 2.5} y={y} dy="0.32em" fontSize={TICK_PT * PT * 0.95} data-el="point-label" pointerEvents="none">
+      {text}
+    </text>
+  );
 }
 /** A data set's marker radius: the drawing's, times its own marker size. */
 function markR(i: number, r: number): number {
@@ -470,6 +507,7 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
 
   const content = useMemo(() => {
     applyStyle(withInherited(graph.options, entered, table), table.datasets, graph.id);
+    setPointLooks(graph.options, entered);
     GHOSTS = excludedGhosts(entered, graph.options);
     return (
       <>
@@ -863,22 +901,28 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
     const e = errorHalf(d, o.errorBar);
     const eLow = errorLow(d, o.errorBar);
     const points = o.showPoints ? beeswarm(s.vals, (v) => y(v), markR(s.i, r), bw * 0.42) : [];
-    const pointMarks = points.map((p, j) => (
-      <path
-        key={j}
-        d={shapePath(shape, markR(s.i, r))}
-        fillOpacity={fillOf(s.i)}
-        transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`}
-        fill={o.style === 'bar' ? '#fff' : markFill(s.i, color)}
-        stroke={o.style === 'bar' || SERIES[s.i]?.open ? color : '#fff'}
-        strokeWidth={o.style === 'bar' || SERIES[s.i]?.open ? 1.1 : 0.6}
-        data-el="point"
-        data-i={s.i}
-        data-v={p.v}
-      >
-        <title>{`${s.title}: ${p.v}`}</title>
-      </path>
-    ));
+    const pointMarks = points.map((p, j) => {
+      const pl = ptLook(s.i, p.v);
+      const pc = pl?.color ?? color;
+      return (
+        <Fragment key={j}>
+          <path
+            d={shapePath(pl?.shape ?? shape, markR(s.i, r))}
+            fillOpacity={fillOf(s.i)}
+            transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`}
+            fill={o.style === 'bar' ? '#fff' : markFill(s.i, pc)}
+            stroke={o.style === 'bar' || SERIES[s.i]?.open ? pc : '#fff'}
+            strokeWidth={o.style === 'bar' || SERIES[s.i]?.open ? 1.1 : 0.6}
+            data-el="point"
+            data-i={s.i}
+            data-v={p.v}
+          >
+            <title>{`${s.title}: ${p.v}`}</title>
+          </path>
+          {pl?.label && <PtLabel x={cx + p.dx} y={y(p.v)} r={markR(s.i, r)} text={pl.label} />}
+        </Fragment>
+      );
+    });
     if (o.showPoints) for (const g of GHOSTS) if (g.i === s.i) pointMarks.push(ghostMark(g, cx, y(g.v), r, color, `${s.title}: ${g.v} (excluded)`));
     const hasErr = o.errorBar !== 'none' && Number.isFinite(e) && e > 0;
     if (o.style === 'bar') {
@@ -912,11 +956,18 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
         <g key={s.i} data-el="series" data-i={s.i} tabIndex={-1}>
           <rect data-screen-only x={x(k)} width={bw} y={top} height={Math.max(1, bottom - top)} fill="transparent" />
           {s.rows.map((v, r) =>
-            v === null ? null : (
-              <path key={r} d={shapePath(shape, markR(s.i, r0))} fillOpacity={fillOf(s.i)} transform={`translate(${cx.toFixed(2)},${y(v).toFixed(2)})`} fill={markFill(s.i, color)} stroke={SERIES[s.i]?.open ? color : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-v={v}>
-                <title>{`${s.title}, ${table.rowTitles?.[r] || `row ${r + 1}`}: ${v}`}</title>
-              </path>
-            ),
+            v === null ? null : (() => {
+              const pl = ptLook(s.i, v);
+              const pc = pl?.color ?? color;
+              return (
+                <Fragment key={r}>
+                  <path d={shapePath(pl?.shape ?? shape, markR(s.i, r0))} fillOpacity={fillOf(s.i)} transform={`translate(${cx.toFixed(2)},${y(v).toFixed(2)})`} fill={markFill(s.i, pc)} stroke={SERIES[s.i]?.open ? pc : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-v={v}>
+                    <title>{`${s.title}, ${table.rowTitles?.[r] || `row ${r + 1}`}: ${v}`}</title>
+                  </path>
+                  {pl?.label && <PtLabel x={cx} y={y(v)} r={markR(s.i, r0)} text={pl.label} />}
+                </Fragment>
+              );
+            })(),
           )}
         </g>
       );
@@ -1255,11 +1306,18 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
                   </g>
                 ) : null,
               )}
-            {(showReps ? s.pts.flatMap((p) => p.reps.map((v) => ({ x: p.x, v }))) : s.pts.map((p) => ({ x: p.x, v: p.mean }))).map((p, j) => (
-              <path key={j} d={shapePath(shape, markR(s.i, r))} fillOpacity={fillOf(s.i)} transform={`translate(${x(p.x).toFixed(2)},${y(p.v).toFixed(2)})`} fill={markFill(s.i, color)} stroke={SERIES[s.i]?.open ? color : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-x={p.x} data-v={p.v}>
-                <title>{`${s.title}: X=${p.x}, Y=${+p.v.toPrecision(6)}`}</title>
-              </path>
-            ))}
+            {(showReps ? s.pts.flatMap((p) => p.reps.map((v) => ({ x: p.x, v, mean: false }))) : s.pts.map((p) => ({ x: p.x, v: p.mean, mean: true }))).map((p, j) => {
+              const pl = ptLook(s.i, p.v, p.x, p.mean);
+              const pc = pl?.color ?? color;
+              return (
+                <Fragment key={j}>
+                  <path d={shapePath(pl?.shape ?? shape, markR(s.i, r))} fillOpacity={fillOf(s.i)} transform={`translate(${x(p.x).toFixed(2)},${y(p.v).toFixed(2)})`} fill={markFill(s.i, pc)} stroke={SERIES[s.i]?.open ? pc : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-x={p.x} data-v={p.v}>
+                    <title>{`${s.title}: X=${p.x}, Y=${+p.v.toPrecision(6)}`}</title>
+                  </path>
+                  {pl?.label && <PtLabel x={x(p.x)} y={y(p.v)} r={markR(s.i, r)} text={pl.label} />}
+                </Fragment>
+              );
+            })}
             {GHOSTS.filter((g) => g.i === s.i && g.x !== null).map((g) => ghostMark(g, x(g.x!), y(g.v), r, color, `${s.title}: X=${g.x}, Y=${g.v} (excluded)`))}
           </g>
         );
@@ -1514,9 +1572,16 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
               ) : (
                 <line x1={cx - bw * 0.3} x2={cx + bw * 0.3} y1={ym} y2={ym} stroke="#000" strokeWidth={AXIS * 1.3} />
               )}
-              {pts.map((p, j) => (
-                <path key={j} d={shapePath(shape, markR(s.i, rr))} fillOpacity={isBar ? undefined : fillOf(s.i)} transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`} fill={isBar ? '#fff' : markFill(s.i, color)} stroke={isBar || SERIES[s.i]?.open ? color : '#fff'} strokeWidth={isBar || SERIES[s.i]?.open ? 0.9 : 0.5} data-el="point" data-i={s.i} data-v={p.v} />
-              ))}
+              {pts.map((p, j) => {
+                const pl = ptLook(s.i, p.v, undefined, false, a);
+                const pc = pl?.color ?? color;
+                return (
+                  <Fragment key={j}>
+                    <path d={shapePath(pl?.shape ?? shape, markR(s.i, rr))} fillOpacity={isBar ? undefined : fillOf(s.i)} transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`} fill={isBar ? '#fff' : markFill(s.i, pc)} stroke={isBar || SERIES[s.i]?.open ? pc : '#fff'} strokeWidth={isBar || SERIES[s.i]?.open ? 0.9 : 0.5} data-el="point" data-i={s.i} data-v={p.v} />
+                    {pl?.label && <PtLabel x={cx + p.dx} y={y(p.v)} r={markR(s.i, rr)} text={pl.label} />}
+                  </Fragment>
+                );
+              })}
               {hasErr && (() => {
                 const cw = capOf(s.i, capW);
                 return (

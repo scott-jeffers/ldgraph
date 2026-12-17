@@ -75,3 +75,23 @@ test('a data set gets its own marker size and fill, and its fitted curve its own
   await page.screenshot({ path: 'test-results/series-look.png' });
   expect(errors).toEqual([]);
 });
+
+test('one point gets its own color and a label from its menu', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openExample(page, 'Exponential decay');
+  await page.locator('.family-tabs [title^="Graph:"]').first().click();
+  const svg = page.locator('main svg[role="img"]').first();
+  const point = svg.locator('[data-el="point"][data-i="1"]').last();
+  const v = await point.getAttribute('data-v');
+  await point.click({ button: 'right', force: true });
+  await page.getByRole('menuitem', { name: /^Point label/ }).click();
+  await page.getByRole('menu', { name: 'Point label' }).getByRole('menuitemradio', { name: /^Its value/ }).click();
+  await expect(svg.locator('[data-el="point-label"]')).toHaveCount(1);
+  await svg.locator(`[data-el="point"][data-i="1"][data-v="${v}"]`).click({ button: 'right', force: true });
+  await page.getByRole('menuitem', { name: /^Point color/ }).click();
+  await page.getByRole('menu', { name: 'Point color' }).getByRole('menuitemradio').nth(1).click();
+  const fills = await svg.locator('[data-el="point"][data-i="1"]').evaluateAll((els) => els.map((e) => e.getAttribute('fill')));
+  expect(new Set(fills).size).toBe(2);
+  await page.screenshot({ path: 'test-results/point-look.png' });
+  expect(errors).toEqual([]);
+});

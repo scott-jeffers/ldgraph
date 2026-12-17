@@ -2695,4 +2695,12 @@ export const fr: Record<string, string> = {
   "Axis look": "Aspect des axes",
   "Curve thickness": "Épaisseur de la courbe",
   "Curve pattern": "Motif de la courbe",
+  "This point only": "Ce point seulement",
+  "Point color": "Couleur du point",
+  "Same as its data set": "Comme sa série",
+  "Point shape": "Forme du point",
+  "Point label": "Étiquette du point",
+  "Its value: {v}": "Sa valeur : {v}",
+  "Its row title: {v}": "Son titre de ligne : {v}",
+  "Reset this point": "Réinitialiser ce point",
 };

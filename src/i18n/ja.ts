@@ -2695,4 +2695,12 @@ export const ja: Record<string, string> = {
   "Axis look": "軸の見た目",
   "Curve thickness": "曲線の太さ",
   "Curve pattern": "曲線の線種",
+  "This point only": "この点だけ",
+  "Point color": "点の色",
+  "Same as its data set": "データセットと同じ",
+  "Point shape": "点の形",
+  "Point label": "点のラベル",
+  "Its value: {v}": "その値：{v}",
+  "Its row title: {v}": "その行タイトル：{v}",
+  "Reset this point": "この点を元に戻す",
 };

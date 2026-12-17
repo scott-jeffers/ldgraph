@@ -1,0 +1,74 @@
+{
+ "Descriptive statistics of every measure / State test scores (synthetic)": [
+  "Number of values: 408 | 408 | 408 | 408 | 408 | 408",
+  ": undefined",
+  "Minimum: 470 | 483 | 4.8 | 6.05 | 38.3 | 11.9",
+  "25% Percentile: 509 | 526.3 | 19.82 | 8.04 | 47.63 | 15.03",
+  "Median: 534 | 555 | 48.5 | 9.54 | 52 | 16.8",
+  "75% Percentile: 568 | 582 | 65.28 | 11.24 | 56.58 | 18.3",
+  "Maximum: 592 | 618 | 90.8 | 16.24 | 70.2 | 21.1",
+  ": undefined",
+  "Mean: 537 | 554 | 43.73 | 9.791 | 52.19 | 16.67",
+  "Std. Deviation: 33.31 | 31.29 | 24.99 | 2.145 | 6.197 | 2.136",
+  "Std. Error of Mean: 1.649 | 1.549 | 1.237 | 0.1062 | 0.3068 | 0.1058",
+  ": undefined"
+ ],
+ "Correlation matrix / State test scores (synthetic)": [
+  "Verbal score: 1.000 | 0.9522 | −0.953 | −0.2322 | −0.09792 | 0.1674",
+  "Math score: 0.9522 | 1.000 | −0.9272 | −0.223 | −0.07084 | 0.1335",
+  "% taking: −0.953 | −0.9272 | 1.000 | 0.2128 | 0.1271 | −0.2099",
+  "Spending per pupil ($1000): −0.2322 | −0.223 | 0.2128 | 1.000 | 0.4602 | 0.06667",
+  "Teacher salary ($1000): −0.09792 | −0.07084 | 0.1271 | 0.4602 | 1.000 | 0.08888",
+  "Pupils per teacher: 0.1674 | 0.1335 | −0.2099 | 0.06667 | 0.08888 | 1.000"
+ ],
+ "Multiple regression: what predicts the math score / State test scores (synthetic)": [
+  "Parameter: Estimate | Std. error | 95% CI | t | P value |  | VIF",
+  "β0 (intercept): 608.7 | 6.371 | 596.2 to 621.2 | 95.55 | <0.0001 | **** | ",
+  "% taking: −1.177 | 0.02377 | −1.224 to −1.13 | −49.52 | <0.0001 | **** | 1.109",
+  "Spending per pupil ($1000): −0.8095 | 0.3016 | −1.402 to −0.2165 | −2.684 | 0.0076 | ** | 1.316",
+  "Teacher salary ($1000): 0.4045 | 0.1029 | 0.2023 to 0.6068 | 3.932 | <0.0001 | **** | 1.277",
+  "Pupils per teacher: −0.9837 | 0.2727 | −1.52 to −0.4476 | −3.607 | 0.0003 | *** | 1.067"
+ ],
+ "One-way ANOVA: verbal score by region / Verbal score by region, 2008": [
+  "Table analyzed: Verbal score by region, 2008",
+  "Data sets analyzed: Northeast, Midwest, South, West",
+  "ANOVA summary: undefined",
+  "F: 1.266",
+  "P value: 0.2970",
+  "P value summary: ns",
+  "Significant diff. among means (P < 0.05)?: No",
+  "R squared: 0.07475",
+  "Omega squared (less biased than R squared): 0.01539",
+  "Cohen's f: 0.2842",
+  "Brown-Forsythe test: undefined",
+  "F (DFn, DFd): 0.3956 (3, 47)"
+ ],
+ "Linear regression: scores against % taking / Scores against % taking, 2008": [
+  "Best-fit values: undefined",
+  "Slope: −1.226 ± 0.05714 | −1.289 ± 0.06499",
+  "Y-intercept: 590.2 ± 3.061 | 615.8 ± 3.482",
+  "X-intercept: 481.5 | 477.6",
+  "1/slope: −0.8158 | −0.7755",
+  "95% Confidence Intervals: undefined",
+  "Slope: −1.341 to −1.111 | −1.42 to −1.159",
+  "Y-intercept: 584.1 to 596.4 | 608.8 to 622.8",
+  "Goodness of Fit: undefined",
+  "R squared: 0.9038 | 0.8893",
+  "Sy.x: 10.06 | 11.45",
+  "Is slope significantly non-zero?: undefined"
+ ],
+ "Two-way ANOVA: region and test / Both scores by region, 2008": [
+  "Table analyzed: Both scores by region, 2008",
+  "Two-way ANOVA: Ordinary",
+  "Source of Variation: % of total variation | P value | P value summary | Significant?",
+  "Interaction: 0.2333 | 0.9656 | ns | No",
+  "Row Factor: 7.654 | 0.0371 | * | Yes",
+  "Column Factor: 9.428 | 0.0014 | ** | Yes",
+  "ANOVA table: SS | DF | MS | F (DFn, DFd) | P value",
+  "Interaction: 285.9 | 3 | 95.29 | F (3, 94) = 0.08965 | P=0.9656",
+  "Row Factor: 9380 | 3 | 3127 | F (3, 94) = 2.942 | P=0.0371",
+  "Column Factor: 11554 | 1 | 11554 | F (1, 94) = 10.87 | P=0.0014",
+  "Residual: 99911 | 94 | 1063 |  | ",
+  "Total: 122542 | 101 |  |  | "
+ ]
+}
