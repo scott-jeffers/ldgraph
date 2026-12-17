@@ -1,6 +1,9 @@
 import { address as cellAddress, colLetters, cycleRef, formulaAt, formulaProblem, shiftFormula, FUNCTION_NAMES } from '../model/formula';
 import { autofill, type FillValue } from '../model/autofill';
 import { applyWrites, type CellWrite } from '../model/gridWrite';
+import { colKey, formatNumber, setGridView, shownDecimals, widthKey } from '../model/gridView';
+import { formulaIssue } from '../model/formula';
+import type { NumberFormat } from '../model/types';
 import { useUI } from '../model/ui';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from '../model/store';
@@ -51,6 +54,10 @@ const HINTS: Partial<Record<DataTable['kind'], string>> = {
 interface GCol {
   col: number;
   rep: number;
+  /** Formula letter index (A = 0); row titles have none (-1). Hidden columns keep theirs. */
+  letter: number;
+  /** Key for this column's width. */
+  wkey: string;
 }
 
 interface Range {
@@ -80,7 +87,7 @@ const sameRange = (a: Range, b: Range) => a.r0 === b.r0 && a.r1 === b.r1 && a.c0
  * The last cells copied in this window, with their formulas, so pasting them moves each
  * formula's references as a spreadsheet does ($ parts stay). Text from elsewhere pastes as values.
  */
-let clip: { text: string; r0: number; l0: number; fs: (string | undefined)[][]; cut: boolean } | null = null;
+let clip: { text: string; r0: number; l0: number; fs: (string | undefined)[][]; cut: boolean; fmts: (NumberFormat | undefined)[]; widths: (number | undefined)[] } | null = null;
 const normClip = (s: string) => s.replace(/\r/g, '').replace(/\n$/, '');
 
 function parseCell(s: string): Cell | 'invalid' {
@@ -104,18 +111,43 @@ export function DataGrid({ table }: { table: DataTable }) {
   const [finding, setFinding] = useState<null | boolean>(null);
   const xDate: DateKind | undefined = table.kind === 'xy' ? table.xDate : undefined;
   const info = KINDS[table.kind];
+  const hiddenCols = table.grid?.hiddenCols;
   const cols: GCol[] = useMemo(() => {
     const out: GCol[] = [];
-    if (KINDS[table.kind].hasRowTitles) out.push({ col: -2, rep: 0 });
-    if (KINDS[table.kind].hasX) out.push({ col: -1, rep: 0 });
-    if (table.kind === 'xy' && table.xErr) out.push({ col: -3, rep: 0 });
+    let k = 0;
+    const hide = new Set(hiddenCols ?? []);
+    const push = (col: number, rep: number) => {
+      const letter = col === -2 ? -1 : k++;
+      if (col >= 0 && hide.has(table.datasets[col].id)) return;
+      out.push({ col, rep, letter, wkey: widthKey(table, col, rep) });
+    };
+    if (KINDS[table.kind].hasRowTitles) push(-2, 0);
+    if (KINDS[table.kind].hasX) push(-1, 0);
+    if (table.kind === 'xy' && table.xErr) push(-3, 0);
     table.datasets.forEach((_, i) => {
-      for (let k = 0; k < table.replicates; k++) out.push({ col: i, rep: k });
+      for (let r = 0; r < table.replicates; r++) push(i, r);
     });
     return out;
-  }, [table.kind, table.datasets, table.replicates, table.xErr]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table.kind, table.datasets, table.replicates, table.xErr, hiddenCols]);
+  const hiddenSet = useMemo(() => new Set(hiddenCols ?? []), [hiddenCols]);
+  const shownSet = (i: number) => !hiddenSet.has(table.datasets[i].id);
 
   const nRows = Math.max(40, usedRows(table) + 25);
+  // Hidden rows are left out of the drawing; `shown` lists the rows drawn, in order.
+  const hiddenRows = table.grid?.hiddenRows;
+  const { shown, shownAt } = useMemo(() => {
+    const hide = new Set(hiddenRows ?? []);
+    const list: number[] = [];
+    const at = new Map<number, number>();
+    for (let r = 0; r < nRows; r++)
+      if (!hide.has(r)) {
+        at.set(r, list.length);
+        list.push(r);
+      }
+    return { shown: list, shownAt: at };
+  }, [hiddenRows, nRows]);
+  const isHiddenRow = (r: number) => !shownAt.has(r);
   const [anchor, setAnchor] = useState<Pos>({ r: 0, c: 0 });
   const [focus, setFocus] = useState<Pos>({ r: 0, c: 0 });
   const [editing, setEditing] = useState<{ value: string } | null>(null);
@@ -129,6 +161,8 @@ export function DataGrid({ table }: { table: DataTable }) {
   /** Dashed outline of where a fill or move will land while the mouse is down. */
   const [preview, setPreview] = useState<{ kind: 'fill' | 'move'; range: Range; src: Range } | null>(null);
   const drag = useRef<Drag | null>(null);
+  /** Set by Ctrl+Shift+V so the paste that follows takes values only. */
+  const pasteValues = useRef(false);
   /** Column where a run of Tabs began, so Enter goes back to it on the next row. */
   const tabStart = useRef<number | null>(null);
   /** Set when selecting whole columns or rows, so the view doesn't jump to the corner cell. */
@@ -148,7 +182,7 @@ export function DataGrid({ table }: { table: DataTable }) {
   // for the rest, so a 60,000-row table opens and edits as quickly as a short one.
   const [view, setView] = useState({ top: 0, height: 900 });
   const [rowH, setRowH] = useState(25);
-  const virtual = nRows > VIRTUAL_FROM;
+  const virtual = shown.length > VIRTUAL_FROM;
   useLayoutEffect(() => {
     const g = gridRef.current;
     if (!g) return;
@@ -163,7 +197,7 @@ export function DataGrid({ table }: { table: DataTable }) {
     if (tr && Math.abs(tr.offsetHeight - rowH) > 0.5) setRowH(tr.offsetHeight);
   }, [table.id, table.kind, rowH]);
   const first = virtual ? Math.max(0, Math.floor(view.top / rowH) - OVERSCAN) : 0;
-  const last = virtual ? Math.min(nRows, Math.ceil((view.top + view.height) / rowH) + OVERSCAN) : nRows;
+  const last = virtual ? Math.min(shown.length, Math.ceil((view.top + view.height) / rowH) + OVERSCAN) : shown.length;
 
   useEffect(() => {
     if (noScroll.current) {
@@ -180,7 +214,7 @@ export function DataGrid({ table }: { table: DataTable }) {
       if (el.offsetLeft < g!.scrollLeft || el.offsetLeft + el.offsetWidth > g!.scrollLeft + g!.clientWidth) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     } else if (g) {
       // Not drawn yet: scroll its row into the middle, and the next render draws it.
-      g.scrollTop = Math.max(0, focus.r * rowH - g.clientHeight / 2);
+      g.scrollTop = Math.max(0, (shownAt.get(focus.r) ?? focus.r) * rowH - g.clientHeight / 2);
     }
   }, [focus, rowH]);
 
@@ -204,14 +238,19 @@ export function DataGrid({ table }: { table: DataTable }) {
     return ds?.levels ? levelLabel(ds, v) : v;
   };
   const catCol = (g: GCol) => g.col >= 0 && isCategory(table.datasets[g.col]);
-  /** A cell as text: dates written out on a date X column. */
-  const cellText = (r: number, g: GCol): string => {
+  const fmtOf = (g: GCol): NumberFormat | undefined => (g.col === -2 ? undefined : table.grid?.formats?.[colKey(table, g.col)]);
+  /** A cell as text: dates written out on a date X column, numbers in their column's format. */
+  const cellText = (r: number, g: GCol, formatted = true): string => {
     const v = get(r, g);
     if (g.col === -1 && xDate && typeof v === 'number') return formatDate(v, xDate);
+    if (formatted && typeof v === 'number' && !catCol(g)) {
+      const f = fmtOf(g);
+      if (f && f.kind !== 'general') return formatNumber(v, f);
+    }
     return typeof v === 'string' ? v : display(v);
   };
-  /** Cell text for editing or copying: plain minus signs. */
-  const rawText = (r: number, g: GCol) => (g.col !== -2 && formulaAt(table, g.col, r, g.rep)) || cellText(r, g).replace('−', '-');
+  /** Cell text for editing or copying: plain minus signs, the number as stored. */
+  const rawText = (r: number, g: GCol) => (g.col !== -2 && formulaAt(table, g.col, r, g.rep)) || cellText(r, g, false).replace('−', '-');
   /** Formulas go in number cells, not row titles or a date X column. */
   const takesFormula = (g: GCol) => g.col !== -2 && !(g.col === -1 && xDate) && !catCol(g);
 
@@ -227,7 +266,7 @@ export function DataGrid({ table }: { table: DataTable }) {
   /** Ranges that are whole rows, picked by their row numbers (shown filled in the row numbers). */
   const wholeRows = ranges.filter((R) => R.c0 === 0 && R.c1 === cols.length - 1 && (R !== sel || (anchor.c === cols.length - 1 && focus.c === 0 && cols.length > 1)));
   /** Formula letter of a grid column (row titles have none): A is the first lettered column. */
-  const letterOf = (c: number) => c - (cols[0]?.col === -2 ? 1 : 0);
+  const letterOf = (c: number) => cols[c]?.letter ?? (cols[cols.length - 1]?.letter ?? -1) + (c - cols.length + 1);
   const fAt = (r: number, g: GCol) => (g.col === -2 ? undefined : formulaAt(table, g.col, r, g.rep));
   const valueAt = (r: number, g: GCol): FillValue => {
     const v = get(r, g);
@@ -433,8 +472,24 @@ export function DataGrid({ table }: { table: DataTable }) {
     p.input.setSelectionRange(p.at, p.at);
   });
 
+  /** The nearest drawn row from r, going in direction dir (hidden rows are skipped). */
+  function drawnRow(r: number, dir: number): number {
+    r = Math.max(0, Math.min(nRows - 1, r));
+    const step = dir < 0 ? -1 : 1;
+    let k = r;
+    while (k >= 0 && k < nRows && isHiddenRow(k)) k += step;
+    if (k < 0 || k >= nRows) {
+      k = r;
+      while (k >= 0 && k < nRows && isHiddenRow(k)) k -= step;
+    }
+    return Math.max(0, Math.min(nRows - 1, k));
+  }
+
   function move(dr: number, dc: number, extend = false) {
-    const next = { r: Math.max(0, Math.min(nRows - 1, focus.r + dr)), c: Math.max(0, Math.min(cols.length - 1, focus.c + dc)) };
+    // Moving by rows counts drawn rows, so hidden rows are stepped over.
+    const at = shownAt.get(focus.r);
+    const r = dr && at !== undefined ? shown[Math.max(0, Math.min(shown.length - 1, at + dr))] : drawnRow(focus.r + dr, dr);
+    const next = { r, c: Math.max(0, Math.min(cols.length - 1, focus.c + dc)) };
     setFocus(next);
     if (!extend) setAnchor(next);
   }
@@ -594,6 +649,21 @@ export function DataGrid({ table }: { table: DataTable }) {
           return fillDown();
         }
         break;
+      case '~':
+      case '!':
+      case '%':
+      case '^':
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey) {
+          e.preventDefault();
+          const kind = ({ '~': null, '!': 'fixed', '%': 'percent', '^': 'scientific' } as const)[e.key];
+          return setFormat(sel, kind ? { kind } : null);
+        }
+        break;
+      case 'v':
+      case 'V':
+        // Ctrl+Shift+V pastes values only: the paste that follows ignores copied formulas.
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey) pasteValues.current = true;
+        break;
       case 'r':
       case 'R':
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
@@ -625,7 +695,9 @@ export function DataGrid({ table }: { table: DataTable }) {
     const text = e.clipboardData.getData('text/plain');
     if (!text) return;
     e.preventDefault();
-    pasteText(text, sel, clip && clip.text === normClip(text) ? clip : null);
+    const values = pasteValues.current;
+    pasteValues.current = false;
+    pasteText(text, sel, !values && clip && clip.text === normClip(text) ? clip : null);
   }
 
   function pasteText(text: string, range: Range = sel, from: typeof clip = null) {
@@ -664,7 +736,7 @@ export function DataGrid({ table }: { table: DataTable }) {
           // Pasting past the last column adds data sets.
           const extra = c - cols.length;
           const reps = table.replicates;
-          g = { col: table.datasets.length + Math.floor(extra / reps), rep: extra % reps };
+          g = { col: table.datasets.length + Math.floor(extra / reps), rep: extra % reps, letter: letterOf(c), wkey: '' };
         }
         if (g.col === -2) {
           titles.push({ row: r, title: cellText.trim() });
@@ -729,7 +801,8 @@ export function DataGrid({ table }: { table: DataTable }) {
     const text = selectionText(range);
     const n = text.split('\n').length;
     const fs = Array.from({ length: n }, (_, i) => Array.from({ length: range.c1 - range.c0 + 1 }, (_, j) => fAt(range.r0 + i, cols[range.c0 + j])));
-    clip = { text: normClip(text), r0: range.r0, l0: letterOf(range.c0), fs, cut };
+    const span = Array.from({ length: range.c1 - range.c0 + 1 }, (_, j) => cols[range.c0 + j]);
+    clip = { text: normClip(text), r0: range.r0, l0: letterOf(range.c0), fs, cut, fmts: span.map((g) => fmtOf(g)), widths: span.map((g) => table.grid?.widths?.[g.wkey]) };
     return text;
   }
 
@@ -891,6 +964,18 @@ export function DataGrid({ table }: { table: DataTable }) {
             pasteText(flipped, range);
           }),
       },
+      {
+        kind: 'sub',
+        label: msg('Paste special'),
+        items: [
+          { label: msg('Values only'), shortcut: 'Mod+Shift+V', run: () => readClipboard((text) => pasteText(text, range, null)) },
+          {
+            label: msg('Number formats and column widths only'),
+            disabled: clip ? false : msg('Copy cells in this table or another one first'),
+            run: () => pasteFormats(range),
+          },
+        ],
+      },
       { label: msg('Clear'), shortcut: 'Del', disabled: empty, run: () => clearSelection(range) },
       SEP,
       ys.length > 0 && {
@@ -969,6 +1054,60 @@ export function DataGrid({ table }: { table: DataTable }) {
             editTable(table.id, (t) => setReplicates(t, n));
           },
         })),
+      },
+      SEP,
+      {
+        kind: 'sub',
+        label: msg('Number format'),
+        disabled: formatKeys(range).length ? false : msg('Row titles are text'),
+        items: [
+          ...(
+            [
+              ['general', msg('General'), 'Mod+Shift+~'],
+              ['fixed', msg('Number, 2 decimals'), 'Mod+Shift+!'],
+              ['percent', msg('Percent'), 'Mod+Shift+%'],
+              ['scientific', msg('Scientific (1.23E+04)'), 'Mod+Shift+^'],
+              ['thousands', msg('Thousands separator (12,345)'), undefined],
+            ] as const
+          ).map(([kind, label, shortcut]) => ({
+            label,
+            shortcut,
+            role: 'radio' as const,
+            checked: (fmtOf(cols[range.c0]?.col === -2 ? cols[range.c0 + 1] ?? cols[range.c0] : cols[range.c0])?.kind ?? 'general') === kind,
+            run: () => setFormat(range, kind === 'general' ? null : { kind }),
+          })),
+          SEP,
+          { label: msg('Show one more decimal'), run: () => stepDecimals(range, 1) },
+          { label: msg('Show one fewer decimal'), run: () => stepDecimals(range, -1) },
+        ],
+      },
+      {
+        kind: 'sub',
+        label: msg('Hide and show'),
+        items: [
+          sets.length > 0 && { label: sets.length === 1 ? t('Hide {name}', { name: setName(sets[0]) }) : t('Hide {n} {sets}', { n: sets.length, sets: setNoun(info.setWord, true) }), run: () => hideSets(range) },
+          { label: t('Hide {what}', { what: rowWord(range) }), run: () => hideRows(range) },
+          SEP,
+          { label: msg('Show hidden columns'), disabled: table.grid?.hiddenCols?.length ? false : msg('No columns are hidden'), run: () => patchGrid({ hiddenCols: undefined }) },
+          { label: msg('Show hidden rows'), disabled: table.grid?.hiddenRows?.length ? false : msg('No rows are hidden'), run: () => unhideRows(range) },
+          SEP,
+          { label: msg('Keep the first column in view'), role: 'checkbox' as const, checked: freeze, run: () => patchGrid({ freezeFirst: !freeze }) },
+        ],
+      },
+      {
+        kind: 'sub',
+        label: msg('Column width'),
+        items: [
+          { label: msg('Fit to the widest value'), run: () => autofit(range.c0, Array.from({ length: range.c1 - range.c0 + 1 }, (_, i) => range.c0 + i)) },
+          {
+            label: msg('Standard width'),
+            run: () => {
+              const widths = { ...table.grid?.widths };
+              for (let c = range.c0; c <= range.c1; c++) delete widths[cols[c].wkey];
+              patchGrid({ widths });
+            },
+          },
+        ],
       },
       SEP,
       { label: msg('Select all'), shortcut: 'Mod+A', run: selectAll },
@@ -1182,6 +1321,153 @@ export function DataGrid({ table }: { table: DataTable }) {
   })();
   const fmtStat = (v: number) => display(Number(v.toPrecision(10)));
 
+  // ---------- How the table is shown: widths, number formats, hidden columns and rows, freezing ----------
+
+  const freeze = !!table.grid?.freezeFirst;
+  const patchGrid = (patch: Parameters<typeof setGridView>[1]) => editTable(table.id, (tb) => setGridView(tb, patch));
+  /** Width while a column edge is being dragged, before it is saved. */
+  const [liveWidth, setLiveWidth] = useState<{ key: string; w: number } | null>(null);
+
+  /** Drag a column letter's right edge to set its width; the selected whole columns follow. */
+  function resizeDown(e: React.MouseEvent, c: number) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const th = (e.currentTarget as HTMLElement).parentElement!;
+    const x0 = e.clientX;
+    const w0 = th.getBoundingClientRect().width;
+    const key = cols[c].wkey;
+    let w = w0;
+    const mm = (ev: MouseEvent) => {
+      w = Math.round(Math.max(28, Math.min(600, w0 + ev.clientX - x0)));
+      setLiveWidth({ key, w });
+    };
+    const mu = () => {
+      window.removeEventListener('mousemove', mm);
+      window.removeEventListener('mouseup', mu);
+      setLiveWidth(null);
+      if (Math.abs(w - w0) < 1) return;
+      const keys = wholeColsWith(c).map((k) => cols[k].wkey);
+      patchGrid({ widths: { ...table.grid?.widths, ...Object.fromEntries(keys.map((k) => [k, w])) } });
+    };
+    window.addEventListener('mousemove', mm);
+    window.addEventListener('mouseup', mu);
+  }
+
+  /** Column c, or every column of a whole-column selection that includes it. */
+  function wholeColsWith(c: number): number[] {
+    const R = ranges.find((x) => c >= x.c0 && c <= x.c1 && x.r0 === 0 && x.r1 === nRows - 1);
+    return R ? Array.from({ length: R.c1 - R.c0 + 1 }, (_, i) => R.c0 + i) : [c];
+  }
+
+  /** Double-click a column edge: fit the widest value (and its title). */
+  function autofit(c: number, list = wholeColsWith(c)) {
+    const td = gridRef.current?.querySelector<HTMLElement>('tbody td[data-c]');
+    const font = td ? getComputedStyle(td).font : '13px sans-serif';
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx) return;
+    ctx.font = font;
+    const used = usedRows(table);
+    const widths: Record<string, number> = { ...table.grid?.widths };
+    for (const k of list) {
+      const g = cols[k];
+      let most = ctx.measureText(g.col >= 0 ? table.datasets[g.col]?.title ?? '' : g.col === -1 ? table.xTitle : '').width + 6;
+      for (let r = 0; r < used; r++) most = Math.max(most, ctx.measureText(cellText(r, g)).width);
+      widths[g.wkey] = Math.round(Math.max(36, Math.min(600, most + 22)));
+    }
+    patchGrid({ widths });
+  }
+
+  /** Columns (by key, one per data set) touched by a range. */
+  function formatKeys(range: Range): string[] {
+    const keys = new Set<string>();
+    for (let c = range.c0; c <= range.c1; c++) if (cols[c] && cols[c].col !== -2) keys.add(colKey(table, cols[c].col));
+    return [...keys];
+  }
+
+  function setFormat(range: Range, f: NumberFormat | null | ((old: NumberFormat | undefined, sample: number[]) => NumberFormat)) {
+    const formats = { ...table.grid?.formats };
+    for (const k of formatKeys(range)) {
+      if (!f) delete formats[k];
+      else if (typeof f === 'function') {
+        const c = cols.findIndex((g) => g.col !== -2 && colKey(table, g.col) === k);
+        const sample: number[] = [];
+        for (let r = 0; r < Math.min(usedRows(table), 200); r++) {
+          const v = get(r, cols[c]);
+          if (typeof v === 'number') sample.push(v);
+        }
+        formats[k] = f(formats[k], sample);
+      } else formats[k] = f;
+    }
+    patchGrid({ formats });
+  }
+
+  /** One more or one fewer decimal shown, as the toolbar buttons in a spreadsheet do. */
+  const stepDecimals = (range: Range, by: 1 | -1) =>
+    setFormat(range, (old, sample) => {
+      const d = Math.max(0, Math.min(15, shownDecimals(old, sample) + by));
+      return old && old.kind !== 'general' ? { ...old, decimals: d } : { kind: 'fixed', decimals: d };
+    });
+
+  /** Paste special, formats: the copied columns' number formats and widths onto the selected ones. */
+  function pasteFormats(range: Range) {
+    if (!clip) return;
+    const formats = { ...table.grid?.formats };
+    const widths = { ...table.grid?.widths };
+    const n = clip.fmts.length;
+    const w = Math.max(range.c1 - range.c0 + 1, n);
+    for (let j = 0; j < w; j++) {
+      const g = cols[range.c0 + j];
+      if (!g) break;
+      const f = clip.fmts[j % n];
+      if (g.col !== -2) {
+        const k = colKey(table, g.col);
+        if (f) formats[k] = f;
+        else delete formats[k];
+      }
+      const wd = clip.widths[j % n];
+      if (wd) widths[g.wkey] = wd;
+      else delete widths[g.wkey];
+    }
+    patchGrid({ formats, widths });
+  }
+
+  /** Hide the data sets in a range (their columns stay in formulas, analyses and graphs). */
+  function hideSets(range: Range) {
+    const ids = new Set(table.grid?.hiddenCols ?? []);
+    for (let c = range.c0; c <= range.c1; c++) if (cols[c]?.col >= 0) ids.add(table.datasets[cols[c].col].id);
+    if (table.datasets.every((d) => ids.has(d.id))) return setFlash(t('At least one data set has to stay in view.'));
+    patchGrid({ hiddenCols: [...ids] });
+    setMore([]);
+    const c = cols.findIndex((g) => g.col < 0 || !ids.has(table.datasets[g.col].id));
+    jumpTo({ r: focus.r, c: Math.max(0, c) });
+  }
+  function hideRows(range: Range) {
+    const rows = new Set(table.grid?.hiddenRows ?? []);
+    for (let r = range.r0; r <= Math.min(range.r1, nRows - 1); r++) rows.add(r);
+    patchGrid({ hiddenRows: [...rows].sort((a, b) => a - b) });
+    setMore([]);
+    jumpTo({ r: drawnRow(range.r1 + 1, 1), c: focus.c });
+  }
+  /** Rows hidden inside a range, or next to it, which Unhide brings back (all of them when there are none). */
+  function unhideRows(range: Range) {
+    const hidden = table.grid?.hiddenRows ?? [];
+    const near = hidden.filter((r) => r >= range.r0 - 1 && r <= range.r1 + 1);
+    let lo = range.r0 - 1;
+    while (hidden.includes(lo)) lo--;
+    let hi = range.r1 + 1;
+    while (hidden.includes(hi)) hi++;
+    const bring = near.length ? new Set(hidden.filter((r) => r > lo && r < hi)) : new Set(hidden);
+    patchGrid({ hiddenRows: hidden.filter((r) => !bring.has(r)) });
+  }
+
+  const issueCache = new Map<string, ReturnType<typeof formulaIssue>>();
+  function issueOf(src: string) {
+    if (!issueCache.has(src)) issueCache.set(src, formulaIssue(useStore.getState().project, table, src));
+    return issueCache.get(src)!;
+  }
+  const issueText = (i: NonNullable<ReturnType<typeof formulaIssue>>) => (i.from ? t('{code} from {cell}: {why}', { code: i.code, cell: i.from, why: t(i.why) }) : `${i.code}: ${t(i.why)}`);
+
   function onCellMenu(r: number, c: number, whole?: Range, focusSet?: number) {
     return menuHandler(t('{name} data', { name: table.name }), () => {
       if (editing) commit(editing.value);
@@ -1278,6 +1564,12 @@ export function DataGrid({ table }: { table: DataTable }) {
         text={editing ? editing.value : rawText(focus.r, cols[focus.c] ?? cols[0])}
         isFormula={!!(cols[focus.c] && takesFormula(cols[focus.c]) && formulaAt(table, cols[focus.c].col, focus.r, cols[focus.c].rep))}
         enabled={!!cols[focus.c] && cols[focus.c].col !== -2}
+        problem={(() => {
+          const g = cols[focus.c];
+          const f = g && !editing && g.col !== -2 ? formulaAt(table, g.col, focus.r, g.rep) : undefined;
+          const i = f && get(focus.r, g) == null ? issueOf(f) : null;
+          return i ? issueText(i) : undefined;
+        })()}
         onCommit={(v) => {
           committed.current = false;
           commit(v, () => move(1, 0));
@@ -1304,9 +1596,10 @@ export function DataGrid({ table }: { table: DataTable }) {
         <table role="grid" aria-label={t('{name} data', { name: table.name })}>
           <colgroup>
             <col className="col-rownum" />
-            {cols.map((g, i) => (
-              <col key={i} className={g.col === -2 ? 'col-title' : g.col === -3 ? 'col-x' : g.col < 0 ? (xDate ? 'col-x date' : 'col-x') : 'col-y'} />
-            ))}
+            {cols.map((g, i) => {
+              const w = liveWidth?.key === g.wkey ? liveWidth.w : table.grid?.widths?.[g.wkey];
+              return <col key={i} className={g.col === -2 ? 'col-title' : g.col === -3 ? 'col-x' : g.col < 0 ? (xDate ? 'col-x date' : 'col-x') : 'col-y'} style={w ? { width: w } : undefined} />;
+            })}
             <col className="col-add" />
           </colgroup>
           <thead>
@@ -1325,16 +1618,16 @@ export function DataGrid({ table }: { table: DataTable }) {
                   gridRef.current?.focus({ preventScroll: true });
                 }}
               />
-              {leftCols.map((g) => (
-                <th key={g.col} className="x-head">
+              {leftCols.map((g, i) => (
+                <th key={g.col} className={`x-head${freeze && i === 0 ? ' frozen' : ''}`}>
                   {g.col === -1 ? 'X' : g.col === -3 ? '± X' : t('Row title')}
                 </th>
               ))}
-              {table.datasets.map((ds, i) => (
+              {table.datasets.map((ds, i) => shownSet(i) && (
                 <th
                   key={ds.id}
                   colSpan={reps}
-                  className={i % 2 ? 'band-b' : 'band-a'}
+                  className={`${i % 2 ? 'band-b' : 'band-a'}${freeze && !leftCols.length && cols[0]?.col === i ? ' frozen' : ''}`}
                   onContextMenu={onCellMenu(0, 0, columnRange(i), i)}
                   onMouseDown={(e) => {
                     const c0 = cols.findIndex((g) => g.col === i);
@@ -1351,8 +1644,8 @@ export function DataGrid({ table }: { table: DataTable }) {
               </th>
             </tr>
             <tr className="hdr-titles">
-              {leftCols.map((g) => (
-                <th key={g.col} className="x-head" rowSpan={reps > 1 ? 2 : 1}>
+              {leftCols.map((g, i) => (
+                <th key={g.col} className={`x-head${freeze && i === 0 ? ' frozen' : ''}`} rowSpan={reps > 1 ? 2 : 1}>
                   {g.col === -3 ? (
                     <span className="x-err-title">{t('Error')}</span>
                   ) : g.col === -1 || leftCols.length === 1 ? (
@@ -1360,8 +1653,8 @@ export function DataGrid({ table }: { table: DataTable }) {
                   ) : null}
                 </th>
               ))}
-              {table.datasets.map((ds, i) => (
-                <th key={ds.id} colSpan={reps} className={i % 2 ? 'band-b' : 'band-a'}>
+              {table.datasets.map((ds, i) => shownSet(i) && (
+                <th key={ds.id} colSpan={reps} className={`${i % 2 ? 'band-b' : 'band-a'}${freeze && !leftCols.length && cols[0]?.col === i ? ' frozen' : ''}`}>
                   <input
                     className="title-input"
                     value={ds.title}
@@ -1377,7 +1670,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                 {cols
                   .filter((g) => g.col >= 0)
                   .map((g, i) => (
-                    <th key={i} className={g.col % 2 ? 'band-b' : 'band-a'}>
+                    <th key={i} className={`${g.col % 2 ? 'band-b' : 'band-a'}${freeze && !leftCols.length && i === 0 ? ' frozen' : ''}`}>
                       {subLabel(g)}
                     </th>
                   ))}
@@ -1385,18 +1678,24 @@ export function DataGrid({ table }: { table: DataTable }) {
             )}
             {/* Column letters, for formulas: A is the first column that holds numbers. */}
             <tr className={reps > 1 ? 'hdr-cols with-subs' : 'hdr-cols'} aria-hidden>
-              {(() => {
-                let k = 0;
-                return cols.map((g, c) => {
-                  const hit = ranges.filter((R) => c >= R.c0 && c <= R.c1);
-                  const full = hit.some((R) => R.r0 === 0 && R.r1 === nRows - 1);
-                  return (
-                    <th key={c} data-hc={c} className={`${c === focus.c ? 'on' : ''}${hit.length ? ' in' : ''}${full ? ' full' : ''}`} onMouseDown={(e) => headDown(e, 'cols', c)}>
-                      {g.col === -2 ? '' : colLetters(k++)}
-                    </th>
-                  );
-                });
-              })()}
+              {cols.map((g, c) => {
+                const hit = ranges.filter((R) => c >= R.c0 && c <= R.c1);
+                const full = hit.some((R) => R.r0 === 0 && R.r1 === nRows - 1);
+                // A double line where hidden columns sit.
+                const gapBefore = c > 0 && g.letter - cols[c - 1].letter > 1 && g.letter >= 0 && cols[c - 1].letter >= 0;
+                return (
+                  <th
+                    key={c}
+                    data-hc={c}
+                    className={`${c === focus.c ? 'on' : ''}${hit.length ? ' in' : ''}${full ? ' full' : ''}${gapBefore ? ' gap-before' : ''}${freeze && c === 0 ? ' frozen' : ''}`}
+                    title={gapBefore ? t('Hidden columns are here. Right-click to show them.') : undefined}
+                    onMouseDown={(e) => headDown(e, 'cols', c)}
+                  >
+                    {g.col === -2 ? '' : colLetters(g.letter)}
+                    <span className="col-resize" onMouseDown={(e) => resizeDown(e, c)} onDoubleClick={(e) => (e.stopPropagation(), autofit(c))} />
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -1405,10 +1704,11 @@ export function DataGrid({ table }: { table: DataTable }) {
                 <td colSpan={cols.length + 2} />
               </tr>
             )}
-            {Array.from({ length: last - first }, (_, i) => first + i).map((r) => (
+            {shown.slice(first, last).map((r) => (
               <tr key={r} data-row={r}>
                 <th
-                  className={`rownum${ranges.some((R) => r >= R.r0 && r <= R.r1) ? ' in' : ''}${(wholeRows.includes(sel) ? [sel] : []).concat(more.filter((R) => wholeRows.includes(R))).some((R) => r >= R.r0 && r <= R.r1) ? ' full' : ''}`}
+                  title={r > 0 && isHiddenRow(r - 1) ? t('Hidden rows are above. Right-click to show them.') : undefined}
+                  className={`rownum${r > 0 && isHiddenRow(r - 1) ? ' gap-before' : ''}${ranges.some((R) => r >= R.r0 && r <= R.r1) ? ' in' : ''}${(wholeRows.includes(sel) ? [sel] : []).concat(more.filter((R) => wholeRows.includes(R))).some((R) => r >= R.r0 && r <= R.r1) ? ' full' : ''}`}
                   scope="row"
                   data-hr={r}
                   onMouseDown={(e) => headDown(e, 'rows', r)}
@@ -1421,7 +1721,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                   const inSel = !!R;
                   const isFocus = r === focus.r && c === focus.c;
                   // Edges of the range this cell is in draw the selection's outline.
-                  const edges = R ? `${r === R.r0 ? ' sel-t' : ''}${r === R.r1 ? ' sel-b' : ''}${c === R.c0 ? ' sel-l' : ''}${c === R.c1 ? ' sel-r' : ''}` : '';
+                  const edges = R ? `${r === drawnRow(R.r0, 1) ? ' sel-t' : ''}${r === drawnRow(R.r1, -1) ? ' sel-b' : ''}${c === R.c0 ? ' sel-l' : ''}${c === R.c1 ? ' sel-r' : ''}` : '';
                   const P = preview && inRange(preview.range, r, c) ? preview.range : null;
                   const pv = P ? ` pv${r === P.r0 ? ' pv-t' : ''}${r === P.r1 ? ' pv-b' : ''}${c === P.c0 ? ' pv-l' : ''}${c === P.c1 ? ' pv-r' : ''}` : '';
                   const clearing = preview?.kind === 'fill' && inRange(preview.src, r, c) && !P ? ' clearing' : '';
@@ -1429,13 +1729,15 @@ export function DataGrid({ table }: { table: DataTable }) {
                   const v = get(r, g);
                   const ex = g.col >= 0 && v != null && isExcluded(table.datasets[g.col], r, g.rep);
                   const fx = g.col !== -2 && table.formulas ? formulaAt(table, g.col, r, g.rep) : undefined;
+                  // A formula with no value shows its error code, and says why and where it came from.
+                  const issue = fx && v == null ? issueOf(fx) : null;
                   return (
                     <td
                       key={c}
                       data-r={r}
                       data-c={c}
-                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${edges}${pv}${clearing}${handle ? ' has-handle' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}${fx ? ' fx' : ''}${catCol(g) ? ' cat' : ''}`}
-                      title={ex ? t('Excluded: left out of analyses and graphs') : fx ? `${fx}${v == null ? ` (${t('no value')})` : ''}` : undefined}
+                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${edges}${pv}${clearing}${handle ? ' has-handle' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}${fx ? ' fx' : ''}${issue ? ' err' : ''}${catCol(g) ? ' cat' : ''}${freeze && c === 0 ? ' frozen' : ''}`}
+                      title={ex ? t('Excluded: left out of analyses and graphs') : issue ? issueText(issue) : fx ? `${fx}${v == null ? ` (${t('no value')})` : ''}` : undefined}
                       onMouseDown={(e) => {
                         if (e.button === 2) {
                           // Right-click: the menu decides whether to move the selection.
@@ -1503,6 +1805,8 @@ export function DataGrid({ table }: { table: DataTable }) {
                           }}
                           onBlur={() => editing && commit(editing.value)}
                         />
+                      ) : issue ? (
+                        issue.code
                       ) : (
                         cellText(r, g)
                       )}
@@ -1530,8 +1834,8 @@ export function DataGrid({ table }: { table: DataTable }) {
                 <td className="add-cell" />
               </tr>
             ))}
-            {last < nRows && (
-              <tr className="spacer" aria-hidden style={{ height: (nRows - last) * rowH }}>
+            {last < shown.length && (
+              <tr className="spacer" aria-hidden style={{ height: (shown.length - last) * rowH }}>
                 <td colSpan={cols.length + 2} />
               </tr>
             )}
@@ -1607,7 +1911,7 @@ export function DataGrid({ table }: { table: DataTable }) {
  * The formula bar over the grid: the picked cell's address (A is the first lettered column)
  * and its formula or value. Type "=" in a cell or here to start a formula.
  */
-function FormulaBar({ where, name, row, text, isFormula, enabled, onCommit, onCancel }: { where: string; name: string; row: number; text: string; isFormula: boolean; enabled: boolean; onCommit: (v: string) => void; onCancel: () => void }) {
+function FormulaBar({ where, name, row, text, isFormula, enabled, problem, onCommit, onCancel }: { where: string; name: string; row: number; text: string; isFormula: boolean; enabled: boolean; problem?: string; onCommit: (v: string) => void; onCancel: () => void }) {
   const [local, setLocal] = useState<string | null>(null);
   const shown = local ?? text;
   const caret = useRef<{ input: HTMLInputElement; at: number } | null>(null);
@@ -1656,6 +1960,11 @@ function FormulaBar({ where, name, row, text, isFormula, enabled, onCommit, onCa
         }}
         onBlur={() => setLocal(null)}
       />
+      {problem && (
+        <span className="fx-problem" role="status" title={problem}>
+          {problem}
+        </span>
+      )}
       <datalist id="fx-functions">
         {FUNCTION_NAMES.map((f) => (
           <option key={f} value={`=${f}(`} />

@@ -1,6 +1,17 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.93.0',
+    date: '2026-12-17',
+    notes: [
+      'Column widths: drag the edge of a column letter, or double-click it to fit the widest value. Selected whole columns change together, and right-click > Column width fits or resets them.',
+      'Number formats for each data set: General, 2 decimals, Percent, Scientific (1.23E+04) or a thousands separator, with one more or one fewer decimal. Only the display changes; the stored values, analyses and graphs stay exactly as typed. Shortcuts: Ctrl+Shift+! ! % ^ ~ as in spreadsheets.',
+      'Paste special: values only (also Ctrl+Shift+V), or just the number formats and column widths of the copied cells.',
+      'Hide data sets and rows from right-click > Hide and show, and keep the first column in view while scrolling sideways. A double line marks where hidden columns or rows sit. Hidden cells still count in formulas, analyses and graphs.',
+      'Formulas that cannot give a number show why, as in a spreadsheet: #DIV/0!, #REF!, #NAME?, #NUM! or #VALUE!, in red. The formula bar explains it, and a formula that reads such a cell shows the same error and names the cell it came from.',
+    ],
+  },
+  {
     version: '0.92.0',
     date: '2026-12-17',
     notes: [

@@ -48,6 +48,30 @@ export interface DataTable {
   yFormat?: YFormat;
   /** Where the data came from, when it was opened from the Examples gallery. Kept so credit travels with the data. */
   credit?: TableCredit;
+  /** How the data table is shown, as in a spreadsheet. Display only: values, analyses and graphs never change. */
+  grid?: GridView;
+}
+
+/** Column keys: "t" row titles, "x" X, "xe" X error, or a data set id. */
+export interface GridView {
+  /** Column widths in pixels, by column key (data set subcolumns as "<id>:<replicate>"). */
+  widths?: Record<string, number>;
+  /** How numbers are written, by column key. */
+  formats?: Record<string, NumberFormat>;
+  /** Hidden columns, by column key. */
+  hiddenCols?: string[];
+  /** Hidden rows, counting from 0. */
+  hiddenRows?: number[];
+  /** Keep the first column in view when scrolling sideways. */
+  freezeFirst?: boolean;
+  /** Notes on cells, by "<column key>:<row>:<replicate>". */
+  notes?: Record<string, string>;
+}
+
+export interface NumberFormat {
+  kind: 'general' | 'fixed' | 'percent' | 'scientific' | 'thousands';
+  /** Digits after the decimal point. */
+  decimals?: number;
 }
 
 export interface TableCredit {

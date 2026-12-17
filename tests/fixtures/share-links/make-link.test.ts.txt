@@ -8,6 +8,8 @@ import { encodeProject } from '../src/io/shareLink';
 import { newReport } from '../src/io/report';
 import { insertDataSet } from '../src/model/edit';
 import { setLabels, toCategories } from '../src/model/levels';
+import { setGridView } from '../src/model/gridView';
+import { setFormula } from '../src/model/formula';
 it('gen', () => {
   useStore.setState({ project: { ...emptyProject(), info: { title: 'Golden link', experimenter: 'Lab', notes: 'Every sample table, two analyses each, a layout and a folder.' } } } as never);
   useStore.getState().importTables(SAMPLES.map((x) => x.build()));
@@ -23,6 +25,13 @@ it('gen', () => {
   useStore.getState().editTable(multi.id, (t) => {
     const u = toCategories(insertDataSet(t, t.datasets.length), t.datasets.length);
     return setLabels(u, t.datasets.length, u.datasets[0].values.map((_, r) => ({ row: r, rep: 0, text: r % 2 ? 'Setosa' : 'Versicolor' })));
+  });
+  // v0.93.0: spreadsheet view settings and a formula with an error.
+  const first = useStore.getState().project.tables[0];
+  useStore.getState().editTable(first.id, (t) => {
+    const ds = t.datasets[0].id;
+    const u = setGridView(t, { widths: { [`${ds}:0`]: 140 }, formats: { [ds]: { kind: 'fixed', decimals: 3 } }, hiddenRows: [1], freezeFirst: true, notes: { [`${ds}:0:0`]: 'Checked twice' } });
+    return setFormula(u, 0, 30, 0, '=1/0');
   });
   writeFileSync(process.env.GOLD_OUT!, encodeProject(useStore.getState().project));
 });
