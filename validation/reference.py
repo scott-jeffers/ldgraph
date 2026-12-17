@@ -1137,6 +1137,33 @@ def _glm():
 out["glm"] = _glm()
 out["glm_data"] = {"site": GLM_SITE, "coat": GLM_COAT, "h": GLM_H, "y": GLM_Y}
 
+# ---- Cluster analysis: hierarchical (SciPy), k-means and silhouette (scikit-learn) ----
+CLU_X = [[3.74, 0.72, 3.06], [-1.05, 1.76, 0.22], [1.8, 0.3, -1.36], [3.67, -0.15, 1.56], [3.64, 0.08, 3.59], [0.45, 0.91, -1.81], [1.21, 4.98, -1.33], [0.61, -0.07, -0.65], [2.58, 1.02, 1.96], [4.04, 1.05, -0.19], [-0.4, 5.68, -3.32], [-0.88, -1.46, -0.27], [2.8, -0.49, 2.25], [0.6, 4.83, -1.73], [-0.28, -1.08, -0.19], [1.93, 5.92, -2.67], [1.11, 4.05, -1.01], [2.78, 2.29, 2.79], [1.8, 1.3, 0.79], [-0.61, -0.86, 0.82], [0.92, 6.49, -2.44], [-1.91, -0.09, -1.28], [-0.69, -0.54, -0.78], [-0.43, 3.68, -3.41], [-0.25, 5.46, -3.16], [0.46, 1.25, 0.12], [0.65, 4.99, -2.49], [4.63, 3.67, 2.71], [2.7, 1.81, 0.79], [2.06, 4.6, -3.07]]
+def _cluster():
+    from scipy.cluster.hierarchy import linkage, leaves_list, fcluster
+    from sklearn.cluster import KMeans
+    from sklearn.metrics import silhouette_score
+    X = np.array(CLU_X)
+    Z = (X - X.mean(0)) / X.std(0, ddof=1)
+    def relab(l):
+        m = {}
+        return [m.setdefault(v, len(m) + 1) for v in l]
+    res = {}
+    for name, data in (("raw", X), ("std", Z)):
+        r = {}
+        for meth in ("ward", "average", "complete", "single"):
+            L = linkage(data, meth)
+            r[meth] = {"merges": L.tolist(), "leaves": leaves_list(L).tolist(), "cut3": relab(fcluster(L, 3, "maxclust").tolist()), "cut4": relab(fcluster(L, 4, "maxclust").tolist())}
+        km = {}
+        for k in (2, 3, 4, 5):
+            m = KMeans(n_clusters=k, n_init=300, random_state=0).fit(data)
+            km[str(k)] = {"inertia": float(m.inertia_), "labels": relab(m.labels_.tolist()), "silhouette": float(silhouette_score(data, m.labels_))}
+        r["kmeans"] = km
+        res[name] = r
+    return res
+out["cluster"] = _cluster()
+out["cluster_data"] = CLU_X
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

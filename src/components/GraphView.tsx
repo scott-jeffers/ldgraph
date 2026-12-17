@@ -1026,7 +1026,19 @@ export const GraphView = forwardRef<
                       ))}
                     </div>
                     {group}
-                    <p className="hint">{o.style === "cellplot" ? t("Each column is shaded on its own scale, light for its lowest value and dark for its highest.") : t("Up to eight variables. Tick the ones to show.")}</p>
+                    {o.style === "cellplot" && (
+                      <label className="check" data-learn="cluster-rows">
+                        <input type="checkbox" checked={!!m.cluster} onChange={(e) => setM({ cluster: e.target.checked || undefined })} />
+                        {t("Cluster rows and columns (clustered heatmap)")}
+                      </label>
+                    )}
+                    <p className="hint">
+                      {o.style === "cellplot"
+                        ? m.cluster
+                          ? t("Rows and columns are reordered so similar ones sit together, joined by the trees at the side and top (Ward's method on standardized values).")
+                          : t("Each column is shaded on its own scale, light for its lowest value and dark for its highest.")
+                        : t("Up to eight variables. Tick the ones to show.")}
+                    </p>
                   </>
                 );
               }

@@ -530,6 +530,20 @@ export const TOPICS: HelpTopic[] = [
     cite: ['McCullagh P, Nelder JA (1989). Generalized Linear Models, 2nd ed. Chapman & Hall.', 'Cameron AC, Trivedi PK (2013). Regression Analysis of Count Data, 2nd ed. Cambridge University Press.'],
     keywords: 'poisson regression count rate ratio negative binomial overdispersion quasi exposure offset',
   }),
+  A('cluster', {
+    title: 'Cluster analysis',
+    summary: 'Groups rows (samples, patients, batches) that are alike across several variables, without being told the groups in advance.',
+    body: [
+      'Hierarchical clustering starts with every row on its own and joins the two closest rows or groups, step by step, into a tree (a dendrogram). Cutting the tree at some height gives the clusters. Ward linkage joins the pair that adds least to the spread within clusters and tends to give compact groups of similar size; average, complete and single linkage measure the distance between groups in other ways.',
+      'k-means splits the rows into k groups around k centers, moving the centers until each row sits with its nearest one. It suits many rows. The answer is the best of 100 starts, so it is the same every time.',
+      'How many clusters? The silhouette width says how much closer each row is to its own cluster than to the next one (1 is perfect, 0 is on the boundary). The analysis tries 2 to 10 clusters and picks the best mean silhouette unless you set the number. Above 0.5 is reasonable structure; below 0.25 suggests no real clusters.',
+      'To see the clusters, make a cell plot of the same table and tick Cluster rows and columns: rows and variables are reordered with their trees drawn alongside (a clustered heatmap).',
+    ],
+    checks: ['Standardize variables measured in different units, or the one with the largest numbers decides the clusters.', 'Clusters are always found, even in data without real groups: check the silhouette width.'],
+    defaults: 'Hierarchical clustering, Ward linkage, Euclidean distance on standardized variables (z-scores), number of clusters by the best mean silhouette width.',
+    cite: ['Ward JH (1963). Hierarchical grouping to optimize an objective function. J Am Stat Assoc 58:236-44.', 'Rousseeuw PJ (1987). Silhouettes: a graphical aid to the interpretation and validation of cluster analysis. J Comput Appl Math 20:53-65.', 'Arthur D, Vassilvitskii S (2007). k-means++: the advantages of careful seeding. Proc ACM-SIAM SODA:1027-35.'],
+    keywords: 'cluster clustering hierarchical dendrogram ward k-means kmeans silhouette heatmap groups unsupervised',
+  }),
   A('pca', {
     title: 'Principal component analysis',
     summary: 'Finds the few directions that capture most of the variation across many variables, for spotting patterns and groups.',

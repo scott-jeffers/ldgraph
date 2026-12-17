@@ -11,7 +11,7 @@ import { shapePath } from './palette';
 import { rich } from './richText';
 import { AXIS, EmptyNote, LABEL_PT, PT, TICK, TICK_PT, TITLE_PT, YAxis, colorOf, fmtTick, niceY, shapeOf, textWidth, titleBand, yAxisWidth } from './GraphSVG';
 import { heatColor } from './moreGraphs';
-import { categoryVars, cell, completeRows, contourGrid, isoBands, numberVars, pickedVars, project3d, rangeOf, rowGroups, ternaryPoints, ternaryXY, varName } from './multiGraphs';
+import { categoryVars, cell, clusterLayout, completeRows, dendrogramPath, contourGrid, isoBands, numberVars, pickedVars, project3d, rangeOf, rowGroups, ternaryPoints, ternaryXY, varName } from './multiGraphs';
 
 type Linear = ReturnType<typeof scaleLinear<number, number>>;
 const FS = () => TICK_PT * PT;
@@ -284,22 +284,29 @@ export function cellPlotGraph(table: DataTable, graph: Graph, W: number, H: numb
   if (!rows) return <EmptyNote W={W} H={H} text="Enter values to draw cells" />;
   const titleH = titleTop(o);
   const fs = FS();
+  const lay = o.multi?.cluster ? clusterLayout(table, vars) : null;
+  const order = lay ? lay.rowOrder : Array.from({ length: rows }, (_, r) => r);
+  const cols = lay ? lay.colOrder : vars;
   const showRowNames = rows <= 40;
   const rowName = (r: number) => table.rowTitles?.[r] || `${r + 1}`;
   const rowW = showRowNames ? Math.min(W * 0.25, Math.max(...Array.from({ length: rows }, (_, r) => textWidth(rowName(r), TICK_PT))) + 6) : 0;
   const groupW = groups ? 10 : 0;
+  const treeW = lay?.rowTree ? Math.min(70, W * 0.14) : 0;
+  const treeH = lay?.colTree ? Math.min(44, H * 0.12) : 0;
   const keyW = 46;
-  const left = 4 + rowW + groupW;
+  const left = 4 + treeW + rowW + groupW;
   const right = W - keyW - 6;
   const headH = fs * 2 + 6;
-  const top = titleH + headH;
+  const top = titleH + treeH + headH;
   const bottom = H - 4;
   const cw = (right - left) / vars.length;
   const ch = (bottom - top) / rows;
-  const ranges = vars.map((c) => rangeOf(table, c));
+  const cw2 = cw;
+  const ranges = cols.map((c) => rangeOf(table, c));
   const out: React.ReactNode[] = [];
-  for (let r = 0; r < rows; r++) {
-    const y = top + r * ch;
+  for (let q = 0; q < rows; q++) {
+    const r = order[q];
+    const y = top + q * ch;
     if (groups) {
       const g = groups.of(r);
       out.push(<rect key={`g${r}`} x={left - groupW} y={y} width={groupW - 2} height={Math.max(0.3, ch - (ch > 4 ? 0.5 : 0))} fill={g < 0 ? '#eee' : colorOf(o.palette, g)} />);
@@ -310,7 +317,7 @@ export function cellPlotGraph(table: DataTable, graph: Graph, W: number, H: numb
           {rowName(r)}
         </text>,
       );
-    vars.forEach((c, k) => {
+    cols.forEach((c, k) => {
       const v = cell(table, c, r);
       const [lo, hi] = ranges[k];
       const t = v === null ? null : (v - lo) / (hi - lo || 1);
@@ -325,11 +332,29 @@ export function cellPlotGraph(table: DataTable, graph: Graph, W: number, H: numb
   return (
     <g>
       {title(o, (left + right) / 2)}
-      {vars.map((c, k) => {
+      {lay?.rowTree && (
+        <path
+          d={dendrogramPath(lay.rowTree.merges, lay.rowTree.leaves, (i) => top + i * ch + ch / 2, left - groupW - rowW - 3, 4, false)}
+          fill="none"
+          stroke="#000"
+          strokeWidth={AXIS * 0.8}
+          data-el="dendrogram"
+        />
+      )}
+      {lay?.colTree && (
+        <path
+          d={dendrogramPath(lay.colTree.merges, lay.colTree.leaves, (i) => left + i * cw2 + cw2 / 2, titleH + treeH, titleH + 2, true)}
+          fill="none"
+          stroke="#000"
+          strokeWidth={AXIS * 0.8}
+          data-el="dendrogram"
+        />
+      )}
+      {cols.map((c, k) => {
         const name = varName(table, c);
         const maxChars = Math.max(2, Math.floor(cw / (fs * 0.55)));
         return (
-          <text key={c} x={left + k * cw + cw / 2} y={titleH + headH - 6} textAnchor="middle" fontSize={fs} fontWeight={700} data-el="axis-x" tabIndex={-1}>
+          <text key={c} x={left + k * cw + cw / 2} y={titleH + treeH + headH - 6} textAnchor="middle" fontSize={fs} fontWeight={700} data-el="axis-x" tabIndex={-1}>
             {name.length > maxChars ? `${name.slice(0, maxChars - 1)}…` : name}
           </text>
         );

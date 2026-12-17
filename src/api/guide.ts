@@ -43,6 +43,7 @@ const OPTIONS: Partial<Record<string, string>> = {
   outliers: 'outlierAlpha (default 0.05); outlierIterate: true to keep removing.',
   multireg: 'yVar: the title of the outcome variable\'s data set (the others are predictors).',
   logistic: 'yVar: the title of the 0/1 outcome variable\'s data set.',
+  cluster: 'Groups rows across the chosen variables. clusterMethod: "hierarchical" (default) or "kmeans"; linkage: "ward" (default), "average", "complete" or "single"; clusterK: number of clusters (default: the k from 2 to 10 with the best mean silhouette width); clusterStandardize: false to use original units (default true, z-scores). A cellplot graph with multi.cluster true draws the clustered heatmap with dendrograms.',
   glm: 'yVar: the title of the outcome\'s data set; glmFactors: titles of the data sets to treat as factors (default: the text columns; the other chosen data sets are covariates); glmInteractions: "factors" (default, two-way between factors), "none" or "all" (also each factor with each covariate, to test equal slopes). Type III tests, LS means at the covariate means, Tukey-Kramer comparisons.',
   poisson: 'yVar: the title of the count outcome\'s data set; exposureVar: optional title of the exposure (time, area or volume each count covers, so rate ratios are per unit); countModel: "poisson" (default), "quasi" (SEs scaled by Pearson dispersion) or "negbin" (negative binomial, NB2). The other data sets are predictors.',
   cox: 'timeVar and eventVar: titles of the time and the 1/0 event variables; the rest are covariates.',

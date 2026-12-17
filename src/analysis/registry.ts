@@ -334,6 +334,15 @@ export const ANALYSES: AnalysisDef[] = [
     rawOnly: true,
   },
   {
+    type: 'cluster',
+    name: msg('Cluster analysis'),
+    group: msg('Multiple variable analyses'),
+    blurb: msg("Group rows that are alike across several variables, by hierarchical clustering or k-means. Suggests how many clusters, lists each row's cluster, and the cell plot can draw the clustered heatmap."),
+    tables: ['multi'],
+    minSets: 1,
+    rawOnly: true,
+  },
+  {
     type: 'pca',
     name: msg('Principal component analysis (PCA)'),
     group: msg('Multiple variable analyses'),

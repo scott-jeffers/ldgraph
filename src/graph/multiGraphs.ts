@@ -6,6 +6,7 @@
 import type { DataTable, MultiPick } from '../model/types';
 import { usedRows } from '../model/factory';
 import { isExcluded } from '../model/edit';
+import { hclust, leafOrder, standardize, type Merge } from '../stats/cluster';
 
 /** The new graph types that read a Multiple variables table as rows of variables. */
 export const MULTI_STYLES = ['splom', 'parallel', 'cellplot', 'ternary', 'scatter3d', 'contour', 'map'] as const;
@@ -224,4 +225,64 @@ export function isoBands(z: number[][], level: number): [number, number][][] {
     rings.push(ring.map(([x, y]) => [Math.min(nx - 1, Math.max(0, x)), Math.min(ny - 1, Math.max(0, y))]));
   }
   return rings;
+}
+
+/**
+ * Clustered heatmap order: rows with every shown value are clustered (Ward on z-scores), then
+ * the incomplete rows follow in table order; variables are clustered the same way on the
+ * standardized columns. Trees are over the complete rows and over all shown variables.
+ */
+export function clusterLayout(t: DataTable, vars: number[]): {
+  rowOrder: number[];
+  colOrder: number[];
+  rowTree: { merges: Merge[]; leaves: number } | null;
+  colTree: { merges: Merge[]; leaves: number } | null;
+} {
+  const rows = usedRows(t);
+  const done = completeRows(t, vars);
+  const rest = Array.from({ length: rows }, (_, r) => r).filter((r) => !done.includes(r));
+  let rowOrder = Array.from({ length: rows }, (_, r) => r);
+  let colOrder = vars.slice();
+  let rowTree = null;
+  let colTree = null;
+  if (done.length >= 3) {
+    const z = standardize(done.map((r) => vars.map((c) => cell(t, c, r)!)));
+    const merges = hclust(z, 'ward');
+    rowOrder = [...leafOrder(merges, done.length).map((i) => done[i]), ...rest];
+    rowTree = { merges, leaves: done.length };
+    if (vars.length >= 3) {
+      const cols = vars.map((_, j) => z.map((r) => r[j]));
+      const cm = hclust(cols, 'ward');
+      colOrder = leafOrder(cm, vars.length).map((j) => vars[j]);
+      colTree = { merges: cm, leaves: vars.length };
+    }
+  }
+  return { rowOrder, colOrder, rowTree, colTree };
+}
+
+/**
+ * SVG path of a dendrogram. `at(i)` is the centre of the i-th leaf in drawing order along the
+ * leaf axis; heights run from `base` (leaves) to `tip` (the root). `across` puts the leaves
+ * along X (a tree above columns); otherwise along Y (a tree beside rows).
+ */
+export function dendrogramPath(merges: Merge[], n: number, at: (i: number) => number, base: number, tip: number, across: boolean): string {
+  const order = leafOrder(merges, n);
+  const pos = new Map<number, number>();
+  order.forEach((leaf, i) => pos.set(leaf, at(i)));
+  const top = Math.max(...merges.map((m) => m.height), 1e-12);
+  const lvl = new Map<number, number>();
+  for (let i = 0; i < n; i++) lvl.set(i, base);
+  const P = (u: number, v: number) => (across ? `${v.toFixed(2)},${u.toFixed(2)}` : `${u.toFixed(2)},${v.toFixed(2)}`);
+  let d = '';
+  merges.forEach((m, s) => {
+    const id = n + s;
+    const h = base + ((tip - base) * m.height) / top;
+    const ca = pos.get(m.a)!;
+    const cb = pos.get(m.b)!;
+    // Leaf axis is v, height axis is u.
+    d += `M${P(lvl.get(m.a)!, ca)}L${P(h, ca)}L${P(h, cb)}L${P(lvl.get(m.b)!, cb)}`;
+    pos.set(id, (ca + cb) / 2);
+    lvl.set(id, h);
+  });
+  return d;
 }

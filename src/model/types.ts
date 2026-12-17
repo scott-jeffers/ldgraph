@@ -124,6 +124,7 @@ export type AnalysisType =
   | 'logistic'
   | 'poisson'
   | 'glm'
+  | 'cluster'
   | 'pca'
   | 'deming'
   | 'cox'
@@ -150,6 +151,11 @@ export interface AnalysisOptions {
   yVar?: string;
   /** Count regression: Poisson, quasi-Poisson (SEs scaled by dispersion) or negative binomial. */
   countModel?: 'poisson' | 'quasi' | 'negbin';
+  /** Cluster analysis: hierarchical (default) or k-means, the linkage, the number of clusters (default: best silhouette) and z-scoring. */
+  clusterMethod?: 'hierarchical' | 'kmeans';
+  linkage?: 'ward' | 'average' | 'complete' | 'single';
+  clusterK?: number;
+  clusterStandardize?: boolean;
   /** General linear model: data set ids treated as factors (default: the text columns). */
   glmFactors?: string[];
   /** General linear model: which two-way interactions to include. */
@@ -265,6 +271,8 @@ export interface MultiPick {
   /** 3D scatter: turn about the vertical axis and tilt, in degrees. */
   yaw?: number;
   pitch?: number;
+  /** Cell plot: reorder rows and columns by hierarchical clustering (Ward, z-scores) and draw the dendrograms. */
+  cluster?: boolean;
   /** Contour: how many shaded bands. Default 8. */
   bands?: number;
   /** Maps: the column of place names and the value that shades each place. */
