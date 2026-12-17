@@ -11,7 +11,7 @@ import { clean } from '../stats/descriptive';
 import { formatP } from '../stats/format';
 import { shapePath } from './palette';
 import { plainText, rich } from './richText';
-import { look, AXIS, EmptyNote, LABEL_PT, TITLE_PT, PT, PlotMark, TICK, TICK_PT, YAxis, colorOf, errorHalf, errorLow, fmtTick, markFill, niceY, shapeOf, textWidth, yAxisWidth, titleBand, axisStroke, tickSpan } from './GraphSVG';
+import { look, AXIS, EmptyNote, LABEL_PT, TITLE_PT, PT, PlotMark, TICK, TICK_PT, YAxis, colorOf, errorHalf, errorLow, fmtTick, markFill, niceY, shapeOf, textWidth, yAxisWidth, titleBand, axisStroke, tickSpan, markR, fillOf } from './GraphSVG';
 import { rowGroups } from './multiGraphs';
 import { HEAT_RAMP, VOLCANO_DEFAULT, bubbleKey, bubblePoints, bubbleRadius, bubbleTime, heatColor, heatInk, volcanoPoints } from './moreGraphs';
 
@@ -126,7 +126,7 @@ export function hbarGraph(table: DataTable, graph: Graph, W: number, H: number) 
             )}
             {pts &&
               row.vals.map((v, j) => (
-                <path key={j} d={shapePath(shapeOf(row.i), r)} transform={`translate(${x(v).toFixed(2)},${(mid + jitter(j, row.vals.length, bh * 0.3)).toFixed(2)})`} fill={markFill(row.i, color)} stroke="#fff" strokeWidth={0.6} data-el="point" data-i={row.i} data-v={v}>
+                <path key={j} d={shapePath(shapeOf(row.i), markR(row.i, r))} fillOpacity={fillOf(row.i)} transform={`translate(${x(v).toFixed(2)},${(mid + jitter(j, row.vals.length, bh * 0.3)).toFixed(2)})`} fill={markFill(row.i, color)} stroke="#fff" strokeWidth={0.6} data-el="point" data-i={row.i} data-v={v}>
                   <title>{`${row.title}: ${v}`}</title>
                 </path>
               ))}

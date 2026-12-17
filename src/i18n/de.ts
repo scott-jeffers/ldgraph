@@ -2691,4 +2691,6 @@ export const de: Record<string, string> = {
   "Plot background": "Plot-Hintergrund",
   "No background": "Kein Hintergrund",
   "Axis look": "Achsen-Aussehen",
+  "Curve thickness": "Kurvenstärke",
+  "Curve pattern": "Kurvenmuster",
 };

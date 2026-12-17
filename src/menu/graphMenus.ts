@@ -190,6 +190,32 @@ function lineItems(ctx: GraphMenuContext, i: number): MenuSource {
   ];
 }
 
+const SET_MARKER_SCALES = [0.6, 0.8, 1, 1.3, 1.6, 2];
+const FILL_LEVELS = [1, 0.75, 0.5, 0.25, 0];
+
+/** The fitted curve's own thickness and pattern, apart from the data set's connecting line. */
+export function fitStyleItems(ctx: GraphMenuContext, i: number): MenuSource {
+  const { graph: g, table: t, set } = ctx;
+  const own = g.options.series?.[t.datasets[i]?.id];
+  const line = lineStyleOf(g, t, i);
+  const width = own?.fitWidth ?? line.width;
+  const dash = own?.fitDash ?? line.dash;
+  return [
+    {
+      kind: 'sub',
+      label: msg('Curve thickness'),
+      value: `${width} pt`,
+      items: LINE_WIDTHS.map((w) => ({ label: `${w} pt`, role: 'radio' as const, checked: width === w, run: () => set(patchSeries(ctx, i, { fitWidth: w })) })),
+    },
+    {
+      kind: 'sub',
+      label: msg('Curve pattern'),
+      value: tr(LINE_DASHES.find((d) => d.id === dash)!.label),
+      items: LINE_DASHES.map((d) => ({ label: d.label, role: 'radio' as const, checked: dash === d.id, run: () => set(patchSeries(ctx, i, { fitDash: d.id })) })),
+    },
+  ];
+}
+
 function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
   const { graph: g, table: t, set } = ctx;
   const cur = seriesStyle(g, t, i);
@@ -233,7 +259,23 @@ function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
       }),
     },
     hasMarkers(g, t) && { label: msg('Open markers'), role: 'checkbox', checked: cur.open, run: () => set(patchSeries(ctx, i, { open: !cur.open })) },
+    hasMarkers(g, t) && {
+      kind: 'sub',
+      label: msg('Marker size'),
+      value: `${Math.round((g.options.series?.[t.datasets[i]?.id]?.markerScale ?? 1) * 100)}%`,
+      items: SET_MARKER_SCALES.map((k) => ({ label: `${Math.round(k * 100)}%`, role: 'radio' as const, checked: (g.options.series?.[t.datasets[i]?.id]?.markerScale ?? 1) === k, run: () => set(patchSeries(ctx, i, { markerScale: k === 1 ? undefined : k })) })),
+    },
+    {
+      kind: 'sub',
+      label: msg('Fill'),
+      value: g.options.series?.[t.datasets[i]?.id]?.fillOpacity == null ? tr('Automatic') : `${Math.round(g.options.series?.[t.datasets[i]?.id]!.fillOpacity! * 100)}%`,
+      items: [
+        { label: msg('Automatic'), role: 'radio' as const, checked: g.options.series?.[t.datasets[i]?.id]?.fillOpacity == null, run: () => set(patchSeries(ctx, i, { fillOpacity: undefined })) },
+        ...FILL_LEVELS.map((f) => ({ label: f === 0 ? msg('Clear') : `${Math.round(f * 100)}%`, role: 'radio' as const, checked: g.options.series?.[t.datasets[i]?.id]?.fillOpacity === f, run: () => set(patchSeries(ctx, i, { fillOpacity: f })) })),
+      ],
+    },
     ...lineItems(ctx, i),
+    ...(t.kind === 'xy' && g.options.fitFrom ? fitStyleItems(ctx, i) : []),
     {
       label: msg('Hide data set on this graph'),
       role: 'checkbox',
@@ -688,12 +730,6 @@ export function sizeMenu(g: Graph, t: DataTable, resize: (w: number, h: number) 
 const MARKER_SCALES = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
 const stepIn = (list: number[], cur: number, dir: 1 | -1) => (dir > 0 ? list.find((v) => v > cur + 1e-9) : [...list].reverse().find((v) => v < cur - 1e-9));
 
-/**
- * The quick bar for a right-click on a graph: colors, marker shapes, line thickness and sizes
- * for a data set, or text size for words on the graph. `fresh` gives the graph as it is now,
- * since the bar stays open while it changes.
- */
-/** Which kind of text a right-click landed on, for its bold, italic and color. */
 /** Axis lines and plot area: gridlines, frame, tick direction and thickness, from an axis's right-click menu. */
 function axisLookMenu(o: GraphOptions, set: (p: Partial<GraphOptions>) => void, grid: 'x' | 'y' | null): MenuSub {
   const a = o.axisLook ?? {};
@@ -722,6 +758,7 @@ function axisLookMenu(o: GraphOptions, set: (p: Partial<GraphOptions>) => void, 
   };
 }
 
+/** Which kind of text a right-click landed on, for its bold, italic and color. */
 export function textPartOf(tgt: GraphTarget | null): TextPart | null {
   if (!tgt) return null;
   if (tgt.el === 'title') return 'title';
@@ -732,6 +769,11 @@ export function textPartOf(tgt: GraphTarget | null): TextPart | null {
   return null;
 }
 
+/**
+ * The quick bar for a right-click on a graph: colors, marker shapes, line thickness and sizes
+ * for a data set, or text size for words on the graph. `fresh` gives the graph as it is now,
+ * since the bar stays open while it changes.
+ */
 export function graphQuickBar(fresh: () => GraphMenuContext | null, tgt: GraphTarget | null): () => QuickGroup[] {
   return () => {
     const ctx = fresh();

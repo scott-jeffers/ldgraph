@@ -8,7 +8,7 @@ import { scaleLinear, scaleLog } from 'd3-scale';
 import { ratioRows } from './ratios';
 import type { DataTable, Graph } from '../model/types';
 import { columnCellStats } from '../model/summary';
-import { look, PlotMark, EmptyNote, LABEL_PT, TITLE_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand, axisStroke, tickSpan } from './GraphSVG';
+import { look, PlotMark, EmptyNote, LABEL_PT, TITLE_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand, axisStroke, tickSpan, markR, fillOf } from './GraphSVG';
 import { shapePath } from './palette';
 import { rich } from './richText';
 
@@ -99,7 +99,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
             <line x1={x(Math.max(d0, r.lo))} x2={x(Math.min(d1, r.hi))} y1={cy} y2={cy} stroke="transparent" strokeWidth={8} data-screen-only="" />
             <line x1={x(Math.max(d0, r.lo))} x2={x(Math.min(d1, r.hi))} y1={cy} y2={cy} stroke={color} strokeWidth={1.4} />
             {[r.lo, r.hi].map((v, j) => (v >= d0 && v <= d1 ? <line key={j} x1={x(v)} x2={x(v)} y1={cy - m * 0.9} y2={cy + m * 0.9} stroke={color} strokeWidth={1.2} /> : null))}
-            <path d={shapePath(shapeOf(r.i), m * 1.15)} transform={`translate(${x(r.mean).toFixed(2)},${cy.toFixed(2)})`} fill={markFill(r.i, color)} stroke={color} strokeWidth={0.9} data-el="point" data-i={r.i} data-v={r.mean}>
+            <path d={shapePath(shapeOf(r.i), markR(r.i, m * 1.15))} fillOpacity={fillOf(r.i)} transform={`translate(${x(r.mean).toFixed(2)},${cy.toFixed(2)})`} fill={markFill(r.i, color)} stroke={color} strokeWidth={0.9} data-el="point" data-i={r.i} data-v={r.mean}>
               <title>{`${r.title}: ${label(r)}`}</title>
             </path>
           </g>

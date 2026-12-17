@@ -519,6 +519,14 @@ export interface SeriesStyle {
   errorWidth?: number;
   /** Error bar cap width, in points (0 = no caps). Default: the graph's. */
   capWidth?: number;
+  /** Marker size for this data set, as a multiple of the graph's (0.5 to 2.5). */
+  markerScale?: number;
+  /** How solid markers and bars are filled, 0 (clear) to 1 (solid). Default: the drawing's own. */
+  fillOpacity?: number;
+  /** Fitted curve thickness in points, apart from the connecting line. Default: the line's. */
+  fitWidth?: number;
+  /** Fitted curve pattern, apart from the connecting line. Default: the line's. */
+  fitDash?: LineDash;
 }
 
 export type LineDash = 'solid' | 'dash' | 'dot' | 'dashdot' | 'long';

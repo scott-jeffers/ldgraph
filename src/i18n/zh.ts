@@ -2691,4 +2691,6 @@ export const zh: Record<string, string> = {
   "Plot background": "绘图区背景",
   "No background": "无背景",
   "Axis look": "坐标轴外观",
+  "Curve thickness": "曲线粗细",
+  "Curve pattern": "曲线线型",
 };

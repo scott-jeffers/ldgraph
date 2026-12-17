@@ -2691,4 +2691,6 @@ export const ja: Record<string, string> = {
   "Plot background": "プロットの背景",
   "No background": "背景なし",
   "Axis look": "軸の見た目",
+  "Curve thickness": "曲線の太さ",
+  "Curve pattern": "曲線の線種",
 };

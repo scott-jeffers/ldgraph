@@ -7,6 +7,7 @@ export const RELEASES: { version: string; date: string; notes: string[] }[] = [
       'Style each kind of graph text on its own: bold, italic and color for the title, axis titles, tick labels and legend, in Format > Graph > Fonts and on the quick bar when you right-click any text.',
       'Axis titles get their own size (Axis title size); by default they stay a point larger than the other text.',
       'Axis looks: choose axis thickness and color, ticks pointing out, in, across or off, gridlines across (and up, on XY graphs), a frame round the plot and a plot background. In Format > Graph and in Axis look on any axis\'s right-click menu.',
+      'Each data set can have its own marker size and fill (solid to clear), and its fitted curve its own thickness and pattern, apart from the connecting line. Right-click a data set, or double-click it for the Format dialog.',
     ],
   },
   {

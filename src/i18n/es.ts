@@ -2691,4 +2691,6 @@ export const es: Record<string, string> = {
   "Plot background": "Fondo del gráfico",
   "No background": "Sin fondo",
   "Axis look": "Aspecto de los ejes",
+  "Curve thickness": "Grosor de la curva",
+  "Curve pattern": "Trazo de la curva",
 };

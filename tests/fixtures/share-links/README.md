@@ -29,3 +29,6 @@ text (`textLook`: bold, italic and color for the title, axis titles, tick labels
 
 `v0.110.0-axes.txt` gives its first two graphs axis looks (`axisLook`: width, color, tick
 direction, gridlines both ways, frame and plot background).
+
+`v0.110.0-series.txt` gives the first data set of its first four graphs its own marker size,
+fill (`markerScale`, `fillOpacity`) and fitted curve thickness and pattern (`fitWidth`, `fitDash`).

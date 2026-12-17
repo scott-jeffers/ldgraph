@@ -187,7 +187,17 @@ function notesLayer(o: Graph['options'], W: number, H: number) {
 /** A bar's fill: the data set's pattern if it has one, else its color washed to `opacity`. */
 function barFill(i: number, color: string, opacity: number) {
   const pat = SERIES[i]?.pattern;
-  return pat ? { fill: `url(#pat-${GRAPH_ID}-${i})`, fillOpacity: 1 } : { fill: color, fillOpacity: opacity };
+  return pat ? { fill: `url(#pat-${GRAPH_ID}-${i})`, fillOpacity: 1 } : { fill: color, fillOpacity: fillOf(i) ?? opacity };
+}
+/** A data set's own fill opacity (0 to 1), if set. */
+function fillOf(i: number): number | undefined {
+  const f = SERIES[i]?.fillOpacity;
+  return f != null && Number.isFinite(f) ? Math.max(0, Math.min(1, f)) : undefined;
+}
+/** A data set's marker radius: the drawing's, times its own marker size. */
+function markR(i: number, r: number): number {
+  const k = SERIES[i]?.markerScale;
+  return k != null && Number.isFinite(k) ? r * Math.max(0.5, Math.min(2.5, k)) : r;
 }
 /** Per-data-set style by data set index, from the graph's series overrides. */
 let SERIES: (SeriesStyle | undefined)[] = [];
@@ -212,6 +222,14 @@ function dashOf(i: number): LineDash | undefined {
   return SERIES[i]?.dash ?? LINE_DASH;
 }
 /** Props for a data set's line: width, dash and round dots. */
+/** A fitted curve's stroke: its own thickness and pattern where set, else the data set's line. */
+function fitProps(i: number) {
+  const st = SERIES[i];
+  if (st?.fitWidth == null && !st?.fitDash) return lineProps(i);
+  const w = st?.fitWidth != null ? Math.max(0.25, Math.min(6, st.fitWidth)) * PT : lineWOf(i, 1.5);
+  const dash = st?.fitDash ?? dashOf(i);
+  return { strokeWidth: w, strokeDasharray: dashArray(dash, w), strokeLinecap: dash === 'dot' || dash === 'dashdot' ? ('round' as const) : undefined };
+}
 function lineProps(i: number, base = 1.5, dash = dashOf(i)) {
   const w = lineWOf(i, base);
   return { strokeWidth: w, strokeDasharray: dashArray(dash, w), strokeLinecap: dash === 'dot' || dash === 'dashdot' ? ('round' as const) : undefined };
@@ -844,11 +862,12 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
     const shape = shapeOf(s.i);
     const e = errorHalf(d, o.errorBar);
     const eLow = errorLow(d, o.errorBar);
-    const points = o.showPoints ? beeswarm(s.vals, (v) => y(v), r, bw * 0.42) : [];
+    const points = o.showPoints ? beeswarm(s.vals, (v) => y(v), markR(s.i, r), bw * 0.42) : [];
     const pointMarks = points.map((p, j) => (
       <path
         key={j}
-        d={shapePath(shape, r)}
+        d={shapePath(shape, markR(s.i, r))}
+        fillOpacity={fillOf(s.i)}
         transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`}
         fill={o.style === 'bar' ? '#fff' : markFill(s.i, color)}
         stroke={o.style === 'bar' || SERIES[s.i]?.open ? color : '#fff'}
@@ -894,7 +913,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
           <rect data-screen-only x={x(k)} width={bw} y={top} height={Math.max(1, bottom - top)} fill="transparent" />
           {s.rows.map((v, r) =>
             v === null ? null : (
-              <path key={r} d={shapePath(shape, r0)} transform={`translate(${cx.toFixed(2)},${y(v).toFixed(2)})`} fill={markFill(s.i, color)} stroke={SERIES[s.i]?.open ? color : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-v={v}>
+              <path key={r} d={shapePath(shape, markR(s.i, r0))} fillOpacity={fillOf(s.i)} transform={`translate(${cx.toFixed(2)},${y(v).toFixed(2)})`} fill={markFill(s.i, color)} stroke={SERIES[s.i]?.open ? color : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-v={v}>
                 <title>{`${s.title}, ${table.rowTitles?.[r] || `row ${r + 1}`}: ${v}`}</title>
               </path>
             ),
@@ -1188,7 +1207,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
             {fit && (
               <g data-el="curve" data-i={s.i}>
                 <polyline points={curvePath(fit, y)} fill="none" stroke="transparent" strokeWidth={8} data-screen-only />
-                <polyline clipPath={`url(#clip-${graph.id})`} points={curvePath(fit, y)} fill="none" stroke={color} {...lineProps(s.i)} />
+                <polyline clipPath={`url(#clip-${graph.id})`} points={curvePath(fit, y)} fill="none" stroke={color} {...fitProps(s.i)} />
               </g>
             )}
             {o.style === 'area' && s.pts.length > 1 && (() => {
@@ -1237,7 +1256,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
                 ) : null,
               )}
             {(showReps ? s.pts.flatMap((p) => p.reps.map((v) => ({ x: p.x, v }))) : s.pts.map((p) => ({ x: p.x, v: p.mean }))).map((p, j) => (
-              <path key={j} d={shapePath(shape, r)} transform={`translate(${x(p.x).toFixed(2)},${y(p.v).toFixed(2)})`} fill={markFill(s.i, color)} stroke={SERIES[s.i]?.open ? color : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-x={p.x} data-v={p.v}>
+              <path key={j} d={shapePath(shape, markR(s.i, r))} fillOpacity={fillOf(s.i)} transform={`translate(${x(p.x).toFixed(2)},${y(p.v).toFixed(2)})`} fill={markFill(s.i, color)} stroke={SERIES[s.i]?.open ? color : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-x={p.x} data-v={p.v}>
                 <title>{`${s.title}: X=${p.x}, Y=${+p.v.toPrecision(6)}`}</title>
               </path>
             ))}
@@ -1260,7 +1279,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
           {series.map((s, k) => (
             <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={s.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, s.i)} {...lineProps(s.i)} />
-              <path d={shapePath(shapeOf(s.i), r)} transform="translate(7,0)" fill={markFill(s.i, colorOf(o.palette, s.i))} stroke={colorOf(o.palette, s.i)} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0} />
+              <path d={shapePath(shapeOf(s.i), Math.min(markR(s.i, r), 5))} fillOpacity={fillOf(s.i)} transform="translate(7,0)" fill={markFill(s.i, colorOf(o.palette, s.i))} stroke={colorOf(o.palette, s.i)} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0} />
               <text x={19} dy="0.32em" fontSize={TICK_PT * PT}>
                 {legendTitle(s)}
               </text>
@@ -1485,7 +1504,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
           const hasErr = o.errorBar !== 'none' && Number.isFinite(e) && e > 0;
           const yb = y(Math.max(y.domain()[0], 0));
           const ym = y(d.mean);
-          const pts = o.showPoints && d.points.length > 1 ? beeswarm(d.points, (v) => y(v), rr, bw * 0.4) : [];
+          const pts = o.showPoints && d.points.length > 1 ? beeswarm(d.points, (v) => y(v), markR(s.i, rr), bw * 0.4) : [];
           return (
             <g key={`${a}-${b}`} data-el="series" data-i={s.i}>
               {isBar ? (
@@ -1496,7 +1515,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
                 <line x1={cx - bw * 0.3} x2={cx + bw * 0.3} y1={ym} y2={ym} stroke="#000" strokeWidth={AXIS * 1.3} />
               )}
               {pts.map((p, j) => (
-                <path key={j} d={shapePath(shape, rr)} transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`} fill={isBar ? '#fff' : markFill(s.i, color)} stroke={isBar || SERIES[s.i]?.open ? color : '#fff'} strokeWidth={isBar || SERIES[s.i]?.open ? 0.9 : 0.5} data-el="point" data-i={s.i} data-v={p.v} />
+                <path key={j} d={shapePath(shape, markR(s.i, rr))} fillOpacity={isBar ? undefined : fillOf(s.i)} transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`} fill={isBar ? '#fff' : markFill(s.i, color)} stroke={isBar || SERIES[s.i]?.open ? color : '#fff'} strokeWidth={isBar || SERIES[s.i]?.open ? 0.9 : 0.5} data-el="point" data-i={s.i} data-v={p.v} />
               ))}
               {hasErr && (() => {
                 const cw = capOf(s.i, capW);
@@ -1792,4 +1811,4 @@ function EmptyNote({ W, H, text }: { W: number; H: number; text: string }) {
 }
 
 /** Shared with graph renderers in their own files (histogram.tsx). */
-export { look, TITLE_PT, errorHalf, errorLow, markFill, shapeOf, wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth };
+export { look, markR, fillOf, TITLE_PT, errorHalf, errorLow, markFill, shapeOf, wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth };

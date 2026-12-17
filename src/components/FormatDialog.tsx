@@ -117,6 +117,50 @@ function SeriesFields({ graph, table, i, setSeries }: { graph: Graph; table: Dat
             <input type="checkbox" checked={st.open} onChange={(e) => setSeries(i, { open: e.target.checked })} />
             {t("Open (outlined) markers")}
           </label>
+          <div className="fmt-dlg-pair">
+            <label className="field">
+              <span>{t("Marker size")}</span>
+              <select value={String(o.series?.[ds.id]?.markerScale ?? 1)} onChange={(e) => setSeries(i, { markerScale: +e.target.value === 1 ? undefined : +e.target.value })}>
+                {[0.6, 0.8, 1, 1.3, 1.6, 2].map((k) => (
+                  <option key={k} value={k}>{`${Math.round(k * 100)}%`}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t("Fill")}</span>
+              <select value={o.series?.[ds.id]?.fillOpacity == null ? "" : String(o.series?.[ds.id].fillOpacity)} onChange={(e) => setSeries(i, { fillOpacity: e.target.value === "" ? undefined : +e.target.value })}>
+                <option value="">{t("Automatic")}</option>
+                {[1, 0.75, 0.5, 0.25, 0].map((f) => (
+                  <option key={f} value={f}>{f === 0 ? t("Clear") : `${Math.round(f * 100)}%`}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </fieldset>
+      )}
+      {table.kind === "xy" && !!o.fitFrom && (
+        <fieldset>
+          <legend>{t("Fitted curve")}</legend>
+          <div className="fmt-dlg-pair">
+            <label className="field">
+              <span>{t("Curve thickness")}</span>
+              <select value={String(o.series?.[ds.id]?.fitWidth ?? line.width)} onChange={(e) => setSeries(i, { fitWidth: +e.target.value })}>
+                {[...new Set([...LINE_WIDTHS, o.series?.[ds.id]?.fitWidth ?? line.width])].sort((a, b) => a - b).map((w) => (
+                  <option key={w} value={w}>{`${w} pt`}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t("Curve pattern")}</span>
+              <select value={o.series?.[ds.id]?.fitDash ?? line.dash} onChange={(e) => setSeries(i, { fitDash: e.target.value as LineDash })}>
+                {LINE_DASHES.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {t(d.label)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </fieldset>
       )}
       {(hasLines(graph, table) || hasErrorBars(graph, table)) && (

@@ -48,3 +48,30 @@ test('axis look: gridlines, frame and ticks from the Format panel and the axis m
   await expect(svg.locator('[data-frame]')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('a data set gets its own marker size and fill, and its fitted curve its own thickness', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openExample(page, 'Exponential decay');
+  await page.locator('.family-tabs [title^="Graph:"]').first().click();
+  const svg = page.locator('main svg[role="img"]').first();
+
+  await svg.locator('[data-el="point"][data-i="0"]').first().click({ button: 'right', force: true });
+  await page.getByRole('menuitem', { name: /^Fill/ }).click();
+  await page.getByRole('menu', { name: 'Fill' }).getByRole('menuitemradio', { name: '50%' }).click();
+  await expect(svg.locator('[data-el="point"][data-i="0"]').first()).toHaveAttribute('fill-opacity', '0.5');
+
+  const box = (await svg.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 30, box.y + 30, { button: 'right' });
+  await page.getByRole('menuitem', { name: /^Fit a curve/ }).hover();
+  await page.getByRole('menuitemradio', { name: /^One phase decay/ }).click();
+  const curve = svg.locator('[data-el="curve"][data-i="0"] polyline').nth(1);
+  await expect(curve).toHaveAttribute('stroke-width', '1.5');
+
+  // The curves' wide hit lines sit over the points, so open the data set's menu from its legend entry.
+  await svg.locator('[data-el="legend-item"][data-i="0"]').first().click({ button: 'right', force: true });
+  await page.getByRole('menuitem', { name: /^Curve thickness/ }).click();
+  await page.getByRole('menu', { name: 'Curve thickness' }).getByRole('menuitemradio', { name: '3 pt' }).click();
+  await expect(curve).toHaveAttribute('stroke-width', '4');
+  await page.screenshot({ path: 'test-results/series-look.png' });
+  expect(errors).toEqual([]);
+});
