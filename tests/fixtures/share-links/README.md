@@ -35,3 +35,7 @@ fill (`markerScale`, `fillOpacity`) and fitted curve thickness and pattern (`fit
 
 `v0.111.0-points.txt` gives single points of its first four graphs their own color, shape and label
 (`pointLook`, keyed like `hiddenPoints`).
+
+`v0.112.0-errors-legend.txt` gives the first data set of its first six graphs its own error bars
+and direction (`errorBar: 'sem'`, `errorDir: 'up'`) and each of those graphs a legend look
+(`legendLook`: frame, two columns, 7 pt).

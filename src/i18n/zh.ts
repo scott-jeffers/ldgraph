@@ -2703,4 +2703,13 @@ export const zh: Record<string, string> = {
   "Its value: {v}": "其值：{v}",
   "Its row title: {v}": "其行标题：{v}",
   "Reset this point": "重置此点",
+  "Same as the graph": "与图表相同",
+  "Both ways": "双向",
+  "Above only": "仅向上",
+  "Below only": "仅向下",
+  "Error bars for this data set": "此数据集的误差线",
+  "Error bar direction": "误差线方向",
+  "Box round the legend": "图例边框",
+  "Legend columns": "图例列数",
+  "Legend text size": "图例文字大小",
 };

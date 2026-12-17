@@ -19,7 +19,8 @@ import { quickTest, runQuickTest } from "../graph/quickFit";
 import { menuHandler } from "../menu/menu";
 import { SEP, type MenuSource } from "../menu/model";
 import { app, pictureItems, sheetMenu } from "../menu/sheets";
-import { CAP_WIDTHS, graphQuickBar, colorsMenu, fitCurveMenu, fitItems, graphElementMenu, graphTarget, graphTypeMenu, hasErrorBars as hasErrorBarsDrawn, hasLines, LINE_DASHES, LINE_WIDTHS, seriesStyle, sizeMenu, textMenus } from "../menu/graphMenus";
+import { CAP_WIDTHS, graphQuickBar, colorsMenu, fitCurveMenu, fitItems, graphElementMenu, graphTarget, graphTypeMenu, hasErrorBars as hasErrorBarsDrawn, hasLines, legendPatch, LINE_DASHES, LINE_WIDTHS, seriesStyle, sizeMenu, textMenus } from "../menu/graphMenus";
+import { TEXT_SIZES } from "../graph/fonts";
 import { SHAPES, colorFor } from "../graph/palette";
 import { ColorSwatches, ShapeButtons } from "./SeriesPick";
 import { AxisDialog } from "./AxisDialog";
@@ -1518,6 +1519,33 @@ export const GraphView = forwardRef<
                       { v: "top", label: msg("Above") },
                     ]}
                   />
+                )}
+                {o.legend !== false && (
+                  <div className="axis-look-row legend-look">
+                    <label className="check">
+                      <input type="checkbox" checked={!!o.legendLook?.frame} onChange={(e) => set({ legendLook: legendPatch(o, { frame: e.target.checked }) })} />
+                      {t("Box round the legend")}
+                    </label>
+                    {o.legendPos !== "top" && (
+                      <label className="field">
+                        <span>{t("Legend columns")}</span>
+                        <select data-field="legend-columns" value={String(o.legendLook?.columns ?? 1)} onChange={(e) => set({ legendLook: legendPatch(o, { columns: +e.target.value === 1 ? undefined : +e.target.value }) })}>
+                          {[1, 2, 3, 4].map((n) => (
+                            <option key={n} value={n}>{n}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <label className="field">
+                      <span>{t("Legend text size")}</span>
+                      <select data-field="legend-pt" value={String(o.legendLook?.pt ?? "")} onChange={(e) => set({ legendLook: legendPatch(o, { pt: e.target.value ? +e.target.value : undefined }) })}>
+                        <option value="">{t("Same as the graph")}</option>
+                        {TEXT_SIZES.map((pt) => (
+                          <option key={pt} value={pt}>{`${pt} pt`}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
                 )}
               </div>
             )}

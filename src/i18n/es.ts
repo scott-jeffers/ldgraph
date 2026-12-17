@@ -2703,4 +2703,13 @@ export const es: Record<string, string> = {
   "Its value: {v}": "Su valor: {v}",
   "Its row title: {v}": "Su título de fila: {v}",
   "Reset this point": "Restablecer este punto",
+  "Same as the graph": "Igual que el gráfico",
+  "Both ways": "En ambos sentidos",
+  "Above only": "Solo arriba",
+  "Below only": "Solo abajo",
+  "Error bars for this data set": "Barras de error de esta serie",
+  "Error bar direction": "Dirección de las barras de error",
+  "Box round the legend": "Recuadro alrededor de la leyenda",
+  "Legend columns": "Columnas de la leyenda",
+  "Legend text size": "Tamaño del texto de la leyenda",
 };

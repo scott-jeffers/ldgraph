@@ -95,3 +95,24 @@ test('one point gets its own color and a label from its menu', async ({ page }) 
   await page.screenshot({ path: 'test-results/point-look.png' });
   expect(errors).toEqual([]);
 });
+
+test('legend box and columns, and error bars above only for one data set', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openExample(page, 'Exponential decay');
+  await page.locator('.family-tabs [title^="Graph:"]').first().click();
+  const svg = page.locator('main svg[role="img"]').first();
+  const legend = svg.locator('[data-el="legend"]').first();
+  await legend.click({ button: 'right', force: true });
+  await page.getByRole('menuitemcheckbox', { name: 'Box round the legend' }).click();
+  await expect(svg.locator('[data-legend-frame]')).toHaveCount(1);
+
+  await svg.locator('[data-el="legend-item"][data-i="0"]').click({ button: 'right', force: true });
+  await page.getByRole('menuitem', { name: /^Error bar direction/ }).click();
+  await page.getByRole('menu', { name: 'Error bar direction' }).getByRole('menuitemradio', { name: 'Above only' }).click();
+  await formatTab(page, 'Graph');
+  await page.locator('[data-field="legend-columns"]').selectOption('2');
+  const xs = await svg.locator('[data-el="legend-item"]').evaluateAll((els) => els.map((e) => e.getAttribute('transform')));
+  expect(new Set(xs.map((t) => t!.match(/translate\(([\d.]+)/)![1])).size).toBe(2);
+  await page.screenshot({ path: 'test-results/legend-look.png' });
+  expect(errors).toEqual([]);
+});
