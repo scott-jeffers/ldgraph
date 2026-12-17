@@ -1,3 +1,5 @@
+import { doeRoles } from "../analysis/doe";
+import { useUI } from "../model/ui";
 import { goalsFor, type Goal } from "../analysis/guide";
 import { Fragment, useState } from "react";
 import { Modal } from "./Modal";
@@ -150,6 +152,7 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
     const d = analysisDef(next, table.kind);
     // The general linear model uses text columns as factors; the other analyses want numbers.
     if (next === "glm") return setChosen(table.datasets.map((x) => x.id));
+    if (next === "doe") return setChosen(table.datasets.filter((x) => !x.levels).map((x) => x.id));
     if (type === "glm" && table.datasets.some((x) => !x.levels)) return setChosen(chosen.filter((id) => !table.datasets.find((x) => x.id === id)?.levels));
     if (d.maxSets === 1 && chosen.length > 1) setChosen(chosen.slice(0, 1));
     else if (chosen.length < d.minSets) setChosen(table.datasets.map((x) => x.id));
@@ -215,6 +218,8 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   const [clK, setClK] = useState(o0.clusterK ? String(o0.clusterK) : "");
   const [clStd, setClStd] = useState(o0.clusterStandardize ?? true);
   const [glmFactors, setGlmFactors] = useState<string[] | undefined>(o0.glmFactors);
+  const [doeFactors, setDoeFactors] = useState<string[] | undefined>(o0.doeFactors);
+  const [doeModel, setDoeModel] = useState<"auto" | "linear" | "interactions" | "quadratic">(o0.doeModel ?? "auto");
   const [glmInter, setGlmInter] = useState<"none" | "factors" | "all">(o0.glmInteractions ?? "factors");
   const [countModel, setCountModel] = useState<"poisson" | "quasi" | "negbin">(o0.countModel ?? "poisson");
   const [exposureVar, setExposureVar] = useState<string>(o0.exposureVar ?? "");
@@ -436,6 +441,8 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                               clusterK: Number(clK) >= 2 ? Math.round(Number(clK)) : undefined,
                               clusterStandardize: clStd,
                             }
+                        : type === "doe"
+                          ? { doeFactors: doeRoles(table, picked, doeFactors).factors, doeModel }
                         : type === "glm"
                           ? (() => {
                               const y = picked.includes(yVar) ? yVar : picked[0];
@@ -1282,6 +1289,64 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
               {type !== "glm" && <p className="hint">{t("Every other chosen variable is a predictor. Rows with a blank value in any of them are left out.")}</p>}
             </fieldset>
           )}
+          {type === "doe" && (() => {
+            const roles = doeRoles(table, picked, doeFactors);
+            const shown = [...roles.factors, ...roles.responses].sort((a, b) => picked.indexOf(a) - picked.indexOf(b));
+            return (
+              <>
+                <fieldset>
+                  <legend>{t("Factors and responses")}</legend>
+                  <div className="glm-roles">
+                    {shown.map((id) => {
+                      const d = table.datasets.find((x) => x.id === id);
+                      const isFactor = roles.factors.includes(id);
+                      const setRole = (factor: boolean) =>
+                        setDoeFactors(factor ? [...roles.factors.filter((x) => x !== id), id] : roles.factors.filter((x) => x !== id));
+                      return (
+                        <div className="glm-role" key={id}>
+                          <span className="glm-name">{d?.title || id}</span>
+                          <div className="seg" role="radiogroup" aria-label={d?.title || id}>
+                            <button type="button" role="radio" aria-checked={isFactor} className={isFactor ? "on" : ""} onClick={() => setRole(true)}>
+                              <span>{t("Factor")}</span>
+                            </button>
+                            <button type="button" role="radio" aria-checked={!isFactor} className={!isFactor ? "on" : ""} onClick={() => setRole(false)}>
+                              <span>{t("Response")}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="hint">{t("A factor is a setting you chose for each run, such as temperature. A response is what you measured. Columns with five or fewer different values start as factors; run order columns are left out.")}</p>
+                  <p className="hint">
+                    {t("No data yet?")}{" "}
+                    <button type="button" className="btn link" onClick={() => { onClose(); useUI.getState().setDesignOpen(true); }}>
+                      {t("Design an experiment…")}
+                    </button>
+                  </p>
+                </fieldset>
+                <fieldset>
+                  <legend>{t("Model")}</legend>
+                  <label className="radio">
+                    <input type="radio" name="doemodel" checked={doeModel === "auto"} onChange={() => setDoeModel("auto")} />
+                    <span>{t("The richest model the design supports")}<small>{t("Curvature terms when the factors have three or more levels, else two-factor interactions when there are enough runs, else main effects.")}</small></span>
+                  </label>
+                  <label className="radio">
+                    <input type="radio" name="doemodel" checked={doeModel === "linear"} onChange={() => setDoeModel("linear")} />
+                    <span>{t("Main effects only")}<small>{t("For screening designs, to find which factors matter.")}</small></span>
+                  </label>
+                  <label className="radio">
+                    <input type="radio" name="doemodel" checked={doeModel === "interactions"} onChange={() => setDoeModel("interactions")} />
+                    <span>{t("Main effects and two-factor interactions")}</span>
+                  </label>
+                  <label className="radio">
+                    <input type="radio" name="doemodel" checked={doeModel === "quadratic"} onChange={() => setDoeModel("quadratic")} />
+                    <span>{t("Response surface (with squared terms)")}<small>{t("Needs three or more levels of each factor, as in a central composite or Box-Behnken design.")}</small></span>
+                  </label>
+                </fieldset>
+              </>
+            );
+          })()}
           {type === "glm" && picked.length > 1 && (
             <fieldset>
               <legend>{t("Factors and covariates")}</legend>

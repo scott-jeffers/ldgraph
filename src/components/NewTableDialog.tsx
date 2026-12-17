@@ -1,3 +1,4 @@
+import { useUI } from '../model/ui';
 import { useState } from 'react';
 import { Modal } from './Modal';
 import { useStore } from '../model/store';
@@ -197,6 +198,21 @@ export function NewTableDialog({ onClose, first, onExamples, initialKind = 'colu
           <h3>{t('{kind} table', { kind: t(k.name) })}</h3>
           <p>{t(k.what)}</p>
           <p className="muted">{t(k.example)}</p>
+          {kind === 'multi' && (
+            <p className="nt-design">
+              {t('Planning an experiment with several factors?')}{' '}
+              <button
+                type="button"
+                className="btn link"
+                onClick={() => {
+                  onClose();
+                  useUI.getState().setDesignOpen(true);
+                }}
+              >
+                {t('Design an experiment…')}
+              </button>
+            </p>
+          )}
           {k.ready ? (
             <>
               <fieldset>

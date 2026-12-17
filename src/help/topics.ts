@@ -202,6 +202,27 @@ export const TOPICS: HelpTopic[] = [
     keywords: 'power sample size how many animals subjects n calculator planning grant protocol effect size',
   },
 
+  {
+    id: 'idea-doe',
+    title: 'Designing an experiment',
+    group: 'Ideas',
+    summary: 'A designed experiment changes several settings at once in a planned pattern, so a few runs show which settings matter, how they interact, and where the best result lies. Design an experiment makes the table of runs.',
+    body: [
+      'List the factors (the settings you control, such as temperature, binder or mixing time) with the lowest and highest values worth trying. Then pick a design. Screening designs (fractional factorial, Plackett-Burman) find the few factors that matter among many. A full factorial also measures how factors interact. Central composite and Box-Behnken designs add a third level so the fit can curve, which is what you need to find an optimum.',
+      'Center runs repeat the middle setting. They measure the run-to-run noise (pure error), so the analysis can test whether the model misses something (lack of fit). Run the experiment in the random order shown, so drifts in equipment or materials do not line up with any factor.',
+      'Enter the results in the empty response columns and choose Analyze, then Fit a designed experiment. The profiler shows how each response changes with each factor; give each response a goal and Find best settings searches for the settings that best meet them all.',
+    ],
+    checks: ['Every combination of settings in the design is safe and possible to run.', 'Runs follow the randomized order.', 'Factor ranges are wide enough for their effects to show above the noise.'],
+    defaults: 'Designs in standard order with the first factor changing fastest, then randomized. Fractions use the minimum-aberration generators tabulated by NIST. Central composite designs use a half fraction for five or more factors.',
+    cite: [
+      'NIST/SEMATECH e-Handbook of Statistical Methods, section 5.3: Choosing an experimental design. https://www.itl.nist.gov/div898/handbook/pri/section3/pri3.htm',
+      'Plackett RL, Burman JP (1946). The design of optimum multifactorial experiments. Biometrika 33:305-25.',
+      'Box GEP, Behnken DW (1960). Some new three level designs for the study of quantitative variables. Technometrics 2:455-75.',
+    ],
+    related: ['analysis-doe', 'idea-power'],
+    keywords: 'doe design of experiments factorial fractional screening plackett burman central composite box behnken response surface rsm randomize run order center points qbd quality by design',
+  },
+
   // ------------------------------------------------------------------ Graphs and layouts
   {
     id: 'graphs-basics',
@@ -529,6 +550,29 @@ export const TOPICS: HelpTopic[] = [
     defaults: 'Poisson with a log link, Wald 95% CIs and two-tailed P values. No exposure unless you choose one.',
     cite: ['McCullagh P, Nelder JA (1989). Generalized Linear Models, 2nd ed. Chapman & Hall.', 'Cameron AC, Trivedi PK (2013). Regression Analysis of Count Data, 2nd ed. Cambridge University Press.'],
     keywords: 'poisson regression count rate ratio negative binomial overdispersion quasi exposure offset',
+  }),
+  A('doe', {
+    title: 'Fit a designed experiment (DOE)',
+    summary: 'Fits a factorial or response surface model to the runs of a designed experiment, tests each effect, finds the stationary point and gives a prediction profiler with desirability.',
+    body: [
+      'Mark which columns are factors (the settings) and which are responses (the results). Each factor is coded from −1 at its low setting to +1 at its high setting, so coefficients are comparable: each is half the change in the response from low to high. Run order columns are left out.',
+      'The model is the richest the design supports unless you choose: squared terms when every factor has three or more levels, else two-factor interactions, else main effects. The effects table tests each term; with repeated center runs it also tests lack of fit against pure error. Predicted R squared (from PRESS) shows how well the model predicts runs it did not see; far below R squared means the model is overfit.',
+      'For a response surface, the stationary point is where the surface is flat: a maximum, a minimum or a saddle, judged from the eigenvalues of the curvature. Check whether it lies inside the region you tested.',
+      'The profiler draws each response against each factor with the others held at the current settings, with 95% confidence bands. Drag across a panel or type a setting. Give a goal to each response (maximize, minimize or hit a target, with the range that is acceptable) and the overall desirability, the geometric mean of the individual ones, guides Find best settings.',
+    ],
+    checks: [
+      'Lack of fit is not significant, and predicted R squared is not far below R squared.',
+      'Residuals show no pattern against run order.',
+      'Best settings are inside the region tested: the model knows nothing outside it.',
+    ],
+    defaults: 'Least squares on coded factors, two-tailed t tests for coefficients with 95% CIs, F tests for each term (Type III), lack of fit against pure error, Derringer-Suich desirability.',
+    cite: [
+      'Box GEP, Wilson KB (1951). On the experimental attainment of optimum conditions. J R Stat Soc B 13:1-45.',
+      'Derringer G, Suich R (1980). Simultaneous optimization of several response variables. J Qual Technol 12:214-9.',
+      'NIST/SEMATECH e-Handbook of Statistical Methods, section 5.4: Analysis of DOE data. https://www.itl.nist.gov/div898/handbook/pri/section4/pri4.htm',
+    ],
+    related: ['idea-doe'],
+    keywords: 'doe design of experiments factorial response surface rsm central composite box behnken profiler desirability optimize optimum stationary point lack of fit pure error coded qbd design space',
   }),
   A('cluster', {
     title: 'Cluster analysis',

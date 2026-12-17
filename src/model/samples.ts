@@ -265,6 +265,28 @@ export const SAMPLES: Sample[] = [
     },
   },
   {
+    key: 'granulation',
+    kind: 'multi',
+    name: 'Granulation design',
+    description: msg('Illustrative data: a face-centred central composite design with three granulation settings (binder, water, mixing time) and two responses, dissolution and tablet hardness. Try Fit a designed experiment, then set goals in the profiler.'),
+    build: () => {
+      const rows = [
+        [1, 18, 3, 35, 4, 82.8, 9.2], [2, 16, 3, 35, 4, 82.2, 8.8], [3, 12, 3, 40, 4, 77.7, 9.8], [4, 19, 3, 35, 4, 83.1, 8.9],
+        [5, 8, 4, 40, 6, 68.0, 12.4], [6, 7, 2, 40, 6, 81.7, 8.0], [7, 20, 3, 35, 4, 81.9, 9.2], [8, 4, 4, 40, 2, 67.6, 10.2],
+        [9, 15, 3, 35, 4, 82.2, 8.8], [10, 1, 2, 30, 2, 78.9, 5.6], [11, 10, 4, 35, 4, 74.2, 10.9], [12, 6, 4, 30, 6, 77.3, 10.0],
+        [13, 17, 3, 35, 4, 82.4, 9.5], [14, 9, 2, 35, 4, 82.3, 7.5], [15, 14, 3, 35, 6, 81.7, 9.3], [16, 3, 2, 40, 2, 76.5, 8.2],
+        [17, 2, 4, 30, 2, 73.8, 8.0], [18, 13, 3, 35, 2, 78.5, 8.3], [19, 5, 2, 30, 6, 84.0, 5.6], [20, 11, 3, 30, 4, 81.9, 8.5],
+      ];
+      const titles = ['Run order', 'Standard order', 'Binder (%)', 'Water (%)', 'Mixing time (min)', 'Dissolution (%)', 'Hardness (kp)'];
+      const t = newTable('multi', 'Granulation design', { datasets: titles.length, rows: rows.length });
+      titles.forEach((title, j) => {
+        t.datasets[j].title = title;
+        rows.forEach((r, i) => (t.datasets[j].values[i][0] = r[j]));
+      });
+      return t;
+    },
+  },
+  {
     key: 'nested',
     kind: 'nested',
     name: 'Cells within animals',

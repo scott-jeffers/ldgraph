@@ -187,11 +187,13 @@ function buildAnalysis(s: AnalysisSpec, i: number, tables: DataTable[]): Analysi
     if (!d) throw new SpecError(`${where}.options.${key}: "${t.name}" has no data set "${v}".`);
     opts[key] = d.id;
   }
-  if (opts.glmFactors !== undefined) {
-    if (!Array.isArray(opts.glmFactors)) throw new SpecError(`${where}.options.glmFactors must be a list of data set titles.`);
-    opts.glmFactors = opts.glmFactors.map((v) => {
+  for (const key of ['glmFactors', 'doeFactors'] as const) {
+    const list = opts[key];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) throw new SpecError(`${where}.options.${key} must be a list of data set titles.`);
+    opts[key] = list.map((v) => {
       const d = t.datasets.find((x) => x.id === v || x.title === v) ?? t.datasets.find((_, k) => letter(k) === v);
-      if (!d) throw new SpecError(`${where}.options.glmFactors: "${t.name}" has no data set "${v}".`);
+      if (!d) throw new SpecError(`${where}.options.${key}: "${t.name}" has no data set "${v}".`);
       return d.id;
     });
   }

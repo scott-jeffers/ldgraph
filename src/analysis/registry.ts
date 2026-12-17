@@ -334,6 +334,15 @@ export const ANALYSES: AnalysisDef[] = [
     rawOnly: true,
   },
   {
+    type: 'doe',
+    name: msg('Fit a designed experiment (DOE)'),
+    group: msg('Multiple variable analyses'),
+    blurb: msg('Factorial and response surface models for a designed experiment: effects, lack of fit, the stationary point, and a prediction profiler with desirability to find the best settings.'),
+    tables: ['multi'],
+    minSets: 2,
+    rawOnly: true,
+  },
+  {
     type: 'cluster',
     name: msg('Cluster analysis'),
     group: msg('Multiple variable analyses'),

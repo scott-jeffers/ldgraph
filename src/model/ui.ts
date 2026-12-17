@@ -29,6 +29,8 @@ interface UI {
   setShareOpen: (v: boolean) => void;
   /** The sample size and power calculator is open. */
   powerOpen: boolean;
+  designOpen: boolean;
+  setDesignOpen: (v: boolean) => void;
   setPowerOpen: (v: boolean) => void;
 }
 
@@ -64,5 +66,7 @@ export const useUI = create<UI>((set) => ({
   setLinkAsk: (a) => set({ linkAsk: a }),
   setShareOpen: (v) => set({ shareOpen: v }),
   powerOpen: false,
+  designOpen: false,
+  setDesignOpen: (v) => set({ designOpen: v }),
   setPowerOpen: (v) => set({ powerOpen: v }),
 }));

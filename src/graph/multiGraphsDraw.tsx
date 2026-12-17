@@ -586,7 +586,7 @@ export function contourGraph(table: DataTable, graph: Graph, W: number, H: numbe
           const d = rings.map((ring) => `M${ring.map(([c, r]) => `${gx(c).toFixed(1)},${gy(r).toFixed(1)}`).join('L')}Z`).join('');
           return <path key={k} d={d} fill={heatColor(k / (bands - 1))} fillRule="evenodd" stroke={heatColor(k / (bands - 1))} strokeWidth={0.3} />;
         })}
-        {rows.map((r) => (
+        {m.points !== false && rows.map((r) => (
           <circle key={r} cx={x(cell(table, xi, r)!)} cy={y(cell(table, yi, r)!)} r={1.3} fill="#fff" stroke="#000" strokeWidth={0.5} data-el="point" data-i={0}>
             <title>{`Row ${r + 1}: ${varName(table, zi)} ${cell(table, zi, r)}`}</title>
           </circle>

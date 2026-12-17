@@ -52,6 +52,7 @@ import { PhoneNav } from './components/mobile/PhoneNav';
 import { TabletRail } from './components/mobile/TabletRail';
 import { IconAnalyze } from './components/icons';
 import { PowerDialog } from './components/PowerDialog';
+import { DesignDialog } from './components/DesignDialog';
 import { ShareDialog } from './components/ShareDialog';
 import { SharedBanner } from './components/SharedBanner';
 
@@ -92,6 +93,7 @@ export default function App() {
   const home = useUI((u) => u.home);
   const shareOpen = useUI((u) => u.shareOpen);
   const powerOpen = useUI((u) => u.powerOpen);
+  const designOpen = useUI((u) => u.designOpen);
   const builderFor = useBuilder((b) => b.tableId);
   // Opening or starting any project leaves the start screen.
   useEffect(() => useUI.getState().setHome(false), [s.projectId]);
@@ -325,6 +327,7 @@ export default function App() {
       <ContextMenu />
       {shareOpen && s.projectId && <ShareDialog />}
       {powerOpen && <PowerDialog onClose={() => useUI.getState().setPowerOpen(false)} />}
+      {designOpen && <DesignDialog onClose={() => useUI.getState().setDesignOpen(false)} />}
       {builderFor && (
         <Suspense fallback={null}>
           <GraphBuilder />
