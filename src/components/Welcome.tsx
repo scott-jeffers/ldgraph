@@ -4,11 +4,11 @@ import { APP_NAME } from '../brand';
 import { Brand } from './Brand';
 import { SaveStatus } from './SaveStatus';
 import { EXAMPLES, exampleFileUrl, type Example } from '../examples';
-import { importPzfx } from '../io/pzfx';
+
 import { deleteLibraryProject, duplicateLibraryProject, openLibraryProject, tablePreview, useLibrary, type LibraryEntry } from '../io/library';
 import { openAndReport, openWithPicker } from '../io/projectFile';
 import { OPEN_ACCEPT } from '../io/openFile';
-import { openExample } from '../io/openExample';
+import { exampleFileTables, openExample } from '../io/openExample';
 import type { DataTable, TableKind } from '../model/types';
 import { useUI } from '../model/ui';
 import { useStore } from '../model/store';
@@ -34,8 +34,8 @@ const KINDS: { k: TableKind; name: string; use: string }[] = [
 ];
 
 /** The examples shown on the welcome screen; the rest are one click away. */
-const FEATURED = ['temp_by_sex', 'bloodpressure'];
-const FEATURED_XY = 2;
+const FEATURED = ['state_scores', 'temp_by_sex', 'bloodpressure'];
+const FEATURED_XY = 1;
 
 const INK = ['var(--select)', 'var(--kin)', 'var(--muted)'];
 
@@ -212,7 +212,7 @@ function useFeatured(): Featured[] {
     for (const ex of picks)
       fetch(exampleFileUrl(ex))
         .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-        .then((xml) => live && setLoaded((m) => ({ ...m, [ex.id]: { xml, tables: importPzfx(xml).tables } })))
+        .then((xml) => live && setLoaded((m) => ({ ...m, [ex.id]: { xml, tables: exampleFileTables(ex, xml) } })))
         .catch(() => {});
     return () => {
       live = false;
@@ -388,7 +388,7 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
           <section className="welcome-examples" aria-labelledby="ex-h">
             <div className="welcome-sec">
               <h2 id="ex-h">{t('Try an example')}</h2>
-              <span>{t('Real data shared openly by researchers')}</span>
+              <span>{t('Real data shared openly by researchers, and one made-up set to explore')}</span>
             </div>
             <ul className="ex-cards">
               {featured.map(({ ex, tables, xml }) => (

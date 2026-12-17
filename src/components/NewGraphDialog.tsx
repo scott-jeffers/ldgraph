@@ -1,4 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
+import { builderTakes } from "../builder/model";
+import { useBuilder } from "../builder/state";
 import { typeIcon } from "../graph/typeIcons";
 import { Modal } from "./Modal";
 import { useStore } from "../model/store";
@@ -69,6 +71,17 @@ export function NewGraphDialog({
       onClose={onClose}
       footer={
         <>
+          {table && builderTakes(table) && (
+            <button
+              className="btn ghost gb-open"
+              onClick={() => {
+                onClose();
+                useBuilder.getState().open(table.id);
+              }}
+            >
+              {t("Explore in the graph builder…")}
+            </button>
+          )}
           <button className="btn ghost" onClick={onClose}>
             {t("Cancel")}
           </button>

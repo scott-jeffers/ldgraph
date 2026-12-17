@@ -26,11 +26,32 @@ export interface Example {
   /** The file as published by its authors. */
   sourceUrl: string;
   repository: string;
+  /** The bundled file, when it isn't `<id>.pzfx`: an LDGraph project file for data a .pzfx can't hold. */
+  file?: string;
+  /** Made-up data (said on its card), not data shared by researchers. */
+  synthetic?: boolean;
+  /** Open the graph builder on the first table once the example is open. */
+  builder?: boolean;
 }
 
 const lic = (f: string) => `examples/licenses/${f}.txt`;
 
 export const EXAMPLES: Example[] = [
+  {
+    id: 'state_scores',
+    title: msg('State test scores (synthetic)'),
+    kind: 'multi',
+    description: msg('Made-up test scores, spending and class sizes for every US state and year from 2001 to 2008: 408 rows, with State and Region as text categories. Generated at random for exploring, not real data.'),
+    tryThis: msg('Explore it in the graph builder. Drag Verbal score to X, Math score to Y, Region to Color and Year to Panels.'),
+    author: 'LDGraph (synthetic data)',
+    license: 'CC0-1.0',
+    licenseFile: lic('ldgraph-synthetic'),
+    sourceUrl: 'https://github.com/scott-jeffers/ldgraph/blob/main/scripts/make-state-scores.mjs',
+    repository: 'https://github.com/scott-jeffers/ldgraph',
+    file: 'state_scores.ldgraph',
+    synthetic: true,
+    builder: true,
+  },
   {
     id: 'temp_by_sex',
     title: msg('Body temperature by sex'),
@@ -379,5 +400,5 @@ export function assetUrl(path: string): string {
 }
 
 export function exampleFileUrl(e: Example): string {
-  return assetUrl(`examples/${e.id}.pzfx`);
+  return assetUrl(`examples/${e.file ?? `${e.id}.pzfx`}`);
 }

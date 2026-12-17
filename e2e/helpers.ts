@@ -35,6 +35,12 @@ export async function openExample(page: Page, title: string): Promise<void> {
   await expect(open).toBeEnabled();
   await open.click();
   await expect(page.locator('.family-tabs')).toBeVisible();
+  // Examples made for the graph builder open it; close it so the table is free.
+  if (EXAMPLES.find((e) => e.title === title)?.builder) {
+    const builder = page.getByRole('dialog', { name: /^Graph builder/ });
+    await expect(builder).toBeVisible();
+    await builder.getByRole('button', { name: 'Cancel' }).click();
+  }
 }
 
 /** Starts a new project from the start screen with one of the built-in sample tables. */

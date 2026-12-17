@@ -10,6 +10,7 @@ import { InfoView } from './components/InfoView';
 import { LayoutView, LayoutsEmpty } from './components/LayoutView';
 
 // Reports pull in the server renderer for layouts, so they load when first opened.
+const GraphBuilder = lazy(() => import('./builder/GraphBuilder').then((m) => ({ default: m.GraphBuilder })));
 const ReportView = lazy(() => import('./components/ReportView').then((m) => ({ default: m.ReportView })));
 import { NewTableDialog } from './components/NewTableDialog';
 import { ExamplesDialog } from './components/ExamplesDialog';
@@ -17,6 +18,7 @@ import { CreditLine } from './components/CreditLine';
 import { AnalyzeDialog } from './components/AnalyzeDialog';
 import { copyGraphImage, exportPicture, type PictureFormat } from './graph/exportGraph';
 import { graphLink, linkInPicture } from './io/pngLink';
+import { useBuilder } from './builder/state';
 import { ContextMenu } from './components/ContextMenu';
 import { menuHandler } from './menu/menu';
 import { app, sameSheet, setAppActions, sheetMenu, sheetName } from './menu/sheets';
@@ -87,6 +89,7 @@ export default function App() {
   const toast = useUI((u) => u.toast);
   const home = useUI((u) => u.home);
   const shareOpen = useUI((u) => u.shareOpen);
+  const builderFor = useBuilder((b) => b.tableId);
   // Opening or starting any project leaves the start screen.
   useEffect(() => useUI.getState().setHome(false), [s.projectId]);
   useEffect(() => {
@@ -315,6 +318,11 @@ export default function App() {
       <Toasts />
       <ContextMenu />
       {shareOpen && s.projectId && <ShareDialog />}
+      {builderFor && (
+        <Suspense fallback={null}>
+          <GraphBuilder />
+        </Suspense>
+      )}
       {dialog?.kind === 'newTable' && (
         <NewTableDialog first={dialog.first} initialKind={dialog.initialKind} onClose={() => setDialog(null)} onExamples={() => setDialog({ kind: 'examples' })} />
       )}

@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.88.0',
+    date: '2026-12-17',
+    notes: [
+      'Graph builder. Explore a table by dragging its columns into X, Y, Color, Panels and Size, and draw it as points, a line, boxes, bars or a histogram. The preview updates as you go, with colors, point size, shared axes and a straight-line trend beside it. Make this a graph turns the view into ordinary tables and graphs, with a layout of the panels, so every Format tool and analysis works on them.',
+      'Open it from New graph (Explore in the graph builder), by right-clicking a table, or with Ctrl+K. It reads Multiple variables, Column, Grouped and XY tables.',
+      'Text categories in Multiple variables tables. Right-click a column and choose Hold text categories in this column to type labels such as Region or Treatment. Analyses start with those columns unticked.',
+      'New example on the start screen: State test scores (synthetic), 408 rows of made-up scores, spending and class sizes by state and year, for trying the builder. It opens straight into the graph builder.',
+    ],
+  },
+  {
     version: '0.87.0',
     date: '2026-12-17',
     notes: [

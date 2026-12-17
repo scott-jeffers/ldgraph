@@ -1,8 +1,9 @@
 import type { Example } from '../examples';
-import type { DataTable } from '../model/types';
+import type { DataTable, Project } from '../model/types';
 import { emptyProject, newGraph } from '../model/factory';
 import { importPzfx } from './pzfx';
 import { newProject } from './library';
+import { useBuilder } from '../builder/state';
 
 /** A placeholder name such as "Data 1", which says nothing about the data. */
 const GENERIC = /^(data|table|sheet)\s*\d*$/i;
@@ -11,8 +12,14 @@ const GENERIC = /^(data|table|sheet)\s*\d*$/i;
  * The example's tables with credit on each, and with placeholder names ("Data 1")
  * replaced by the example's title so the navigator says what the data is.
  */
+/** The tables in an example's file: a .pzfx, or an LDGraph project file. */
+export function exampleFileTables(ex: Example, text: string): DataTable[] {
+  if (ex.file?.endsWith('.ldgraph')) return (JSON.parse(text) as Project).tables;
+  return importPzfx(text).tables;
+}
+
 export function exampleTables(ex: Example, xml: string): DataTable[] {
-  const tables = importPzfx(xml).tables;
+  const tables = exampleFileTables(ex, xml);
   const generic = tables.filter((t) => GENERIC.test(t.name.trim()));
   let n = 0;
   return tables.map((t) => ({
@@ -26,5 +33,6 @@ export function exampleTables(ex: Example, xml: string): DataTable[] {
 export async function openExample(ex: Example, xml: string): Promise<number> {
   const tables = exampleTables(ex, xml);
   await newProject({ ...emptyProject(), info: { title: ex.title, experimenter: '', notes: '' }, tables, graphs: tables.map((t) => newGraph(t)) });
+  if (ex.builder && tables[0]) useBuilder.getState().open(tables[0].id);
   return tables.length;
 }

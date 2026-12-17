@@ -16,6 +16,7 @@ import { isTouch, useFormFactor } from '../ui/formFactor';
 import { t, useLang } from '../i18n';
 import { deleteDataSets, deleteRows, insertDataSet, insertRows, isExcluded, moveDataSet, replicatesLoseData, series, setExcluded, setReplicates, sortRows } from '../model/edit';
 import { msg } from '../i18n';
+import { isCategory, levelLabel, setLabels, toCategories, toNumbers } from '../model/levels';
 
 /** Data set words from KINDS (kept free of i18n so analyses can run in a worker), listed so every dictionary keeps them. */
 const SET_WORDS: Record<string, [string, string]> = {
@@ -161,8 +162,16 @@ export function DataGrid({ table }: { table: DataTable }) {
     requestAnimationFrame(() => gridRef.current?.focus({ preventScroll: true }));
   }, [gotoCell, table.id, cols]);
 
-  const get = (r: number, g: GCol): Cell | string | undefined =>
-    g.col === -2 ? table.rowTitles?.[r] || undefined : g.col === -3 ? table.xErr?.[r] : g.col < 0 ? table.x[r] : table.datasets[g.col]?.values[r]?.[g.rep];
+  const get = (r: number, g: GCol): Cell | string | undefined => {
+    if (g.col === -2) return table.rowTitles?.[r] || undefined;
+    if (g.col === -3) return table.xErr?.[r];
+    if (g.col < 0) return table.x[r];
+    const ds = table.datasets[g.col];
+    const v = ds?.values[r]?.[g.rep];
+    // Category columns show their labels.
+    return ds?.levels ? levelLabel(ds, v) : v;
+  };
+  const catCol = (g: GCol) => g.col >= 0 && isCategory(table.datasets[g.col]);
   /** A cell as text: dates written out on a date X column. */
   const cellText = (r: number, g: GCol): string => {
     const v = get(r, g);
@@ -172,7 +181,7 @@ export function DataGrid({ table }: { table: DataTable }) {
   /** Cell text for editing or copying: plain minus signs. */
   const rawText = (r: number, g: GCol) => (g.col !== -2 && formulaAt(table, g.col, r, g.rep)) || cellText(r, g).replace('−', '-');
   /** Formulas go in number cells, not row titles or a date X column. */
-  const takesFormula = (g: GCol) => g.col !== -2 && !(g.col === -1 && xDate);
+  const takesFormula = (g: GCol) => g.col !== -2 && !(g.col === -1 && xDate) && !catCol(g);
 
   const sel: Range = {
     r0: Math.min(anchor.r, focus.r),
@@ -234,6 +243,11 @@ export function DataGrid({ table }: { table: DataTable }) {
       if (!keepKeyboard.current) gridRef.current?.focus();
       then?.();
       return true;
+    }
+    if (catCol(g0)) {
+      committed.current = true;
+      if ((get(focus.r, g0) ?? '') !== value.trim()) editTable(table.id, (t) => setLabels(t, g0.col, [{ row: focus.r, rep: g0.rep, text: value }]));
+      return finish();
     }
     if (value.trim().startsWith('=') && takesFormula(g0)) {
       const problem = formulaProblem(value);
@@ -372,6 +386,7 @@ export function DataGrid({ table }: { table: DataTable }) {
     const edits: { col: number; rep: number; row: number; value: Cell }[] = [];
     const titles: { row: number; title: string }[] = [];
     let bad = 0;
+    const catEdits: Record<number, { row: number; rep: number; text: string }[]> = {};
     // Dates pasted into an empty X column switch it to dates.
     let pasteDate: DateKind | undefined = xDate;
     const xAt = cols.findIndex((g) => g.col === -1);
@@ -402,6 +417,10 @@ export function DataGrid({ table }: { table: DataTable }) {
           }
           return;
         }
+        if (catCol(g)) {
+          (catEdits[g.col] ??= []).push({ row: r, rep: g.rep, text: cellText });
+          return;
+        }
         const v = parseCell(cellText);
         if (v === 'invalid') {
           bad++;
@@ -411,6 +430,7 @@ export function DataGrid({ table }: { table: DataTable }) {
       });
     });
     if (xEdits.length || pasteDate !== xDate) setXDate(table.id, pasteDate, xEdits);
+    for (const [col, list] of Object.entries(catEdits)) editTable(table.id, (t) => setLabels(t, Number(col), list));
     if (edits.length) setCells(table.id, edits);
     if (titles.length) setRowTitles(table.id, titles);
     setFlash(bad ? (bad === 1 ? t("Pasted {n} values. Skipped 1 cell that wasn't a number.", { n: edits.length }) : t("Pasted {n} values. Skipped {bad} cells that weren't numbers.", { n: edits.length, bad })) : null);
@@ -484,7 +504,8 @@ export function DataGrid({ table }: { table: DataTable }) {
     const titles: { row: number; title: string }[] = [];
     for (let c = range.c0; c <= range.c1; c++) {
       const g = cols[c];
-      const top = get(range.r0, g);
+      // Category columns copy the code, not the label shown.
+      const top = catCol(g) ? table.datasets[g.col].values[range.r0]?.[g.rep] : get(range.r0, g);
       for (let r = range.r0 + 1; r <= range.r1; r++) {
         const f = g.col !== -2 ? formulaAt(table, g.col, range.r0, g.rep) : undefined;
         if (g.col === -2) titles.push({ row: r, title: (top as string | undefined) ?? '' });
@@ -617,6 +638,10 @@ export function DataGrid({ table }: { table: DataTable }) {
             },
           },
         ],
+      },
+      table.kind === 'multi' && sets.length === 1 && {
+        label: isCategory(table.datasets[sets[0]]) ? msg('Hold numbers in this column') : msg('Hold text categories in this column'),
+        run: () => editTable(table.id, (t) => (isCategory(t.datasets[sets[0]]) ? toNumbers(t, sets[0]) : toCategories(t, sets[0]))),
       },
       sets.length === 1 && {
         kind: 'sub',
@@ -889,7 +914,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                       key={c}
                       data-r={r}
                       data-c={c}
-                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}${fx ? ' fx' : ''}`}
+                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}${fx ? ' fx' : ''}${catCol(g) ? ' cat' : ''}`}
                       title={ex ? t('Excluded: left out of analyses and graphs') : fx ? `${fx}${v == null ? ` (${t('no value')})` : ''}` : undefined}
                       onMouseDown={(e) => {
                         if (e.button === 2) {
@@ -922,7 +947,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                           ref={editRef}
                           className="cell-edit"
                           value={editing.value}
-                          inputMode={g.col === -2 ? 'text' : 'decimal'}
+                          inputMode={g.col === -2 || catCol(g) ? 'text' : 'decimal'}
                           onChange={(e) => setEditing({ value: e.target.value })}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
