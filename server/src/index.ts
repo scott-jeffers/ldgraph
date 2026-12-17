@@ -6,6 +6,7 @@
  *   POST /v1/project     create_project      POST /v1/analyze    run_analysis
  *   POST /v1/graph       render_graph        POST /v1/export     export_pzfx
  *   POST /v1/read-link   read_share_link     POST /v1/open       open_file
+ *   POST /v1/advanced    advanced_analysis
  *
  * It keeps nothing: no database, no storage, and request bodies are never logged. Each
  * call builds what it needs with the app's own code (../../src), answers and forgets.
@@ -54,6 +55,7 @@ const REST: Record<string, string> = {
   '/v1/export': 'export_pzfx',
   '/v1/read-link': 'read_share_link',
   '/v1/open': 'open_file',
+  '/v1/advanced': 'advanced_analysis',
 };
 
 async function readBody(req: Request, max: number): Promise<string | Response> {

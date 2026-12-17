@@ -1323,6 +1323,76 @@ def _stability():
     return res
 out["stability"] = _stability()
 
+def _multivariate():
+    from sklearn.datasets import load_iris, load_linnerud
+    from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+    from sklearn.decomposition import FactorAnalysis
+    from sklearn.cross_decomposition import PLSRegression
+    from sklearn.model_selection import LeaveOneOut, cross_val_predict
+    from statsmodels.multivariate.manova import MANOVA
+    import scipy.linalg as sla
+    res = {}
+    # --- Discriminant: Fisher's iris data
+    ir = load_iris()
+    X = ir.data; g = ir.target
+    lda = LinearDiscriminantAnalysis(solver="svd").fit(X, g)
+    pred = lda.predict(X)
+    # Posteriors with the unbiased pooled covariance (divisor N - k), as MASS::lda in R and most
+    # statistics packages; scikit-learn's predict_proba divides by N instead.
+    mk = np.array([X[g == c].mean(0) for c in range(3)])
+    Si = np.linalg.inv(sum((X[g == c] - mk[c]).T @ (X[g == c] - mk[c]) for c in range(3)) / (len(g) - 3))
+    pri = np.bincount(g) / len(g)
+    sc = X @ Si @ mk.T - 0.5 * np.einsum("ij,jk,ik->i", mk, Si, mk) + np.log(pri)
+    post = np.exp(sc - sc.max(1, keepdims=True)); post /= post.sum(1, keepdims=True)
+    loo = cross_val_predict(LinearDiscriminantAnalysis(solver="svd"), X, g, cv=LeaveOneOut())
+    df = pd.DataFrame(X, columns=["a", "b", "c", "d"]); df["g"] = g.astype(str)
+    mv = MANOVA.from_formula("a + b + c + d ~ g", data=df).mv_test().results["g"]["stat"]
+    k = 3; N = len(g)
+    means = np.array([X[g == c].mean(0) for c in range(k)]); grand = X.mean(0)
+    W = sum(((X[g == c] - means[c]).T @ (X[g == c] - means[c])) for c in range(k))
+    B = sum((g == c).sum() * np.outer(means[c] - grand, means[c] - grand) for c in range(k))
+    ev = sla.eigh(B, W, eigvals_only=True)[::-1][:2]
+    res["lda"] = {"X": X.tolist(), "g": g.tolist(), "pred": pred.tolist(), "post_first": post[:5].tolist(), "post_70": post[70].tolist(),
+                  "loo": loo.tolist(), "eigen": ev.tolist(),
+                  "wilks": [float(mv.loc["Wilks' lambda", c]) for c in ["Value", "F Value", "Num DF", "Den DF", "Pr > F"]]}
+    # --- Factor analysis: two-factor structure, six variables
+    rng = np.random.default_rng(20261217)
+    f = rng.normal(size=(120, 2))
+    Lt = np.array([[0.8, 0.1], [0.7, 0.2], [0.75, 0.0], [0.1, 0.8], [0.2, 0.7], [0.0, 0.65]])
+    Xf = f @ Lt.T + rng.normal(scale=0.5, size=(120, 6))
+    Xf = np.round(Xf * 10 + 50, 1)
+    Z = (Xf - Xf.mean(0)) / Xf.std(0)
+    def norm(L):
+        ss = (L ** 2).sum(0); o = np.argsort(-ss); L = L[:, o]
+        for j in range(L.shape[1]):
+            if L[np.argmax(np.abs(L[:, j])), j] < 0: L[:, j] *= -1
+        return L
+    fa = FactorAnalysis(n_components=2, rotation="varimax", tol=1e-10, max_iter=100000, svd_method="lapack").fit(Z)
+    fa0 = FactorAnalysis(n_components=2, tol=1e-10, max_iter=100000, svd_method="lapack").fit(Z)
+    R = np.corrcoef(Xf.T)
+    p = 6; n = 120
+    chi = -(n - 1 - (2 * p + 5) / 6) * np.log(np.linalg.det(R))
+    Ri = np.linalg.inv(R); P = -Ri / np.sqrt(np.outer(np.diag(Ri), np.diag(Ri)))
+    np.fill_diagonal(P, 0); R0 = R.copy(); np.fill_diagonal(R0, 0)
+    kmo = (R0 ** 2).sum() / ((R0 ** 2).sum() + (P ** 2).sum())
+    res["factor"] = {"X": Xf.tolist(), "loadings": norm(fa.components_.T).tolist(), "loadings_none": norm(fa0.components_.T).tolist(),
+                     "uniq": fa.noise_variance_.tolist(), "eigen": np.sort(np.linalg.eigvalsh(R))[::-1].tolist(),
+                     "bartlett": [float(chi), float(stats.chi2.sf(chi, p * (p - 1) / 2))], "kmo": float(kmo)}
+    # --- PLS: Linnerud (exercise -> physiology)
+    ln = load_linnerud()
+    Xp = ln.data.astype(float); Yp = ln.target.astype(float)
+    out_p = {"X": Xp.tolist(), "Y": Yp.tolist(), "coef": {}, "q2": []}
+    for A in (1, 2):
+        m = PLSRegression(n_components=A, scale=True, tol=1e-12, max_iter=5000).fit(Xp, Yp)
+        out_p["coef"][str(A)] = {"coef": m.coef_.T.tolist(), "intercept": (Yp.mean(0) - m.coef_ @ Xp.mean(0)).tolist(), "x_weights": m.x_weights_.tolist()}
+    ssk = ((Yp - Yp.mean(0)) ** 2).sum(0)
+    for A in (1, 2, 3):
+        pr = cross_val_predict(PLSRegression(n_components=A, scale=True, tol=1e-12, max_iter=5000), Xp, Yp, cv=LeaveOneOut())
+        out_p["q2"].append(float(1 - (((Yp - pr) ** 2).sum(0) / ssk).sum() / Yp.shape[1]))
+    res["pls"] = out_p
+    return res
+out["multivariate"] = _multivariate()
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

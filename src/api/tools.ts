@@ -13,6 +13,7 @@ import { baseName, fileFromArgs, readFile } from './files';
 import { emptyProject } from '../model/factory';
 import { buildProject } from './build';
 import { guideText } from './guide';
+import { ADVANCED_SCHEMA, runAdvanced } from './advanced';
 import { analysisResults, APP_URL, graphDescription, graphSvg, ldgraphFile, outline, projectToSpec, shareInfo } from './outputs';
 import { SpecError, type AnalysisSpec, type GraphSpec, type ProjectSpec, type TableSpec } from './spec';
 import type { Project } from '../model/types';
@@ -261,6 +262,17 @@ export const TOOLS: ToolDef[] = [
       const p = buildProject({ tables: [obj(args.table, 'table') as unknown as TableSpec], analyses: [a], graphs: [] });
       const { md, results } = resultsMarkdown(p);
       return { text: `${md}\n\nAll P values are two-tailed; confidence intervals are 95%.`, graphs: [], files: [], data: { results: results.map(({ text: _t, ...r }) => r) } };
+    },
+  },
+  {
+    name: 'advanced_analysis',
+    title: 'Run an advanced multivariate analysis',
+    description:
+      'Analyses not in the LDGraph app: linear discriminant analysis (predict a group from several measurements, with classification and leave-one-out accuracy), exploratory factor analysis (maximum likelihood, varimax, KMO and Bartlett), and PLS regression (many correlated predictors, cross-validated Q², VIP). Give the data as named columns. Returns results as text and data, no link.',
+    inputSchema: ADVANCED_SCHEMA as unknown as Record<string, unknown>,
+    run(args) {
+      const r = runAdvanced(args);
+      return { text: r.text, graphs: [], files: [], data: r.data };
     },
   },
   {

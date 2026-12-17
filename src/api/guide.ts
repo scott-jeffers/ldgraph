@@ -105,7 +105,11 @@ export function guideText(topic: 'all' | 'tables' | 'analyses' | 'graphs' | 'pic
         out.push(`- **${a.type}**: ${a.name} (${sets} data sets). ${a.blurb}${OPTIONS[a.type] ? ` Options: ${OPTIONS[a.type]}` : ''}`);
       }
     }
-    out.push('');
+    out.push(
+      '### Not in the app: the advanced_analysis tool',
+      'Discriminant analysis, factor analysis and PLS regression run through the separate advanced_analysis tool, which takes named columns rather than a table and returns results only (no graphs or link).',
+      '',
+    );
   }
   if (topic === 'all' || topic === 'graphs') {
     out.push(

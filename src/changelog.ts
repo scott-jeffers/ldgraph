@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.107.0',
+    date: '2026-12-17',
+    notes: [
+      'For Claude and other connector users: a new advanced_analysis tool runs linear discriminant analysis (with leave-one-out accuracy), exploratory factor analysis (maximum likelihood, varimax, KMO and Bartlett) and PLS regression (cross-validated Q² and VIP) on named columns. These are not in the Analyze dialog.',
+    ],
+  },
+  {
     version: '0.106.0',
     date: '2026-12-17',
     notes: [
