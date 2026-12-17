@@ -2,6 +2,7 @@
 import { pdfFontFile, pdfFontFor } from './fonts';
 import { APP_NAME } from '../brand';
 import { msg } from '../i18n';
+import { PNG_LINK_KEY, addPngText, svgWithLink } from '../io/pngLink';
 
 /** The picture formats a graph or layout can be exported as. */
 export type PictureFormat = 'svg' | 'pdf' | 'png' | 'tiff';
@@ -13,11 +14,12 @@ export const PICTURE_FORMATS: { v: PictureFormat; label: string }[] = [
   { v: 'tiff', label: msg('TIFF, 600 dpi') },
 ];
 
-export async function exportPicture(svg: SVGSVGElement, name: string, kind: PictureFormat) {
-  if (kind === 'svg') return exportSVG(svg, name);
+/** `link`, when given, goes inside PNG and SVG files so dropping the file back reopens the graph. */
+export async function exportPicture(svg: SVGSVGElement, name: string, kind: PictureFormat, link?: string | null) {
+  if (kind === 'svg') return exportSVG(svg, name, link);
   if (kind === 'pdf') return exportPDF(svg, name);
   if (kind === 'tiff') return exportTIFF(svg, name);
-  return exportPNG(svg, name);
+  return exportPNG(svg, name, 600, link);
 }
 
 export function svgString(svg: SVGSVGElement): string {
@@ -47,8 +49,9 @@ export function safeName(s: string) {
   return (s || 'graph').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'graph';
 }
 
-export function exportSVG(svg: SVGSVGElement, name: string) {
-  download(`${safeName(name)}.svg`, new Blob([svgString(svg)], { type: 'image/svg+xml' }));
+export function exportSVG(svg: SVGSVGElement, name: string, link?: string | null) {
+  const text = svgString(svg);
+  download(`${safeName(name)}.svg`, new Blob([link ? svgWithLink(text, link) : text], { type: 'image/svg+xml' }));
 }
 
 /**
@@ -80,7 +83,13 @@ async function rasterSource(svg: SVGSVGElement): Promise<string> {
 }
 
 /** Render the SVG to a PNG at the given resolution. */
-export async function pngBlob(svg: SVGSVGElement, dpi = 600): Promise<Blob> {
+export async function pngBlob(svg: SVGSVGElement, dpi = 600, link?: string | null): Promise<Blob> {
+  const plain = await plainPng(svg, dpi);
+  if (!link) return plain;
+  return new Blob([addPngText(new Uint8Array(await plain.arrayBuffer()), PNG_LINK_KEY, link) as BlobPart], { type: 'image/png' });
+}
+
+async function plainPng(svg: SVGSVGElement, dpi: number): Promise<Blob> {
   const vb = svg.viewBox.baseVal;
   const scale = dpi / 96;
   const canvas = document.createElement('canvas');
@@ -101,8 +110,8 @@ export async function pngBlob(svg: SVGSVGElement, dpi = 600): Promise<Blob> {
   return new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not render the graph image.'))), 'image/png'));
 }
 
-export async function exportPNG(svg: SVGSVGElement, name: string, dpi = 600) {
-  download(`${safeName(name)}-${dpi}dpi.png`, await pngBlob(svg, dpi));
+export async function exportPNG(svg: SVGSVGElement, name: string, dpi = 600, link?: string | null) {
+  download(`${safeName(name)}-${dpi}dpi.png`, await pngBlob(svg, dpi, link));
 }
 
 /**
@@ -110,10 +119,39 @@ export async function exportPNG(svg: SVGSVGElement, name: string, dpi = 600) {
  * slides and documents. The blob is passed as a promise so Safari keeps the click's
  * permission while it renders.
  */
-export async function copyGraphImage(svg: SVGSVGElement): Promise<void> {
+export async function copyGraphImage(svg: SVGSVGElement, link?: string | null, withLinkText = false): Promise<void> {
   if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write)
     throw new Error("This browser can't copy pictures. Use Export PNG instead.");
-  await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob(svg, 300) })]);
+  const png = pngBlob(svg, 300, link);
+  if (!link || !withLinkText) {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    return;
+  }
+  // Picture, a web-page version (the picture with the link under it) and the bare link, so
+  // mail and documents get a clickable link and chat boxes get the address.
+  const html = png.then(async (b) => {
+    const data = await blobDataUrl(b);
+    const label = msg('Open this graph in {app}').replace('{app}', APP_NAME);
+    return new Blob([`<div><img src="${data}" alt="" style="max-width:100%"><br><a href="${escapeAttr(link)}">${label}</a></div>`], { type: 'text/html' });
+  });
+  const items: Record<string, Promise<Blob>> = { 'image/png': png, 'text/plain': Promise.resolve(new Blob([link], { type: 'text/plain' })), 'text/html': html };
+  try {
+    await navigator.clipboard.write([new ClipboardItem(items)]);
+  } catch {
+    // Some browsers take only one kind at a time: the link matters most here.
+    await navigator.clipboard.writeText(link);
+  }
+}
+
+const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+function blobDataUrl(b: Blob): Promise<string> {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result));
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(b);
+  });
 }
 
 /** Render the SVG to raw pixels at the given resolution, on white. */

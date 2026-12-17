@@ -1,6 +1,6 @@
 import { draws } from '../analysis/registry';
 import { create } from 'zustand';
-import type { Analysis, Cell, DataTable, GraphOptions, Layout, Project, ProjectInfo, SheetRef, TableKind } from './types';
+import type { Analysis, Cell, DataTable, GraphOptions, Layout, Project, ProjectInfo, Report, SheetRef, TableKind } from './types';
 import { emptyDataSet, emptyProject, newGraph, newTable } from './factory';
 import { uid } from './ids';
 import { t } from '../i18n';
@@ -68,6 +68,8 @@ export interface State {
   /** Puts a table in a folder (or none), optionally before another table there. */
   moveTable: (tableId: string, folderId: string | null, beforeTableId?: string) => void;
   updateLayout: (id: string, patch: Partial<Layout>, coalesceKey?: string) => void;
+  addReport: (report: Report) => void;
+  updateReport: (id: string, patch: Partial<Report>, coalesceKey?: string) => void;
 }
 
 export type { ProjectFile } from '../io/library';
@@ -165,6 +167,7 @@ function withoutSheet(p: Project, ref: SheetRef): Project {
       layouts: p.layouts?.map((l) => ({ ...l, panels: l.panels.map((id) => (id === ref.id ? null : id)), items: l.items?.filter((it) => it.graphId !== ref.id) })),
     };
   if (ref.kind === 'layout') return { ...p, layouts: (p.layouts ?? []).filter((l) => l.id !== ref.id) };
+  if (ref.kind === 'report') return { ...p, reports: (p.reports ?? []).filter((r) => r.id !== ref.id) };
   return p;
 }
 
@@ -360,7 +363,9 @@ export const useStore = create<State>((set, get) => ({
             ? { ...p, graphs: p.graphs.map((g) => (g.id === ref.id ? { ...g, name } : g)) }
             : ref.kind === 'layout'
               ? { ...p, layouts: (p.layouts ?? []).map((l) => (l.id === ref.id ? { ...l, name } : l)) }
-              : p,
+              : ref.kind === 'report'
+                ? { ...p, reports: (p.reports ?? []).map((r) => (r.id === ref.id ? { ...r, name } : r)) }
+                : p,
       `rename-${'id' in ref ? ref.id : ref.kind}`,
     );
   },
@@ -430,6 +435,13 @@ export const useStore = create<State>((set, get) => ({
   updateLayout(id, patch, key) {
     get().update((p) => ({ ...p, layouts: (p.layouts ?? []).map((l) => (l.id === id ? { ...l, ...patch } : l)) }), key);
   },
+  addReport(report) {
+    get().update((q) => ({ ...q, reports: [...(q.reports ?? []), report] }));
+    set({ current: { kind: 'report', id: report.id } });
+  },
+  updateReport(id, patch, key) {
+    get().update((p) => ({ ...p, reports: (p.reports ?? []).map((r) => (r.id === id ? { ...r, ...patch } : r)) }), key);
+  },
 }));
 
 export function fixSelection(get: () => State, set: (s: Partial<State>) => void) {
@@ -440,7 +452,8 @@ export function fixSelection(get: () => State, set: (s: Partial<State>) => void)
     (current.kind === 'table' && project.tables.some((t) => t.id === current.id)) ||
     (current.kind === 'analysis' && project.analyses.some((a) => a.id === current.id)) ||
     (current.kind === 'graph' && project.graphs.some((g) => g.id === current.id)) ||
-    (current.kind === 'layout' && (project.layouts ?? []).some((l) => l.id === current.id));
+    (current.kind === 'layout' && (project.layouts ?? []).some((l) => l.id === current.id)) ||
+    (current.kind === 'report' && (project.reports ?? []).some((r) => r.id === current.id));
   if (!exists) set({ current: project.tables[0] ? { kind: 'table', id: project.tables[0].id } : { kind: 'info' } });
 }
 

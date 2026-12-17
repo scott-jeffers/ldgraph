@@ -14,6 +14,7 @@ const SECTION_OF: Record<SheetRef['kind'], Section | 'info'> = {
   graph: 'graphs',
   layout: 'layouts',
   layouts: 'layouts',
+  report: 'layouts',
   info: 'info',
 } as Record<SheetRef['kind'], Section | 'info'>;
 

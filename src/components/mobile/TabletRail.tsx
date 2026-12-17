@@ -4,7 +4,7 @@ import type { SheetRef } from '../../model/types';
 import { t, useT } from '../../i18n';
 import { IconGraph, IconInfo, IconLayout, IconResults, IconTable } from '../icons';
 
-const SECTION: Record<SheetRef['kind'], string> = { table: 'data', analysis: 'results', graph: 'graphs', layout: 'layouts', layouts: 'layouts', info: 'info' };
+const SECTION: Record<SheetRef['kind'], string> = { table: 'data', analysis: 'results', graph: 'graphs', layout: 'layouts', layouts: 'layouts', info: 'info', report: 'layouts' };
 
 /**
  * Tablets in portrait: the navigator folds into a narrow ink rail so the sheet keeps the

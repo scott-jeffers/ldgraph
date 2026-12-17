@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { familyTableId, useStore } from './model/store';
 import { Toolbar } from './components/Toolbar';
 import { openWithPicker, saveProject, saveProjectAs } from './io/projectFile';
@@ -8,11 +8,15 @@ import { ResultsView } from './components/ResultsView';
 import { GraphView } from './components/GraphView';
 import { InfoView } from './components/InfoView';
 import { LayoutView, LayoutsEmpty } from './components/LayoutView';
+
+// Reports pull in the server renderer for layouts, so they load when first opened.
+const ReportView = lazy(() => import('./components/ReportView').then((m) => ({ default: m.ReportView })));
 import { NewTableDialog } from './components/NewTableDialog';
 import { ExamplesDialog } from './components/ExamplesDialog';
 import { CreditLine } from './components/CreditLine';
 import { AnalyzeDialog } from './components/AnalyzeDialog';
 import { copyGraphImage, exportPicture, type PictureFormat } from './graph/exportGraph';
+import { graphLink, linkInPicture } from './io/pngLink';
 import { ContextMenu } from './components/ContextMenu';
 import { menuHandler } from './menu/menu';
 import { app, sameSheet, setAppActions, sheetMenu, sheetName } from './menu/sheets';
@@ -20,7 +24,8 @@ import type { AnalysisType, SheetRef, TableKind } from './model/types';
 import { Welcome } from './components/Welcome';
 import { FamilyTabs } from './components/FamilyTabs';
 import { goBack, goForward, stepFamily } from './model/sheetHistory';
-import { newProject } from './io/library';
+import { newProject, viewSharedProject } from './io/library';
+import { decodeProject, isShareHash } from './io/shareLink';
 import { importDataFile, DATA_EXTENSIONS } from './io/openFile';
 import { openAndReport } from './io/projectFile';
 import { NewGraphDialog } from './components/NewGraphDialog';
@@ -85,11 +90,13 @@ export default function App() {
   // Opening or starting any project leaves the start screen.
   useEffect(() => useUI.getState().setHome(false), [s.projectId]);
   useEffect(() => {
-    function render(svg: SVGSVGElement, name: string, what: PictureFormat | 'copy') {
-      if (what !== 'copy') exportPicture(svg, name, what)?.catch((e) => toast(e instanceof Error ? e.message : String(e)));
+    function render(svg: SVGSVGElement, name: string, what: PictureFormat | 'copy' | 'copy-link', ref: SheetRef) {
+      // A graph's PNG and SVG carry a link to the graph and its data; dropping the file back reopens it.
+      const link = ref.kind === 'graph' ? graphLink(useStore.getState().project, ref.id) : null;
+      if (what !== 'copy' && what !== 'copy-link') exportPicture(svg, name, what, link)?.catch((e) => toast(e instanceof Error ? e.message : String(e)));
       else
-        copyGraphImage(svg)
-          .then(() => toast('Copied. Paste it into your slides or document.'))
+        copyGraphImage(svg, link, what === 'copy-link')
+          .then(() => toast(what === 'copy-link' ? tr('Copied the graph and its link. Anyone with the link can open the graph and its data.') : tr('Copied. Paste it into your slides or document.')))
           .catch((e) => toast(e instanceof Error && e.name !== 'NotAllowedError' ? e.message : "The picture couldn't be copied. Use Export PNG instead."));
     }
     setAppActions({
@@ -110,9 +117,9 @@ export default function App() {
         const st = useStore.getState();
         const name = sheetName(st.project, ref);
         // The current sheet renders now, inside the click, which Safari needs for the clipboard.
-        if (sameSheet(ref, st.current) && svgRef.current) return render(svgRef.current, name, what);
+        if (sameSheet(ref, st.current) && svgRef.current) return render(svgRef.current, name, what, ref);
         st.select(ref);
-        requestAnimationFrame(() => requestAnimationFrame(() => svgRef.current && render(svgRef.current, name, what)));
+        requestAnimationFrame(() => requestAnimationFrame(() => svgRef.current && render(svgRef.current, name, what, ref)));
       },
     });
   }, [toast]);
@@ -129,6 +136,22 @@ export default function App() {
       e.preventDefault();
       void (async () => {
         for (const f of files) {
+          // A graph picture exported from here holds a link to the graph: open that.
+          if (/\.(png|svg)$/i.test(f.name) || f.type === 'image/png' || f.type === 'image/svg+xml') {
+            const link = await linkInPicture(f).catch(() => null);
+            const hash = link ? link.slice(link.indexOf('#')) : '';
+            if (link && isShareHash(hash)) {
+              try {
+                const opened = decodeProject(hash);
+                await viewSharedProject(opened);
+                if (opened.graphs[0]) useStore.getState().select({ kind: 'graph', id: opened.graphs[0].id });
+                toast(tr('Opened the graph saved inside {name}.', { name: f.name }));
+              } catch (err) {
+                toast(err instanceof Error ? err.message : String(err));
+              }
+            } else toast(tr("{name} doesn't hold a graph link. Only PNG and SVG files exported from this app do.", { name: f.name }));
+            continue;
+          }
           const isData = DATA_EXTENSIONS.some((x) => f.name.toLowerCase().endsWith(x));
           if (isData && useStore.getState().projectId) {
             try {
@@ -254,6 +277,17 @@ export default function App() {
             : tr('Layout, 1 panel');
       body = <LayoutView ref={svgRef} layout={l} />;
     }
+  } else if (current.kind === 'report') {
+    const r = (project.reports ?? []).find((x) => x.id === current.id);
+    if (r) {
+      title = r.name;
+      kindLabel = r.blocks.length === 1 ? tr('Report, 1 part') : tr('Report, {n} parts', { n: r.blocks.length });
+      body = (
+        <Suspense fallback={<p className="report-loading">{tr('Loading…')}</p>}>
+          <ReportView report={r} />
+        </Suspense>
+      );
+    }
   } else {
     title = tr('Figure layouts');
     body = <LayoutsEmpty />;
@@ -269,10 +303,11 @@ export default function App() {
 
   function exportGraph(kind: PictureFormat) {
     if (!svgRef.current || !currentGraph) return;
-    exportPicture(svgRef.current, currentGraph.name, kind)?.catch((e) => toast(e instanceof Error ? e.message : String(e)));
+    const link = current.kind === 'graph' ? graphLink(project, current.id) : null;
+    exportPicture(svgRef.current, currentGraph.name, kind, link)?.catch((e) => toast(e instanceof Error ? e.message : String(e)));
   }
 
-  const editableTitle = current.kind === 'table' || current.kind === 'analysis' || current.kind === 'graph';
+  const editableTitle = current.kind === 'table' || current.kind === 'analysis' || current.kind === 'graph' || current.kind === 'report';
 
   const sharedDialogs = (
     <>

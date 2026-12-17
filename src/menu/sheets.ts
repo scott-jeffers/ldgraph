@@ -16,6 +16,7 @@ import { useUI } from '../model/ui';
 import { tableCSV } from '../io/tableCSV';
 import { download, safeName } from '../graph/exportGraph';
 import { msg, t as tr } from '../i18n';
+import { REPORT_TEMPLATES, newReport } from '../io/report';
 
 /** What App can do that the store can't: dialogs and the rendered graph. Set by App on mount. */
 export interface AppActions {
@@ -24,7 +25,7 @@ export interface AppActions {
   changeParameters: (analysisId: string) => void;
   newTable: () => void;
   /** Export or copy a graph or layout; it is opened first if it isn't the current sheet. */
-  picture: (ref: SheetRef, what: PictureFormat | 'copy') => void;
+  picture: (ref: SheetRef, what: PictureFormat | 'copy' | 'copy-link') => void;
   /** Open the keyboard shortcuts sheet. */
   shortcuts: () => void;
   /** Open Go to (Ctrl+K). */
@@ -56,11 +57,12 @@ export function sheetName(p: Project, ref: SheetRef): string {
   if (ref.kind === 'analysis') return p.analyses.find((a) => a.id === ref.id)?.name ?? tr('results');
   if (ref.kind === 'graph') return p.graphs.find((g) => g.id === ref.id)?.name ?? tr('graph');
   if (ref.kind === 'layout') return (p.layouts ?? []).find((l) => l.id === ref.id)?.name ?? tr('layout');
+  if (ref.kind === 'report') return (p.reports ?? []).find((r) => r.id === ref.id)?.name ?? tr('report');
   return ref.kind === 'info' ? tr('Project info') : tr('Layouts');
 }
 
 export function canDeleteSheet(ref: SheetRef) {
-  return ref.kind === 'table' || ref.kind === 'analysis' || ref.kind === 'graph' || ref.kind === 'layout';
+  return ref.kind === 'table' || ref.kind === 'analysis' || ref.kind === 'graph' || ref.kind === 'layout' || ref.kind === 'report';
 }
 
 /** Delete after asking. Undo brings it back. */
@@ -114,6 +116,7 @@ export function pictureItems(ref: SheetRef): MenuSource {
   const isLayout = ref.kind === 'layout';
   return [
     { label: isLayout ? msg('Copy figure') : msg('Copy graph'), shortcut: 'Mod+Shift+C', run: () => app.picture(ref, 'copy') },
+    !isLayout && { label: msg('Copy graph with its link'), run: () => app.picture(ref, 'copy-link') },
     {
       kind: 'sub',
       label: msg('Export'),
@@ -227,7 +230,7 @@ export function exportTableCSV(tableId: string) {
 }
 
 /** Menu for a navigator section heading. */
-export function sectionMenu(section: 'tables' | 'results' | 'graphs' | 'layouts'): MenuSource {
+export function sectionMenu(section: 'tables' | 'results' | 'graphs' | 'layouts' | 'reports'): MenuSource {
   const s = useStore.getState();
   const family = familyTableId(s.project, s.current);
   const help = [SEP, { label: msg('Go to…'), shortcut: 'Mod+K', run: () => app.goTo() }, { label: msg('Keyboard shortcuts'), shortcut: 'Mod+/', run: () => app.shortcuts() }];
@@ -235,7 +238,13 @@ export function sectionMenu(section: 'tables' | 'results' | 'graphs' | 'layouts'
   if (section === 'results') return [analyzeItem(family), ...help];
   if (section === 'graphs')
     return [{ label: msg('New graph of the selected table'), primary: true, disabled: family ? false : 'Choose a data table first', run: () => family && s.addGraph(family) }, ...help];
+  if (section === 'reports') return [{ kind: 'heading', label: msg('New report from a template') }, ...reportTemplateItems(), ...help];
   return [{ label: msg('New layout'), primary: true, disabled: s.project.graphs.length ? false : 'Make a graph first', run: () => s.addLayout() }, ...help];
+}
+
+/** One menu item per report template; each makes the report and opens it. */
+export function reportTemplateItems(): MenuEntry[] {
+  return REPORT_TEMPLATES.map((tp) => ({ label: tp.label, run: () => { const st = useStore.getState(); st.addReport(newReport(st.project, tp.id)); } }));
 }
 
 /** "Change graph type" for a graph's navigator item, the same list as the Format panel. */

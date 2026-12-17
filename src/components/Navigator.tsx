@@ -4,11 +4,11 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type React from "react";
 import { familyTableId, useStore } from "../model/store";
 import type { DataTable, Folder, SheetRef } from "../model/types";
-import { formatShortcut, type MenuEntry } from "../menu/model";
+import { formatShortcut, tidy, type MenuEntry } from "../menu/model";
 import { VERSION } from "../pwa";
 import { SOURCE_URL } from "../brand";
 import { THEMES, applyTheme, initialTheme, type ThemeKey } from "../theme";
-import { menuHandler } from "../menu/menu";
+import { menuHandler, useMenu } from "../menu/menu";
 import { msg, t as tr, useT } from "../i18n";
 import { LanguagePicker } from "./LanguagePicker";
 import { app, deleteSheet, sectionMenu, sheetMenu } from "../menu/sheets";
@@ -724,6 +724,40 @@ export function Navigator({
                 icon={<IconLayout />}
               />
             )}
+          </ul>
+        )}
+      </section>
+
+      <section
+        onContextMenu={menuHandler(tr("Reports"), () => sectionMenu("reports"))}
+      >
+        <h2>
+          {secHead(msg("Reports"), project.reports?.length ?? 0)}
+          <button
+            className="nav-add"
+            aria-haspopup="menu"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              useMenu.getState().show(r.left, r.bottom + 4, tidy(sectionMenu("reports")), tr("New report"), e.currentTarget);
+            }}
+            title={tr("New report")}
+            aria-label={tr("New report")}
+          >
+            <IconPlus />
+          </button>
+        </h2>
+        {isOpen("sec:Reports") && !!project.reports?.length && (
+          <ul>
+            {project.reports.map((r) => (
+              <Item
+                {...common}
+                key={r.id}
+                sheet={{ kind: "report", id: r.id }}
+                name={r.name}
+                tableId={null}
+                icon={<IconResults />}
+              />
+            ))}
           </ul>
         )}
       </section>

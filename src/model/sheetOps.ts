@@ -3,7 +3,7 @@
  * linked to it, and move a sheet up or down. Pure; callers run them through
  * store.update so each is one undo step.
  */
-import type { Analysis, DataTable, Graph, Layout, Project, SheetRef } from './types';
+import type { Analysis, DataTable, Graph, Layout, Project, Report, SheetRef } from './types';
 import { uid } from './ids';
 
 function copyName(name: string, taken: string[]): string {
@@ -67,6 +67,12 @@ export function duplicateSheet(p: Project, ref: SheetRef): { project: Project; c
     if (!l) return null;
     const c: Layout = { ...structuredClone(l), id: uid('lay'), name: copyName(l.name, (p.layouts ?? []).map((x) => x.name)) };
     return { project: { ...p, layouts: insertAfter(p.layouts ?? [], l.id, [c]) }, copy: { kind: 'layout', id: c.id } };
+  }
+  if (ref.kind === 'report') {
+    const r = (p.reports ?? []).find((x) => x.id === ref.id);
+    if (!r) return null;
+    const c: Report = { ...structuredClone(r), id: uid('rep'), name: copyName(r.name, (p.reports ?? []).map((x) => x.name)), blocks: r.blocks.map((b) => ({ ...b, id: uid('rb') })) };
+    return { project: { ...p, reports: insertAfter(p.reports ?? [], r.id, [c]) }, copy: { kind: 'report', id: c.id } };
   }
   return null;
 }
@@ -173,6 +179,10 @@ export function moveSheet(p: Project, ref: SheetRef, dir: -1 | 1): Project {
   if (ref.kind === 'layout') {
     const layouts = swap(p.layouts ?? [], () => true);
     return layouts === p.layouts ? p : { ...p, layouts };
+  }
+  if (ref.kind === 'report') {
+    const reports = swap(p.reports ?? [], () => true);
+    return reports === p.reports ? p : { ...p, reports };
   }
   return p;
 }

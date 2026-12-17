@@ -27,8 +27,8 @@ const TABLE_STYLES: { v: NonNullable<LayoutItem["tableStyle"]>; label: string; h
   { v: "plain", label: msg("Plain"), hint: msg("One rule under the header") },
 ];
 import { uid } from "../model/ids";
-import { menuHandler } from "../menu/menu";
-import { SEP, type MenuSource } from "../menu/model";
+import { menuHandler, useMenu } from "../menu/menu";
+import { SEP, tidy, type MenuSource } from "../menu/model";
 import { sheetMenu } from "../menu/sheets";
 import { useUI } from "../model/ui";
 import { useFormatSheet } from "./mobile/FormatSheet";
@@ -40,7 +40,8 @@ import {
   freeLetters,
   freeSpot,
   LETTER_GUTTER_MM,
-  matchSize,
+  sizeItems,
+  centerOnPage,
   restack,
   snapMove,
   snapSize,
@@ -589,7 +590,27 @@ export function FreeLayoutEditor({
         { label: msg("Down"), run: () => setItems(distributeItems(items, ids, "y")) },
       ],
     },
-    ids.length > 1 && { label: msg("Make the same size as the first chosen"), run: () => setItems(matchSize(items, ids)) },
+    ids.length > 1 && {
+      kind: "sub",
+      label: msg("Make the same size"),
+      items: [
+        { label: msg("As the first chosen"), run: () => setItems(sizeItems(items, ids, "first")) },
+        { label: msg("As the smallest"), run: () => setItems(sizeItems(items, ids, "smallest")) },
+        { label: msg("As the largest"), run: () => setItems(sizeItems(items, ids, "largest")) },
+        SEP,
+        { label: msg("Width only (the widest)"), run: () => setItems(sizeItems(items, ids, "width")) },
+        { label: msg("Height only (the tallest)"), run: () => setItems(sizeItems(items, ids, "height")) },
+      ],
+    },
+    ids.length > 0 && {
+      kind: "sub",
+      label: msg("Center on the page"),
+      items: [
+        { label: msg("Across and down"), run: () => setItems(centerOnPage(items, ids, l, "both")) },
+        { label: msg("Across"), run: () => setItems(centerOnPage(items, ids, l, "x")) },
+        { label: msg("Down"), run: () => setItems(centerOnPage(items, ids, l, "y")) },
+      ],
+    },
     { label: msg("Bring to front"), run: () => setItems(restack(items, ids, "front")) },
     { label: msg("Send to back"), run: () => setItems(restack(items, ids, "back")) },
     SEP,
@@ -867,8 +888,26 @@ export function FreeLayoutEditor({
               <button className="btn ghost small" disabled={sel.length < 3} onClick={() => setItems(distributeItems(items, sel, "y"))}>
                 {t("Space evenly down")}
               </button>
-              <button className="btn ghost small" onClick={() => setItems(matchSize(items, sel))}>
-                {t("Same size")}
+              <button
+                className="btn ghost small"
+                aria-haspopup="menu"
+                disabled={sel.length < 2}
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  useMenu.getState().show(r.left, r.bottom + 4, tidy([
+                    { label: msg("As the first chosen"), run: () => setItems(sizeItems(items, sel, "first")) },
+                    { label: msg("As the smallest"), run: () => setItems(sizeItems(items, sel, "smallest")) },
+                    { label: msg("As the largest"), run: () => setItems(sizeItems(items, sel, "largest")) },
+                    SEP,
+                    { label: msg("Width only (the widest)"), run: () => setItems(sizeItems(items, sel, "width")) },
+                    { label: msg("Height only (the tallest)"), run: () => setItems(sizeItems(items, sel, "height")) },
+                  ]), t("Same size"), e.currentTarget);
+                }}
+              >
+                {t("Same size")} <span aria-hidden>▾</span>
+              </button>
+              <button className="btn ghost small" disabled={!sel.length} onClick={() => setItems(centerOnPage(items, sel, l, "both"))}>
+                {t("Center on page")}
               </button>
               {sameGroup(items, sel) ? (
                 <button className="btn ghost small" onClick={() => setItems(groupItems(items, sel, false))}>
