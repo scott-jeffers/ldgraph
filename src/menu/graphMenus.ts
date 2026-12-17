@@ -4,7 +4,7 @@
  * tags each part with data-el (and data-i, data-a, data-b, data-v, data-x).
  */
 import { useStore } from '../model/store';
-import type { AxisLook, DataTable, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle, TextLook, TextPart } from '../model/types';
+import type { AxisLook, DataTable, PointLook, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle, TextLook, TextPart } from '../model/types';
 import { draws } from '../analysis/registry';
 import { colorFor, NAMED_COLORS, PALETTES, SHAPE_NAMES, SHAPES, type Shape } from '../graph/palette';
 import { fitCurve, modelName, QUICK_MODELS, suggestModel } from '../graph/quickFit';
@@ -187,6 +187,57 @@ function lineItems(ctx: GraphMenuContext, i: number): MenuSource {
         ...CAP_WIDTHS.map((w) => ({ label: w === 0 ? msg('None') : `${w} pt`, role: 'radio' as const, checked: cur.capWidth === w, run: () => set(patchSeries(ctx, i, { capWidth: w })) })),
       ],
     },
+  ];
+}
+
+/** One point's own color, shape and label on this graph (the table is not changed). */
+function pointLookItems(ctx: GraphMenuContext, key: string, i: number, row: number, v: number, x?: number): MenuSource {
+  const { graph: g, table: t, set } = ctx;
+  const all = g.options.pointLook ?? {};
+  const cur: PointLook = all[key] ?? {};
+  const put = (p: Partial<PointLook>) => {
+    const next: PointLook = { ...cur, ...p };
+    for (const k of Object.keys(next) as (keyof PointLook)[]) if (!next[k]) delete next[k];
+    const looks = { ...all };
+    if (Object.keys(next).length) looks[key] = next;
+    else delete looks[key];
+    set({ pointLook: Object.keys(looks).length ? looks : undefined });
+  };
+  const st = seriesStyle(g, t, i);
+  const rowTitle = t.rowTitles?.[row]?.trim();
+  const valueText = x !== undefined && t.kind === 'xy' ? `(${x}, ${+v.toPrecision(4)})` : `${+v.toPrecision(4)}`;
+  return [
+    SEP,
+    { kind: 'heading', label: msg('This point only') },
+    {
+      kind: 'sub',
+      label: msg('Point color'),
+      swatch: cur.color ?? st.color,
+      items: [
+        { label: msg('Same as its data set'), swatch: st.color, role: 'radio' as const, checked: !cur.color, run: () => put({ color: undefined }) },
+        ...NAMED_COLORS.map((c) => ({ label: c.name, swatch: c.color, role: 'radio' as const, checked: cur.color?.toUpperCase() === c.color.toUpperCase(), run: () => put({ color: c.color }) })),
+      ],
+    },
+    {
+      kind: 'sub',
+      label: msg('Point shape'),
+      marker: { shape: cur.shape ?? st.shape, color: cur.color ?? st.color, open: st.open },
+      items: [
+        { label: msg('Same as its data set'), role: 'radio' as const, checked: !cur.shape, run: () => put({ shape: undefined }) },
+        ...SHAPES.map((sh) => ({ label: SHAPE_NAMES[sh], marker: { shape: sh, color: cur.color ?? st.color, open: st.open }, role: 'radio' as const, checked: cur.shape === sh, run: () => put({ shape: sh }) })),
+      ],
+    },
+    {
+      kind: 'sub',
+      label: msg('Point label'),
+      value: cur.label ?? tr('None'),
+      items: [
+        { label: msg('None'), role: 'radio' as const, checked: !cur.label, run: () => put({ label: undefined }) },
+        { label: tr('Its value: {v}', { v: valueText }), role: 'radio' as const, checked: cur.label === valueText, run: () => put({ label: valueText }) },
+        rowTitle && { label: tr('Its row title: {v}', { v: rowTitle }), role: 'radio' as const, checked: cur.label === rowTitle, run: () => put({ label: rowTitle }) },
+      ].filter(Boolean) as MenuEntry[],
+    },
+    Object.keys(cur).length > 0 && { label: msg('Reset this point'), run: () => put({ color: undefined, shape: undefined, label: undefined }) },
   ];
 }
 
@@ -482,6 +533,7 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
           disabled: cell ? false : msg('This point is a mean. Exclude its values in the data table.'),
           run: () => cell && s.editTable(t.id, (tt) => setExcluded(tt, [[tgt.i!, cell[0], cell[1]]], true)),
         },
+        ...(key ? pointLookItems(ctx, key, tgt.i, row, tgt.v, tgt.x) : []),
         SEP,
         ...seriesItems(ctx, tgt.i),
       ];

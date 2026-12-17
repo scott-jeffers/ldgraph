@@ -32,3 +32,6 @@ direction, gridlines both ways, frame and plot background).
 
 `v0.110.0-series.txt` gives the first data set of its first four graphs its own marker size,
 fill (`markerScale`, `fillOpacity`) and fitted curve thickness and pattern (`fitWidth`, `fitDash`).
+
+`v0.111.0-points.txt` gives single points of its first four graphs their own color, shape and label
+(`pointLook`, keyed like `hiddenPoints`).

@@ -429,6 +429,8 @@ export interface GraphOptions {
   textLook?: Partial<Record<TextPart, TextLook>>;
   /** Axis lines, ticks, gridlines, a frame round the plot and its background color. */
   axisLook?: AxisLook;
+  /** Single points with their own color, shape or label, keyed like hiddenPoints ("dataSetId:row:replicate", or "dataSetId:row" for a mean). */
+  pointLook?: Record<string, PointLook>;
   /** Volcano plots (Multiple variables tables): the effect and P value variables by data set index, and the cut-offs that mark a change as notable. */
   volcano?: { fc: number; p: number; fcCut: number; pCut: number };
   /** XY graphs of tables with an X error column: draw the horizontal error bars. Default true. */
@@ -472,6 +474,15 @@ export interface GraphNote {
 /** How one data set is drawn, when it differs from the palette's defaults. */
 /** How one kind of text on a graph looks, beyond its size. Absent fields keep the usual look. */
 /** How the axes and plot area look. Absent fields keep the defaults (thin black axes, ticks out, no grid, no frame). */
+/** One point's own look, on one graph. */
+export interface PointLook {
+  /** #rrggbb. */
+  color?: string;
+  shape?: 'circle' | 'square' | 'triangle' | 'diamond' | 'triangle-down' | 'hexagon';
+  /** A short label drawn beside the point. */
+  label?: string;
+}
+
 export interface AxisLook {
   /** Axis line and tick thickness in points (default 0.8). */
   width?: number;
