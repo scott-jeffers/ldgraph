@@ -2703,4 +2703,13 @@ export const ja: Record<string, string> = {
   "Its value: {v}": "その値：{v}",
   "Its row title: {v}": "その行タイトル：{v}",
   "Reset this point": "この点を元に戻す",
+  "Same as the graph": "グラフと同じ",
+  "Both ways": "両方向",
+  "Above only": "上のみ",
+  "Below only": "下のみ",
+  "Error bars for this data set": "このデータセットの誤差範囲",
+  "Error bar direction": "誤差範囲の向き",
+  "Box round the legend": "凡例の枠",
+  "Legend columns": "凡例の列数",
+  "Legend text size": "凡例の文字サイズ",
 };

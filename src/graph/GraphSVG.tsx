@@ -112,6 +112,23 @@ let Y_MINOR = 0;
 let Y_LOG = false;
 let Y_STEP = 0;
 let LEGEND_TOP = false;
+/** Legend text size (points), columns beside the plot, and a box round it. */
+let LEG_PT = 8;
+let LEG_COLS = 1;
+let LEG_FRAME = false;
+/** A legend beside the plot in one or more columns: each item's spot, and the whole width and height. */
+function sideLegend(titles: string[], extra: number) {
+  const rowH = LEG_PT * PT + 6;
+  const colW = Math.max(0, ...titles.map((t) => textWidth(t, LEG_PT))) + extra;
+  const cols = Math.max(1, Math.min(LEG_COLS, titles.length));
+  const per = Math.max(1, Math.ceil(titles.length / cols));
+  return { width: cols * colW, height: per * rowH, at: (k: number) => `translate(${Math.floor(k / per) * colW},${(k % per) * rowH})` };
+}
+/** The box round a legend, when asked for. */
+function LegendFrame({ w, h }: { w: number; h: number }) {
+  if (!LEG_FRAME) return null;
+  return <rect x={-4} y={-(LEG_PT * PT) / 2 - 3} width={Math.max(1, w)} height={Math.max(1, h)} fill="#fff" stroke="#000" strokeWidth={0.7} data-legend-frame="" />;
+}
 let NUM_FMT: NumFormat = 'auto';
 let Y_BREAK: Graph['options']['yBreak'] = null;
 let GRAPH_ID = '';
@@ -300,6 +317,9 @@ function applyStyle(o: Graph['options'], datasets: DataSet[], graphId = '') {
   Y_LABELS = Y_TICKS && o.yTickLabels?.length ? o.yTickLabels : null;
   Y_MINOR = Math.max(0, Math.min(9, Math.round(o.yMinor ?? 0)));
   LEGEND_TOP = o.legendPos === 'top';
+  LEG_PT = o.legendLook?.pt && o.legendLook.pt >= 4 && o.legendLook.pt <= 36 ? o.legendLook.pt : TICK_PT;
+  LEG_COLS = Math.max(1, Math.min(4, Math.round(o.legendLook?.columns ?? 1)));
+  LEG_FRAME = !!o.legendLook?.frame;
   NUM_FMT = o.numFormat ?? 'auto';
   Y_BREAK = o.yBreak ?? null;
   SERIES = datasets.map((d) => o.series?.[d.id]);
@@ -417,11 +437,11 @@ function hideSets(t: DataTable, o: Graph['options']): DataTable {
  * item's offset and the band height to reserve.
  */
 function legendRows(titles: string[], width: number, swatch: number) {
-  const rowH = TICK_PT * PT + 6;
+  const rowH = LEG_PT * PT + 6;
   let x = 0;
   let y = 0;
   const pos = titles.map((t) => {
-    const w = swatch + 5 + textWidth(t, TICK_PT) + 12;
+    const w = swatch + 5 + textWidth(t, LEG_PT) + 12;
     if (x > 0 && x + w > width) {
       x = 0;
       y += rowH;
@@ -431,7 +451,7 @@ function legendRows(titles: string[], width: number, swatch: number) {
     return p;
   });
   // Leave room under the last row for the top Y tick label, which sits half above the plot.
-  return { pos, height: titles.length ? y + rowH + (TICK_PT * PT) / 2 + 4 : 0 };
+  return { pos, rowsH: titles.length ? y + rowH : 0, width: titles.length ? Math.max(...pos.map((p, k) => p.x + swatch + 5 + textWidth(titles[k], LEG_PT) + 4)) : 0, height: titles.length ? y + rowH + (TICK_PT * PT) / 2 + 4 : 0 };
 }
 const PT = 96 / 72;
 
@@ -451,7 +471,18 @@ interface Props {
   fit?: AnalysisOutput | null;
 }
 
-function errorHalf(d: Descriptives & { up?: number }, kind: Graph['options']['errorBar']): number {
+/** A data set's own error bar kind, if it has one, else the graph's. */
+function errKind(kind: Graph['options']['errorBar'], i?: number): Graph['options']['errorBar'] {
+  return (i !== undefined && SERIES[i]?.errorBar) || kind;
+}
+/** Whether a data set draws error bars at all (its own kind, else the graph's). */
+function hasErrBars(kind: Graph['options']['errorBar'], i: number): boolean {
+  return errKind(kind, i) !== 'none';
+}
+/** Length of the upper error bar. `i` (a data set index) applies its own kind and direction. */
+function errorHalf(d: Descriptives & { up?: number }, kind: Graph['options']['errorBar'], i?: number): number {
+  kind = errKind(kind, i);
+  if (i !== undefined && SERIES[i]?.errorDir === 'down') return 0;
   if (kind === 'none') return 0;
   // Summary data entered without n: draw the error values as entered.
   if (d.up !== undefined) return d.up;
@@ -462,7 +493,9 @@ function errorHalf(d: Descriptives & { up?: number }, kind: Graph['options']['er
 }
 
 /** Length of the lower error bar; differs from the upper one only for +/− and limit entry formats. */
-function errorLow(d: Descriptives & { up?: number; down?: number }, kind: Graph['options']['errorBar']): number {
+function errorLow(d: Descriptives & { up?: number; down?: number }, kind: Graph['options']['errorBar'], i?: number): number {
+  kind = errKind(kind, i);
+  if (i !== undefined && SERIES[i]?.errorDir === 'up') return 0;
   if (kind === 'none') return 0;
   if (d.down !== undefined) return d.down;
   return errorHalf(d, kind);
@@ -817,10 +850,10 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
   let dataLo = Infinity;
   let lo = Infinity;
   let hi = -Infinity;
-  sets.forEach((_, k) => {
+  sets.forEach((st, k) => {
     const d = stats[k];
-    const e = errorHalf(d, o.errorBar) || 0;
-    const eLow = errorLow(d, o.errorBar) || 0;
+    const e = errorHalf(d, o.errorBar, st.i) || 0;
+    const eLow = errorLow(d, o.errorBar, st.i) || 0;
     const showsPoints = o.showPoints || o.style === 'box' || o.style === 'violin' || o.style === 'before-after';
     if (showsPoints || o.style === 'box') {
       lo = Math.min(lo, d.min);
@@ -898,8 +931,8 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
     const cx = x(k)! + bw / 2;
     const color = colorOf(o.palette, s.i);
     const shape = shapeOf(s.i);
-    const e = errorHalf(d, o.errorBar);
-    const eLow = errorLow(d, o.errorBar);
+    const e = errorHalf(d, o.errorBar, s.i);
+    const eLow = errorLow(d, o.errorBar, s.i);
     const points = o.showPoints ? beeswarm(s.vals, (v) => y(v), markR(s.i, r), bw * 0.42) : [];
     const pointMarks = points.map((p, j) => {
       const pl = ptLook(s.i, p.v);
@@ -924,7 +957,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
       );
     });
     if (o.showPoints) for (const g of GHOSTS) if (g.i === s.i) pointMarks.push(ghostMark(g, cx, y(g.v), r, color, `${s.title}: ${g.v} (excluded)`));
-    const hasErr = o.errorBar !== 'none' && Number.isFinite(e) && e > 0;
+    const hasErr = hasErrBars(o.errorBar, s.i) && ((Number.isFinite(e) && e > 0) || (Number.isFinite(eLow) && eLow > 0));
     if (o.style === 'bar') {
       const yb = y(Math.max(y.domain()[0], 0));
       const ym = y(d.mean);
@@ -1005,8 +1038,8 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
             return (
               <>
                 <line x1={cx} x2={cx} y1={y(d.mean - eLow)} y2={y(d.mean + e)} strokeWidth={ew} />
-                {cw > 0 && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean + e)} y2={y(d.mean + e)} strokeWidth={ew} />}
-                {cw > 0 && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean - eLow)} y2={y(d.mean - eLow)} strokeWidth={ew} />}
+                {cw > 0 && e > 0 && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean + e)} y2={y(d.mean + e)} strokeWidth={ew} />}
+                {cw > 0 && eLow > 0 && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean - eLow)} y2={y(d.mean - eLow)} strokeWidth={ew} />}
               </>
             );
           })()}
@@ -1103,8 +1136,8 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       const d = cellStats(table, i, r);
       if (!d) return;
       const ok = d.n > 1 || d.up !== undefined;
-      const e = ok ? errorHalf(d, o.errorBar) : 0;
-      const el = ok ? errorLow(d, o.errorBar) : 0;
+      const e = ok ? errorHalf(d, o.errorBar, i) : 0;
+      const el = ok ? errorLow(d, o.errorBar, i) : 0;
       pts.push({ x: xv, xe: xErrOf(r), mean: d.mean, err: Number.isFinite(e) ? e : 0, errLow: Number.isFinite(el) ? el : 0, reps: d.points });
     });
     pts.sort((a, b) => a.x - b.x);
@@ -1132,7 +1165,8 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
 
   const showLegend = series.length > 1 && graph.options.legend !== false;
   const legendTitle = (s: { i: number; title: string }) => (hasRight && onRight(s.i) ? `${s.title} (right axis)` : s.title);
-  const legendW = showLegend && !LEGEND_TOP ? Math.max(...series.map((s) => textWidth(legendTitle(s), TICK_PT))) + 26 : 0;
+  const side = sideLegend(series.map(legendTitle), 26);
+  const legendW = showLegend && !LEGEND_TOP ? side.width : 0;
   const titleH0 = o.title ? titleBand() : 6;
   const topLegend = showLegend && LEGEND_TOP ? legendRows(series.map(legendTitle), W - 16, 14) : null;
   const titleH = titleH0 + (topLegend?.height ?? 0);
@@ -1296,13 +1330,13 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
                 </g>
               );
             })}
-            {o.errorBar !== 'none' &&
+            {hasErrBars(o.errorBar, s.i) &&
               s.pts.map((p, j) =>
                 p.err > 0 || p.errLow > 0 ? (
                   <g key={j} stroke={color} strokeWidth={errWOf(s.i)}>
                     <line x1={x(p.x)} x2={x(p.x)} y1={y(p.mean - p.errLow)} y2={y(p.mean + p.err)} />
-                    {capOf(s.i, 6) > 0 && <line x1={x(p.x) - capOf(s.i, 6) / 2} x2={x(p.x) + capOf(s.i, 6) / 2} y1={y(p.mean + p.err)} y2={y(p.mean + p.err)} />}
-                    {capOf(s.i, 6) > 0 && <line x1={x(p.x) - capOf(s.i, 6) / 2} x2={x(p.x) + capOf(s.i, 6) / 2} y1={y(p.mean - p.errLow)} y2={y(p.mean - p.errLow)} />}
+                    {capOf(s.i, 6) > 0 && p.err > 0 && <line x1={x(p.x) - capOf(s.i, 6) / 2} x2={x(p.x) + capOf(s.i, 6) / 2} y1={y(p.mean + p.err)} y2={y(p.mean + p.err)} />}
+                    {capOf(s.i, 6) > 0 && p.errLow > 0 && <line x1={x(p.x) - capOf(s.i, 6) / 2} x2={x(p.x) + capOf(s.i, 6) / 2} y1={y(p.mean - p.errLow)} y2={y(p.mean - p.errLow)} />}
                   </g>
                 ) : null,
               )}
@@ -1334,11 +1368,12 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       )}
       {showLegend && (
         <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + rightW + 12},${titleH + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
+          <LegendFrame w={topLegend ? topLegend.width + 6 : side.width - 2} h={topLegend ? topLegend.rowsH : side.height} />
           {series.map((s, k) => (
-            <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={s.i}>
+            <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : side.at(k))} data-el="legend-item" data-i={s.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, s.i)} {...lineProps(s.i)} />
               <path d={shapePath(shapeOf(s.i), Math.min(markR(s.i, r), 5))} fillOpacity={fillOf(s.i)} transform="translate(7,0)" fill={markFill(s.i, colorOf(o.palette, s.i))} stroke={colorOf(o.palette, s.i)} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0} />
-              <text x={19} dy="0.32em" fontSize={TICK_PT * PT}>
+              <text x={19} dy="0.32em" fontSize={LEG_PT * PT}>
                 {legendTitle(s)}
               </text>
             </g>
@@ -1459,8 +1494,8 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       const d = stats[a][b];
       if (!d) return;
       const ok = d.n > 1 || d.up !== undefined;
-      const e = ok ? errorHalf(d, o.errorBar) || 0 : 0;
-      const el = ok ? errorLow(d, o.errorBar) || 0 : 0;
+      const e = ok ? errorHalf(d, o.errorBar, sets[b].i) || 0 : 0;
+      const el = ok ? errorLow(d, o.errorBar, sets[b].i) || 0 : 0;
       lo = Math.min(lo, d.mean - el, o.showPoints ? d.min : Infinity);
       dataLo = Math.min(dataLo, d.mean, o.showPoints ? d.min : Infinity);
       hi = Math.max(hi, d.mean + e, o.showPoints ? d.max : -Infinity);
@@ -1487,7 +1522,8 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
     dataLo = lo;
   }
   const showLegend = sets.length > 1 && graph.options.legend !== false;
-  const legendW = showLegend && !LEGEND_TOP ? Math.max(...sets.map((s) => textWidth(s.title, TICK_PT))) + 24 : 0;
+  const side = sideLegend(sets.map((s) => s.title), 24);
+  const legendW = showLegend && !LEGEND_TOP ? side.width : 0;
   const titleH0 = o.title ? titleBand() : 4;
   const topLegend = showLegend && LEGEND_TOP ? legendRows(sets.map((s) => s.title), W - 16, 9) : null;
   const titleH = titleH0 + (topLegend?.height ?? 0);
@@ -1557,9 +1593,9 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
           const color = colorOf(o.palette, s.i);
           const shape = shapeOf(s.i);
           const ok = d.n > 1 || d.up !== undefined;
-          const e = ok ? errorHalf(d, o.errorBar) : 0;
-          const eLow = ok ? errorLow(d, o.errorBar) : 0;
-          const hasErr = o.errorBar !== 'none' && Number.isFinite(e) && e > 0;
+          const e = ok ? errorHalf(d, o.errorBar, s.i) : 0;
+          const eLow = ok ? errorLow(d, o.errorBar, s.i) : 0;
+          const hasErr = hasErrBars(o.errorBar, s.i) && ((Number.isFinite(e) && e > 0) || (Number.isFinite(eLow) && eLow > 0));
           const yb = y(Math.max(y.domain()[0], 0));
           const ym = y(d.mean);
           const pts = o.showPoints && d.points.length > 1 ? beeswarm(d.points, (v) => y(v), markR(s.i, rr), bw * 0.4) : [];
@@ -1587,8 +1623,8 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
                 return (
                   <g stroke="#000" strokeWidth={errWOf(s.i)}>
                     <line x1={cx} x2={cx} y1={isBar ? ym : y(d.mean - eLow)} y2={y(d.mean + (d.mean >= 0 ? e : -eLow))} />
-                    {cw > 0 && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean + (d.mean >= 0 ? e : -eLow))} y2={y(d.mean + (d.mean >= 0 ? e : -eLow))} />}
-                    {cw > 0 && !isBar && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean - eLow)} y2={y(d.mean - eLow)} />}
+                    {cw > 0 && (d.mean >= 0 ? e : eLow) > 0 && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean + (d.mean >= 0 ? e : -eLow))} y2={y(d.mean + (d.mean >= 0 ? e : -eLow))} />}
+                    {cw > 0 && !isBar && eLow > 0 && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean - eLow)} y2={y(d.mean - eLow)} />}
                   </g>
                 );
               })()}
@@ -1599,10 +1635,11 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       {BreakBand({ y, left, right })}
       {showLegend && (
         <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
+          <LegendFrame w={topLegend ? topLegend.width + 6 : side.width} h={topLegend ? topLegend.rowsH : side.height} />
           {sets.map((s, k) => (
-            <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={s.i}>
+            <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : side.at(k))} data-el="legend-item" data-i={s.i}>
               <rect x={0} y={-4} width={9} height={8} {...(isBar ? barFill(s.i, colorOf(o.palette, s.i), isStacked ? 0.55 : 0.22) : { fill: colorOf(o.palette, s.i) })} stroke={colorOf(o.palette, s.i)} />
-              <text x={14} dy="0.32em" fontSize={TICK_PT * PT}>
+              <text x={14} dy="0.32em" fontSize={LEG_PT * PT}>
                 {s.title}
               </text>
             </g>
@@ -1632,7 +1669,8 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
   if (!curves.length) return <EmptyNote W={W} H={H} text="Enter times in X and 1 (event) or 0 (censored)" />;
   const tmax = Math.max(...curves.flatMap((c) => c.km!.steps.map((s) => s.time)));
   const showLegend = curves.length > 1 && graph.options.legend !== false;
-  const legendW = showLegend && !LEGEND_TOP ? Math.max(...curves.map((c) => textWidth(c.title, TICK_PT))) + 26 : 0;
+  const side = sideLegend(curves.map((c) => c.title), 26);
+  const legendW = showLegend && !LEGEND_TOP ? side.width : 0;
   const titleH0 = o.title ? titleBand() : 6;
   const topLegend = showLegend && LEGEND_TOP ? legendRows(curves.map((c) => c.title), W - 16, 14) : null;
   const titleH = titleH0 + (topLegend?.height ?? 0);
@@ -1729,10 +1767,11 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
       })}
       {showLegend && (
         <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 12},${titleH + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
+          <LegendFrame w={topLegend ? topLegend.width + 6 : side.width - 2} h={topLegend ? topLegend.rowsH : side.height} />
           {curves.map((c, k) => (
-            <g key={c.i} transform={legendAt(`i${c.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={c.i}>
+            <g key={c.i} transform={legendAt(`i${c.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : side.at(k))} data-el="legend-item" data-i={c.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, c.i)} strokeWidth={1.5} strokeDasharray={k % 2 ? '4 2' : undefined} />
-              <text x={19} dy="0.32em" fontSize={TICK_PT * PT}>
+              <text x={19} dy="0.32em" fontSize={LEG_PT * PT}>
                 {c.title}
               </text>
             </g>

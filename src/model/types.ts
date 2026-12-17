@@ -429,6 +429,8 @@ export interface GraphOptions {
   textLook?: Partial<Record<TextPart, TextLook>>;
   /** Axis lines, ticks, gridlines, a frame round the plot and its background color. */
   axisLook?: AxisLook;
+  /** Legend text size (points), columns beside the plot (1 to 4) and a box round it. */
+  legendLook?: { pt?: number; columns?: number; frame?: boolean };
   /** Single points with their own color, shape or label, keyed like hiddenPoints ("dataSetId:row:replicate", or "dataSetId:row" for a mean). */
   pointLook?: Record<string, PointLook>;
   /** Volcano plots (Multiple variables tables): the effect and P value variables by data set index, and the cut-offs that mark a change as notable. */
@@ -530,6 +532,10 @@ export interface SeriesStyle {
   errorWidth?: number;
   /** Error bar cap width, in points (0 = no caps). Default: the graph's. */
   capWidth?: number;
+  /** This data set's own error bars (SD, SEM, 95% CI or none). Default: the graph's. */
+  errorBar?: ErrorBarKind;
+  /** Error bars both ways (default), above the mean only, or below only. */
+  errorDir?: 'both' | 'up' | 'down';
   /** Marker size for this data set, as a multiple of the graph's (0.5 to 2.5). */
   markerScale?: number;
   /** How solid markers and bars are filled, 0 (clear) to 1 (solid). Default: the drawing's own. */

@@ -1,6 +1,14 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.112.0',
+    date: '2026-12-17',
+    notes: [
+      'Error bars per data set: give one data set SD, SEM, 95% CI or none apart from the rest, and draw its bars both ways, above only or below only. Right-click a data set.',
+      'Legend: a box round it, up to four columns beside the graph, and its own text size. Right-click the legend, or see Format > Graph.',
+    ],
+  },
+  {
     version: '0.111.0',
     date: '2026-12-17',
     notes: [

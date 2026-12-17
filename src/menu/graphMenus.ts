@@ -4,7 +4,7 @@
  * tags each part with data-el (and data-i, data-a, data-b, data-v, data-x).
  */
 import { useStore } from '../model/store';
-import type { AxisLook, DataTable, PointLook, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle, TextLook, TextPart } from '../model/types';
+import type { AxisLook, DataTable, ErrorBarKind, PointLook, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle, TextLook, TextPart } from '../model/types';
 import { draws } from '../analysis/registry';
 import { colorFor, NAMED_COLORS, PALETTES, SHAPE_NAMES, SHAPES, type Shape } from '../graph/palette';
 import { fitCurve, modelName, QUICK_MODELS, suggestModel } from '../graph/quickFit';
@@ -143,6 +143,12 @@ export function hasErrorBars(g: Graph, t: DataTable) {
   return t.kind === 'xy' || (t.kind === 'column' && !['box', 'violin', 'before-after', 'histogram', 'heatmap', 'volcano', 'bubble', 'forest', 'splom', 'parallel', 'cellplot', 'ternary', 'scatter3d', 'contour', 'map'].includes(g.options.style));
 }
 
+/** Whether a graph's kind can draw error bars at all (whatever the graph's own choice is). */
+function canErrorBars(g: Graph, t: DataTable) {
+  if (t.kind === 'xy' || t.kind === 'grouped') return true;
+  return t.kind === 'column' && !['box', 'violin', 'before-after', 'histogram', 'heatmap', 'volcano', 'bubble', 'splom', 'parallel', 'cellplot', 'ternary', 'scatter3d', 'contour', 'map'].includes(g.options.style);
+}
+
 /** The effective line and error bar settings of one data set (its own, else the graph's). */
 export function lineStyleOf(g: Graph, t: DataTable, i: number) {
   const st = g.options.series?.[t.datasets[i]?.id ?? ''];
@@ -155,10 +161,24 @@ export function lineStyleOf(g: Graph, t: DataTable, i: number) {
   };
 }
 
+const ERR_KINDS: { id: ErrorBarKind | ''; label: string }[] = [
+  { id: '', label: msg('Same as the graph') },
+  { id: 'sd', label: msg('SD') },
+  { id: 'sem', label: msg('SEM') },
+  { id: 'ci95', label: msg('95% CI') },
+  { id: 'none', label: msg('None') },
+];
+const ERR_DIRS: { id: 'both' | 'up' | 'down'; label: string }[] = [
+  { id: 'both', label: msg('Both ways') },
+  { id: 'up', label: msg('Above only') },
+  { id: 'down', label: msg('Below only') },
+];
+
 /** Line, dash, error bar and cap submenus for one data set. */
 function lineItems(ctx: GraphMenuContext, i: number): MenuSource {
   const { graph: g, table: t, set } = ctx;
   const cur = lineStyleOf(g, t, i);
+  const own = g.options.series?.[t.datasets[i]?.id ?? ''];
   return [
     hasLines(g, t) && {
       kind: 'sub',
@@ -186,6 +206,18 @@ function lineItems(ctx: GraphMenuContext, i: number): MenuSource {
         { label: msg('Automatic'), role: 'radio' as const, checked: cur.capWidth === undefined, run: () => set(patchSeries(ctx, i, { capWidth: undefined })) },
         ...CAP_WIDTHS.map((w) => ({ label: w === 0 ? msg('None') : `${w} pt`, role: 'radio' as const, checked: cur.capWidth === w, run: () => set(patchSeries(ctx, i, { capWidth: w })) })),
       ],
+    },
+    canErrorBars(g, t) && {
+      kind: 'sub',
+      label: msg('Error bars for this data set'),
+      value: tr(ERR_KINDS.find((k) => k.id === (own?.errorBar ?? ''))!.label),
+      items: ERR_KINDS.map((k) => ({ label: k.label, role: 'radio' as const, checked: (own?.errorBar ?? '') === k.id, run: () => set(patchSeries(ctx, i, { errorBar: k.id || undefined })) })),
+    },
+    canErrorBars(g, t) && {
+      kind: 'sub',
+      label: msg('Error bar direction'),
+      value: tr(ERR_DIRS.find((k) => k.id === (own?.errorDir ?? 'both'))!.label),
+      items: ERR_DIRS.map((k) => ({ label: k.label, role: 'radio' as const, checked: (own?.errorDir ?? 'both') === k.id, run: () => set(patchSeries(ctx, i, { errorDir: k.id === 'both' ? undefined : k.id })) })),
     },
   ];
 }
@@ -374,6 +406,13 @@ function drawnStep(svg: SVGSVGElement | null, axis: 'y' | 'x'): number {
   return vals.length > 1 ? vals[1] - vals[0] : 1;
 }
 
+/** The legend's look with some fields changed; empty looks are dropped. */
+export function legendPatch(o: GraphOptions, p: Partial<NonNullable<GraphOptions['legendLook']>>): GraphOptions['legendLook'] {
+  const next = { ...(o.legendLook ?? {}), ...p };
+  for (const k of Object.keys(next) as (keyof typeof next)[]) if (next[k] === undefined || next[k] === false) delete next[k];
+  return Object.keys(next).length ? next : undefined;
+}
+
 function legendItems(ctx: GraphMenuContext): MenuSource {
   const { graph: g, table: t, set } = ctx;
   const o = g.options;
@@ -388,6 +427,23 @@ function legendItems(ctx: GraphMenuContext): MenuSource {
       ],
     },
     { label: msg('Hide legend'), run: () => set({ legend: false }) },
+    SEP,
+    { label: msg('Box round the legend'), role: 'checkbox', checked: !!o.legendLook?.frame, run: () => set({ legendLook: legendPatch(o, { frame: !o.legendLook?.frame }) }) },
+    o.legendPos !== 'top' && {
+      kind: 'sub',
+      label: msg('Legend columns'),
+      value: String(o.legendLook?.columns ?? 1),
+      items: [1, 2, 3, 4].map((n) => ({ label: String(n), role: 'radio' as const, checked: (o.legendLook?.columns ?? 1) === n, run: () => set({ legendLook: legendPatch(o, { columns: n === 1 ? undefined : n }) }) })),
+    },
+    {
+      kind: 'sub',
+      label: msg('Legend text size'),
+      value: o.legendLook?.pt ? `${o.legendLook.pt} pt` : tr('Same as the graph'),
+      items: [
+        { label: msg('Same as the graph'), role: 'radio' as const, checked: !o.legendLook?.pt, run: () => set({ legendLook: legendPatch(o, { pt: undefined }) }) },
+        ...TEXT_SIZES.map((pt) => ({ label: `${pt} pt`, role: 'radio' as const, checked: o.legendLook?.pt === pt, run: () => set({ legendLook: legendPatch(o, { pt }) }) })),
+      ],
+    },
     SEP,
     ...textMenus(o, set, () => ctx.openFormat('axes', 'text-size')),
     SEP,
