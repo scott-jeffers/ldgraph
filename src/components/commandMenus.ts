@@ -8,6 +8,7 @@ import { tablesToXlsx } from '../io/exportResults';
 import { canSaveInPlace, downloadProjectCopy, importWithPicker, openAndReport, openWithPicker, saveProject, saveProjectAs } from '../io/projectFile';
 import { backUpAllProjects, closeProject } from '../io/library';
 import { SEP, type MenuSource } from '../menu/model';
+import { reportTemplateItems } from '../menu/sheets';
 import { t, tn } from '../i18n';
 
 /**
@@ -116,8 +117,10 @@ export function reportMenuItems(): MenuSource {
   const p = useStore.getState().project;
   const report = () => import('../io/projectReport');
   return [
-    { label: t('Print report or save as PDF…'), primary: true, run: () => void report().then((m) => m.printProjectReport(p)) },
+    { label: t('Print everything or save as PDF…'), primary: true, run: () => void report().then((m) => m.printProjectReport(p)) },
     { label: t('Report as a web page (.html)'), run: () => void report().then((m) => m.downloadProjectReport(p)) },
     { label: t('All results in one Excel workbook'), disabled: !p.analyses.length && t('This project has no analyses yet'), run: () => void report().then((m) => m.downloadAllResults(p)) },
+    SEP,
+    { kind: 'sub', label: t('Build your own report'), items: reportTemplateItems() },
   ];
 }

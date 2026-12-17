@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.108.0',
+    date: '2026-12-17',
+    notes: [
+      'Small graphs keep their text inside: when a graph gets too small for its text (or its title), the text shrinks with it instead of running into the plot. At normal sizes text keeps its point size as before.',
+      'Layouts: with nothing chosen, Same size (smallest, largest, width or height only) changes every graph and picture, and Center on page moves everything together. Both are in the side panel and on the page\'s right-click menu. Choose some items first to change only those.',
+      'The toolbar\'s Report button is now Print all, and its menu can start your own report (the Reports builder), so the two are easier to tell apart.',
+    ],
+  },
+  {
     version: '0.107.0',
     date: '2026-12-17',
     notes: [
