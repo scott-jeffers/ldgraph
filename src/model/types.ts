@@ -210,7 +210,47 @@ export interface Analysis {
   options: AnalysisOptions;
 }
 
-export type ColumnGraphStyle = 'scatter' | 'bar' | 'hbar' | 'box' | 'histogram' | 'violin' | 'before-after' | 'stacked' | 'forest' | 'heatmap' | 'bubble' | 'volcano';
+export type ColumnGraphStyle =
+  | 'scatter'
+  | 'bar'
+  | 'hbar'
+  | 'box'
+  | 'histogram'
+  | 'violin'
+  | 'before-after'
+  | 'stacked'
+  | 'forest'
+  | 'heatmap'
+  | 'bubble'
+  | 'volcano'
+  | 'splom'
+  | 'parallel'
+  | 'cellplot'
+  | 'ternary'
+  | 'scatter3d'
+  | 'contour'
+  | 'map';
+
+/** Which variables of a Multiple variables table a many-variable graph uses, by data set index. */
+export interface MultiPick {
+  /** Scatterplot matrix, parallel coordinates and cell plot: the variables shown (default: every number variable). */
+  vars?: number[];
+  /** Color rows by this variable's values (a text category column, or numbers with few values). */
+  group?: number | null;
+  /** Ternary (three parts), 3D scatter (X, Y, Z) and contour (X, Y and the Z that is shaded). */
+  x?: number;
+  y?: number;
+  z?: number;
+  /** 3D scatter: turn about the vertical axis and tilt, in degrees. */
+  yaw?: number;
+  pitch?: number;
+  /** Contour: how many shaded bands. Default 8. */
+  bands?: number;
+  /** Maps: the column of place names and the value that shades each place. */
+  region?: number;
+  value?: number;
+  map?: 'us' | 'world';
+}
 export type XYGraphStyle = 'points' | 'points-line' | 'area';
 export type PartsGraphStyle = 'pie' | 'donut';
 export type ErrorBarKind = 'sd' | 'sem' | 'ci95' | 'none';
@@ -318,7 +358,19 @@ export interface GraphOptions {
   /** A break in the Y axis: values between `from` and `to` are left out, and the lower part gets `lowerShare` of the height. */
   yBreak?: { from: number; to: number; lowerShare?: number } | null;
   /** Bubble plots (Multiple variables tables): which variables give X, Y and bubble area, by data set index. */
-  bubble?: { x: number; y: number; size: number };
+  bubble?: {
+    x: number;
+    y: number;
+    size: number;
+    /** A time variable: the plot shows one time at a time and can play through them. */
+    time?: number | null;
+    /** The time shown (exported pictures show this one). Absent: the first. */
+    at?: number | null;
+    /** Color bubbles by this variable's values. */
+    color?: number | null;
+  };
+  /** Scatterplot matrix, parallel coordinates, cell plot, ternary, 3D scatter, contour and maps. */
+  multi?: MultiPick;
   /** Volcano plots (Multiple variables tables): the effect and P value variables by data set index, and the cut-offs that mark a change as notable. */
   volcano?: { fc: number; p: number; fcCut: number; pCut: number };
   /** XY graphs of tables with an X error column: draw the horizontal error bars. Default true. */

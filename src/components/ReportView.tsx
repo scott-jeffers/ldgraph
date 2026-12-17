@@ -1,4 +1,4 @@
-import { createElement, useDeferredValue, useMemo, useState } from "react";
+import { createElement, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Project, Report, ReportBlock } from "../model/types";
 import { useStore } from "../model/store";
@@ -7,6 +7,7 @@ import { useMenu, menuHandler } from "../menu/menu";
 import { SEP, tidy, type MenuSource } from "../menu/model";
 import { sheetMenu } from "../menu/sheets";
 import { uid } from "../model/ids";
+import { preloadMaps } from "../graph/mapDraw";
 import { blockName, downloadReportHtml, downloadReportWord, printReport, reportHtml, type LayoutDrawer } from "../io/report";
 import { LayoutSVG } from "./LayoutView";
 import { msg, t, useT } from "../i18n";
@@ -61,7 +62,13 @@ export function ReportView({ report }: { report: Report }) {
   const update = useStore((s) => s.updateReport);
   const [picked, setPicked] = useState<string | null>(null);
   const deferred = useDeferredValue(project);
-  const html = useMemo(() => reportHtml(deferred, (deferred.reports ?? []).find((r) => r.id === report.id) ?? report, drawLayout), [deferred, report]);
+  // Map outlines load on demand; draw again once they are in.
+  const [mapsIn, setMapsIn] = useState(0);
+  useEffect(() => {
+    void preloadMaps(project).then(() => setMapsIn(1));
+  }, [project]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const html = useMemo(() => reportHtml(deferred, (deferred.reports ?? []).find((r) => r.id === report.id) ?? report, drawLayout), [deferred, report, mapsIn]);
   const blocks = report.blocks;
   const setBlocks = (next: ReportBlock[], key?: string) => update(report.id, { blocks: next }, key);
   const at = picked ? blocks.findIndex((b) => b.id === picked) : -1;

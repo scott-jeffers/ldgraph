@@ -163,6 +163,79 @@ const extra: Record<string, ReactNode> = {
       <rect x="18" y="12" width="7" height="5" fill="currentColor" fillOpacity="0.55" />
     </g>,
   ),
+  splom: svg(
+    <g stroke="currentColor" strokeWidth="0.9" fill="none">
+      <rect x="5" y="1.5" width="8" height="8" />
+      <rect x="15" y="1.5" width="8" height="8" />
+      <rect x="5" y="10.5" width="8" height="8" />
+      <rect x="15" y="10.5" width="8" height="8" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="17" cy="7" r="0.9" />
+        <circle cx="19" cy="5" r="0.9" />
+        <circle cx="21" cy="3.6" r="0.9" />
+        <circle cx="7" cy="16.5" r="0.9" />
+        <circle cx="9" cy="14.5" r="0.9" />
+        <circle cx="11" cy="12.6" r="0.9" />
+      </g>
+    </g>,
+  ),
+  parallel: svg(
+    <>
+      <path d="M5 2v16M14 2v16M23 2v16" stroke="currentColor" strokeWidth="1" />
+      <path d="M5 5L14 12L23 4M5 14L14 6L23 15M5 9L14 16L23 10" fill="none" stroke="currentColor" strokeOpacity="0.6" strokeWidth="1.1" />
+    </>,
+  ),
+  cellplot: svg(
+    <g fill="currentColor">
+      <rect x="4" y="2" width="6" height="4" fillOpacity="0.8" />
+      <rect x="11" y="2" width="6" height="4" fillOpacity="0.3" />
+      <rect x="18" y="2" width="6" height="4" fillOpacity="0.55" />
+      <rect x="4" y="7" width="6" height="4" fillOpacity="0.2" />
+      <rect x="11" y="7" width="6" height="4" fillOpacity="0.9" />
+      <rect x="18" y="7" width="6" height="4" fillOpacity="0.4" />
+      <rect x="4" y="12" width="6" height="4" fillOpacity="0.6" />
+      <rect x="11" y="12" width="6" height="4" fillOpacity="0.45" />
+      <rect x="18" y="12" width="6" height="4" fillOpacity="0.15" />
+    </g>,
+  ),
+  scatter3d: svg(
+    <>
+      <path d="M6 16L14 19L22 15L22 6L14 3L6 6Z M14 19V10 M6 6L14 10L22 6" fill="none" stroke="currentColor" strokeWidth="0.9" strokeOpacity="0.7" />
+      <g fill="currentColor">
+        <circle cx="10" cy="11" r="1.3" />
+        <circle cx="17" cy="9" r="1" />
+        <circle cx="15" cy="14" r="1.6" />
+      </g>
+    </>,
+  ),
+  contour: svg(
+    <g fill="none" stroke="currentColor" strokeWidth="1">
+      <ellipse cx="14" cy="10" rx="10" ry="7.5" strokeOpacity="0.45" />
+      <ellipse cx="15" cy="10" rx="6.5" ry="4.8" strokeOpacity="0.7" />
+      <ellipse cx="16" cy="10" rx="3" ry="2.2" fill="currentColor" fillOpacity="0.5" />
+    </g>,
+  ),
+  ternary: svg(
+    <>
+      <path d="M14 2L24 18H4Z" fill="none" stroke="currentColor" strokeWidth="1.1" />
+      <path d="M9 10H19M11.5 14L16.5 6M16.5 14L11.5 6" stroke="currentColor" strokeWidth="0.6" strokeOpacity="0.5" />
+      <g fill="currentColor">
+        <circle cx="13" cy="12" r="1.1" />
+        <circle cx="16" cy="13.5" r="1.1" />
+        <circle cx="14.5" cy="9" r="1.1" />
+      </g>
+    </>,
+  ),
+  map: svg(
+    <g stroke="currentColor" strokeWidth="0.8" strokeLinejoin="round">
+      <path d="M3 6L9 4L10 9L5 11Z" fill="currentColor" fillOpacity="0.25" />
+      <path d="M9 4L16 3L17 8L10 9Z" fill="currentColor" fillOpacity="0.7" />
+      <path d="M16 3L24 5L23 10L17 8Z" fill="currentColor" fillOpacity="0.4" />
+      <path d="M5 11L10 9L12 15L7 17Z" fill="currentColor" fillOpacity="0.55" />
+      <path d="M10 9L17 8L18 14L12 15Z" fill="currentColor" fillOpacity="0.15" />
+      <path d="M17 8L23 10L22 16L18 14Z" fill="currentColor" fillOpacity="0.85" />
+    </g>,
+  ),
   bubble: svg(
     <g fill="currentColor" fillOpacity="0.35" stroke="currentColor" strokeWidth="1">
       <circle cx="8" cy="13" r="3" />

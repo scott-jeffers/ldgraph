@@ -18,6 +18,8 @@ import { pEq } from '../analysis/output';
 import { histogramGraph } from './histogram';
 import { forestGraph } from './forest';
 import { bubbleGraph, hbarGraph, heatmapGraph, volcanoGraph } from './moreGraphsDraw';
+import { cellPlotGraph, contourGraph, parallelGraph, scatter3dGraph, splomGraph, ternaryGraph } from './multiGraphsDraw';
+import { MapGraph } from './mapDraw';
 import { kde } from '../stats/kde';
 import { formatTick, type NumFormat } from './numberFormat';
 import { BREAK_GAP, breakScale, isBroken } from './axisBreak';
@@ -410,6 +412,23 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
         if (graph.options.style === 'hbar') return hbarGraph(table, graph, W, H);
         if (graph.options.style === 'bubble' && table.kind === 'multi') return bubbleGraph(table, graph, W, H);
         if (graph.options.style === 'volcano' && table.kind === 'multi') return volcanoGraph(table, graph, W, H);
+        if (table.kind === 'multi')
+          switch (graph.options.style) {
+            case 'splom':
+              return splomGraph(table, graph, W, H);
+            case 'parallel':
+              return parallelGraph(table, graph, W, H);
+            case 'cellplot':
+              return cellPlotGraph(table, graph, W, H);
+            case 'ternary':
+              return ternaryGraph(table, graph, W, H);
+            case 'scatter3d':
+              return scatter3dGraph(table, graph, W, H);
+            case 'contour':
+              return contourGraph(table, graph, W, H);
+            case 'map':
+              return <MapGraph table={table} graph={graph} W={W} H={H} />;
+          }
         return graph.options.style === 'histogram' ? histogramGraph(table, graph, W, H) : columnGraph(table, graph, W, H, comparisons ?? null);
     }
   }

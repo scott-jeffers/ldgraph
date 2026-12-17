@@ -106,6 +106,13 @@ export function choicesFor(t: DataTable): GraphTypeChoice[] {
           note: msg("Change across, −log10 P up, with the notable changes marked."),
           patch: { style: "volcano", showPoints: false },
         },
+        { id: "splom", icon: "splom", name: msg("Scatterplot matrix"), note: msg("Every number variable against every other, to spot which ones move together."), patch: { style: "splom", showPoints: false } },
+        { id: "parallel", icon: "parallel", name: msg("Parallel coordinates"), note: msg("One axis per variable; each row is a line across them."), patch: { style: "parallel", showPoints: false } },
+        { id: "cellplot", icon: "cellplot", name: msg("Cell plot"), note: msg("The whole table as colored cells, each variable shaded from its lowest to highest value."), patch: { style: "cellplot", showPoints: false } },
+        { id: "scatter3d", icon: "scatter3d", name: msg("3D scatter"), note: msg("Three variables in a box you can turn."), patch: { style: "scatter3d", showPoints: false } },
+        { id: "contour", icon: "contour", name: msg("Contour plot"), note: msg("Z shaded over X and Y in bands, like a map of heights."), patch: { style: "contour", showPoints: false } },
+        { id: "ternary", icon: "ternary", name: msg("Ternary plot"), note: msg("Three parts of a whole, such as a mixture, in a triangle."), patch: { style: "ternary", showPoints: false } },
+        { id: "map", icon: "map", name: msg("Map"), note: msg("US states or countries shaded by a value, from a column of place names."), patch: { style: "map", showPoints: false } },
       );
     return out;
   }
@@ -295,6 +302,13 @@ export const ALL_TYPES: { id: string; icon: string; name: string }[] = [
   { id: "km-risk", icon: "km-risk", name: msg("Survival curve and number at risk") },
   { id: "bubble", icon: "bubble", name: msg("Bubble plot") },
   { id: "volcano", icon: "volcano", name: msg("Volcano plot") },
+  { id: "splom", icon: "splom", name: msg("Scatterplot matrix") },
+  { id: "parallel", icon: "parallel", name: msg("Parallel coordinates") },
+  { id: "cellplot", icon: "cellplot", name: msg("Cell plot") },
+  { id: "scatter3d", icon: "scatter3d", name: msg("3D scatter") },
+  { id: "contour", icon: "contour", name: msg("Contour plot") },
+  { id: "ternary", icon: "ternary", name: msg("Ternary plot") },
+  { id: "map", icon: "map", name: msg("Map") },
 ];
 
 interface StepDef {
@@ -401,6 +415,17 @@ function reasonFor(t: DataTable, id: string): string {
       return msg("Needs three numbers for each row: X, Y and size, as in a Multiple variables table.");
     case "volcano":
       return msg("Needs an effect, such as log2 fold change, and a P value for each row.");
+    case "splom":
+    case "parallel":
+    case "cellplot":
+      return msg("Needs several number variables for each row, as in a Multiple variables table.");
+    case "scatter3d":
+    case "contour":
+      return msg("Needs three numbers for each row: X, Y and Z, as in a Multiple variables table.");
+    case "ternary":
+      return msg("Needs three parts of a whole for each row, as in a Multiple variables table.");
+    case "map":
+      return msg("Needs a column of place names (US states or countries) and a value for each, as in a Multiple variables table.");
   }
   return msg("This graph type doesn’t fit this table.");
 }
