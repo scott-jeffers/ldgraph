@@ -18,6 +18,7 @@ import type { DataTable, Project, SheetRef, TableKind } from '../model/types';
 import { download, safeName } from '../graph/exportGraph';
 import { getItem, LEGACY_PROJECT_KEY, removeItem, setItem } from './storage';
 import { decodeShare, isShareHash, newerVersion } from './shareLink';
+import { holdPart, isAnyShareHash, isLockHash, parsePart, unlockShare } from './shareMore';
 
 export interface ProjectFile {
   name: string;
@@ -202,7 +203,7 @@ export async function loadLibrary(): Promise<void> {
     /* no session storage: always start on the welcome screen */
   }
   const openId = await getItem<string | null>(OPEN_KEY);
-  if (typeof location !== 'undefined' && isShareHash(location.hash)) return;
+  if (typeof location !== 'undefined' && isAnyShareHash(location.hash)) return;
   if (reload && openId && entries.some((e) => e.id === openId)) await openLibraryProject(openId, false);
 }
 
@@ -279,7 +280,7 @@ export async function openProjectFromFile(p: Project, file: ProjectFile): Promis
 
 /** Take the project out of the address, so a reload or a bookmark doesn't bring the shared copy back. */
 function clearShareHash(): void {
-  if (typeof location !== 'undefined' && isShareHash(location.hash)) history.replaceState(history.state, '', location.pathname + location.search);
+  if (typeof location !== 'undefined' && isAnyShareHash(location.hash)) history.replaceState(history.state, '', location.pathname + location.search);
 }
 
 /** Show a project from a share link, view only. It is not added to the library until saved as a copy. */
@@ -291,18 +292,55 @@ export async function viewSharedProject(p: Project): Promise<void> {
 
 /** Open the project in the address's share link, if there is one. Returns a message when the link can't be read. */
 export async function openShareFromAddress(): Promise<string | null> {
-  if (typeof location === 'undefined' || !isShareHash(location.hash)) return null;
+  if (typeof location === 'undefined' || !isAnyShareHash(location.hash)) return null;
+  const hash = location.hash;
+  // A locked link or a piece of a split one shouldn't sit in the address once read.
+  if (!isShareHash(hash)) history.replaceState(history.state, '', location.pathname + location.search);
+  return openShareHash(hash);
+}
+
+/**
+ * Open any kind of share fragment. A plain link opens at once; a locked one asks for its
+ * passphrase; a piece of a split link is kept until the rest arrive.
+ */
+export async function openShareHash(hash: string): Promise<string | null> {
+  useUI.getState().setShareOpen(false);
   try {
-    const { project, savedBy } = decodeShare(location.hash);
-    await viewSharedProject(project);
-    const newer = savedBy && newerVersion({ ...project, savedBy });
-    // Forward compatibility: an older copy opens a newer link, shows what it understands and says so.
-    if (newer) useUI.getState().toast(`This link was made with a newer ${APP_NAME} (${newer}). Reload the page to update and see everything in it.`);
+    if (isLockHash(hash)) {
+      useUI.getState().setLinkAsk({ kind: 'lock', hash });
+      return null;
+    }
+    const part = parsePart(hash);
+    if (part) {
+      const r = holdPart(part);
+      if ('whole' in r) {
+        useUI.getState().setLinkAsk(null);
+        return openShareHash(r.whole);
+      }
+      useUI.getState().setLinkAsk({ kind: 'parts', ...r });
+      return null;
+    }
+    if (!isShareHash(hash)) throw new Error("This link doesn't hold a project.");
+    await showShared(decodeShare(hash));
     return null;
   } catch (e) {
     clearShareHash();
     return e instanceof Error ? e.message : String(e);
   }
+}
+
+/** Open a locked link with its passphrase. Throws when the passphrase is wrong. */
+export async function openLockedShare(hash: string, pass: string): Promise<void> {
+  await showShared(await unlockShare(hash, pass));
+  useUI.getState().setLinkAsk(null);
+}
+
+async function showShared({ project, savedBy }: { project: Project; savedBy?: string }): Promise<void> {
+  await viewSharedProject(project);
+  useUI.getState().setHome(false);
+  const newer = savedBy && newerVersion({ ...project, savedBy });
+  // Forward compatibility: an older copy opens a newer link, shows what it understands and says so.
+  if (newer) useUI.getState().toast(`This link was made with a newer ${APP_NAME} (${newer}). Reload the page to update and see everything in it.`);
 }
 
 /** Keep the shared project being viewed as a new project in this browser, ready to edit. */

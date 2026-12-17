@@ -1,3 +1,4 @@
+import { useViewPrefs } from "../model/viewPrefs";
 import { openHelp } from "../help/state";
 import { TOPICS } from "../help/topics";
 /**
@@ -100,6 +101,8 @@ export function QuickSwitch({ onClose, actions }: { onClose: () => void; actions
       fam && builderTakes(fam) && c("builder", msg("Graph builder…"), () => useBuilder.getState().open(fam.id), { keywords: "explore drag drop panels color facet", icon: <IconGraph /> }),
       c("learn", msg("Walkthroughs that wait for you"), () => useLearn.getState().show(), { keywords: "learn tutorial tour help how to guide" }),
       c("new-report", msg("New report"), () => st.addReport(newReport(st.project, "full")), { keywords: "report print pdf word document" }),
+      c("sheet-tabs", useViewPrefs.getState().sheetTabs ? msg("Hide sheet tabs") : msg("Show sheet tabs"), () => useViewPrefs.getState().setView({ sheetTabs: !useViewPrefs.getState().sheetTabs }), { keywords: "tabs view top strip" }),
+      c("project-tiles", useViewPrefs.getState().projectTiles ? msg("Hide project tiles") : msg("Show project tiles"), () => useViewPrefs.getState().setView({ projectTiles: !useViewPrefs.getState().projectTiles }), { keywords: "projects navigator view" }),
       c("home", msg("Start screen"), () => useUI.getState().setHome(true), { keywords: "home welcome recent projects new project" }),
       ...(onPicture
         ? [

@@ -6,6 +6,7 @@
  * here keeps anything: a call builds what it needs, answers, and forgets.
  */
 import { decodeProject } from '../io/shareLink';
+import { fragmentsIn, isLockHash, isPartHash, joinParts } from '../io/shareMore';
 import { exportPzfx, pzfxUnsupported } from '../io/pzfx';
 import { safeFileName } from './names';
 import { baseName, fileFromArgs, readFile } from './files';
@@ -310,18 +311,20 @@ export const TOOLS: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        link: { type: 'string', description: 'The whole link, or the part from #share= on.' },
+        link: { type: 'string', description: 'The whole link, or the part from #share= on. For a project split across several links (#sharepart=), paste all of them.' },
         pictures: { type: 'boolean', description: 'Return a picture of each graph. Default false.' },
       },
       required: ['link'],
     },
     run(args) {
       if (typeof args.link !== 'string') throw new SpecError('link must be text.');
-      const at = args.link.indexOf('#share=');
-      if (at < 0) throw new SpecError(`That isn't an LDGraph share link: it has no "#share=" part. Links look like ${APP_URL}#share=1.…`);
+      const found = fragmentsIn(args.link);
+      if (!found.length) throw new SpecError(`That isn't an LDGraph share link: it has no "#share=" part. Links look like ${APP_URL}#share=1.…`);
+      if (found.some(isLockHash)) throw new SpecError('That link is locked with a passphrase. Ask the person to open it in LDGraph and share it again without a passphrase, or to send the project file.');
       let p: Project;
       try {
-        p = decodeProject(args.link.slice(at).trim());
+        // A project split across several links: all of them must be pasted together.
+        p = decodeProject(found.some(isPartHash) ? joinParts(found) : args.link.slice(args.link.indexOf('#share=')).trim());
       } catch (e) {
         throw new SpecError(e instanceof Error ? e.message : String(e));
       }

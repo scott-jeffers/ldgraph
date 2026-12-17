@@ -1,3 +1,4 @@
+import { splitFragment } from '../src/io/shareMore';
 import { describe, expect, it } from 'vitest';
 import { buildProject } from '../src/api/build';
 import { guideText } from '../src/api/guide';
@@ -154,6 +155,12 @@ describe('API: tools', () => {
     expect((out.data.project as ProjectSpec).tables[0].data_sets[0].values).toEqual(vehicle);
     expect(() => run('read_share_link', { link: 'https://ldgraph.com/app/' })).toThrow(/no "#share="/);
     expect(() => run('read_share_link', { link: '#share=1.AAAA' })).toThrow(/damaged/);
+    // A project split across several links reads back when all of them are pasted.
+    const hash = (made.data.link as string).slice((made.data.link as string).indexOf('#'));
+    const parts = splitFragment(hash, 'https://ldgraph.com/app/', 600);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(run('read_share_link', { link: parts.reverse().join('\n') }).text).toContain('Day 21');
+    expect(() => run('read_share_link', { link: parts[0] })).toThrow(/missing/);
   });
 
   it('export_pzfx says which tables have no .pzfx form', () => {

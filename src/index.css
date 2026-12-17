@@ -480,6 +480,81 @@ button.save-chip:focus-visible {
 .nav-sec .nav-count {
   margin-left: 6px;
 }
+/* Project tiles: this browser's projects above the tree. The open one is paper-white with an eosin edge. */
+.nav-tiles .tiles {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.tile {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 6px 8px 5px;
+  border: 1px solid var(--nav-rule);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--nav-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tile b {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.tile small {
+  font-size: 10.5px;
+  color: var(--nav-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tile:hover {
+  background: var(--nav-hover);
+  color: var(--nav-strong);
+}
+.tile:focus-visible {
+  outline: 2px solid var(--nav-strong);
+  outline-offset: 1px;
+}
+.tile.on {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-fg);
+  border-color: var(--nav-active-bg);
+  box-shadow: inset 3px 0 0 var(--nav-active-icon);
+  cursor: default;
+}
+.tile.on small {
+  color: var(--nav-active-fg);
+}
+.tiles-all {
+  margin: 0 8px 6px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: var(--nav-muted);
+  font: inherit;
+  font-size: 11.5px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.tiles-all:hover {
+  color: var(--nav-strong);
+}
 .nav-add {
   border: none;
   background: none;
@@ -4705,8 +4780,173 @@ input.sheet-name:focus {
   color: var(--bad);
   font-weight: 600;
 }
+.family-tabs.no-tabs {
+  justify-content: flex-end;
+}
 .modal > footer .share-file {
   margin-right: auto;
+}
+
+/* Lock and split: quiet options above the meter; split links read as a numbered stack. */
+.share-opts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.share-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.share-pass {
+  flex: 1 1 220px;
+  font: inherit;
+  padding: 7px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+.share-pass:focus {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.share-lock-note {
+  margin: -6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  max-width: 62ch;
+}
+.share-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 210px;
+  overflow: auto;
+  border-left: 3px solid var(--nav-bg);
+  padding-left: 10px;
+}
+.share-parts li {
+  display: grid;
+  grid-template-columns: 8.5em 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.share-part-n {
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.share-parts input {
+  min-width: 0;
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--muted);
+  text-overflow: ellipsis;
+}
+.share-parts input:focus {
+  outline: none;
+  box-shadow: var(--focus);
+  color: var(--text);
+}
+.share-split {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  margin: 0;
+  padding: 8px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.share-split legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.share-split label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.share-split p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+}
+
+/* Opening a locked link, or a project that comes in pieces. */
+.link-ask {
+  padding: 16px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 56ch;
+}
+.link-ask p {
+  margin: 0;
+  line-height: 1.5;
+}
+.link-pass,
+.link-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-weight: 600;
+}
+.link-pass input,
+.link-paste textarea {
+  font: inherit;
+  font-weight: 400;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--text);
+  resize: vertical;
+}
+.link-pass input:focus,
+.link-paste textarea:focus {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.link-pass input[aria-invalid] {
+  border-color: var(--bad);
+}
+.link-problem {
+  color: var(--bad);
+  font-weight: 600;
+}
+.link-slots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.link-slots li {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed var(--rule-strong);
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.link-slots li.got {
+  border: 1.5px solid var(--nav-bg);
+  background: var(--nav-bg);
+  color: var(--nav-strong);
 }
 
 /* A project opened from a share link: an ink band says it is view only. */

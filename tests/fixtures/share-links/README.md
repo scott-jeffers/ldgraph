@@ -12,3 +12,8 @@ Rule (Scott, Dec 2026): every share link ever made must keep working, forever. S
 
 Each link was made by `tests/fixtures/share-links/make-link.test.ts.txt` run against that version
 (every sample table, two analyses each, a layout and a folder).
+
+Locked and split links (v0.89.0 on) live beside them, made from the v0.88.0 sample link by
+`tests/share-more.test.ts` the first time it runs: `v0.89.0-locked.link` (passphrase
+`correct horse battery staple`) and `v0.89.0-split.links` (one link per line, in shuffled
+order). They must keep opening to the very same project, forever, like the rest.

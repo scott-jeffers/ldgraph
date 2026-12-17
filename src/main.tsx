@@ -29,6 +29,7 @@ import './mobile.css';
 import { applyTheme, initialTheme } from './theme';
 import { startApp } from './pwa';
 import { loadLibrary, openShareFromAddress } from './io/library';
+import { LinkAskDialog } from './components/LinkAskDialog';
 import { useUI } from './model/ui';
 import { installContextMenus } from './menu/menu';
 import { installZoom } from './ui/zoom';
@@ -70,6 +71,7 @@ void loadLibrary().then(async () => {
         <HelpPanel />
         <Tour />
         <LearnPanel />
+        <LinkAskDialog />
       </ErrorBoundary>
     </StrictMode>,
   );
