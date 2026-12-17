@@ -50,7 +50,8 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
   const label = (r: (typeof rows)[number]) => `${fmtNum(r.mean)} [${fmtNum(r.lo)}, ${fmtNum(r.hi)}]`;
   const titleH = o.title ? titleBand() : 6;
   const left = Math.min(W * 0.4, Math.max(...rows.map((r) => textWidth(r.title, TICK_PT))) + 12);
-  const valuesW = Math.max(...rows.map((r) => textWidth(label(r), TICK_PT))) + 14;
+  const showValues = o.forestValues !== false;
+  const valuesW = showValues ? Math.max(...rows.map((r) => textWidth(label(r), TICK_PT))) + 14 : 10;
   const right = W - 6 - valuesW;
   const bottom = H - (fs + 10) - (xTitle ? LABEL_PT * PT + 8 : 0) - 2;
   // About one tick per 45 px, so labels never run together on a narrow plot.
@@ -80,25 +81,39 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
         </text>
       )}
       {ref >= d0 && ref <= d1 && <line x1={x(ref)} x2={x(ref)} y1={titleH} y2={bottom} stroke="#000" strokeWidth={0.8} strokeDasharray="3 2" data-el="ref-line" />}
+      {/* Three parts a person can pick apart: the row labels (drag sideways, double-click to rename),
+          each row's mark and interval (its data set), and the column of values (drag sideways). */}
+      <g data-el="row-labels" tabIndex={-1} transform={mv('rowLabels')}>
+        {rows.map((r, k) => (
+          <text key={r.i} x={left} y={yOf(k)} dy="0.32em" textAnchor="end" fontSize={fs} data-tick="ds" data-i={r.i}>
+            {r.title}
+          </text>
+        ))}
+      </g>
       {rows.map((r, k) => {
         const color = colorOf(o.palette, r.i);
         const cy = yOf(k);
         return (
           <g key={r.i} data-el="series" data-i={r.i} tabIndex={-1}>
-            <text x={left} y={cy} dy="0.32em" textAnchor="end" fontSize={fs} data-tick="ds" data-i={r.i}>
-              {r.title}
-            </text>
+            {/* A wider invisible stroke, so the thin interval line is easy to hit. */}
+            <line x1={x(Math.max(d0, r.lo))} x2={x(Math.min(d1, r.hi))} y1={cy} y2={cy} stroke="transparent" strokeWidth={8} data-screen-only="" />
             <line x1={x(Math.max(d0, r.lo))} x2={x(Math.min(d1, r.hi))} y1={cy} y2={cy} stroke={color} strokeWidth={1.4} />
             {[r.lo, r.hi].map((v, j) => (v >= d0 && v <= d1 ? <line key={j} x1={x(v)} x2={x(v)} y1={cy - m * 0.9} y2={cy + m * 0.9} stroke={color} strokeWidth={1.2} /> : null))}
             <path d={shapePath(shapeOf(r.i), m * 1.15)} transform={`translate(${x(r.mean).toFixed(2)},${cy.toFixed(2)})`} fill={markFill(r.i, color)} stroke={color} strokeWidth={0.9} data-el="point" data-i={r.i} data-v={r.mean}>
               <title>{`${r.title}: ${label(r)}`}</title>
             </path>
-            <text x={W - 6} y={cy} dy="0.32em" textAnchor="end" fontSize={fs} fill="#333">
-              {label(r)}
-            </text>
           </g>
         );
       })}
+      {showValues && (
+        <g data-el="values" tabIndex={-1} transform={mv('values')}>
+          {rows.map((r, k) => (
+            <text key={r.i} x={W - 6} y={yOf(k)} dy="0.32em" textAnchor="end" fontSize={fs} fill="#333">
+              {label(r)}
+            </text>
+          ))}
+        </g>
+      )}
       <g data-el="axis-x" tabIndex={-1}>
         <line x1={left + 6} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
         {ticks.map((t) => (

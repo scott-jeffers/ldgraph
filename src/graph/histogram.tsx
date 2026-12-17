@@ -75,7 +75,7 @@ export function histogramGraph(table: DataTable, graph: Graph, W: number, H: num
           </g>
         ))}
         {o.xTitle && (
-          <text x={(left + right) / 2} y={H - 6} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700}>
+          <text x={(left + right) / 2} y={H - 6} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
             {rich(o.xTitle, LABEL_PT * PT)}
           </text>
         )}

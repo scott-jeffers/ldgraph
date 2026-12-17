@@ -66,6 +66,8 @@ export interface GraphTarget {
   b?: number;
   v?: number;
   x?: number;
+  /** A table row (pie slices and their legend entries). */
+  row?: number;
 }
 
 export function graphTarget(target: EventTarget | null): GraphTarget | null {
@@ -73,7 +75,7 @@ export function graphTarget(target: EventTarget | null): GraphTarget | null {
   if (!node) return null;
   const n = (k: string) => (node.dataset[k] !== undefined ? Number(node.dataset[k]) : undefined);
   const el = node.dataset.el === 'y-title' ? 'axis-y' : node.dataset.el!;
-  return { el, i: n('i'), a: n('a'), b: n('b'), v: n('v'), x: n('x') };
+  return { el, i: n('i'), a: n('a'), b: n('b'), v: n('v'), x: n('x'), row: n('row') };
 }
 
 function setTitle(t: DataTable, i: number) {
@@ -226,12 +228,28 @@ function legendItems(ctx: GraphMenuContext): MenuSource {
 export function graphElementMenu(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElement | null): MenuSource | null {
   const items = elementItems(ctx, tgt, svg);
   // A label dragged from its usual place can be put back.
-  const part = ({ title: 'title', legend: 'legend', 'legend-item': 'legend', bracket: 'brackets', 'axis-x': 'xTitle', 'axis-y': 'yTitle' } as const)[tgt.el as 'title'];
+  const part = (
+    {
+      title: 'title', legend: 'legend', 'legend-item': 'legend', bracket: 'brackets', 'axis-x': 'xTitle', 'axis-y': 'yTitle',
+      'y2-title': 'y2Title', equation: 'equation', 'at-risk': 'atRisk', 'row-labels': 'rowLabels', values: 'values',
+    } as const
+  )[tgt.el as 'title'];
   const moved = part && ctx.graph.options.moved?.[part];
   if (!items || !moved) return items;
   const rest = { ...ctx.graph.options.moved };
   delete rest[part];
-  const names = { title: msg('Put the title back in place'), legend: msg('Put the legend back in place'), brackets: msg('Put the brackets back in place'), xTitle: msg('Put the X axis title back in place'), yTitle: msg('Put the Y axis title back in place') };
+  const names = {
+    title: msg('Put the title back in place'),
+    legend: msg('Put the legend back in place'),
+    brackets: msg('Put the brackets back in place'),
+    xTitle: msg('Put the X axis title back in place'),
+    yTitle: msg('Put the Y axis title back in place'),
+    y2Title: msg('Put the right Y axis title back in place'),
+    equation: msg('Put the equation back in place'),
+    atRisk: msg('Put the number at risk back in place'),
+    rowLabels: msg('Put the row labels back in place'),
+    values: msg('Put the values back in place'),
+  };
   return [...items, SEP, { label: tr(names[part]), run: () => ctx.set({ moved: rest }) }];
 }
 
@@ -246,10 +264,73 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
     case 'series':
       return tgt.i === undefined ? null : seriesItems(ctx, tgt.i);
     case 'legend-item':
-      // A legend entry stands for its data set, and also for the legend as a whole.
-      return tgt.i === undefined
-        ? null
-        : [...seriesItems(ctx, tgt.i), SEP, ...legendItems(ctx)];
+      // A legend entry stands for its data set, and also for the legend as a whole. Pie and
+      // volcano legends have entries for rows or classes, which only the legend formats.
+      return tgt.i === undefined ? legendItems(ctx) : [...seriesItems(ctx, tgt.i), SEP, ...legendItems(ctx)];
+    case 'row-labels':
+      return [
+        { label: msg('Format data sets…'), primary: true, run: () => ctx.openFormat('datasets') },
+        SEP,
+        ...textMenus(o, set, () => ctx.openFormat('axes', 'text-size')),
+        SEP,
+        o.fromResults ? showData(g, t) : { label: msg('Edit labels in the data table'), run: () => s.select({ kind: 'table', id: t.id }) },
+      ];
+    case 'values':
+      return [
+        { label: msg('Hide the values'), primary: true, run: () => set({ forestValues: false }) },
+        !o.fromResults && t.kind !== 'contingency' && t.kind !== 'survival' && {
+          kind: 'sub',
+          label: msg('Error bars'),
+          items: (
+            [
+              ['ci95', '95% CI'],
+              ['sd', msg('SD')],
+              ['sem', msg('SEM')],
+            ] as const
+          ).map(([v, label]) => ({ label, role: 'radio' as const, checked: o.errorBar === v, run: () => set({ errorBar: v }) })),
+        },
+        SEP,
+        ...textMenus(o, set, () => ctx.openFormat('axes', 'text-size')),
+        SEP,
+        showData(g, t),
+      ];
+    case 'y2-title':
+      return [
+        { label: msg('Edit right Y axis title'), primary: true, run: () => ctx.openFormat('titles', 'y2-title') },
+        { label: msg('Hide title'), run: () => set({ y2Title: '' }) },
+        SEP,
+        ...textMenus(o, set, () => ctx.openFormat('axes', 'text-size')),
+      ];
+    case 'equation':
+      return [
+        o.fitFrom && { label: msg('Go to the fit results'), primary: true, run: () => s.select({ kind: 'analysis', id: o.fitFrom! }) },
+        { label: msg('Hide the equation'), run: () => set({ fitEquation: false }) },
+        SEP,
+        ...textMenus(o, set, () => ctx.openFormat('axes', 'text-size')),
+      ];
+    case 'at-risk':
+      return [
+        { label: msg('Hide the number at risk'), primary: true, run: () => set({ atRisk: false }) },
+        SEP,
+        ...textMenus(o, set, () => ctx.openFormat('axes', 'text-size')),
+        SEP,
+        showData(g, t),
+      ];
+    case 'ref-line':
+      return [
+        { label: o.style === 'forest' ? msg('Move the reference line…') : msg('Format cut-offs…'), primary: true, run: () => ctx.openFormat('type') },
+        SEP,
+        showData(g, t),
+      ];
+    case 'slice':
+      return [
+        { label: msg('Colors…'), primary: true, run: () => ctx.openFormat('colors', 'palette') },
+        o.legend === false
+          ? { label: msg('Show the legend'), run: () => set({ legend: true }) }
+          : { label: msg('Hide legend'), run: () => set({ legend: false }) },
+        SEP,
+        showData(g, t),
+      ];
     case 'point': {
       if (tgt.i === undefined || tgt.v === undefined) return null;
       const cell = ctx.viewed ? null : pointCell(t, tgt.i, tgt.v, tgt.x);

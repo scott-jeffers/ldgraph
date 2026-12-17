@@ -34,7 +34,7 @@ export interface GraphSel {
 /** Parts that can be selected. Container groups (all notes, pair lines) are not. */
 const SELECTABLE = new Set([
   'graph', 'plot', 'series', 'point', 'curve', 'axis-x', 'axis-y', 'y-title', 'axis-y2', 'axis-break', 'title', 'legend', 'legend-item',
-  'bracket', 'note', 'note-arrow', 'equation', 'at-risk', 'ref-line',
+  'bracket', 'note', 'note-arrow', 'equation', 'at-risk', 'ref-line', 'y2-title', 'row-labels', 'values', 'slice',
 ]);
 
 /** What a pointer event landed on, or null for the empty background. */
@@ -53,6 +53,8 @@ export function hitTarget(target: EventTarget | null): GraphSel | null {
     if (v !== undefined && Number.isFinite(v)) out[k] = v;
   }
   if (d.id) out.id = d.id;
+  // Pie slices and their legend entries stand for a row of the table.
+  if ((el === 'slice' || el === 'legend-item') && d.row !== undefined && d.row !== '') out.row = Number(d.row);
   if (el === 'axis-x' && node.tagName.toLowerCase() === 'text') out.label = true;
   return out;
 }
@@ -85,7 +87,7 @@ export function partCaps(s: GraphSel): PartCaps {
   if (s.tick) return { resize: false, move: false, edit: true };
   const resize = s.el === 'graph' || s.el === 'plot';
   const move = s.el === 'note' || s.el === 'legend-item' || movablePart(s.el, s.label) !== null;
-  const edit = s.el === 'title' || s.el === 'y-title' || s.el === 'note' || s.el === 'legend-item' || (s.el === 'axis-x' && !!s.label);
+  const edit = s.el === 'title' || s.el === 'y-title' || s.el === 'y2-title' || s.el === 'note' || (s.el === 'legend-item' && (s.i !== undefined || s.row !== undefined)) || (s.el === 'axis-x' && !!s.label);
   return { resize, move, edit };
 }
 
@@ -155,8 +157,11 @@ export function selSelector(s: GraphSel): string {
   switch (s.el) {
     case 'series':
     case 'curve':
-    case 'legend-item':
       return `[data-el="${s.el}"]${attr('i', s.i)}`;
+    case 'legend-item':
+      return `[data-el="legend-item"]${attr('i', s.i)}${attr('row', s.row)}${attr('id', s.id)}`;
+    case 'slice':
+      return `[data-el="slice"]${attr('row', s.row)}`;
     case 'point':
       return `[data-el="point"]${attr('i', s.i)}${attr('v', s.v)}${attr('x', s.x)}`;
     case 'bracket':
@@ -176,10 +181,14 @@ function setName(tb: DataTable, i: number | undefined) {
   return i === undefined ? t('Data set') : tb.datasets[i]?.title || t('Data set {letter}', { letter: letter(i) });
 }
 
+function rowName(tb: DataTable, row: number) {
+  return tb.rowTitles?.[row] || t('Row {row}', { row: row + 1 });
+}
+
 /** A short name for the selection, as the Format panel's breadcrumb and screen readers say it. */
 export function selName(s: GraphSel, tb: DataTable): string {
   if (s.tick === 'ds') return setName(tb, s.i);
-  if (s.tick === 'row') return tb.rowTitles?.[s.row ?? -1] || t('Row {row}', { row: (s.row ?? 0) + 1 });
+  if (s.tick === 'row') return rowName(tb, s.row ?? 0);
   switch (s.el) {
     case 'graph': return t('Size');
     case 'plot': return t('Plot area');
@@ -192,7 +201,13 @@ export function selName(s: GraphSel, tb: DataTable): string {
     case 'axis-y2': return t('Right Y axis');
     case 'title': return t('Title');
     case 'legend': return t('Legend');
-    case 'legend-item': return t('Legend entry, {name}', { name: setName(tb, s.i) });
+    case 'legend-item':
+      if (s.row !== undefined) return t('Legend entry, {name}', { name: rowName(tb, s.row) });
+      return s.i === undefined ? t('Legend entry') : t('Legend entry, {name}', { name: setName(tb, s.i) });
+    case 'slice': return rowName(tb, s.row ?? 0);
+    case 'y2-title': return t('Right Y axis title');
+    case 'row-labels': return t('Row labels');
+    case 'values': return t('Values');
     case 'bracket': return t('Comparison, {a} vs {b}', { a: setName(tb, s.a), b: setName(tb, s.b) });
     case 'note': return t('Text');
     case 'equation': return t('Fit equation');
@@ -205,7 +220,7 @@ export function selName(s: GraphSel, tb: DataTable): string {
 /** The group a selection sits in, for the breadcrumb ("Data sets", "Axes"…). */
 export function selGroup(s: GraphSel): string | null {
   if (s.el === 'series' || s.el === 'point' || s.el === 'curve') return t('Data sets');
-  if (s.el.startsWith('axis') || s.el === 'y-title') return t('Axes');
+  if (s.el.startsWith('axis') || s.el === 'y-title' || s.el === 'y2-title') return t('Axes');
   if (s.el === 'legend-item') return t('Legend');
   return null;
 }
@@ -230,6 +245,16 @@ export function formatSpot(s: GraphSel, t: DataTable): { section?: string; field
       return { section: 'titles', field: 'graph-title' };
     case 'y-title':
       return { section: 'titles', field: 'y-title' };
+    case 'y2-title':
+      return { section: 'titles' };
+    case 'row-labels':
+      return { section: 'datasets' };
+    case 'values':
+      return { section: 'type', field: 'forest-values' };
+    case 'slice':
+      return { section: 'colors', field: 'palette' };
+    case 'at-risk':
+      return { section: 'type' };
     case 'legend':
       return { section: 'legend' };
     case 'bracket':

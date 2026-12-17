@@ -101,7 +101,7 @@ export function hbarGraph(table: DataTable, graph: Graph, W: number, H: number) 
       <g data-el="axis-y" tabIndex={-1}>
         <line x1={left} x2={left} y1={titleH} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
         {rows.map((row, k) => (
-          <text key={row.i} x={left - 6} y={(band(k) ?? 0) + bh / 2} dy="0.32em" textAnchor="end" fontSize={TICK_PT * PT}>
+          <text key={row.i} x={left - 6} y={(band(k) ?? 0) + bh / 2} dy="0.32em" textAnchor="end" fontSize={TICK_PT * PT} data-tick="ds" data-i={row.i}>
             {row.title}
           </text>
         ))}
@@ -199,14 +199,14 @@ export function heatmapGraph(table: DataTable, graph: Graph, W: number, H: numbe
       </g>
       <g data-el="axis-y" tabIndex={-1}>
         {rowLabels.map((l, a) => (
-          <text key={a} x={left - 6} y={titleH + (a + 0.5) * ch} dy="0.32em" textAnchor="end" fontSize={fs}>
+          <text key={a} x={left - 6} y={titleH + (a + 0.5) * ch} dy="0.32em" textAnchor="end" fontSize={fs} data-tick="row" data-row={rows[a]}>
             {l}
           </text>
         ))}
       </g>
       <g data-el="axis-x" tabIndex={-1}>
         {sets.map((s, b) => (
-          <text key={s.i} x={left + (b + 0.5) * cw} y={bottom + 6} dy="0.71em" textAnchor="middle" fontSize={fs}>
+          <text key={s.i} x={left + (b + 0.5) * cw} y={bottom + 6} dy="0.71em" textAnchor="middle" fontSize={fs} data-tick="ds" data-i={s.i}>
             {s.title}
           </text>
         ))}
@@ -377,7 +377,7 @@ export function volcanoGraph(table: DataTable, graph: Graph, W: number, H: numbe
       {o.legend !== false && (
         <g transform={withMove('legend', `translate(${right + 12},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
           {legend.map((l, k) => (
-            <g key={l.cls} transform={`translate(0,${k * (fs + 6)})`} data-el="legend-item">
+            <g key={l.cls} transform={`translate(0,${k * (fs + 6)})`} data-el="legend-item" data-id={l.cls}>
               <path d={shapePath(VOLCANO_SHAPES[l.cls], r)} transform="translate(5,0)" fill={VOLCANO_COLORS[l.cls]} />
               <text x={14} dy="0.32em" fontSize={fs}>
                 {l.label}

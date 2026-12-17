@@ -232,6 +232,10 @@ export const GraphView = forwardRef<
     if (s.el === "bracket" && s.a !== undefined && s.b !== undefined)
       return set({ hiddenPairs: [...(o.hiddenPairs ?? []), pairKey(s.a, s.b)] }), true;
     if (s.el === "curve") return set({ fitFrom: null }), true;
+    if (s.el === "equation") return set({ fitEquation: false }), true;
+    if (s.el === "at-risk") return set({ atRisk: false }), true;
+    if (s.el === "values") return set({ forestValues: false }), true;
+    if (s.el === "y2-title") return set({ y2Title: "" }), true;
     return false;
   };
   const stepPart = (dir: 1 | -1): boolean => {
@@ -361,19 +365,20 @@ export const GraphView = forwardRef<
   /** Text that can be typed in place: its current value and how to save it. */
   const editableText = (s: GraphSel): { value: string; save: (v: string) => void; bold: boolean } | null => {
     // A category label under the X axis renames its data set, or its row in a grouped table.
-    if (viewed && (s.tick === "ds" || s.tick === "row" || s.el === "legend-item")) return null;
+    if ((viewed || fromResults) && (s.tick === "ds" || s.tick === "row" || s.el === "legend-item")) return null;
     if (s.tick === "ds" && s.i !== undefined) {
       const i = s.i;
       const cur = table.datasets[i]?.title ?? "";
       return { value: cur, save: (v) => useStore.getState().renameDataSet(table.id, i, v.trim() === "" ? cur : v), bold: false };
     }
-    if (s.tick === "row" && s.row !== undefined) {
+    if ((s.tick === "row" || (s.el === "legend-item" && s.i === undefined)) && s.row !== undefined) {
       const row = s.row;
       return { value: table.rowTitles?.[row] ?? "", save: (v) => useStore.getState().setRowTitles(table.id, [{ row, title: v }]), bold: false };
     }
     if (s.el === "title") return { value: o.title, save: (v) => set({ title: v }), bold: true };
     if (s.el === "axis-x" && s.label) return { value: o.xTitle, save: (v) => set({ xTitle: v }), bold: true };
     if (s.el === "y-title") return { value: o.yTitle, save: (v) => set({ yTitle: v }), bold: true };
+    if (s.el === "y2-title") return { value: o.y2Title ?? "", save: (v) => set({ y2Title: v }), bold: true };
     if (s.el === "legend-item" && s.i !== undefined) {
       const i = s.i;
       return { value: table.datasets[i]?.title ?? "", save: (v) => useStore.getState().renameDataSet(table.id, i, v), bold: false };
@@ -613,7 +618,7 @@ export const GraphView = forwardRef<
                 box={selLayer.sel}
                 value={editing.value}
                 bold={editableText(editing.sel)?.bold ?? false}
-                vertical={editing.sel.el === "y-title"}
+                vertical={editing.sel.el === "y-title" || editing.sel.el === "y2-title"}
                 onChange={(value) => setEditing({ ...editing, value })}
                 onDone={finishEdit}
               />
@@ -727,6 +732,10 @@ export const GraphView = forwardRef<
                 ? t("Each row against the last, with its 95% CI on a log axis: the same ratios as the analysis results.")
                 : t("Use 0 for differences and 1 for ratios. Each row shows its mean and error bar; choose 95% CI below.")}
             </p>
+            <label className="check">
+              <input type="checkbox" data-field="forest-values" checked={o.forestValues !== false} onChange={(e) => set({ forestValues: e.target.checked })} />
+              {t("Write each row's values at the right")}
+            </label>
           </fieldset>
         )}
         {o.style === "histogram" && (
@@ -910,7 +919,7 @@ export const GraphView = forwardRef<
               {t("Put moved labels back in place")}
             </button>
           )}
-          <p className="hint">{t("Drag the title, legend, axis titles or brackets on the graph to move them. Double-click a title or a legend entry to type in place. Select part of a title and use the B, I, x² and x₂ buttons (or Ctrl+B, Ctrl+I, Ctrl+. and Ctrl+,) for bold, italic, superscript and subscript.")}</p>
+          <p className="hint">{t("Drag the title, legend, axis titles, brackets and other labels on the graph to move them. Double-click a title or a legend entry to type in place. Select part of a title and use the B, I, x² and x₂ buttons (or Ctrl+B, Ctrl+I, Ctrl+. and Ctrl+,) for bold, italic, superscript and subscript.")}</p>
         </fieldset>
 
         <fieldset data-section="axes">
