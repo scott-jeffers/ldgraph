@@ -2140,4 +2140,11 @@ export const fr: Record<string, string> = {
   "Value": "Valeur",
   "Works with PNG, JPEG and other pictures of graphs from papers, slides or screenshots. The picture must be upright.": "Fonctionne avec des images PNG, JPEG ou autres de graphiques tirés d’articles, de diapositives ou de captures d’écran. L’image doit être droite.",
   "XY table: points or a curve": "Tableau XY : points ou courbe",
+  "Select the cell to copy and the cells to its right, then fill right.": "Sélectionnez la cellule à copier et les cellules à sa droite, puis recopiez vers la droite.",
+  "Drag to fill. Double-click to fill down to the end of the data.": "Faites glisser pour recopier. Double-cliquez pour recopier vers le bas jusqu'à la fin des données.",
+  "Average": "Moyenne",
+  "Count": "Nombre",
+  "Sum": "Somme",
+  "Min": "Min",
+  "Max": "Max",
 };

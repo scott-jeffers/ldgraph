@@ -90,7 +90,7 @@ function mapTable(p: Project, id: string, fn: (t: DataTable) => DataTable): Proj
 }
 
 /** Grow a table so that (row, col) exists. */
-function ensureSize(t: DataTable, row: number, col: number): DataTable {
+export function ensureSize(t: DataTable, row: number, col: number): DataTable {
   let datasets = t.datasets;
   if (col >= datasets.length) {
     const rows = Math.max(t.x.length, ...datasets.map((d) => d.values.length));
@@ -110,7 +110,7 @@ function ensureSize(t: DataTable, row: number, col: number): DataTable {
 }
 
 /** col = -1 addresses the X column, -3 its X error column. */
-function writeCell(t: DataTable, col: number, row: number, rep: number, value: Cell, formula?: string | null): DataTable {
+export function writeCell(t: DataTable, col: number, row: number, rep: number, value: Cell, formula?: string | null): DataTable {
   t = ensureSize(t, row, Math.max(col, 0));
   // Typing a value over a formula replaces it; a formula keeps its cell's last value until recalculated.
   if (formula !== undefined || formulaAt(t, col, row, rep)) t = setFormula(t, col, row, rep, formula ?? null);

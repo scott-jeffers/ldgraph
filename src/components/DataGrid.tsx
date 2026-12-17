@@ -1,4 +1,6 @@
-import { address as cellAddress, colLetters, formulaAt, formulaProblem, shiftFormula, FUNCTION_NAMES } from '../model/formula';
+import { address as cellAddress, colLetters, cycleRef, formulaAt, formulaProblem, shiftFormula, FUNCTION_NAMES } from '../model/formula';
+import { autofill, type FillValue } from '../model/autofill';
+import { applyWrites, type CellWrite } from '../model/gridWrite';
 import { useUI } from '../model/ui';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from '../model/store';
@@ -63,6 +65,24 @@ interface Pos {
   c: number;
 }
 
+/** What a mouse drag that started in the grid is doing. */
+type Drag =
+  | { kind: 'cells' }
+  | { kind: 'cols'; from: number }
+  | { kind: 'rows'; from: number }
+  | { kind: 'fill'; src: Range; to: Range | null }
+  | { kind: 'move'; src: Range; start: Pos; to: Range | null };
+
+const inRange = (R: Range, r: number, c: number) => r >= R.r0 && r <= R.r1 && c >= R.c0 && c <= R.c1;
+const sameRange = (a: Range, b: Range) => a.r0 === b.r0 && a.r1 === b.r1 && a.c0 === b.c0 && a.c1 === b.c1;
+
+/**
+ * The last cells copied in this window, with their formulas, so pasting them moves each
+ * formula's references as a spreadsheet does ($ parts stay). Text from elsewhere pastes as values.
+ */
+let clip: { text: string; r0: number; l0: number; fs: (string | undefined)[][]; cut: boolean } | null = null;
+const normClip = (s: string) => s.replace(/\r/g, '').replace(/\n$/, '');
+
 function parseCell(s: string): Cell | 'invalid' {
   const n = parseNumber(s);
   return n === null ? null : Number.isFinite(n) ? n : 'invalid';
@@ -103,8 +123,16 @@ export function DataGrid({ table }: { table: DataTable }) {
   const phone = useFormFactor() === 'phone';
   const gridRef = useRef<HTMLDivElement>(null);
   const editRef = useRef<HTMLInputElement>(null);
-  const dragging = useRef(false);
   const committed = useRef(false);
+  /** Extra ranges picked with Ctrl+click or Ctrl+drag, besides the main one. */
+  const [more, setMore] = useState<Range[]>([]);
+  /** Dashed outline of where a fill or move will land while the mouse is down. */
+  const [preview, setPreview] = useState<{ kind: 'fill' | 'move'; range: Range; src: Range } | null>(null);
+  const drag = useRef<Drag | null>(null);
+  /** Column where a run of Tabs began, so Enter goes back to it on the next row. */
+  const tabStart = useRef<number | null>(null);
+  /** Set when selecting whole columns or rows, so the view doesn't jump to the corner cell. */
+  const noScroll = useRef(false);
 
   const editingOpen = editing !== null;
   /** Set while the entry bar moves to the next cell, so the phone's keyboard stays up. */
@@ -138,6 +166,10 @@ export function DataGrid({ table }: { table: DataTable }) {
   const last = virtual ? Math.min(nRows, Math.ceil((view.top + view.height) / rowH) + OVERSCAN) : nRows;
 
   useEffect(() => {
+    if (noScroll.current) {
+      noScroll.current = false;
+      return;
+    }
     const g = gridRef.current;
     const el = g?.querySelector<HTMLElement>(`[data-r="${focus.r}"][data-c="${focus.c}"]`);
     if (el) {
@@ -190,6 +222,24 @@ export function DataGrid({ table }: { table: DataTable }) {
     c1: Math.max(anchor.c, focus.c),
   };
 
+  /** Every selected range: Ctrl-added ones first, the main one last. */
+  const ranges = more.length ? [...more, sel] : [sel];
+  /** Ranges that are whole rows, picked by their row numbers (shown filled in the row numbers). */
+  const wholeRows = ranges.filter((R) => R.c0 === 0 && R.c1 === cols.length - 1 && (R !== sel || (anchor.c === cols.length - 1 && focus.c === 0 && cols.length > 1)));
+  /** Formula letter of a grid column (row titles have none): A is the first lettered column. */
+  const letterOf = (c: number) => c - (cols[0]?.col === -2 ? 1 : 0);
+  const fAt = (r: number, g: GCol) => (g.col === -2 ? undefined : formulaAt(table, g.col, r, g.rep));
+  const valueAt = (r: number, g: GCol): FillValue => {
+    const v = get(r, g);
+    return v === undefined || v === '' ? null : (v as FillValue);
+  };
+  const clearOf = (r: number, g: GCol): CellWrite => ({ col: g.col, rep: g.rep, row: r, value: null, formula: null });
+  /** Many cell changes as one undo step. */
+  const write = (ws: CellWrite[]) => {
+    if (ws.length) editTable(table.id, (t) => applyWrites(t, ws));
+  };
+  const hasAt = (r: number, c: number) => r >= 0 && r < nRows && c >= 0 && c < cols.length && get(r, cols[c]) != null && get(r, cols[c]) !== '';
+
   function jumpTo(next: Pos, extend = false) {
     setFocus(next);
     if (!extend) setAnchor(next);
@@ -208,6 +258,180 @@ export function DataGrid({ table }: { table: DataTable }) {
     while (r > 0 && r < nRows - 1 && !has(r)) r += dir;
     return Math.max(0, Math.min(nRows - 1, r));
   }
+
+  /** Ctrl+Left/Right: to the end of this run of values in the row, or the start of the next. */
+  function edgeCol(dir: 1 | -1): number {
+    const has = (c: number) => hasAt(focus.r, c);
+    let c = focus.c;
+    if (has(c) && has(c + dir)) {
+      while (has(c + dir)) c += dir;
+      return c;
+    }
+    c += dir;
+    while (c > 0 && c < cols.length - 1 && !has(c)) c += dir;
+    return Math.max(0, Math.min(cols.length - 1, c));
+  }
+
+  /** Whole columns c0..c1 (or rows), keeping the view where it is. */
+  function selectCols(c0: number, c1: number, add = false) {
+    if (add) setMore((m) => [...m, sel]);
+    noScroll.current = true;
+    setAnchor({ r: nRows - 1, c: c0 });
+    setFocus({ r: 0, c: c1 });
+  }
+  function selectRows(r0: number, r1: number, add = false) {
+    if (add) setMore((m) => [...m, sel]);
+    noScroll.current = true;
+    setAnchor({ r: r0, c: cols.length - 1 });
+    setFocus({ r: r1, c: 0 });
+  }
+
+  /**
+   * The fill handle: continue the cells in `src` into the rest of `to` (a trend, a count or a
+   * copy, see autofill), with formulas repeated and their references moved. A smaller `to`
+   * clears the cells left out, as dragging the handle back does in a spreadsheet.
+   */
+  function applyFill(src: Range, to: Range, alt = false) {
+    const ws: CellWrite[] = [];
+    const vertical = to.c0 === src.c0 && to.c1 === src.c1;
+    if (vertical && to.r0 === src.r0 && to.r1 < src.r1) {
+      for (let r = to.r1 + 1; r <= src.r1; r++) for (let c = src.c0; c <= src.c1; c++) ws.push(clearOf(r, cols[c]));
+      return write(ws);
+    }
+    if (!vertical && to.r0 === src.r0 && to.r1 === src.r1 && to.c0 === src.c0 && to.c1 < src.c1) {
+      for (let c = to.c1 + 1; c <= src.c1; c++) for (let r = src.r0; r <= src.r1; r++) ws.push(clearOf(r, cols[c]));
+      return write(ws);
+    }
+    if (vertical) {
+      const down = to.r1 > src.r1;
+      const n = down ? to.r1 - src.r1 : src.r0 - to.r0;
+      if (n <= 0) return;
+      for (let c = src.c0; c <= src.c1; c++) {
+        const g = cols[c];
+        const rowsIn = Array.from({ length: src.r1 - src.r0 + 1 }, (_, i) => src.r0 + i);
+        const order = down ? rowsIn : rowsIn.reverse();
+        const vals = autofill(order.map((r) => valueAt(r, g)), n, alt);
+        for (let i = 0; i < n; i++) {
+          const r = down ? src.r1 + 1 + i : src.r0 - 1 - i;
+          const from = order[i % order.length];
+          const f = fAt(from, g);
+          if (f && takesFormula(g)) ws.push({ col: g.col, rep: g.rep, row: r, value: null, formula: shiftFormula(f, r - from, 0) });
+          else ws.push({ col: g.col, rep: g.rep, row: r, value: vals[i], formula: null });
+        }
+      }
+    } else {
+      const right = to.c1 > src.c1;
+      const n = right ? to.c1 - src.c1 : src.c0 - to.c0;
+      if (n <= 0) return;
+      for (let r = src.r0; r <= src.r1; r++) {
+        const colsIn = Array.from({ length: src.c1 - src.c0 + 1 }, (_, i) => src.c0 + i);
+        const order = right ? colsIn : colsIn.reverse();
+        const vals = autofill(order.map((c) => valueAt(r, cols[c])), n, alt);
+        for (let i = 0; i < n; i++) {
+          const c = right ? src.c1 + 1 + i : src.c0 - 1 - i;
+          const g = cols[c];
+          if (!g) continue;
+          const from = order[i % order.length];
+          const f = fAt(r, cols[from]);
+          if (f && takesFormula(g)) ws.push({ col: g.col, rep: g.rep, row: r, value: null, formula: shiftFormula(f, 0, letterOf(c) - letterOf(from)) });
+          else ws.push({ col: g.col, rep: g.rep, row: r, value: vals[i], formula: null });
+        }
+      }
+    }
+    write(ws);
+  }
+
+  /** Double-click the fill handle: fill down as far as the column beside it has values. */
+  function fillToEnd() {
+    const src = sel;
+    const side = [src.c0 - 1, src.c1 + 1].find((c) => hasAt(src.r1, c) && hasAt(src.r1 + 1, c));
+    let end = src.r1;
+    if (side !== undefined) while (end + 1 < nRows && hasAt(end + 1, side)) end++;
+    else end = Math.max(src.r1, usedRows(table) - 1);
+    if (end <= src.r1) return;
+    applyFill(src, { ...src, r1: end });
+    noScroll.current = true;
+    setAnchor({ r: end, c: src.c1 });
+    setFocus({ r: src.r0, c: src.c0 });
+  }
+
+  /** Drag a selection by its border: move it (or copy it, with Ctrl) by dr rows and dc columns. */
+  function applyMove(src: Range, dr: number, dc: number, copy: boolean) {
+    const cells: { r: number; c: number; v: FillValue; f?: string }[] = [];
+    for (let r = src.r0; r <= src.r1; r++) for (let c = src.c0; c <= src.c1; c++) cells.push({ r, c, v: valueAt(r, cols[c]), f: fAt(r, cols[c]) });
+    const ws: CellWrite[] = copy ? [] : cells.map(({ r, c }) => clearOf(r, cols[c]));
+    for (const { r, c, v, f } of cells) {
+      const g = cols[c + dc];
+      if (!g || r + dr < 0) continue;
+      // A moved formula keeps its references; a copied one moves them, as in a spreadsheet.
+      if (f && takesFormula(g)) ws.push({ col: g.col, rep: g.rep, row: r + dr, value: null, formula: copy ? shiftFormula(f, dr, letterOf(c + dc) - letterOf(c)) : f });
+      else ws.push({ col: g.col, rep: g.rep, row: r + dr, value: v, formula: null });
+    }
+    write(ws);
+    setAnchor({ r: src.r0 + dr, c: src.c0 + dc });
+    setFocus({ r: src.r1 + dr, c: Math.min(cols.length - 1, src.c1 + dc) });
+  }
+
+  /** Ctrl+R: copy the left column of the selection across it. */
+  function fillRight(range: Range = sel) {
+    if (range.c1 <= range.c0) return setFlash(t('Select the cell to copy and the cells to its right, then fill right.'));
+    const ws: CellWrite[] = [];
+    for (let r = range.r0; r <= range.r1; r++) {
+      const g0 = cols[range.c0];
+      const f = fAt(r, g0);
+      for (let c = range.c0 + 1; c <= range.c1; c++) {
+        const g = cols[c];
+        if (f && takesFormula(g)) ws.push({ col: g.col, rep: g.rep, row: r, value: null, formula: shiftFormula(f, 0, letterOf(c) - letterOf(range.c0)) });
+        else ws.push({ col: g.col, rep: g.rep, row: r, value: valueAt(r, g0), formula: null });
+      }
+    }
+    write(ws);
+  }
+
+  /** Ctrl+Enter: put what was typed in every selected cell (formulas move with each cell). */
+  function commitAll(value: string) {
+    const v = value.trim();
+    const isF = v.startsWith('=');
+    if (isF) {
+      const problem = formulaProblem(v);
+      if (problem) return setFlash(t('That formula has a problem: {why}', { why: problem }));
+    }
+    const ws: CellWrite[] = [];
+    for (const R of ranges)
+      for (let r = R.r0; r <= R.r1; r++)
+        for (let c = R.c0; c <= R.c1; c++) {
+          const g = cols[c];
+          if (isF) {
+            if (takesFormula(g)) ws.push({ col: g.col, rep: g.rep, row: r, value: null, formula: shiftFormula(v, r - focus.r, letterOf(c) - letterOf(focus.c)) });
+          } else if (g.col === -1 && xDate) {
+            const d = v ? parseDate(v) : null;
+            if (!v || d) ws.push({ col: -1, rep: 0, row: r, value: d?.days ?? null, formula: null });
+          } else ws.push({ col: g.col, rep: g.rep, row: r, value: value, formula: null });
+        }
+    committed.current = true;
+    write(ws);
+    setEditing(null);
+    setFlash(null);
+    gridRef.current?.focus();
+  }
+
+  /** F4 in a formula: cycle the reference at the caret through $A$1, A$1, $A1 and A1. */
+  function cycleIn(input: HTMLInputElement, set: (v: string) => void) {
+    if (!input.value.trim().startsWith('=')) return false;
+    const next = cycleRef(input.value, input.selectionStart ?? input.value.length);
+    if (!next) return false;
+    pendingCaret.current = { input, at: next.caret };
+    set(next.text);
+    return true;
+  }
+  /** Where the caret goes once a cycled reference is drawn. */
+  const pendingCaret = useRef<{ input: HTMLInputElement; at: number } | null>(null);
+  useLayoutEffect(() => {
+    const p = pendingCaret.current;
+    if (!p) return;
+    pendingCaret.current = null;
+    p.input.setSelectionRange(p.at, p.at);
+  });
 
   function move(dr: number, dc: number, extend = false) {
     const next = { r: Math.max(0, Math.min(nRows - 1, focus.r + dr)), c: Math.max(0, Math.min(cols.length - 1, focus.c + dc)) };
@@ -294,18 +518,18 @@ export function DataGrid({ table }: { table: DataTable }) {
     return true;
   }
 
-  function clearSelection(range: Range = sel) {
-    const edits = [];
-    const titles = [];
-    for (let r = range.r0; r <= range.r1; r++)
-      for (let c = range.c0; c <= range.c1; c++) {
-        const g = cols[c];
-        if (get(r, g) === null || get(r, g) === undefined) continue;
-        if (g.col === -2) titles.push({ row: r, title: '' });
-        else edits.push({ col: g.col, rep: g.rep, row: r, value: null });
-      }
-    if (edits.length) setCells(table.id, edits);
-    if (titles.length) setRowTitles(table.id, titles);
+  /** Delete: empty the cells (values and formulas) of the given ranges, as one undo step. */
+  function clearSelection(list: Range | Range[] = ranges) {
+    const ws: CellWrite[] = [];
+    const last = usedRows(table) - 1;
+    for (const range of Array.isArray(list) ? list : [list])
+      for (let r = range.r0; r <= Math.min(range.r1, last); r++)
+        for (let c = range.c0; c <= range.c1; c++) {
+          const g = cols[c];
+          if ((get(r, g) === null || get(r, g) === undefined || get(r, g) === '') && !fAt(r, g)) continue;
+          ws.push(clearOf(r, g));
+        }
+    write(ws);
   }
 
   function onGridKey(e: KeyboardEvent<HTMLDivElement>) {
@@ -320,13 +544,27 @@ export function DataGrid({ table }: { table: DataTable }) {
       case 'ArrowDown':
       case 'ArrowUp':
         e.preventDefault();
+        setMore([]);
+        tabStart.current = null;
         if (e.ctrlKey || e.metaKey) return jumpTo({ r: edgeRow(e.key === 'ArrowDown' ? 1 : -1), c: focus.c }, ext);
         return move(e.key === 'ArrowDown' ? 1 : -1, 0, ext);
       case 'ArrowLeft':
       case 'ArrowRight':
         e.preventDefault();
-        if (e.ctrlKey || e.metaKey) return jumpTo({ r: focus.r, c: e.key === 'ArrowRight' ? cols.length - 1 : 0 }, ext);
+        setMore([]);
+        tabStart.current = null;
+        if (e.ctrlKey || e.metaKey) return jumpTo({ r: focus.r, c: edgeCol(e.key === 'ArrowRight' ? 1 : -1) }, ext);
         return move(0, e.key === 'ArrowRight' ? 1 : -1, ext);
+      case ' ':
+        if (e.shiftKey && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          return selectRows(sel.r0, sel.r1);
+        }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
+          e.preventDefault();
+          return selectCols(sel.c0, sel.c1);
+        }
+        break;
       case 'PageDown':
       case 'PageUp': {
         e.preventDefault();
@@ -340,6 +578,8 @@ export function DataGrid({ table }: { table: DataTable }) {
         return jumpTo({ r: focus.r, c: e.key === 'End' ? cols.length - 1 : 0 }, ext);
       case 'Tab':
         e.preventDefault();
+        if (tabStart.current === null) tabStart.current = focus.c;
+        setMore([]);
         return move(0, e.shiftKey ? -1 : 1);
       case 'Enter':
       case 'F2':
@@ -352,6 +592,13 @@ export function DataGrid({ table }: { table: DataTable }) {
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
           return fillDown();
+        }
+        break;
+      case 'r':
+      case 'R':
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
+          e.preventDefault();
+          return fillRight();
         }
         break;
       case 'a':
@@ -367,8 +614,8 @@ export function DataGrid({ table }: { table: DataTable }) {
         return clearSelection();
     }
     if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // The selection stays, so Ctrl+Enter can put what is typed in every selected cell.
       e.preventDefault();
-      setAnchor(focus);
       setEditing({ value: e.key });
     }
   }
@@ -378,12 +625,27 @@ export function DataGrid({ table }: { table: DataTable }) {
     const text = e.clipboardData.getData('text/plain');
     if (!text) return;
     e.preventDefault();
-    pasteText(text);
+    pasteText(text, sel, clip && clip.text === normClip(text) ? clip : null);
   }
 
-  function pasteText(text: string, range: Range = sel) {
-    const lines = text.replace(/\r/g, '').replace(/\n$/, '').split('\n');
-    const edits: { col: number; rep: number; row: number; value: Cell }[] = [];
+  function pasteText(text: string, range: Range = sel, from: typeof clip = null) {
+    let grid = normClip(text).split('\n').map((l) => l.split('\t'));
+    let fs = from?.fs;
+    const h = grid.length;
+    const w = Math.max(...grid.map((l) => l.length));
+    const H = range.r1 - range.r0 + 1;
+    const W = range.c1 - range.c0 + 1;
+    // A copy pasted over a bigger selection that it divides evenly repeats to fill it, as in a
+    // spreadsheet; whole columns or rows just take one copy at the top or left.
+    const whole = (range.r0 === 0 && range.r1 === nRows - 1) || (range.c0 === 0 && range.c1 === cols.length - 1 && H === 1 && W > w);
+    if (!whole && (H > h || W > w) && H % h === 0 && W % w === 0) {
+      const g0 = grid;
+      const f0 = fs;
+      grid = Array.from({ length: H }, (_, i) => Array.from({ length: W }, (_, j) => g0[i % h][j % w] ?? ''));
+      if (f0) fs = Array.from({ length: H }, (_, i) => Array.from({ length: W }, (_, j) => f0[i % h]?.[j % w]));
+    }
+    const lines = grid.map((l) => l.join('\t'));
+    const edits: { col: number; rep: number; row: number; value: Cell; formula?: string | null }[] = [];
     const titles: { row: number; title: string }[] = [];
     let bad = 0;
     const catEdits: Record<number, { row: number; rep: number; text: string }[]> = {};
@@ -408,6 +670,12 @@ export function DataGrid({ table }: { table: DataTable }) {
           titles.push({ row: r, title: cellText.trim() });
           return;
         }
+        // A formula copied in this window lands with its references moved (not when cut).
+        const f = fs?.[i]?.[j];
+        if (f && from && takesFormula(g)) {
+          edits.push({ col: g.col, rep: g.rep, row: r, value: null, formula: from.cut ? f : shiftFormula(f, r - (from.r0 + (i % h)), letterOf(c) - (from.l0 + (j % w))) });
+          return;
+        }
         if (g.col === -1 && pasteDate) {
           const d = cellText.trim() ? parseDate(cellText) : null;
           if (cellText.trim() && !d) bad++;
@@ -426,9 +694,14 @@ export function DataGrid({ table }: { table: DataTable }) {
           bad++;
           return;
         }
-        edits.push({ col: g.col, rep: g.rep, row: r, value: v });
+        edits.push({ col: g.col, rep: g.rep, row: r, value: v, formula: fAt(r, g) ? null : undefined });
       });
     });
+    if (grid.length * Math.max(...grid.map((l) => l.length)) > 1) {
+      // Select what was pasted.
+      setAnchor({ r: range.r0, c: range.c0 });
+      setFocus({ r: range.r0 + grid.length - 1, c: Math.min(cols.length - 1, range.c0 + Math.max(...grid.map((l) => l.length)) - 1) });
+    }
     if (xEdits.length || pasteDate !== xDate) setXDate(table.id, pasteDate, xEdits);
     for (const [col, list] of Object.entries(catEdits)) editTable(table.id, (t) => setLabels(t, Number(col), list));
     if (edits.length) setCells(table.id, edits);
@@ -446,19 +719,31 @@ export function DataGrid({ table }: { table: DataTable }) {
       }
       rows.push(vals.join('\t'));
     }
+    // Whole columns copy down to their last value, not the blank rows below.
+    while (rows.length > 1 && !rows[rows.length - 1].replace(/\t/g, '')) rows.pop();
     return rows.join('\n');
+  }
+
+  /** Copy a range: its text for any program, and its formulas for pasting back in here. */
+  function copyRange(range: Range, cut = false): string {
+    const text = selectionText(range);
+    const n = text.split('\n').length;
+    const fs = Array.from({ length: n }, (_, i) => Array.from({ length: range.c1 - range.c0 + 1 }, (_, j) => fAt(range.r0 + i, cols[range.c0 + j])));
+    clip = { text: normClip(text), r0: range.r0, l0: letterOf(range.c0), fs, cut };
+    return text;
   }
 
   function onCopy(e: React.ClipboardEvent) {
     if (editing) return;
-    e.clipboardData.setData('text/plain', selectionText());
+    e.clipboardData.setData('text/plain', copyRange(sel));
     e.preventDefault();
   }
 
   function onCut(e: React.ClipboardEvent) {
     if (editing) return;
-    onCopy(e);
-    clearSelection();
+    e.clipboardData.setData('text/plain', copyRange(sel, true));
+    e.preventDefault();
+    clearSelection(sel);
   }
 
   function selectAll() {
@@ -590,12 +875,12 @@ export function DataGrid({ table }: { table: DataTable }) {
         shortcut: 'Mod+X',
         disabled: empty,
         run: () => {
-          void navigator.clipboard?.writeText(selectionText(range));
+          void navigator.clipboard?.writeText(copyRange(range, true));
           clearSelection(range);
         },
       },
-      { label: msg('Copy'), shortcut: 'Mod+C', disabled: empty, run: () => void navigator.clipboard?.writeText(selectionText(range)) },
-      { label: msg('Paste'), shortcut: 'Mod+V', run: () => readClipboard((text) => pasteText(text, range)) },
+      { label: msg('Copy'), shortcut: 'Mod+C', disabled: empty, run: () => void navigator.clipboard?.writeText(copyRange(range)) },
+      { label: msg('Paste'), shortcut: 'Mod+V', run: () => readClipboard((text) => pasteText(text, range, clip && clip.text === normClip(text) ? clip : null)) },
       {
         label: msg('Paste transposed'),
         run: () =>
@@ -699,6 +984,203 @@ export function DataGrid({ table }: { table: DataTable }) {
     const c0 = cols.findIndex((g) => g.col === ds);
     return { r0: 0, r1: Math.max(0, usedRows(table) - 1), c0, c1: c0 + table.replicates - 1 };
   }
+
+  // ---------- Mouse: drag to select, header clicks, the fill handle and dragging a selection ----------
+
+  /** The cell, column letter or row number under a point, held inside the grid while dragging. */
+  function cellAt(x: number, y: number): { r: number; c: number } | null {
+    const g = gridRef.current;
+    if (!g) return null;
+    const b = g.getBoundingClientRect();
+    const el = document.elementFromPoint(Math.min(Math.max(x, b.left + 1), b.right - 2), Math.min(Math.max(y, b.top + 1), b.bottom - 2)) as HTMLElement | null;
+    const td = el?.closest<HTMLElement>('td[data-r]');
+    if (td) return { r: Number(td.dataset.r), c: Number(td.dataset.c) };
+    const hc = el?.closest<HTMLElement>('[data-hc]');
+    if (hc) return { r: -1, c: Number(hc.dataset.hc) };
+    const hr = el?.closest<HTMLElement>('[data-hr]');
+    if (hr) return { r: Number(hr.dataset.hr), c: -1 };
+    return null;
+  }
+
+  /** True when the pointer is on the outer edge of the selection, where it can be dragged. */
+  function onSelEdge(e: React.MouseEvent, r: number, c: number): boolean {
+    if (!inRange(sel, r, c) || more.length || editing || isTouch()) return false;
+    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const k = 4;
+    return (r === sel.r0 && e.clientY - b.top < k) || (r === sel.r1 && b.bottom - e.clientY < k) || (c === sel.c0 && e.clientX - b.left < k) || (c === sel.c1 && b.right - e.clientX < k);
+  }
+
+  function startDrag(d: Drag) {
+    drag.current = d;
+    if (gridRef.current) gridRef.current.dataset.drag = d.kind;
+  }
+
+  const dragMove = useRef<(x: number, y: number, ctrl: boolean) => void>(() => {});
+  const dragEnd = useRef<(ctrl: boolean) => void>(() => {});
+  dragMove.current = (x, y) => {
+    const d = drag.current;
+    const p = d && cellAt(x, y);
+    if (!d || !p) return;
+    if (d.kind === 'cells') return setFocus({ r: Math.max(0, p.r), c: Math.max(0, p.c) });
+    if (d.kind === 'cols') {
+      noScroll.current = true;
+      return setFocus({ r: 0, c: p.c >= 0 ? p.c : d.from });
+    }
+    if (d.kind === 'rows') {
+      noScroll.current = true;
+      return setFocus({ r: p.r >= 0 ? p.r : d.from, c: 0 });
+    }
+    const r = Math.max(0, p.r);
+    const c = Math.max(0, p.c);
+    if (d.kind === 'fill') {
+      const s0 = d.src;
+      const below = r - s0.r1;
+      const above = s0.r0 - r;
+      const right = c - s0.c1;
+      const left = s0.c0 - c;
+      const vert = Math.max(below, above, 0);
+      const horiz = Math.max(right, left, 0);
+      let to: Range;
+      if (!vert && !horiz) to = r < s0.r1 ? { ...s0, r1: r } : c < s0.c1 ? { ...s0, c1: c } : s0;
+      else if (vert >= horiz) to = below > 0 ? { ...s0, r1: Math.min(nRows - 1, r) } : { ...s0, r0: r };
+      else to = right > 0 ? { ...s0, c1: Math.min(cols.length - 1, c) } : { ...s0, c0: c };
+      d.to = to;
+      return setPreview(sameRange(to, s0) ? null : { kind: 'fill', range: to, src: s0 });
+    }
+    // Moving: the same shape, shifted with the pointer and kept on the grid.
+    const h = d.src.r1 - d.src.r0;
+    const w = d.src.c1 - d.src.c0;
+    const r0 = Math.max(0, Math.min(nRows - 1 - h, d.src.r0 + r - d.start.r));
+    const c0 = Math.max(0, Math.min(cols.length - 1 - w, d.src.c0 + c - d.start.c));
+    const to = { r0, r1: r0 + h, c0, c1: c0 + w };
+    d.to = to;
+    setPreview(sameRange(to, d.src) ? null : { kind: 'move', range: to, src: d.src });
+  };
+  dragEnd.current = (ctrl) => {
+    const d = drag.current;
+    drag.current = null;
+    if (gridRef.current) delete gridRef.current.dataset.drag;
+    setPreview(null);
+    if (!d) return;
+    if (d.kind === 'fill' && d.to && !sameRange(d.to, d.src)) {
+      applyFill(d.src, d.to, ctrl);
+      setAnchor({ r: d.to.r0, c: d.to.c0 });
+      setFocus({ r: d.to.r1, c: d.to.c1 });
+    } else if (d.kind === 'move') {
+      if (d.to && !sameRange(d.to, d.src)) applyMove(d.src, d.to.r0 - d.src.r0, d.to.c0 - d.src.c0, ctrl);
+      else {
+        // A click on the edge that didn't move picks that cell, like any click.
+        setAnchor(d.start);
+        setFocus(d.start);
+      }
+    }
+  };
+  // Mouse moves and releases anywhere in the window, and scrolling while dragging near an edge.
+  useEffect(() => {
+    let last: { x: number; y: number; ctrl: boolean } | null = null;
+    const mm = (e: MouseEvent) => {
+      if (!drag.current) return;
+      last = { x: e.clientX, y: e.clientY, ctrl: e.ctrlKey || e.metaKey };
+      dragMove.current(last.x, last.y, last.ctrl);
+    };
+    const mu = (e: MouseEvent) => {
+      if (drag.current) dragEnd.current(e.ctrlKey || e.metaKey);
+      last = null;
+    };
+    const timer = window.setInterval(() => {
+      const g = gridRef.current;
+      const d = drag.current;
+      if (!d || !last || !g) return;
+      const b = g.getBoundingClientRect();
+      const headBottom = g.querySelector('thead')?.getBoundingClientRect().bottom ?? b.top;
+      const dy = last.y > b.bottom - 14 ? 24 : last.y < headBottom + 2 && d.kind !== 'cols' ? -24 : 0;
+      const dx = last.x > b.right - 14 ? 48 : last.x < b.left + 48 && d.kind !== 'rows' ? -48 : 0;
+      if (!dx && !dy) return;
+      g.scrollBy(dx, dy);
+      dragMove.current(last.x, last.y, last.ctrl);
+    }, 50);
+    window.addEventListener('mousemove', mm);
+    window.addEventListener('mouseup', mu);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('mousemove', mm);
+      window.removeEventListener('mouseup', mu);
+    };
+  }, []);
+
+  /** Mouse down on a column letter, a data set's header or a row number. */
+  function headDown(e: React.MouseEvent, kind: 'cols' | 'rows', i: number, j = i) {
+    if (e.button !== 0) return;
+    if (editing) commit(editing.value);
+    e.preventDefault();
+    gridRef.current?.focus({ preventScroll: true });
+    tabStart.current = null;
+    const add = e.ctrlKey || e.metaKey;
+    if (!add) setMore([]);
+    if (kind === 'cols') {
+      if (e.shiftKey && !add) {
+        noScroll.current = true;
+        setAnchor((a) => ({ r: nRows - 1, c: a.c }));
+        setFocus({ r: 0, c: j });
+      } else selectCols(i, j, add);
+    } else if (e.shiftKey && !add) {
+      noScroll.current = true;
+      setAnchor((a) => ({ r: a.r, c: cols.length - 1 }));
+      setFocus({ r: i, c: 0 });
+    } else selectRows(i, j, add);
+    startDrag({ kind, from: i });
+  }
+
+  function cellDown(e: React.MouseEvent, r: number, c: number) {
+    if (editing) commit(editing.value);
+    tabStart.current = null;
+    const p = { r, c };
+    const add = e.ctrlKey || e.metaKey;
+    if (!add && !e.shiftKey && onSelEdge(e, r, c)) startDrag({ kind: 'move', src: sel, start: p, to: null });
+    else {
+      if (add) setMore((m) => [...m, sel]);
+      else setMore([]);
+      setFocus(p);
+      if (!e.shiftKey || add) setAnchor(p);
+      startDrag({ kind: 'cells' });
+    }
+    gridRef.current?.focus({ preventScroll: true });
+    e.preventDefault();
+  }
+
+  // Sum, average, count, smallest and largest of the selected cells, as a spreadsheet's status bar shows.
+  const status = (() => {
+    const cells = ranges.reduce((n, R) => n + (R.r1 - R.r0 + 1) * (R.c1 - R.c0 + 1), 0);
+    if (cells < 2) return null;
+    let count = 0;
+    let nums = 0;
+    let sum = 0;
+    let min = Infinity;
+    let max = -Infinity;
+    const used = usedRows(table) - 1;
+    const seen = more.length ? new Set<number>() : null;
+    for (const R of ranges)
+      for (let r = R.r0; r <= Math.min(R.r1, used); r++)
+        for (let c = R.c0; c <= R.c1; c++) {
+          if (seen) {
+            const k = r * 4096 + c;
+            if (seen.has(k)) continue;
+            seen.add(k);
+          }
+          const g = cols[c];
+          const v = get(r, g);
+          if (v == null || v === '') continue;
+          count++;
+          if (typeof v === 'number' && !catCol(g) && !(g.col === -1 && xDate)) {
+            nums++;
+            sum += v;
+            if (v < min) min = v;
+            if (v > max) max = v;
+          }
+        }
+    return count ? { count, nums, sum, mean: nums ? sum / nums : 0, min, max } : null;
+  })();
+  const fmtStat = (v: number) => display(Number(v.toPrecision(10)));
 
   function onCellMenu(r: number, c: number, whole?: Range, focusSet?: number) {
     return menuHandler(t('{name} data', { name: table.name }), () => {
@@ -817,8 +1299,7 @@ export function DataGrid({ table }: { table: DataTable }) {
         onCopy={onCopy}
         onCut={onCut}
         onScroll={virtual ? (e) => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight }) : undefined}
-        onMouseUp={() => (dragging.current = false)}
-        onMouseLeave={() => (dragging.current = false)}
+        onMouseLeave={(e) => delete e.currentTarget.dataset.edge}
       >
         <table role="grid" aria-label={t('{name} data', { name: table.name })}>
           <colgroup>
@@ -830,14 +1311,36 @@ export function DataGrid({ table }: { table: DataTable }) {
           </colgroup>
           <thead>
             <tr className="hdr-letters">
-              <th className="corner" rowSpan={reps > 1 ? 4 : 3} />
+              <th
+                className="corner"
+                rowSpan={reps > 1 ? 4 : 3}
+                title={t('Select all')}
+                onMouseDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.preventDefault();
+                  setMore([]);
+                  noScroll.current = true;
+                  setAnchor({ r: nRows - 1, c: cols.length - 1 });
+                  setFocus({ r: 0, c: 0 });
+                  gridRef.current?.focus({ preventScroll: true });
+                }}
+              />
               {leftCols.map((g) => (
                 <th key={g.col} className="x-head">
                   {g.col === -1 ? 'X' : g.col === -3 ? '± X' : t('Row title')}
                 </th>
               ))}
               {table.datasets.map((ds, i) => (
-                <th key={ds.id} colSpan={reps} className={i % 2 ? 'band-b' : 'band-a'} onContextMenu={onCellMenu(0, 0, columnRange(i), i)}>
+                <th
+                  key={ds.id}
+                  colSpan={reps}
+                  className={i % 2 ? 'band-b' : 'band-a'}
+                  onContextMenu={onCellMenu(0, 0, columnRange(i), i)}
+                  onMouseDown={(e) => {
+                    const c0 = cols.findIndex((g) => g.col === i);
+                    headDown(e, 'cols', c0, c0 + reps - 1);
+                  }}
+                >
                   {t(info.setWord)} {letter(i)}
                 </th>
               ))}
@@ -884,11 +1387,15 @@ export function DataGrid({ table }: { table: DataTable }) {
             <tr className={reps > 1 ? 'hdr-cols with-subs' : 'hdr-cols'} aria-hidden>
               {(() => {
                 let k = 0;
-                return cols.map((g, c) => (
-                  <th key={c} className={c === focus.c ? 'on' : undefined}>
-                    {g.col === -2 ? '' : colLetters(k++)}
-                  </th>
-                ));
+                return cols.map((g, c) => {
+                  const hit = ranges.filter((R) => c >= R.c0 && c <= R.c1);
+                  const full = hit.some((R) => R.r0 === 0 && R.r1 === nRows - 1);
+                  return (
+                    <th key={c} data-hc={c} className={`${c === focus.c ? 'on' : ''}${hit.length ? ' in' : ''}${full ? ' full' : ''}`} onMouseDown={(e) => headDown(e, 'cols', c)}>
+                      {g.col === -2 ? '' : colLetters(k++)}
+                    </th>
+                  );
+                });
               })()}
             </tr>
           </thead>
@@ -900,12 +1407,25 @@ export function DataGrid({ table }: { table: DataTable }) {
             )}
             {Array.from({ length: last - first }, (_, i) => first + i).map((r) => (
               <tr key={r} data-row={r}>
-                <th className="rownum" scope="row" onContextMenu={onCellMenu(r, 0, { r0: r, r1: r, c0: 0, c1: cols.length - 1 })}>
+                <th
+                  className={`rownum${ranges.some((R) => r >= R.r0 && r <= R.r1) ? ' in' : ''}${(wholeRows.includes(sel) ? [sel] : []).concat(more.filter((R) => wholeRows.includes(R))).some((R) => r >= R.r0 && r <= R.r1) ? ' full' : ''}`}
+                  scope="row"
+                  data-hr={r}
+                  onMouseDown={(e) => headDown(e, 'rows', r)}
+                  onContextMenu={onCellMenu(r, 0, { r0: r, r1: r, c0: 0, c1: cols.length - 1 })}
+                >
                   {r + 1}
                 </th>
                 {cols.map((g, c) => {
-                  const inSel = r >= sel.r0 && r <= sel.r1 && c >= sel.c0 && c <= sel.c1;
+                  const R = ranges.find((x) => inRange(x, r, c));
+                  const inSel = !!R;
                   const isFocus = r === focus.r && c === focus.c;
+                  // Edges of the range this cell is in draw the selection's outline.
+                  const edges = R ? `${r === R.r0 ? ' sel-t' : ''}${r === R.r1 ? ' sel-b' : ''}${c === R.c0 ? ' sel-l' : ''}${c === R.c1 ? ' sel-r' : ''}` : '';
+                  const P = preview && inRange(preview.range, r, c) ? preview.range : null;
+                  const pv = P ? ` pv${r === P.r0 ? ' pv-t' : ''}${r === P.r1 ? ' pv-b' : ''}${c === P.c0 ? ' pv-l' : ''}${c === P.c1 ? ' pv-r' : ''}` : '';
+                  const clearing = preview?.kind === 'fill' && inRange(preview.src, r, c) && !P ? ' clearing' : '';
+                  const handle = !editing && !more.length && !preview && r === sel.r1 && c === sel.c1;
                   const v = get(r, g);
                   const ex = g.col >= 0 && v != null && isExcluded(table.datasets[g.col], r, g.rep);
                   const fx = g.col !== -2 && table.formulas ? formulaAt(table, g.col, r, g.rep) : undefined;
@@ -914,7 +1434,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                       key={c}
                       data-r={r}
                       data-c={c}
-                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}${fx ? ' fx' : ''}${catCol(g) ? ' cat' : ''}`}
+                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${edges}${pv}${clearing}${handle ? ' has-handle' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}${fx ? ' fx' : ''}${catCol(g) ? ' cat' : ''}`}
                       title={ex ? t('Excluded: left out of analyses and graphs') : fx ? `${fx}${v == null ? ` (${t('no value')})` : ''}` : undefined}
                       onMouseDown={(e) => {
                         if (e.button === 2) {
@@ -929,15 +1449,18 @@ export function DataGrid({ table }: { table: DataTable }) {
                           setAnchor({ r, c });
                           return setEditing({ value: rawText(r, g) });
                         }
-                        if (editing) commit(editing.value);
-                        const p = { r, c };
-                        setFocus(p);
-                        if (!e.shiftKey) setAnchor(p);
-                        dragging.current = true;
-                        gridRef.current?.focus();
-                        e.preventDefault();
+                        if (e.button !== 0) return;
+                        cellDown(e, r, c);
                       }}
-                      onMouseEnter={() => dragging.current && setFocus({ r, c })}
+                      onMouseMove={(e) => {
+                        const grid = gridRef.current;
+                        if (!grid || drag.current) return;
+                        const on = onSelEdge(e, r, c);
+                        if (on !== (grid.dataset.edge === '1')) {
+                          if (on) grid.dataset.edge = '1';
+                          else delete grid.dataset.edge;
+                        }
+                      }}
                       onContextMenu={onCellMenu(r, c)}
                       data-menu-focus={isFocus ? '' : undefined}
                       onDoubleClick={() => setEditing({ value: rawText(r, g) })}
@@ -950,11 +1473,24 @@ export function DataGrid({ table }: { table: DataTable }) {
                           inputMode={g.col === -2 || catCol(g) ? 'text' : 'decimal'}
                           onChange={(e) => setEditing({ value: e.target.value })}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
+                            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                               e.preventDefault();
-                              commit(editing.value, () => move(e.shiftKey ? -1 : 1, 0));
+                              commitAll(editing.value);
+                            } else if (e.key === 'Enter') {
+                              e.preventDefault();
+                              // After a run of Tabs, Enter goes to the next row of the column the run began in.
+                              const back = tabStart.current;
+                              tabStart.current = null;
+                              commit(editing.value, () => {
+                                setMore([]);
+                                if (back !== null && !e.shiftKey) jumpTo({ r: Math.min(nRows - 1, focus.r + 1), c: back });
+                                else move(e.shiftKey ? -1 : 1, 0);
+                              });
+                            } else if (e.key === 'F4') {
+                              if (cycleIn(e.currentTarget, (v) => setEditing({ value: v }))) e.preventDefault();
                             } else if (e.key === 'Tab') {
                               e.preventDefault();
+                              if (tabStart.current === null) tabStart.current = focus.c;
                               commit(editing.value, () => move(0, e.shiftKey ? -1 : 1));
                             } else if (e.key === 'Escape') {
                               setEditing(null);
@@ -970,6 +1506,24 @@ export function DataGrid({ table }: { table: DataTable }) {
                       ) : (
                         cellText(r, g)
                       )}
+                      {handle && (
+                        <span
+                          className="fill-handle"
+                          aria-hidden
+                          title={t('Drag to fill. Double-click to fill down to the end of the data.')}
+                          onMouseDown={(e) => {
+                            if (e.button !== 0) return;
+                            e.stopPropagation();
+                            e.preventDefault();
+                            gridRef.current?.focus({ preventScroll: true });
+                            startDrag({ kind: 'fill', src: sel, to: null });
+                          }}
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            fillToEnd();
+                          }}
+                        />
+                      )}
                     </td>
                   );
                 })}
@@ -983,6 +1537,33 @@ export function DataGrid({ table }: { table: DataTable }) {
             )}
           </tbody>
         </table>
+      </div>
+      <div className="grid-status" aria-live="polite">
+        {status && (
+          <>
+            {status.nums > 0 && (
+              <span>
+                {t('Average')} <b>{fmtStat(status.mean)}</b>
+              </span>
+            )}
+            <span>
+              {t('Count')} <b>{status.count}</b>
+            </span>
+            {status.nums > 0 && (
+              <>
+                <span>
+                  {t('Sum')} <b>{fmtStat(status.sum)}</b>
+                </span>
+                <span>
+                  {t('Min')} <b>{fmtStat(status.min)}</b>
+                </span>
+                <span>
+                  {t('Max')} <b>{fmtStat(status.max)}</b>
+                </span>
+              </>
+            )}
+          </>
+        )}
       </div>
       {phone && (
         <div className="entry-bar" role="group" aria-label={t('Cell entry')}>
@@ -1029,6 +1610,13 @@ export function DataGrid({ table }: { table: DataTable }) {
 function FormulaBar({ where, name, row, text, isFormula, enabled, onCommit, onCancel }: { where: string; name: string; row: number; text: string; isFormula: boolean; enabled: boolean; onCommit: (v: string) => void; onCancel: () => void }) {
   const [local, setLocal] = useState<string | null>(null);
   const shown = local ?? text;
+  const caret = useRef<{ input: HTMLInputElement; at: number } | null>(null);
+  useLayoutEffect(() => {
+    const p = caret.current;
+    if (!p) return;
+    caret.current = null;
+    p.input.setSelectionRange(p.at, p.at);
+  });
   return (
     <div className="formula-bar">
       <span className="fx-where" title={t('{name}, row {n}', { name, n: row + 1 })}>
@@ -1056,6 +1644,14 @@ function FormulaBar({ where, name, row, text, isFormula, enabled, onCommit, onCa
           } else if (e.key === 'Escape') {
             setLocal(null);
             onCancel();
+          } else if (e.key === 'F4' && e.currentTarget.value.trim().startsWith('=')) {
+            const input = e.currentTarget;
+            const next = cycleRef(input.value, input.selectionStart ?? input.value.length);
+            if (next) {
+              e.preventDefault();
+              caret.current = { input, at: next.caret };
+              setLocal(next.text);
+            }
           }
         }}
         onBlur={() => setLocal(null)}

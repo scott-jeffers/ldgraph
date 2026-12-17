@@ -1,6 +1,19 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.92.0',
+    date: '2026-12-17',
+    notes: [
+      'The data table works more like a spreadsheet. Drag the small square at the corner of a selection to fill: two numbers continue their trend, text such as Day 1 or Mon counts on, and formulas repeat with their references moved. Hold Ctrl to count instead of copy. Double-click the square to fill down as far as the column beside it goes, and drag it back to clear.',
+      'Formulas move when copied and pasted, filled or Ctrl+Entered, and a $ keeps a column or row fixed. Press F4 while typing a formula to cycle a reference through $A$1, A$1, $A1 and A1.',
+      'Click a column letter, a data set header or a row number to select it whole; drag across them for several, Shift extends and Ctrl adds. Ctrl+click or Ctrl+drag adds separate cells, and the corner selects everything.',
+      'Drag across cells to select them, with the view scrolling at the edges. Drag a selection by its border to move it, or hold Ctrl to copy it.',
+      'Ctrl+arrow keys jump to the end of the data and Ctrl+Shift+arrows select to it. Shift+Space selects the row and Ctrl+Space the column. Ctrl+Enter puts what you typed in every selected cell, Ctrl+R fills right, and Enter after a run of Tabs goes back to the column you started in.',
+      'A status bar under the table shows the Average, Count, Sum, Min and Max of the selected cells.',
+      'The selection has one crisp outline with the active cell left white, its column letters and row numbers light up, and fills and moves show a dashed outline of where they will land.',
+    ],
+  },
+  {
     version: '0.91.0',
     date: '2026-12-17',
     notes: [
