@@ -1,16 +1,18 @@
 /**
  * Analyses offered only through the connector (API and MCP server), not in the app's Analyze
- * dialog: discriminant analysis, factor analysis and PLS regression. Each takes named columns,
+ * dialog: discriminant analysis, factor analysis, PLS regression, time series and reliability growth. Each takes named columns,
  * drops rows with a missing value in a column it uses, and answers in Markdown with the same
  * numbers as structured data. The statistics live in src/stats with their references.
  */
 import { discriminant } from '../stats/discriminant';
 import { factorAnalysis } from '../stats/factor';
 import { pls } from '../stats/pls';
+import { acf, acfLimits, arModel, decompose, ljungBox, pacf } from '../stats/timeseries';
+import { crowAmsaa } from '../stats/reliability';
 import { fmt, formatP } from '../stats/format';
 import { SpecError } from './spec';
 
-export const ADVANCED_METHODS = ['discriminant', 'factor', 'pls'] as const;
+export const ADVANCED_METHODS = ['discriminant', 'factor', 'pls', 'time_series', 'reliability_growth'] as const;
 export type AdvancedMethod = (typeof ADVANCED_METHODS)[number];
 
 export interface AdvancedOut {
@@ -31,7 +33,7 @@ export const ADVANCED_SCHEMA = {
       type: 'string',
       enum: [...ADVANCED_METHODS],
       description:
-        'discriminant: linear discriminant analysis, predicting a group from several measurements. factor: exploratory factor analysis (maximum likelihood, varimax). pls: partial least squares regression of one or more responses on many correlated predictors.',
+        'discriminant: linear discriminant analysis, predicting a group from several measurements. factor: exploratory factor analysis (maximum likelihood, varimax). pls: partial least squares regression of one or more responses on many correlated predictors. time_series: autocorrelation, Ljung-Box, seasonal decomposition and an AR forecast of one series in time order. reliability_growth: Crow-AMSAA (power-law NHPP) fit of cumulative failure times from a development test.',
     },
     columns: {
       type: 'array',
@@ -52,6 +54,13 @@ export const ADVANCED_SCHEMA = {
         n_factors: { type: 'integer', description: 'factor: how many factors. Default: the number of correlation-matrix eigenvalues above 1.' },
         rotation: { type: 'string', enum: ['varimax', 'none'], description: 'factor: default varimax.' },
         n_components: { type: 'integer', description: 'pls: how many components. Default: the number with the highest leave-one-out Q².' },
+        series: { type: 'string', description: 'time_series: the column holding the series, equally spaced, oldest first. Default: the first numeric column. reliability_growth: the column of cumulative test times at each failure.' },
+        period: { type: 'integer', description: 'time_series: season length (12 for monthly data with a yearly cycle, 7 for daily with a weekly cycle). Gives the seasonal decomposition.' },
+        ar_order: { type: 'integer', description: 'time_series: AR order p. Default: chosen by AIC from 0 to 10·log10(n) (at most 24).' },
+        horizon: { type: 'integer', description: 'time_series: how many steps ahead to forecast. Default 12.' },
+        lags: { type: 'integer', description: 'time_series: lags of the ACF and PACF. Default min(24, n/4).' },
+        total_time: { type: 'number', description: 'reliability_growth: total test time when the test stopped at a set time (time truncated). Leave out when it stopped at the last failure.' },
+        target_mtbf: { type: 'number', description: 'reliability_growth: an MTBF goal; the answer says when the fitted curve reaches it.' },
       },
     },
   },
@@ -183,6 +192,90 @@ export function runAdvanced(args: Record<string, unknown>): AdvancedOut {
       'Method: maximum-likelihood factor analysis of the correlation matrix, raw varimax rotation, factors ordered by variance explained and signed so each factor\'s largest loading is positive.',
     ].join('\n\n');
     return { text, data: { method, rows_used: rows.length, ...r } };
+  }
+
+  if (method === 'time_series') {
+    const sc = typeof o.series === 'string' ? pick(cols, o.series) : cols.find(isNumeric);
+    if (!sc) throw new SpecError('Give a numeric column for the series.');
+    const all = sc.values;
+    const first = all.findIndex((v) => v !== null);
+    let last = all.length - 1;
+    while (last >= 0 && all[last] === null) last--;
+    const inner = all.slice(first, last + 1);
+    if (inner.some((v) => v === null)) throw new SpecError('The series has a gap: fill or remove missing values between the first and last value.');
+    const x = inner.map((_, i) => num({ name: sc.name, values: inner }, i));
+    const N = x.length;
+    if (N < 10) throw new SpecError('A time series needs at least 10 values.');
+    const lags = Math.max(1, Math.min(N - 2, o.lags == null ? Math.min(24, Math.floor(N / 4)) : Number(o.lags)));
+    const r = acf(x, lags);
+    const lim = acfLimits(r, N);
+    const pa = pacf(x, Math.min(lags, Math.floor(N / 2) - 1));
+    const pl = 1.959964 / Math.sqrt(N);
+    const lbLags = [...new Set([Math.min(10, lags), ...(o.period ? [Math.min(Number(o.period), lags), Math.min(2 * Number(o.period), lags)] : [lags])])].sort((a, b) => a - b);
+    const lb = lbLags.map((L) => ({ lag: L, ...ljungBox(x, L) }));
+    const h = Math.max(1, Math.min(100, o.horizon == null ? 12 : Number(o.horizon)));
+    const ar = arModel(x, o.ar_order == null ? undefined : Number(o.ar_order), Math.min(24, Math.floor(10 * Math.log10(N))), h);
+    const period = o.period == null ? 0 : Number(o.period);
+    const dec = period >= 2 ? decompose(x, period) : null;
+    const sigLags = r.map((v, k) => (k > 0 && Math.abs(v) > lim[k] ? k : 0)).filter(Boolean);
+    const text = [
+      `# Time series: ${sc.name}`,
+      `${N} values. ${lb[0].p < 0.05 ? `The values are autocorrelated (Ljung-Box Q = ${fmt(lb[0].Q)} over ${lb[0].lag} lags, P ${pStr(lb[0].p)}), so neighbouring values are not independent.` : `No significant autocorrelation over ${lb[0].lag} lags (Ljung-Box P ${pStr(lb[0].p)}): the series looks like independent noise around its mean.`} An AR(${ar.p}) model ${o.ar_order == null ? '(order chosen by AIC) ' : ''}forecasts the next ${h} values with 95% prediction intervals.`,
+      '## Autocorrelation',
+      `Bars outside ±limit are significant at 5%. ${sigLags.length ? `Significant lags: ${sigLags.slice(0, 12).join(', ')}${sigLags.length > 12 ? ', …' : ''}.` : 'No lag is significant.'} PACF limits are ±${fmt(pl)}.`,
+      table(['Lag', 'ACF', '95% limit (±)', 'PACF'], r.slice(1).map((v, i) => [String(i + 1), v, lim[i + 1], pa[i + 1] ?? ''])),
+      '## Ljung-Box test',
+      table(['Lags', 'Q', 'DF', 'P value'], lb.map((b) => [String(b.lag), b.Q, String(b.df), formatP(b.p)])),
+      ...(dec
+        ? [
+            `## Seasonal decomposition (additive, season of ${period})`,
+            'Trend is a centered moving average over one season; the seasonal effects are the average deviation from trend at each position and sum to zero.',
+            table(['Position in season', 'Seasonal effect'], dec.indices.map((v, i) => [String(i + 1), v])),
+          ]
+        : []),
+      `## AR(${ar.p}) model`,
+      table(['Term', 'Estimate', 'SE'], ar.params.map((v, i) => [i === 0 ? 'Constant' : `AR lag ${i}`, v, ar.se[i]])),
+      `Residual variance ${fmt(ar.sigma2)} (residual SD ${fmt(Math.sqrt(ar.sigma2))}), ${ar.nobs} observations used, AIC ${fmt(ar.aic)}.`,
+      '### Forecast',
+      table(['Steps ahead', 'Forecast', '95% lower', '95% upper'], ar.forecast.map((f) => [String(f.h), f.mean, f.lower, f.upper])),
+      'Method: sample ACF with Bartlett limits, PACF by Yule-Walker, Ljung-Box test; AR(p) with a constant by conditional least squares, order by AIC on a common sample; prediction intervals assume normal errors and a stationary series. Difference a series with a clear trend first if the AR fit looks poor.',
+    ].join('\n\n');
+    return {
+      text,
+      data: { method, n: N, acf: r, acf_limits: lim, pacf: pa, ljung_box: lb, decomposition: dec ? { period, seasonal: dec.indices, trend: dec.trend } : null, ar: { p: ar.p, params: ar.params, se: ar.se, sigma2: ar.sigma2, aic: ar.aic }, forecast: ar.forecast },
+    };
+  }
+
+  if (method === 'reliability_growth') {
+    const sc = typeof o.series === 'string' ? pick(cols, o.series) : cols.find(isNumeric);
+    if (!sc) throw new SpecError('Give a numeric column of cumulative test times at each failure.');
+    const times = sc.values.filter((v): v is number => typeof v === 'number');
+    const T = o.total_time == null ? undefined : Number(o.total_time);
+    const r = crowAmsaa(times, T);
+    const target = o.target_mtbf == null ? undefined : Number(o.target_mtbf);
+    const growing = r.trend.p < 0.05 && r.beta < 1;
+    const text = [
+      `# Reliability growth (Crow-AMSAA): ${sc.name}`,
+      `${r.n} failures in ${fmt(r.T)} units of test time (${r.truncation === 'time' ? 'test stopped at a set time' : 'test stopped at the last failure'}). β = ${fmt(r.beta)} (95% CI ${fmt(r.betaCI[0])} to ${fmt(r.betaCI[1])}): ${r.beta < 1 ? 'failures are coming further apart, so reliability is growing' : r.beta > 1 ? 'failures are coming closer together, so reliability is getting worse' : 'a constant failure rate'}${growing ? ' (significant, P ' + pStr(r.trend.p) + ' against β = 1)' : ` (not significantly different from 1, P ${pStr(r.trend.p)})`}. The current (instantaneous) MTBF is ${fmt(r.mtbfInstant)}, against a cumulative MTBF of ${fmt(r.mtbfCumulative)}.`,
+      '## Estimates',
+      table(['Quantity', 'Value'], [
+        ['Shape β (maximum likelihood)', r.beta],
+        [`Shape β, unbiased`, r.betaUnbiased],
+        ['β, 95% confidence interval', `${fmt(r.betaCI[0])} to ${fmt(r.betaCI[1])}`],
+        ['Scale λ', r.lambda],
+        ['Growth rate α = 1 − β (Duane slope)', 1 - r.beta],
+        ['Failure intensity at the end of test', r.failureIntensity],
+        ['Instantaneous MTBF at the end of test', r.mtbfInstant],
+        ['Cumulative MTBF', r.mtbfCumulative],
+        ['Test of β = 1: chi-square', `${fmt(r.trend.chi2)} on ${r.trend.df} DF, P ${pStr(r.trend.p)}`],
+        ...(target != null && Number.isFinite(target) ? [[`Test time to reach an MTBF of ${fmt(target)}`, Number.isFinite(r.timeToMtbf(target)) ? r.timeToMtbf(target) : 'never, as reliability is not growing'] as (string | number)[]] : []),
+      ]),
+      '## Duane plot points',
+      'Plot cumulative MTBF against cumulative test time on log-log axes: a straight rising line means steady growth.',
+      table(['Failure', 'Cumulative time', 'Cumulative MTBF', 'Expected failures by then'], r.duane.map((d, i) => [String(i + 1), d.t, d.mtbf, r.expected(d.t)])),
+      'Method: Crow-AMSAA power-law process (MIL-HDBK-189C), maximum likelihood, chi-square bounds for β with 2n (time truncated) or 2(n − 1) (failure truncated) degrees of freedom. It assumes fixes are made as failures occur, with no sudden design changes partway through.',
+    ].join('\n\n');
+    return { text, data: { method, n: r.n, total_time: r.T, truncation: r.truncation, beta: r.beta, beta_unbiased: r.betaUnbiased, beta_ci: r.betaCI, lambda: r.lambda, trend_test: r.trend, mtbf_instantaneous: r.mtbfInstant, mtbf_cumulative: r.mtbfCumulative, duane: r.duane } };
   }
 
   // pls

@@ -37,3 +37,20 @@ describe('advanced_analysis tool', () => {
     expect(() => run({ method: 'factor', columns: [{ name: 'a', values: [1] }, { name: 'b', values: [1, 2] }] })).toThrow(/same number of values/);
   });
 });
+
+describe('advanced_analysis: time series and reliability growth', () => {
+  const T = (ref as unknown as { timeseries: Record<string, any>; growth: Record<string, any> });
+  it('reads a series, decomposes it and forecasts', () => {
+    const out = run({ method: 'time_series', columns: [{ name: 'Sales', values: [null, ...T.timeseries.decomp.y, null] }], options: { period: 12, horizon: 6 } });
+    expect(out.data.n).toBe(60);
+    expect(out.data.forecast).toHaveLength(6);
+    expect(out.text).toContain('Seasonal decomposition');
+    expect(() => run({ method: 'time_series', columns: [{ name: 's', values: [1, 2, null, 4, 5, 6, 7, 8, 9, 10, 11] }] })).toThrow(/gap/);
+  });
+  it('fits Crow-AMSAA and finds the time to a target MTBF', () => {
+    const out = run({ method: 'reliability_growth', columns: [{ name: 'Hours', values: T.growth.times }], options: { total_time: 600, target_mtbf: 100 } });
+    expect(out.data.beta).toBeCloseTo(T.growth.time.beta, 10);
+    expect(out.text).toContain('reliability is growing');
+    expect(out.text).toContain('Test time to reach an MTBF of 100');
+  });
+});

@@ -1393,6 +1393,56 @@ def _multivariate():
     return res
 out["multivariate"] = _multivariate()
 
+def _timeseries():
+    import statsmodels.api as sm
+    from statsmodels.tsa.stattools import acf as sm_acf, pacf as sm_pacf
+    from statsmodels.stats.diagnostic import acorr_ljungbox
+    from statsmodels.tsa.seasonal import seasonal_decompose
+    from statsmodels.tsa.ar_model import AutoReg, ar_select_order
+    res = {}
+    ss = sm.datasets.sunspots.load_pandas().data["SUNACTIVITY"].values.astype(float)
+    res["sunspots"] = ss.tolist()
+    a, ci = sm_acf(ss, nlags=20, alpha=0.05, fft=False, result_object=False)
+    res["acf"] = a.tolist(); res["acf_half"] = (ci[:, 1] - a).tolist()
+    res["pacf"] = sm_pacf(ss, nlags=20, method="ywadjusted").tolist()
+    lb = acorr_ljungbox(ss, lags=[10, 20])
+    res["ljung"] = [[float(q), float(p)] for q, p in zip(lb["lb_stat"], lb["lb_pvalue"])]
+    sel = ar_select_order(ss, maxlag=12, ic="aic", trend="c")
+    p = int(max(sel.ar_lags)) if sel.ar_lags else 0
+    fit = AutoReg(ss, lags=p, trend="c").fit()
+    fc = fit.get_prediction(start=len(ss), end=len(ss) + 4)
+    res["ar"] = {"p": p, "params": fit.params.tolist(), "bse": fit.bse.tolist(), "sigma2": float(fit.sigma2),
+                 "fc": fc.predicted_mean.tolist(), "fc_ci": fc.conf_int(alpha=0.05).tolist()}
+    fit3 = AutoReg(ss, lags=3, trend="c").fit()
+    f3 = fit3.get_prediction(start=len(ss), end=len(ss) + 5)
+    res["ar3"] = {"params": fit3.params.tolist(), "fc": f3.predicted_mean.tolist(), "fc_ci": f3.conf_int(alpha=0.05).tolist()}
+    rng = np.random.default_rng(1217)
+    t = np.arange(60)
+    seas = np.array([3, 5, 2, -1, -4, -6, -5, -2, 0, 2, 4, 2], float)
+    y = np.round(100 + 0.4 * t + seas[t % 12] + rng.normal(scale=1.0, size=60), 2)
+    d = seasonal_decompose(y, model="additive", period=12)
+    d5 = seasonal_decompose(y[:40], model="additive", period=5)
+    res["decomp"] = {"y": y.tolist(), "trend": [None if np.isnan(v) else float(v) for v in d.trend], "seasonal12": d.seasonal[:12].tolist(),
+                     "seasonal5": d5.seasonal[:5].tolist(), "trend5_2": float(d5.trend[2])}
+    return res
+out["timeseries"] = _timeseries()
+
+def _growth():
+    # Crow-AMSAA (MIL-HDBK-189C): MLEs in closed form, chi-square bounds from SciPy.
+    tt = [2.6, 16.5, 16.5, 17.0, 20.9, 29.1, 53.2, 82.5, 111.8, 145.5, 156.6, 180.8, 188.2, 203.6, 228.4, 268.0, 330.8, 372.4, 436.9, 498.6]
+    out_g = {"times": tt}
+    for name, T in (("time", 600.0), ("failure", None)):
+        n = len(tt); end = T if T is not None else tt[-1]
+        s = sum(np.log(end / v) for v in tt)
+        b = n / s; lam = n / end ** b
+        df = 2 * n if T is not None else 2 * (n - 1)
+        lo = b * stats.chi2.ppf(0.025, df) / (2 * n); hi = b * stats.chi2.ppf(0.975, df) / (2 * n)
+        up = stats.chi2.sf(2 * s, df)
+        out_g[name] = {"beta": b, "lambda": lam, "ci": [lo, hi], "p": float(min(1, 2 * min(up, 1 - up))),
+                       "mtbf": 1 / (lam * b * end ** (b - 1))}
+    return out_g
+out["growth"] = _growth()
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

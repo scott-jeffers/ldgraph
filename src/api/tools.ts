@@ -266,9 +266,9 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'advanced_analysis',
-    title: 'Run an advanced multivariate analysis',
+    title: 'Run an analysis that is not in the app',
     description:
-      'Analyses not in the LDGraph app: linear discriminant analysis (predict a group from several measurements, with classification and leave-one-out accuracy), exploratory factor analysis (maximum likelihood, varimax, KMO and Bartlett), and PLS regression (many correlated predictors, cross-validated Q², VIP). Give the data as named columns. Returns results as text and data, no link.',
+      'Analyses not in the LDGraph app: linear discriminant analysis (predict a group from several measurements, with classification and leave-one-out accuracy), exploratory factor analysis (maximum likelihood, varimax, KMO and Bartlett), PLS regression (many correlated predictors, cross-validated Q², VIP), time series (autocorrelation, Ljung-Box, seasonal decomposition, AR forecast with 95% intervals) and reliability growth (Crow-AMSAA from failure times). Give the data as named columns. Returns results as text and data, no link.',
     inputSchema: ADVANCED_SCHEMA as unknown as Record<string, unknown>,
     run(args) {
       const r = runAdvanced(args);

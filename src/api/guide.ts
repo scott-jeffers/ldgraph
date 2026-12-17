@@ -107,7 +107,7 @@ export function guideText(topic: 'all' | 'tables' | 'analyses' | 'graphs' | 'pic
     }
     out.push(
       '### Not in the app: the advanced_analysis tool',
-      'Discriminant analysis, factor analysis and PLS regression run through the separate advanced_analysis tool, which takes named columns rather than a table and returns results only (no graphs or link).',
+      'Discriminant analysis, factor analysis, PLS regression, time series and reliability growth run through the separate advanced_analysis tool, which takes named columns rather than a table and returns results only (no graphs or link).',
       '',
     );
   }
