@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.97.0',
+    date: '2026-12-17',
+    notes: [
+      'Seven new graphs for Multiple variables tables: scatterplot matrix, parallel coordinates, cell plot, ternary plot, 3D scatter, contour plot and map.',
+      'Scatterplot matrix, parallel coordinates and cell plot: tick the variables to show in Format > Data and color the rows by any column, such as a region.',
+      'Ternary plots put three parts of a whole in a triangle; 3D scatter has Turn and Tilt sliders; contour plots shade a value over X and Y in bands, filling between scattered points by inverse distance weighting.',
+      'Maps shade US states (by name or two-letter code) or countries by a value, from a column of place names. Places listed more than once, such as one row a year, are shaded by their mean, and names the map does not know are listed under it. The outlines are public domain and come with the app, so maps work offline.',
+    ],
+  },
+  {
     version: '0.96.0',
     date: '2026-12-17',
     notes: [

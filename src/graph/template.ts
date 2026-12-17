@@ -5,7 +5,7 @@ import { msg } from '../i18n';
 const OWN: (keyof GraphOptions)[] = [
   'title', 'xTitle', 'yTitle', 'y2Title', 'comparisonsFrom', 'fitFrom', 'hiddenPairs', 'notes',
   'yMin', 'yMax', 'yStep', 'xMin', 'xMax', 'xStep', 'yBreak', 'binWidth', 'series', 'style', 'refLine',
-  'hiddenPoints', 'legendMoved', 'fromResults', 'view', 'bubble', 'volcano', 'xLabels', 'yTicks', 'yTickLabels', 'xTicks', 'xTickLabels',
+  'hiddenPoints', 'legendMoved', 'fromResults', 'view', 'bubble', 'volcano', 'multi', 'xLabels', 'yTicks', 'yTickLabels', 'xTicks', 'xTickLabels',
 ];
 
 /**
@@ -51,7 +51,7 @@ export const TEMPLATE_GROUPS: { id: TemplateGroup; label: string; keys: (keyof G
 
 const GROUPED = new Set(TEMPLATE_GROUPS.flatMap((g) => g.keys));
 /** Never copied, whatever is ticked: they belong to this graph's data and analyses. */
-const NEVER: (keyof GraphOptions)[] = ['comparisonsFrom', 'fitFrom', 'hiddenPairs', 'notes', 'hiddenPoints', 'fromResults', 'view', 'bubble', 'volcano', 'xLabels', 'binWidth', 'refLine', 'moved', 'legendMoved'];
+const NEVER: (keyof GraphOptions)[] = ['comparisonsFrom', 'fitFrom', 'hiddenPairs', 'notes', 'hiddenPoints', 'fromResults', 'view', 'bubble', 'volcano', 'multi', 'xLabels', 'binWidth', 'refLine', 'moved', 'legendMoved'];
 
 /**
  * The parts of `src`'s look ticked in `groups`, as options for a graph of `dstTable`.

@@ -6,3 +6,12 @@ interface LaunchParams {
 interface Window {
   launchQueue?: { setConsumer(fn: (p: LaunchParams) => void): void };
 }
+
+declare module 'us-atlas/*.json' {
+  const topology: unknown;
+  export default topology;
+}
+declare module 'world-atlas/*.json' {
+  const topology: unknown;
+  export default topology;
+}

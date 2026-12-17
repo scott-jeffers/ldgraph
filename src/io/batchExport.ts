@@ -3,12 +3,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { zipSync } from 'fflate';
 import { GraphSVG } from '../graph/GraphSVG';
+import { preloadMaps } from '../graph/mapDraw';
 import { graphOutputs, graphSource } from '../graph/outputs';
 import { download, pictureBlob, safeName, type PictureFormat } from '../graph/exportGraph';
 import type { Project } from '../model/types';
 import { useUI } from '../model/ui';
 
 export async function exportAllGraphs(project: Project, kind: PictureFormat, onProgress?: (done: number, total: number) => void, only?: string[]): Promise<number> {
+  await preloadMaps(project);
   const files: Record<string, Uint8Array> = {};
   const used = new Set<string>();
   const graphs = project.graphs.filter((g) => project.tables.some((t) => t.id === g.tableId) && (!only || only.includes(g.id)));

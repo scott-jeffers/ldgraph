@@ -17,3 +17,7 @@ Locked and split links (v0.89.0 on) live beside them, made from the v0.88.0 samp
 `tests/share-more.test.ts` the first time it runs: `v0.89.0-locked.link` (passphrase
 `correct horse battery staple`) and `v0.89.0-split.links` (one link per line, in shuffled
 order). They must keep opening to the very same project, forever, like the rest.
+
+`v0.97.0-samples.txt` is the State test scores example plus one graph of each many-variable type
+added in v0.97.0 (scatterplot matrix, parallel coordinates, cell plot, ternary, 3D scatter, contour,
+map), with their `multi` options set, so those options must keep reading the same.

@@ -4,6 +4,8 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import * as mapGeo from '../graph/mapGeo';
+import { setMapGeo } from '../graph/mapDraw';
 import { runAnalysis } from '../analysis/run';
 import type { AnalysisOutput, ResultTab } from '../analysis/output';
 import { currentType } from '../graph/graphTypes';
@@ -76,6 +78,9 @@ export function analysisResults(p: Project): AnalysisResult[] {
     };
   });
 }
+
+// The server draws in one pass, so map outlines are bundled rather than loaded on demand.
+setMapGeo(mapGeo);
 
 /** A graph drawn by the app's own graph code, as an SVG file. */
 export function graphSvg(p: Project, g: Graph): string {

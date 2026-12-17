@@ -26,7 +26,8 @@ import { AxisDialog } from "./AxisDialog";
 import { TemplateDialog } from "./TemplateDialog";
 import { FormatDialog, type FormatTarget } from "./FormatDialog";
 import { FontFields } from "./FontFields";
-import type { GraphNote, LineDash, SeriesStyle } from "../model/types";
+import type { GraphNote, LineDash, MultiPick, SeriesStyle } from "../model/types";
+import { categoryVars, numberVars, pickedVars } from "../graph/multiGraphs";
 import { uid } from "../model/ids";
 import { lookFrom } from "../graph/template";
 import { GraphTypePicker } from "./GraphTypePicker";
@@ -95,9 +96,9 @@ function suggestBreak(t: DataTable): { from: number; to: number; lowerShare: num
 let copiedLook: { graph: Graph; table: DataTable } | null = null;
 
 /** Styles that have no error bars. */
-const NO_ERROR_BARS = new Set<string>(["box", "histogram", "violin", "before-after", "stacked", "heatmap", "bubble", "volcano"]);
+const NO_ERROR_BARS = new Set<string>(["box", "histogram", "violin", "before-after", "stacked", "heatmap", "bubble", "volcano", "splom", "parallel", "cellplot", "ternary", "scatter3d", "contour", "map"]);
 /** Styles drawn from each value or cell rather than means with points on top. */
-const NO_POINTS = new Set<string>(["histogram", "before-after", "stacked", "heatmap", "bubble", "volcano"]);
+const NO_POINTS = new Set<string>(["histogram", "before-after", "stacked", "heatmap", "bubble", "volcano", "splom", "parallel", "cellplot", "ternary", "scatter3d", "contour", "map"]);
 
 type FormatTab = "data" | "graph" | "analysis";
 const FORMAT_TABS: { id: FormatTab; label: string }[] = [
@@ -933,6 +934,120 @@ export const GraphView = forwardRef<
             <p className="hint">{t("A bubble's area, not its width, stands for its size, so sizes must be zero or more.")}</p>
           </fieldset>
         )}
+        {k === "multi" && ["splom", "parallel", "cellplot", "ternary", "scatter3d", "contour", "map"].includes(o.style) && (
+          <fieldset data-tab="data" data-learn="multi-vars">
+            <legend>{t("Variables")}</legend>
+            {(() => {
+              const m = o.multi ?? {};
+              const setM = (patch: Partial<MultiPick>) => set({ multi: { ...m, ...patch } });
+              const nums = numberVars(table);
+              const cats = categoryVars(table);
+              const nameOf = (c: number) => table.datasets[c]?.title || t("Variable {n}", { n: c + 1 });
+              const pick = (label: string, key: "x" | "y" | "z" | "region" | "value", from: number[], fallback: number | undefined) => (
+                <label key={key} className="field inline">
+                  <span>{label}</span>
+                  <select value={m[key] ?? fallback ?? ""} onChange={(e) => setM({ [key]: +e.target.value })}>
+                    {from.map((c) => (
+                      <option key={c} value={c}>
+                        {nameOf(c)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+              const group = (
+                <label className="field inline">
+                  <span>{t("Color by")}</span>
+                  <select value={m.group ?? ""} onChange={(e) => setM({ group: e.target.value === "" ? null : +e.target.value })}>
+                    <option value="">{t("Nothing")}</option>
+                    {table.datasets.map((d, c) => (
+                      <option key={d.id} value={c}>
+                        {nameOf(c)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+              if (["splom", "parallel", "cellplot"].includes(o.style)) {
+                const shown = pickedVars(table, m, o.style === "cellplot" ? 30 : 8);
+                return (
+                  <>
+                    <div className="multi-vars">
+                      {nums.map((c) => (
+                        <label key={c} className="check">
+                          <input
+                            type="checkbox"
+                            checked={shown.includes(c)}
+                            onChange={(e) => setM({ vars: e.target.checked ? [...shown, c].sort((a, b) => a - b) : shown.filter((x) => x !== c) })}
+                          />
+                          {nameOf(c)}
+                        </label>
+                      ))}
+                    </div>
+                    {group}
+                    <p className="hint">{o.style === "cellplot" ? t("Each column is shaded on its own scale, light for its lowest value and dark for its highest.") : t("Up to eight variables. Tick the ones to show.")}</p>
+                  </>
+                );
+              }
+              if (o.style === "ternary")
+                return (
+                  <>
+                    {pick(t("Top corner"), "x", nums, nums[0])}
+                    {pick(t("Bottom left corner"), "y", nums, nums[1])}
+                    {pick(t("Bottom right corner"), "z", nums, nums[2])}
+                    {group}
+                    <p className="hint">{t("Each row's three values are scaled to add to 100%, so they should be parts of one whole.")}</p>
+                  </>
+                );
+              if (o.style === "scatter3d")
+                return (
+                  <>
+                    {pick("X", "x", nums, nums[0])}
+                    {pick("Y", "y", nums, nums[1])}
+                    {pick("Z", "z", nums, nums[2])}
+                    {group}
+                    <label className="field inline">
+                      <span>{t("Turn")}</span>
+                      <input type="range" min={-180} max={180} step={5} value={m.yaw ?? 35} onChange={(e) => setM({ yaw: +e.target.value })} aria-label={t("Turn")} />
+                    </label>
+                    <label className="field inline">
+                      <span>{t("Tilt")}</span>
+                      <input type="range" min={0} max={90} step={5} value={m.pitch ?? 20} onChange={(e) => setM({ pitch: +e.target.value })} aria-label={t("Tilt")} />
+                    </label>
+                    <p className="hint">{t("Turn and tilt to see the cloud of points from another side.")}</p>
+                  </>
+                );
+              if (o.style === "contour")
+                return (
+                  <>
+                    {pick("X", "x", nums, nums[0])}
+                    {pick("Y", "y", nums, nums[1])}
+                    {pick(t("Shaded value"), "z", nums, nums[2])}
+                    <label className="field inline">
+                      <span>{t("Bands")}</span>
+                      <input type="number" min={3} max={14} value={m.bands ?? 8} onChange={(e) => setM({ bands: Math.max(3, Math.min(14, +e.target.value || 8)) })} />
+                    </label>
+                    <p className="hint">{t("Scattered points are spread onto a grid by inverse distance weighting; a full grid of X and Y is used as it is.")}</p>
+                  </>
+                );
+              return (
+                <>
+                  {cats.length ? pick(t("Places"), "region", cats, cats[0]) : <p className="hint">{t("Add a text column of state or country names.")}</p>}
+                  {pick(t("Shade by"), "value", nums, nums[0])}
+                  <label className="field inline">
+                    <span>{t("Map")}</span>
+                    <select value={m.map ?? ""} onChange={(e) => setM({ map: e.target.value === "" ? undefined : (e.target.value as "us" | "world") })}>
+                      <option value="">{t("Automatic")}</option>
+                      <option value="us">{t("US states")}</option>
+                      <option value="world">{t("World countries")}</option>
+                    </select>
+                  </label>
+                  <p className="hint">{t("Names or two-letter codes for states; names for countries. Places listed more than once are shaded by their mean.")}</p>
+                </>
+              );
+            })()}
+          </fieldset>
+        )}
         {o.style === "volcano" && k === "multi" && (
           <fieldset data-tab="data">
             <legend>{t("Volcano")}</legend>
@@ -1064,7 +1179,7 @@ export const GraphView = forwardRef<
               : t("Show every value")}
           </label>
         )}
-        {(isColumn || isXY || isGrouped) && o.style !== "heatmap" && o.style !== "bubble" && o.style !== "volcano" && (
+        {(isColumn || isXY || isGrouped) && !["heatmap", "bubble", "volcano", "splom", "parallel", "cellplot", "ternary", "scatter3d", "contour", "map"].includes(o.style) && (
           <label data-tab="graph" className="check">
             <input
               type="checkbox"
@@ -1235,7 +1350,7 @@ export const GraphView = forwardRef<
           {o.yLog && (
             <p className="hint">{t("A log axis needs every value above zero; otherwise the axis stays linear.")}</p>
           )}
-          {(isColumn || isGrouped || isXY) && !["histogram", "forest", "hbar", "heatmap", "bubble", "volcano"].includes(o.style) && (
+          {(isColumn || isGrouped || isXY) && !["histogram", "forest", "hbar", "heatmap", "bubble", "volcano", "splom", "parallel", "cellplot", "ternary", "scatter3d", "contour", "map"].includes(o.style) && (
             <div data-section="y-break">
               <label className="check">
                 <input
@@ -1286,7 +1401,7 @@ export const GraphView = forwardRef<
               <button type="button" className="btn ghost small" onClick={() => setAxisDlg("y")}>
                 {t("Custom Y axis…")}
               </button>
-              {(isXY ? !table.xDate : isColumn && !["histogram", "forest", "hbar", "heatmap", "bubble", "volcano"].includes(o.style)) && (
+              {(isXY ? !table.xDate : isColumn && !["histogram", "forest", "hbar", "heatmap", "bubble", "volcano", "splom", "parallel", "cellplot", "ternary", "scatter3d", "contour", "map"].includes(o.style)) && (
                 <button type="button" className="btn ghost small" onClick={() => setAxisDlg("x")}>
                   {isXY ? t("Custom X axis…") : t("X axis labels…")}
                 </button>

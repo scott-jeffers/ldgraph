@@ -6,6 +6,7 @@
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { preloadMaps } from "../graph/mapDraw";
 import type { Project } from "../model/types";
 import { runCached as runAnalysis } from "../analysis/cache";
 import { analysisDef } from "../analysis/registry";
@@ -100,11 +101,13 @@ figure svg { max-width: 100%; height: auto; }
 </style></head><body>${cover}${sections.join("")}<footer>${xml(APP_NAME)} ${xml(VERSION)}. Printed ${xml(when)}. All P values are two-tailed.</footer></body></html>`;
 }
 
-export function printProjectReport(project: Project) {
+export async function printProjectReport(project: Project) {
+  await preloadMaps(project);
   printHtml(projectReportHtml(project));
 }
 
-export function downloadProjectReport(project: Project) {
+export async function downloadProjectReport(project: Project) {
+  await preloadMaps(project);
   download(
     `${safeName(project.info.title || "report")}-report.html`,
     new Blob([projectReportHtml(project)], { type: "text/html;charset=utf-8" }),

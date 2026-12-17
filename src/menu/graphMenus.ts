@@ -137,7 +137,7 @@ export function hasLines(g: Graph, t: DataTable) {
 /** Whether a graph draws error bars. */
 export function hasErrorBars(g: Graph, t: DataTable) {
   if (g.options.errorBar === 'none' && !t.xErr) return false;
-  return t.kind === 'xy' || (t.kind === 'column' && !['box', 'violin', 'before-after', 'histogram', 'heatmap', 'volcano', 'bubble', 'forest'].includes(g.options.style));
+  return t.kind === 'xy' || (t.kind === 'column' && !['box', 'violin', 'before-after', 'histogram', 'heatmap', 'volcano', 'bubble', 'forest', 'splom', 'parallel', 'cellplot', 'ternary', 'scatter3d', 'contour', 'map'].includes(g.options.style));
 }
 
 /** The effective line and error bar settings of one data set (its own, else the graph's). */
