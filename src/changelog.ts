@@ -1,7 +1,7 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
-    version: '0.95.0',
+    version: '0.96.0',
     date: '2026-12-17',
     notes: [
       'The graph builder works on the graph itself: drop columns on its edges (Y on the left, X below, splits above and to the right) or anywhere in the middle and it picks the spot. The preview changes while you hover, before you let go.',
@@ -10,6 +10,13 @@ export const RELEASES: { version: string; date: string; notes: string[] }[] = [
       'Put several columns on Y to draw them together, show every value on top of boxes, bars or lines, choose SD, SEM or 95% CI error bars, stack bars, order categories by their mean, and write N, mean and median in each panel.',
       'Trend lines: a straight line or a smooth LOWESS curve for each color. A number column on Color shades the points from light to dark.',
       'Tick groups in the Look panel to give them a color of your own, or one color together; Make this a graph keeps those colors, error bars and stacking. Show only some groups with the filter, and hover a point to see which row it is.',
+    ],
+  },
+  {
+    version: '0.95.0',
+    date: '2026-12-17',
+    notes: [
+      'The ldgraph.com front page is new: a small working table at the top that recalculates its means, graph and t test as you type, clips of formulas and the graph builder, the features added since it was made, and how to use LDGraph from Claude.',
     ],
   },
   {

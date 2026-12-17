@@ -207,7 +207,10 @@ const browser = await chromium.launch();
 const failed = [];
 const hero = [];
 
+// DEMOS=builder,formulas records only those clips (for trying a change to one).
+const only = process.env.DEMOS?.split(',');
 async function clip(id, run) {
+  if (only && !only.includes(id)) return;
   try {
     await run();
   } catch (e) {
@@ -385,10 +388,87 @@ await clip('phone', async () => {
   await page.context().close();
 });
 
+// A spreadsheet formula typed into the table, filled down, and followed when the data change.
+await clip('formulas', async () => {
+  const page = await newPage(browser, DESKTOP);
+  await openExample(page, 'Cat body and heart weight');
+  await page.locator('.family-tabs [title^="Data table:"]').first().click();
+  await pause(page, 600);
+  const c = await page.locator('.hdr-cols th').count();
+  await page.getByRole('button', { name: 'Add a data set' }).click();
+  await pause(page, 600);
+  const cell = (r, col = c) => page.locator(`[data-r="${r}"][data-c="${col}"]`);
+  await record(
+    page,
+    'formulas',
+    async () => {
+      await pause(page, 900);
+      await press(page, cell(0), 500);
+      await page.keyboard.type('=ROUND(B1/A1, 2)', { delay: 110 });
+      await pause(page, 700);
+      await page.keyboard.press('Enter');
+      await pause(page, 900);
+      await press(page, cell(0), 400);
+      await point(page, cell(9));
+      await page.keyboard.down('Shift');
+      await cell(9).click();
+      await page.keyboard.up('Shift');
+      await pause(page, 500);
+      await page.keyboard.press('Control+d');
+      await pause(page, 1600);
+      await press(page, cell(0), 1000);
+      await shot(page, 'table');
+      await press(page, cell(0, 1), 400);
+      await page.keyboard.type('20', { delay: 160 });
+      await page.keyboard.press('Enter');
+      await pause(page, 2200);
+    },
+    1280,
+  );
+  await page.context().close();
+});
+
+// The graph builder: drag columns into place and see the graph before making it.
+await clip('builder', async () => {
+  const page = await newPage(browser, DESKTOP);
+  await page.goto(URL);
+  await pause(page, 800);
+  await page.locator('.ex-card').filter({ hasText: 'State test scores (synthetic)' }).click();
+  const gb = page.getByRole('dialog', { name: /^Graph builder/ });
+  await gb.waitFor();
+  await pause(page, 800);
+  const drag = async (name, zone) => {
+    const from = gb.getByRole('button', { name });
+    const to = gb.locator(`[data-zone="${zone}"]`);
+    await point(page, from);
+    await page.evaluate(() => window.__demoPress());
+    await point(page, to);
+    await from.dragTo(to);
+    await pause(page, 1100);
+  };
+  await record(
+    page,
+    'builder',
+    async () => {
+      await pause(page, 900);
+      await drag('Verbal score', 'x');
+      await drag('Math score', 'y');
+      await drag('Region', 'color');
+      await choose(page, gb.getByLabel('Column for Panels'), 'Year', 1500);
+      await press(page, gb.getByRole('radio', { name: 'Straight line' }), 1500);
+      await shot(page, 'builder');
+      await press(page, gb.getByRole('button', { name: 'Make this a graph' }), 2600);
+      await shot(page, 'layout');
+    },
+    1280,
+  );
+  await page.context().close();
+});
+
 await browser.close();
 server.kill();
 
-writeFileSync(join(OUT, 'demos.json'), JSON.stringify({ hero: hero.length === 4 ? hero : undefined }));
+if (!only || hero.length) writeFileSync(join(OUT, 'demos.json'), JSON.stringify({ hero: hero.length === 4 ? hero : undefined }));
 if (failed.length) {
   console.error(`Not recorded: ${failed.join(', ')}. The landing page shows placeholders for them.`);
   process.exit(1);
