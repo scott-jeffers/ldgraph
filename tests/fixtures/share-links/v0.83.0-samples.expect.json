@@ -1,0 +1,193 @@
+{
+ "Descriptive statistics / Plant growth": [
+  "Excluded values: 1, left out of this analysis",
+  "Number of values: 9 | 10 | 10",
+  ": undefined",
+  "Minimum: 4.17 | 3.59 | 4.92",
+  "25% Percentile: 4.515 | 4.085 | 5.225",
+  "Median: 5.14 | 4.55 | 5.435",
+  "75% Percentile: 5.255 | 5.135 | 5.888",
+  "Maximum: 6.11 | 6.03 | 6.31",
+  ": undefined",
+  "Mean: 4.971 | 4.661 | 5.526",
+  "Std. Deviation: 0.5838 | 0.7937 | 0.4426",
+  "Std. Error of Mean: 0.1946 | 0.251 | 0.14"
+ ],
+ "t test / Plant growth": [
+  "Excluded values: 1, left out of this analysis",
+  "Table analyzed: Plant growth",
+  "Column A: Control",
+  "vs.: vs.",
+  "Column B: Treatment 1",
+  "Unpaired t test: undefined",
+  "P value: 0.3503",
+  "P value summary: ns",
+  "Significantly different (P < 0.05)?: No",
+  "One- or two-tailed P value?: Two-tailed",
+  "t, df: t=0.96042, df=17",
+  "How big is the difference?: undefined"
+ ],
+ "Descriptive statistics / Sleep drug trial": [
+  "Excluded values: 1, left out of this analysis",
+  "Number of values: 9 | 10",
+  ": undefined",
+  "Minimum: −1.2 | −0.1",
+  "25% Percentile: −0.15 | 0.625",
+  "Median: 0.7 | 1.75",
+  "75% Percentile: 2.7 | 4.45",
+  "Maximum: 3.7 | 5.5",
+  ": undefined",
+  "Mean: 1.011 | 2.33",
+  "Std. Deviation: 1.683 | 2.002",
+  "Std. Error of Mean: 0.5611 | 0.6332"
+ ],
+ "t test / Sleep drug trial": [
+  "Excluded values: 1, left out of this analysis",
+  "Table analyzed: Sleep drug trial",
+  "Column A: Drug 1",
+  "vs.: vs.",
+  "Column B: Drug 2",
+  "Unpaired t test: undefined",
+  "P value: 0.1410",
+  "P value summary: ns",
+  "Significantly different (P < 0.05)?: No",
+  "One- or two-tailed P value?: Two-tailed",
+  "t, df: t=1.5441, df=17",
+  "How big is the difference?: undefined"
+ ],
+ "Simple linear regression / Bacterial growth": [
+  "Excluded values: 1, left out of this analysis",
+  "Best-fit values: undefined",
+  "Slope: 0.09933 ± 0.001846 | 0.04643 ± 0.0008443",
+  "Y-intercept: 0.03242 ± 0.007877 | 0.04333 ± 0.003532",
+  "X-intercept: −0.3263 | −0.9333",
+  "1/slope: 10.07 | 21.54",
+  "95% Confidence Intervals: undefined",
+  "Slope: 0.09549 to 0.1032 | 0.04468 to 0.04818",
+  "Y-intercept: 0.01603 to 0.0488 | 0.03601 to 0.05066",
+  "Goodness of Fit: undefined",
+  "R squared: 0.9928 | 0.9928",
+  "Sy.x: 0.02017 | 0.009478"
+ ],
+ "Deming regression / Bacterial growth": [
+  "Excluded values: 1, left out of this analysis",
+  "Best-fit values: undefined",
+  "Slope: 0.09934 ± 0.00213 | 0.04643 ± 0.0009232",
+  "Y-intercept: 0.03239 ± 0.008741 | 0.04333 ± 0.004017",
+  "95% Confidence Intervals: undefined",
+  "Slope: 0.09491 to 0.1038 | 0.04451 to 0.04834",
+  "Y-intercept: 0.01421 to 0.05057 | 0.035 to 0.05166",
+  "Do the methods agree?: undefined",
+  "P value, slope = 1: <0.0001 | <0.0001",
+  "P value, intercept = 0: 0.0013 | <0.0001",
+  "Method: undefined",
+  "Ratio of error variances (Y / X): 1 | 1"
+ ],
+ "Row statistics / Tooth growth": [
+  "Excluded values: 1, left out of this analysis",
+  "Orange juice: Mean | SD | SEM | N",
+  "0.5: 13.23 | 4.46 | 1.41 | 10",
+  "1: 23.03 | 3.995 | 1.332 | 9",
+  "2: 26.06 | 2.655 | 0.8396 | 10",
+  "Ascorbic acid: Mean | SD | SEM | N",
+  "0.5: 7.98 | 2.747 | 0.8686 | 10",
+  "1: 16.77 | 2.515 | 0.7954 | 10",
+  "2: 26.14 | 4.798 | 1.517 | 10"
+ ],
+ "Two-way ANOVA / Tooth growth": [
+  "Excluded values: 1, left out of this analysis",
+  "Table analyzed: Tooth growth",
+  "Two-way ANOVA: Ordinary",
+  "Source of Variation: % of total variation | P value | P value summary | Significant?",
+  "Interaction: 3.318 | 0.0182 | * | Yes",
+  "Row Factor: 70.46 | <0.0001 | **** | Yes",
+  "Column Factor: 6.198 | 0.0002 | *** | Yes",
+  "ANOVA table: SS | DF | MS | F (DFn, DFd) | P value",
+  "Interaction: 114.5 | 2 | 57.26 | F (2, 53) = 4.322 | P=0.0182",
+  "Row Factor: 2432 | 2 | 1216 | F (2, 53) = 91.79 | P<0.0001",
+  "Column Factor: 213.9 | 1 | 213.9 | F (1, 53) = 16.15 | P=0.0002",
+  "Residual: 702.1 | 53 | 13.25 |  | "
+ ],
+ "Row statistics / Tooth growth (summary)": [
+  "error: Row statistics needs the individual values. This table holds mean, sd and n."
+ ],
+ "Two-way ANOVA / Tooth growth (summary)": [
+  "error: Every row and column combination needs at least one value."
+ ],
+ "Chi-square and Fisher's exact test / Aspirin and heart attacks": [
+  "Excluded values: 1, left out of this analysis",
+  "Table analyzed: Aspirin and heart attacks",
+  "Fisher's exact test: undefined",
+  "P value: <0.0001",
+  "P value summary: ****",
+  "One- or two-sided: Two-sided",
+  "Statistically significant (P < 0.05)?: Yes",
+  "Effect size: Value | 95% CI",
+  "Relative risk (Heart attack): ∞ | — to ∞",
+  "Odds ratio: ∞ | — to ∞",
+  "Attributable risk (difference): 0.009423 | 0.00762 to 0.01123",
+  "Methods: Katz (relative risk), Woolf (odds ratio), Wald (difference) | "
+ ],
+ "Kaplan-Meier with log-rank / Leukemia remission": [
+  "Excluded values: 1, left out of this analysis",
+  "Table analyzed: Leukemia remission",
+  "Log-rank (Mantel-Cox) test: undefined",
+  "Chi square: 4.156",
+  "df: 1",
+  "P value: 0.0415",
+  "P value summary: *",
+  "Are the survival curves sig different?: Yes",
+  "Gehan-Breslow-Wilcoxon test: undefined",
+  "Chi square: 3.427",
+  "df: 1",
+  "P value: 0.0641"
+ ],
+ "Fraction of total / White cell differential": [
+  "Excluded values: 1, left out of this analysis",
+  "Cells counted: Value | Fraction | Percent",
+  "Neutrophils: 118 | 0.8429 | 84.29%",
+  "Monocytes: 13 | 0.09286 | 9.286%",
+  "Eosinophils: 7 | 0.05 | 5%",
+  "Basophils: 2 | 0.01429 | 1.429%",
+  "Total: 140 | 1 | 100%"
+ ],
+ "Multiple linear regression / Iris flowers": [
+  "Excluded values: 1, left out of this analysis",
+  "Parameter: Estimate | Std. error | 95% CI | t | P value |  | VIF",
+  "β0 (intercept): 0.3798 | 0.5792 | −0.8548 to 1.614 | 0.6557 | 0.5220 | ns | ",
+  "Sepal width: 0.9175 | 0.1573 | 0.5822 to 1.253 | 5.832 | <0.0001 | **** | 1.295",
+  "Petal length: 1.202 | 0.2249 | 0.7231 to 1.682 | 5.347 | <0.0001 | **** | 39.45",
+  "Petal width: −1.567 | 0.5686 | −2.779 to −0.3552 | −2.756 | 0.0147 | * | 39.56"
+ ],
+ "Cox proportional hazards regression / Iris flowers": [
+  "error: The event variable must be 1 (event) or 0 (censored)."
+ ],
+ "Nested t test and one-way ANOVA / Cells within animals": [
+  "Excluded values: 1, left out of this analysis",
+  "Table analyzed: Cells within animals",
+  "Nested t test: undefined",
+  "P value: 0.1602",
+  "P value summary: ns",
+  "Significantly different (P < 0.05)?: No",
+  "One- or two-tailed P value?: Two-tailed",
+  "t, df: t=1.722, df=4",
+  "How big is the difference?: undefined",
+  "Mean of Wild type: 21.25",
+  "Mean of Knockout: 26.01",
+  "Difference between means (B − A) ± SEM: 4.764 ± 2.766"
+ ],
+ "Descriptive statistics / Cells within animals": [
+  "Excluded values: 1, left out of this analysis",
+  "Number of values: 14 | 15",
+  ": undefined",
+  "Minimum: 16.8 | 20.8",
+  "25% Percentile: 18.57 | 22.9",
+  "Median: 21.6 | 26.1",
+  "75% Percentile: 23.73 | 29.1",
+  "Maximum: 25.3 | 31",
+  ": undefined",
+  "Mean: 21.23 | 26.01",
+  "Std. Deviation: 2.81 | 3.274",
+  "Std. Error of Mean: 0.7509 | 0.8454"
+ ]
+}

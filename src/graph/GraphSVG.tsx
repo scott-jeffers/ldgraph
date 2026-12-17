@@ -21,7 +21,7 @@ import { bubbleGraph, hbarGraph, heatmapGraph, volcanoGraph } from './moreGraphs
 import { kde } from '../stats/kde';
 import { formatTick, type NumFormat } from './numberFormat';
 import { BREAK_GAP, breakScale, isBroken } from './axisBreak';
-import type { DataSet, SeriesStyle } from '../model/types';
+import type { DataSet, LineDash, SeriesStyle } from '../model/types';
 import { plainText, rich } from './richText';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
@@ -123,6 +123,41 @@ function barFill(i: number, color: string, opacity: number) {
 }
 /** Per-data-set style by data set index, from the graph's series overrides. */
 let SERIES: (SeriesStyle | undefined)[] = [];
+/** The graph's line and error bar settings (points), for data sets without their own. */
+let LINE_PT: number | undefined;
+let LINE_DASH: LineDash | undefined;
+let ERR_PT: number | undefined;
+let CAP_PT: number | undefined;
+
+/** Dash patterns, in multiples of the line width so thick dashed lines keep their rhythm. */
+const DASH_UNITS: Record<LineDash, number[] | null> = { solid: null, dash: [4, 2.5], dot: [0.1, 2.2], dashdot: [4, 2, 0.1, 2], long: [8, 3] };
+export function dashArray(d: LineDash | undefined, widthPx: number): string | undefined {
+  const u = d && DASH_UNITS[d];
+  return u ? u.map((k) => +(k * Math.max(widthPx, 1)).toFixed(2)).join(' ') : undefined;
+}
+/** A data set's connecting-line width in px (base: the drawing's own default). */
+function lineWOf(i: number, base = 1.5): number {
+  const pt = SERIES[i]?.lineWidth ?? LINE_PT;
+  return pt != null ? pt * PT : base;
+}
+function dashOf(i: number): LineDash | undefined {
+  return SERIES[i]?.dash ?? LINE_DASH;
+}
+/** Props for a data set's line: width, dash and round dots. */
+function lineProps(i: number, base = 1.5, dash = dashOf(i)) {
+  const w = lineWOf(i, base);
+  return { strokeWidth: w, strokeDasharray: dashArray(dash, w), strokeLinecap: dash === 'dot' || dash === 'dashdot' ? ('round' as const) : undefined };
+}
+/** A data set's error bar width in px. */
+function errWOf(i: number, base = AXIS): number {
+  const pt = SERIES[i]?.errorWidth ?? ERR_PT;
+  return pt != null ? pt * PT : base;
+}
+/** A data set's error bar cap width in px (base: the drawing's own). */
+function capOf(i: number, base: number): number {
+  const pt = SERIES[i]?.capWidth ?? CAP_PT;
+  return pt != null ? pt * PT : base;
+}
 
 function applyStyle(o: Graph['options'], datasets: DataSet[], graphId = '') {
   GRAPH_ID = graphId;
@@ -141,6 +176,10 @@ function applyStyle(o: Graph['options'], datasets: DataSet[], graphId = '') {
   NUM_FMT = o.numFormat ?? 'auto';
   Y_BREAK = o.yBreak ?? null;
   SERIES = datasets.map((d) => o.series?.[d.id]);
+  LINE_PT = o.lineWidth;
+  LINE_DASH = o.lineDash;
+  ERR_PT = o.errorWidth;
+  CAP_PT = o.capWidth;
   setMoved(o, o.widthMm * PX_PER_MM, o.heightMm * PX_PER_MM);
 }
 
@@ -185,6 +224,61 @@ function markFill(i: number, color: string) {
 }
 
 /** Data sets hidden on this graph draw nothing; they keep their index, so colors don't shift. */
+/**
+ * Values hidden on this graph only ("dataSetId:row" for a whole row of a data set, or
+ * "dataSetId:row:replicate" for one value). They stay in the table and in every analysis.
+ */
+export function withoutHiddenPoints(t: DataTable, keys: string[] | undefined): DataTable {
+  if (!keys?.length) return t;
+  const set = new Set(keys);
+  return {
+    ...t,
+    datasets: t.datasets.map((d) => {
+      if (!keys.some((k) => k.startsWith(d.id + ':'))) return d;
+      return { ...d, values: d.values.map((row, r) => (set.has(`${d.id}:${r}`) ? row.map(() => null) : row.map((v, k) => (set.has(`${d.id}:${r}:${k}`) ? null : v)))) };
+    }),
+  };
+}
+
+/** Excluded values to draw faded on the graph: data set index, row, replicate, X and value. */
+export interface Ghost {
+  i: number;
+  r: number;
+  k: number;
+  x: number | null;
+  v: number;
+}
+export function excludedGhosts(t: DataTable, o: Graph['options']): Ghost[] {
+  if (o.showExcluded === false || o.view || (t.yFormat && t.yFormat !== 'replicates')) return [];
+  if (t.kind !== 'xy' && t.kind !== 'column') return [];
+  const hidden = new Set(o.hiddenPoints ?? []);
+  const out: Ghost[] = [];
+  t.datasets.forEach((d, i) => {
+    if (o.series?.[d.id]?.hidden || !d.excluded) return;
+    d.excluded.forEach((row, r) =>
+      row?.forEach((ex, k) => {
+        const v = d.values[r]?.[k];
+        if (!ex || v === null || v === undefined || hidden.has(`${d.id}:${r}`) || hidden.has(`${d.id}:${r}:${k}`)) return;
+        if (t.kind === 'xy' && (t.x[r] === null || t.x[r] === undefined)) return;
+        out.push({ i, r, k, x: t.kind === 'xy' ? (t.x[r] as number) : null, v });
+      }),
+    );
+  });
+  return out;
+}
+let GHOSTS: Ghost[] = [];
+
+/** An excluded value: an open, faded marker in a dashed ring, so it stays visible but reads as left out. */
+function ghostMark(g: Ghost, cx: number, cy: number, r: number, color: string, title: string) {
+  return (
+    <g key={`ghost${g.i}-${g.r}-${g.k}`} data-el="excluded" data-i={g.i} data-r={g.r} data-k={g.k} opacity={0.55}>
+      <path d={shapePath(shapeOf(g.i), r)} transform={`translate(${cx.toFixed(2)},${cy.toFixed(2)})`} fill="#fff" stroke={color} strokeWidth={1} />
+      <circle cx={cx} cy={cy} r={r + 3} fill="none" stroke={color} strokeWidth={0.8} strokeDasharray="2 1.6" />
+      <title>{title}</title>
+    </g>
+  );
+}
+
 function hideSets(t: DataTable, o: Graph['options']): DataTable {
   if (!o.series || !t.datasets.some((d) => o.series?.[d.id]?.hidden)) return t;
   return { ...t, datasets: t.datasets.map((d) => (o.series?.[d.id]?.hidden ? { ...d, values: d.values.map((r) => r.map(() => null)) } : d)) };
@@ -274,9 +368,10 @@ function beeswarm(values: number[], y: (v: number) => number, r: number, maxHalf
 }
 
 export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ table: entered, graph, comparisons, fit }, ref) {
-  // Excluded values are not drawn.
+  // Excluded values don't count toward what is drawn; they show as faded ghosts instead (excludedGhosts).
+  // Values hidden on this graph are left off it.
   const o = graph.options;
-  const table = useMemo(() => hideSets(viewTable(withoutExcluded(entered), o.view), o), [entered, o]);
+  const table = useMemo(() => hideSets(viewTable(withoutHiddenPoints(withoutExcluded(entered), o.hiddenPoints), o.view), o), [entered, o]);
   const W = o.widthMm * PX_PER_MM;
   const H = o.heightMm * PX_PER_MM;
   // Read by screen readers, and kept as the description inside exported SVG files.
@@ -285,6 +380,7 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
 
   const content = useMemo(() => {
     applyStyle(withInherited(graph.options, entered, table), table.datasets, graph.id);
+    GHOSTS = excludedGhosts(entered, graph.options);
     return (
       <>
         {PatternDefs({ palette: graph.options.palette })}
@@ -674,6 +770,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
         <title>{`${s.title}: ${p.v}`}</title>
       </path>
     ));
+    if (o.showPoints) for (const g of GHOSTS) if (g.i === s.i) pointMarks.push(ghostMark(g, cx, y(g.v), r, color, `${s.title}: ${g.v} (excluded)`));
     const hasErr = o.errorBar !== 'none' && Number.isFinite(e) && e > 0;
     if (o.style === 'bar') {
       const yb = y(Math.max(y.domain()[0], 0));
@@ -742,13 +839,17 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
         {pointMarks}
         <g stroke="#000" strokeWidth={AXIS * 1.3} strokeLinecap="butt">
           <line x1={cx - meanW / 2} x2={cx + meanW / 2} y1={y(d.mean)} y2={y(d.mean)} />
-          {hasErr && (
-            <>
-              <line x1={cx} x2={cx} y1={y(d.mean - eLow)} y2={y(d.mean + e)} strokeWidth={AXIS} />
-              <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean + e)} y2={y(d.mean + e)} strokeWidth={AXIS} />
-              <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean - eLow)} y2={y(d.mean - eLow)} strokeWidth={AXIS} />
-            </>
-          )}
+          {hasErr && (() => {
+            const ew = errWOf(s.i);
+            const cw = capOf(s.i, capW);
+            return (
+              <>
+                <line x1={cx} x2={cx} y1={y(d.mean - eLow)} y2={y(d.mean + e)} strokeWidth={ew} />
+                {cw > 0 && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean + e)} y2={y(d.mean + e)} strokeWidth={ew} />}
+                {cw > 0 && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean - eLow)} y2={y(d.mean - eLow)} strokeWidth={ew} />}
+              </>
+            );
+          })()}
         </g>
       </g>
     );
@@ -996,7 +1097,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
             {fit && (
               <g data-el="curve" data-i={s.i}>
                 <polyline points={curvePath(fit, y)} fill="none" stroke="transparent" strokeWidth={8} data-screen-only />
-                <polyline clipPath={`url(#clip-${graph.id})`} points={curvePath(fit, y)} fill="none" stroke={color} strokeWidth={1.5} />
+                <polyline clipPath={`url(#clip-${graph.id})`} points={curvePath(fit, y)} fill="none" stroke={color} {...lineProps(s.i)} />
               </g>
             )}
             {o.style === 'area' && s.pts.length > 1 && (() => {
@@ -1012,8 +1113,14 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
                 />
               );
             })()}
-            {(o.style === 'points-line' || o.style === 'area') && !fit && (
-              <polyline points={s.pts.map((p) => `${x(p.x)},${y(p.mean)}`).join(' ')} fill="none" stroke={color} strokeWidth={1.5} />
+            {(o.style === 'points-line' || o.style === 'area') && (!fit || o.lineWithFit) && (
+              <polyline
+                points={s.pts.map((p) => `${x(p.x)},${y(p.mean)}`).join(' ')}
+                fill="none"
+                stroke={color}
+                {...(fit ? lineProps(s.i, 1.1, o.lineWithFitDash ?? 'dash') : lineProps(s.i))}
+                strokeOpacity={fit ? 0.8 : undefined}
+              />
             )}
             {s.pts.map((p, j) => {
               if (!(p.xe > 0)) return null;
@@ -1021,20 +1128,20 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
               const b = x(p.x + p.xe);
               const yy = y(p.mean);
               return (
-                <g key={`xe${j}`} stroke={color} strokeWidth={AXIS} data-el="x-error">
+                <g key={`xe${j}`} stroke={color} strokeWidth={errWOf(s.i)} data-el="x-error">
                   <line x1={a} x2={b} y1={yy} y2={yy} />
-                  <line x1={a} x2={a} y1={yy - 3} y2={yy + 3} />
-                  <line x1={b} x2={b} y1={yy - 3} y2={yy + 3} />
+                  {capOf(s.i, 6) > 0 && <line x1={a} x2={a} y1={yy - capOf(s.i, 6) / 2} y2={yy + capOf(s.i, 6) / 2} />}
+                  {capOf(s.i, 6) > 0 && <line x1={b} x2={b} y1={yy - capOf(s.i, 6) / 2} y2={yy + capOf(s.i, 6) / 2} />}
                 </g>
               );
             })}
             {o.errorBar !== 'none' &&
               s.pts.map((p, j) =>
                 p.err > 0 || p.errLow > 0 ? (
-                  <g key={j} stroke={color} strokeWidth={AXIS}>
+                  <g key={j} stroke={color} strokeWidth={errWOf(s.i)}>
                     <line x1={x(p.x)} x2={x(p.x)} y1={y(p.mean - p.errLow)} y2={y(p.mean + p.err)} />
-                    <line x1={x(p.x) - 3} x2={x(p.x) + 3} y1={y(p.mean + p.err)} y2={y(p.mean + p.err)} />
-                    <line x1={x(p.x) - 3} x2={x(p.x) + 3} y1={y(p.mean - p.errLow)} y2={y(p.mean - p.errLow)} />
+                    {capOf(s.i, 6) > 0 && <line x1={x(p.x) - capOf(s.i, 6) / 2} x2={x(p.x) + capOf(s.i, 6) / 2} y1={y(p.mean + p.err)} y2={y(p.mean + p.err)} />}
+                    {capOf(s.i, 6) > 0 && <line x1={x(p.x) - capOf(s.i, 6) / 2} x2={x(p.x) + capOf(s.i, 6) / 2} y1={y(p.mean - p.errLow)} y2={y(p.mean - p.errLow)} />}
                   </g>
                 ) : null,
               )}
@@ -1043,6 +1150,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
                 <title>{`${s.title}: X=${p.x}, Y=${+p.v.toPrecision(6)}`}</title>
               </path>
             ))}
+            {GHOSTS.filter((g) => g.i === s.i && g.x !== null).map((g) => ghostMark(g, x(g.x!), y(g.v), r, color, `${s.title}: X=${g.x}, Y=${g.v} (excluded)`))}
           </g>
         );
       })}
@@ -1060,7 +1168,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
         <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + rightW + 12},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
           {series.map((s, k) => (
             <g key={s.i} transform={topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-i={s.i}>
-              <line x1={0} x2={14} stroke={colorOf(o.palette, s.i)} strokeWidth={1.5} />
+              <line x1={0} x2={14} stroke={colorOf(o.palette, s.i)} {...lineProps(s.i)} />
               <path d={shapePath(shapeOf(s.i), r)} transform="translate(7,0)" fill={markFill(s.i, colorOf(o.palette, s.i))} stroke={colorOf(o.palette, s.i)} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0} />
               <text x={19} dy="0.32em" fontSize={TICK_PT * PT}>
                 {legendTitle(s)}
@@ -1299,13 +1407,16 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
               {pts.map((p, j) => (
                 <path key={j} d={shapePath(shape, rr)} transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`} fill={isBar ? '#fff' : markFill(s.i, color)} stroke={isBar || SERIES[s.i]?.open ? color : '#fff'} strokeWidth={isBar || SERIES[s.i]?.open ? 0.9 : 0.5} data-el="point" data-i={s.i} data-v={p.v} />
               ))}
-              {hasErr && (
-                <g stroke="#000" strokeWidth={AXIS}>
-                  <line x1={cx} x2={cx} y1={isBar ? ym : y(d.mean - eLow)} y2={y(d.mean + (d.mean >= 0 ? e : -eLow))} />
-                  <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean + (d.mean >= 0 ? e : -eLow))} y2={y(d.mean + (d.mean >= 0 ? e : -eLow))} />
-                  {!isBar && <line x1={cx - capW / 2} x2={cx + capW / 2} y1={y(d.mean - eLow)} y2={y(d.mean - eLow)} />}
-                </g>
-              )}
+              {hasErr && (() => {
+                const cw = capOf(s.i, capW);
+                return (
+                  <g stroke="#000" strokeWidth={errWOf(s.i)}>
+                    <line x1={cx} x2={cx} y1={isBar ? ym : y(d.mean - eLow)} y2={y(d.mean + (d.mean >= 0 ? e : -eLow))} />
+                    {cw > 0 && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean + (d.mean >= 0 ? e : -eLow))} y2={y(d.mean + (d.mean >= 0 ? e : -eLow))} />}
+                    {cw > 0 && !isBar && <line x1={cx - cw / 2} x2={cx + cw / 2} y1={y(d.mean - eLow)} y2={y(d.mean - eLow)} />}
+                  </g>
+                );
+              })()}
             </g>
           );
         }),

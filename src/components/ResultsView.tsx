@@ -18,6 +18,7 @@ import { draws } from '../analysis/registry';
 import type { MenuSource } from '../menu/model';
 import { IconGraph } from './icons';
 import { useStore } from '../model/store';
+import { curveTable } from '../analysis/sendToTable';
 import { makePresentationTable } from '../model/presentTable';
 import { openHelp } from '../help/state';
 import { topicForAnalysis } from '../help/topics';
@@ -92,6 +93,16 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
   const graphItems = (): MenuSource => {
     const sug = resultsSuggestions(analysis, st.out, tabAt, draws(analysis.type));
     const anyRow = !!rawTab?.rows.some((_, i) => canGraph(i));
+    const curves = st.out?.curves ?? [];
+    const send = (points?: number) => {
+      if (!table) return;
+      const made = curveTable(table, curves, points ? `${analysis.name}: smooth curve` : `${analysis.name}: curve and residuals`, { points });
+      if (!made) return useUI.getState().toast(tr('These results have no plain numbers to put in a table.'));
+      const s = useStore.getState();
+      s.importTables([made]);
+      s.select({ kind: 'table', id: made.id });
+      useUI.getState().toast(tr("Made a data table from the fitted curve. It doesn't update when the fit changes."));
+    };
     return [
       { kind: 'heading', label: tr('Suggested for {name}', { name: corner }) },
       ...sug.map((x, k) => ({ label: x.label, primary: k === 0, badge: k === 0 && sug.length > 1 ? tr('suggested') : undefined, run: x.run })),
@@ -101,6 +112,10 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
         disabled: picked.length ? false : tr('Click rows with the graph icon to pick them; Ctrl+click picks more.'),
         run: () => graphRows(picked),
       },
+      curves.length > 0 && !!table && SEP,
+      curves.length > 0 && !!table && { kind: 'heading', label: tr('Send to a data table') },
+      curves.length > 0 && !!table && { label: tr('Curve and residuals at the data’s X values'), run: () => send() },
+      curves.length > 0 && !!table && { label: tr('Smooth curve, 200 points'), run: () => send(200) },
     ];
   };
   const corner = translateLabel(analysisDef(analysis.type, table?.kind).name.replace(/ \(.*\)$/, ''), translator);

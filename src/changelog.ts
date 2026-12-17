@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.83.0',
+    date: '2026-12-17',
+    notes: [
+      'Lines and error bars have their own thickness and pattern: set them for the whole graph in the Format panel (Lines and error bars), or right-click a data set to set its own line thickness, dashed or dotted lines, error bar thickness and cap width.',
+      'Hide a point on one graph without touching the data: right-click it and choose Hide this point. A note at the top of the graph counts hidden points and shows them all again. Excluding a value still leaves it out of the graph and every analysis, and excluded values are now drawn faded on the graph so you can see what was left out (turn this off in the Format panel). Right-click a faded value to include it again.',
+      'A fitted curve can be drawn together with the line connecting the data points: tick Also connect the data points under Fitted curve, or on the curve\'s right-click menu.',
+      'Send a fitted curve to a data table from the results Graph menu: the curve and its residuals at your data\'s X values, or a smooth curve of 200 points across the data\'s range. The new table graphs and analyses like any other.',
+    ],
+  },
+  {
     version: '0.82.0',
     date: '2026-12-17',
     notes: [
