@@ -4,7 +4,7 @@ export const RELEASES: { version: string; date: string; notes: string[] }[] = [
     version: '0.107.0',
     date: '2026-12-17',
     notes: [
-      'For Claude and other connector users: a new advanced_analysis tool runs linear discriminant analysis (with leave-one-out accuracy), exploratory factor analysis (maximum likelihood, varimax, KMO and Bartlett) PLS regression (cross-validated Q² and VIP), time series (ACF, PACF, Ljung-Box, seasonal decomposition and AR forecasts) and Crow-AMSAA reliability growth on named columns. These are not in the Analyze dialog.',
+      'For Claude and other connector users: a new advanced_analysis tool runs linear discriminant analysis (with leave-one-out accuracy), exploratory factor analysis (maximum likelihood, varimax, KMO and Bartlett) PLS regression (cross-validated Q² and VIP), time series (ACF, PACF, Ljung-Box, seasonal decomposition and AR forecasts) Crow-AMSAA reliability growth, decision trees (CART) and conjoint analysis (ratings- and choice-based) on named columns. These are not in the Analyze dialog.',
     ],
   },
   {

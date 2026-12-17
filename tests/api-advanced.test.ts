@@ -54,3 +54,47 @@ describe('advanced_analysis: time series and reliability growth', () => {
     expect(out.text).toContain('Test time to reach an MTBF of 100');
   });
 });
+
+describe('advanced_analysis: decision trees and conjoint', () => {
+  const C = (ref as unknown as { trees_conjoint: Record<string, any> }).trees_conjoint;
+  it('grows a classification tree from text outcomes and a text predictor', () => {
+    const X = C.tree.X as number[][];
+    const names = ['low', 'mid', 'high'];
+    const out = run({
+      method: 'decision_tree',
+      columns: [
+        ...['Speed', 'Pressure', 'Moisture', 'Fines'].map((name, j) => ({ name, values: X.map((r) => r[j]) })),
+        { name: 'Line', values: X.map((_, i) => (i % 2 ? 'North' : 'South')) },
+        { name: 'Grade', values: (C.tree.yc as number[]).map((g) => names[g]) },
+      ],
+      options: { response: 'Grade', max_depth: 3 },
+    });
+    expect(out.data.kind).toBe('classification');
+    expect(out.text).toContain('if Pressure ≤');
+    expect(out.data.cv_score).toBeGreaterThan(0.5);
+  });
+  it('ratings-based and choice-based conjoint from named columns', () => {
+    const lv = [['A', 'B', 'C'], ['Tablet', 'Capsule', 'Liquid'], ['Bottle', 'Blister']];
+    const rows = C.ratings.rows as number[][];
+    const ratings = run({
+      method: 'conjoint',
+      columns: [...['Brand', 'Dose form', 'Pack'].map((name, a) => ({ name, values: rows.map((r) => lv[a][r[a]]) })), { name: 'Rating', values: C.ratings.y }],
+      options: { response: 'Rating' },
+    });
+    expect(ratings.data.kind).toBe('ratings');
+    expect(ratings.text).toContain('Attribute importance');
+    const choice = run({
+      method: 'conjoint',
+      columns: [
+        { name: 'Task', values: C.choice.set },
+        { name: 'Picked', values: C.choice.chosen },
+        { name: 'Brand', values: (C.choice.a as number[]).map((v) => lv[0][v]) },
+        { name: 'Pack', values: (C.choice.b as number[]).map((v) => lv[2][v]) },
+        { name: 'Price', values: C.choice.price },
+      ],
+      options: { choice_set: 'Task', chosen: 'Picked' },
+    });
+    expect(choice.data.kind).toBe('choice');
+    expect((choice.data.fit as Record<string, number>).logLik).toBeCloseTo(C.choice.llf, 6);
+  });
+});

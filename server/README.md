@@ -16,7 +16,7 @@ requests, needs no keys and logs no request bodies.
 | `POST /v1/graph` | `render_graph` (`?format=png` or `?format=svg` returns the picture itself) |
 | `POST /v1/export` | `export_pzfx` (`?format=pzfx` returns the file itself) |
 | `POST /v1/read-link` | `read_share_link` |
-| `POST /v1/advanced` | `advanced_analysis`: analyses not in the app (discriminant, factor analysis, PLS, time series, reliability growth) on named columns |
+| `POST /v1/advanced` | `advanced_analysis`: analyses not in the app (discriminant, factor analysis, PLS, time series, reliability growth, decision trees, conjoint) on named columns |
 
 Limits: 1 MB per request (8 MB for `/v1/open` and `/mcp`, so a 6 MB file fits as base64), 20 tables, 40 analyses, 40 graphs and 100,000 values per
 project, 60 requests a minute per address (Cloudflare's rate limiting binding).

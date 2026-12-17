@@ -1443,6 +1443,49 @@ def _growth():
     return out_g
 out["growth"] = _growth()
 
+def _trees_conjoint():
+    from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+    from statsmodels.discrete.conditional_models import ConditionalLogit
+    res = {}
+    rng = np.random.default_rng(1712)
+    X = np.round(rng.normal(size=(200, 4)) * [10, 5, 2, 1] + [50, 20, 7, 3], 3)
+    score = 0.08 * (X[:, 0] - 50) - 0.3 * (X[:, 1] - 20) + rng.normal(scale=0.6, size=200)
+    yc = np.where(score < -0.8, 0, np.where(score < 0.8, 1, 2))
+    clf = DecisionTreeClassifier(max_depth=3, min_samples_leaf=5, random_state=0).fit(X, yc)
+    yr = np.round(3 + 0.05 * X[:, 0] ** 1.2 - 0.4 * X[:, 2] ** 2 + rng.normal(scale=1.0, size=200), 3)
+    reg = DecisionTreeRegressor(max_depth=3, min_samples_leaf=8, random_state=0).fit(X, yr)
+    res["tree"] = {"X": X.tolist(), "yc": yc.tolist(), "yr": yr.tolist(),
+                   "clf_pred": clf.predict(X).tolist(), "clf_imp": clf.feature_importances_.tolist(), "clf_leaves": int(clf.get_n_leaves()),
+                   "clf_root": [int(clf.tree_.feature[0]), float(clf.tree_.threshold[0])],
+                   "reg_pred": reg.predict(X).tolist(), "reg_imp": reg.feature_importances_.tolist(), "reg_leaves": int(reg.get_n_leaves())}
+    # Ratings conjoint: 3 x 3 x 2 full factorial, each profile rated twice
+    lv = {"Brand": ["A", "B", "C"], "Dose form": ["Tablet", "Capsule", "Liquid"], "Pack": ["Bottle", "Blister"]}
+    pw = {"Brand": [0.8, -0.2, -0.6], "Dose form": [0.5, 0.3, -0.8], "Pack": [-0.4, 0.4]}
+    rows = [(b, d, p) for b in range(3) for d in range(3) for p in range(2)] * 2
+    rating = [round(5 + pw["Brand"][b] + pw["Dose form"][d] + pw["Pack"][p] + rng.normal(scale=0.5), 2) for b, d, p in rows]
+    R_ = np.array(rows)
+    eff = lambda v, k: [(v == l) * 1.0 - (v == k - 1) for l in range(k - 1)]
+    Xr = np.column_stack([np.ones(len(rows))] + eff(R_[:, 0], 3) + eff(R_[:, 1], 3) + eff(R_[:, 2], 2))
+    import statsmodels.api as sm
+    m = sm.OLS(np.array(rating), Xr).fit()
+    res["ratings"] = {"rows": [list(r) for r in rows], "y": rating, "params": m.params.tolist(), "bse": m.bse.tolist(), "r2": float(m.rsquared), "F": float(m.fvalue)}
+    # Choice-based conjoint: 120 sets of 3 alternatives, a 3-level and a 2-level attribute and price
+    beta = np.array([0.7, -0.1, 0.5, -0.04])
+    sets, A, B, P, ch = [], [], [], [], []
+    for s in range(120):
+        a = rng.integers(0, 3, 3); b = rng.integers(0, 2, 3); pr = rng.choice([10, 15, 20, 25], 3)
+        Xs = np.column_stack([(a == 0) * 1.0 - (a == 2), (a == 1) * 1.0 - (a == 2), (b == 0) * 1.0 - (b == 1), pr])
+        u = Xs @ beta + rng.gumbel(size=3)
+        c = int(np.argmax(u))
+        for j in range(3):
+            sets.append(s); A.append(int(a[j])); B.append(int(b[j])); P.append(int(pr[j])); ch.append(int(j == c))
+    A_ = np.array(A); B_ = np.array(B)
+    exog = np.column_stack([(A_ == 0) * 1.0 - (A_ == 2), (A_ == 1) * 1.0 - (A_ == 2), (B_ == 0) * 1.0 - (B_ == 1), np.array(P, float)])
+    cl = ConditionalLogit(np.array(ch), exog, groups=np.array(sets)).fit(disp=0, method="bfgs", maxiter=1000, gtol=1e-10)
+    res["choice"] = {"set": sets, "a": A, "b": B, "price": P, "chosen": ch, "params": cl.params.tolist(), "bse": cl.bse.tolist(), "llf": float(cl.llf)}
+    return res
+out["trees_conjoint"] = _trees_conjoint()
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

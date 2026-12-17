@@ -1,6 +1,7 @@
 /**
  * Analyses offered only through the connector (API and MCP server), not in the app's Analyze
- * dialog: discriminant analysis, factor analysis, PLS regression, time series and reliability growth. Each takes named columns,
+ * dialog: discriminant analysis, factor analysis, PLS regression, time series, reliability growth,
+ * decision trees and conjoint analysis. Each takes named columns,
  * drops rows with a missing value in a column it uses, and answers in Markdown with the same
  * numbers as structured data. The statistics live in src/stats with their references.
  */
@@ -9,10 +10,12 @@ import { factorAnalysis } from '../stats/factor';
 import { pls } from '../stats/pls';
 import { acf, acfLimits, arModel, decompose, ljungBox, pacf } from '../stats/timeseries';
 import { crowAmsaa } from '../stats/reliability';
+import { decisionTree, treeRules } from '../stats/tree';
+import { choiceConjoint, ratingsConjoint, type Attribute, type ConjointResult } from '../stats/conjoint';
 import { fmt, formatP } from '../stats/format';
 import { SpecError } from './spec';
 
-export const ADVANCED_METHODS = ['discriminant', 'factor', 'pls', 'time_series', 'reliability_growth'] as const;
+export const ADVANCED_METHODS = ['discriminant', 'factor', 'pls', 'time_series', 'reliability_growth', 'decision_tree', 'conjoint'] as const;
 export type AdvancedMethod = (typeof ADVANCED_METHODS)[number];
 
 export interface AdvancedOut {
@@ -33,7 +36,7 @@ export const ADVANCED_SCHEMA = {
       type: 'string',
       enum: [...ADVANCED_METHODS],
       description:
-        'discriminant: linear discriminant analysis, predicting a group from several measurements. factor: exploratory factor analysis (maximum likelihood, varimax). pls: partial least squares regression of one or more responses on many correlated predictors. time_series: autocorrelation, Ljung-Box, seasonal decomposition and an AR forecast of one series in time order. reliability_growth: Crow-AMSAA (power-law NHPP) fit of cumulative failure times from a development test.',
+        'discriminant: linear discriminant analysis, predicting a group from several measurements. factor: exploratory factor analysis (maximum likelihood, varimax). pls: partial least squares regression of one or more responses on many correlated predictors. time_series: autocorrelation, Ljung-Box, seasonal decomposition and an AR forecast of one series in time order. reliability_growth: Crow-AMSAA (power-law NHPP) fit of cumulative failure times from a development test. decision_tree: a classification or regression tree (CART) with readable rules and cross-validated accuracy. conjoint: part-worths and attribute importance from rated profiles (ratings-based) or from choices among alternatives (choice-based, conditional logit).',
     },
     columns: {
       type: 'array',
@@ -61,6 +64,14 @@ export const ADVANCED_SCHEMA = {
         lags: { type: 'integer', description: 'time_series: lags of the ACF and PACF. Default min(24, n/4).' },
         total_time: { type: 'number', description: 'reliability_growth: total test time when the test stopped at a set time (time truncated). Leave out when it stopped at the last failure.' },
         target_mtbf: { type: 'number', description: 'reliability_growth: an MTBF goal; the answer says when the fitted curve reaches it.' },
+        response: { type: 'string', description: 'decision_tree (required): the outcome column; text gives a classification tree, numbers a regression tree. conjoint, ratings-based: the rating column.' },
+        max_depth: { type: 'integer', description: 'decision_tree: deepest level of splits. Default 4.' },
+        min_leaf: { type: 'integer', description: 'decision_tree: fewest rows in a leaf. Default 5.' },
+        folds: { type: 'integer', description: 'decision_tree: cross-validation folds. Default 10.' },
+        attributes: { type: 'array', items: { type: 'string' }, description: 'conjoint: the attribute columns. Default: every column not used otherwise. Text columns are levels; numeric columns (such as price) enter as a straight line unless listed in categorical.' },
+        categorical: { type: 'array', items: { type: 'string' }, description: 'conjoint and decision_tree: numeric columns to treat as levels rather than numbers.' },
+        choice_set: { type: 'string', description: 'conjoint, choice-based: the column that says which choice set (task) each row, one alternative, belongs to.' },
+        chosen: { type: 'string', description: 'conjoint, choice-based: the column with 1 for the alternative picked in its set and 0 otherwise.' },
       },
     },
   },
@@ -276,6 +287,104 @@ export function runAdvanced(args: Record<string, unknown>): AdvancedOut {
       'Method: Crow-AMSAA power-law process (MIL-HDBK-189C), maximum likelihood, chi-square bounds for β with 2n (time truncated) or 2(n − 1) (failure truncated) degrees of freedom. It assumes fixes are made as failures occur, with no sudden design changes partway through.',
     ].join('\n\n');
     return { text, data: { method, n: r.n, total_time: r.T, truncation: r.truncation, beta: r.beta, beta_unbiased: r.betaUnbiased, beta_ci: r.betaCI, lambda: r.lambda, trend_test: r.trend, mtbf_instantaneous: r.mtbfInstant, mtbf_cumulative: r.mtbfCumulative, duane: r.duane } };
+  }
+
+  if (method === 'decision_tree') {
+    if (typeof o.response !== 'string') throw new SpecError('decision_tree needs options.response: the outcome column.');
+    const yc = pick(cols, o.response);
+    const cat = Array.isArray(o.categorical) ? o.categorical.map(String) : [];
+    const pred = Array.isArray(o.variables) && o.variables.length ? o.variables.map((v) => pick(cols, String(v))) : cols.filter((c) => c.name !== yc.name);
+    if (!pred.length) throw new SpecError('Give at least one predictor column.');
+    const rows = completeRows([yc, ...pred], n);
+    // Text (or listed) predictors become one 0/1 column per level.
+    const feats: { name: string; get: (i: number) => number }[] = [];
+    for (const c of pred) {
+      if (isNumeric(c) && !cat.includes(c.name)) feats.push({ name: c.name, get: (i) => c.values[i] as number });
+      else {
+        const lv = [...new Set(rows.map((i) => String(c.values[i])))];
+        if (lv.length > 30) throw new SpecError(`"${c.name}" has ${lv.length} different text values: too many levels for a tree.`);
+        for (const l of lv) feats.push({ name: `${c.name} = ${l}`, get: (i) => (String(c.values[i]) === l ? 1 : 0) });
+      }
+    }
+    const X = rows.map((i) => feats.map((f) => f.get(i)));
+    const classify = !isNumeric(yc) || cat.includes(yc.name);
+    const classes = classify ? [...new Set(rows.map((i) => String(yc.values[i])))] : null;
+    const y = rows.map((i) => (classes ? classes.indexOf(String(yc.values[i])) : (yc.values[i] as number)));
+    const opt = { maxDepth: Math.max(1, Math.min(10, o.max_depth == null ? 4 : Number(o.max_depth))), minLeaf: Math.max(1, o.min_leaf == null ? 5 : Number(o.min_leaf)) };
+    const r = decisionTree(X, y, feats.map((f) => f.name), classes, opt, o.folds == null ? 10 : Number(o.folds));
+    const imp = r.vars.map((v, j) => [v, r.importance[j]] as [string, number]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const scoreName = classes ? 'accuracy' : 'R²';
+    const sc = (x: number) => (classes ? pct(x) : fmt(x));
+    const text = [
+      `# ${classes ? 'Classification' : 'Regression'} tree for ${yc.name}`,
+      `${r.leaves} leaves, ${r.depth} levels deep (at most ${opt.maxDepth}, at least ${opt.minLeaf} rows per leaf). Training ${scoreName} ${sc(r.trainScore)}; ${r.folds}-fold cross-validated ${scoreName} ${sc(r.cvScore)}, the better guide to new data.${imp.length ? ` The most important variable is ${imp[0][0]}.` : ''}${dropped(n, rows.length)}`,
+      '## Rules',
+      '```\n' + treeRules(r, fmt).join('\n') + '\n```',
+      '## Variable importance',
+      'The share of the total impurity decrease each variable brings to the tree.',
+      table(['Variable', 'Importance'], imp.map(([v, x]) => [v, pct(x)])),
+      ...(classes && r.confusion
+        ? ['## Classification table (training rows; rows: actual, columns: predicted)', table(['Actual', ...classes], classes.map((c, k) => [c, ...r.confusion![k].map(String)]))]
+        : []),
+      `Method: CART with ${classes ? 'Gini impurity' : 'squared error'}, binary splits halfway between neighbouring values; text predictors as one yes/no column per level. A single tree is easy to read but unstable: small changes in the data can change the splits.`,
+    ].join('\n\n');
+    return { text, data: { method, kind: r.kind, rows_used: rows.length, leaves: r.leaves, depth: r.depth, train_score: r.trainScore, cv_score: r.cvScore, folds: r.folds, importance: Object.fromEntries(r.vars.map((v, j) => [v, r.importance[j]])), rules: treeRules(r, fmt), tree: r.root } };
+  }
+
+  if (method === 'conjoint') {
+    const choice = typeof o.choice_set === 'string' || typeof o.chosen === 'string';
+    const cat = Array.isArray(o.categorical) ? o.categorical.map(String) : [];
+    const used: string[] = [];
+    let setC: Column | undefined;
+    let chC: Column | undefined;
+    let yC: Column | undefined;
+    if (choice) {
+      if (typeof o.choice_set !== 'string' || typeof o.chosen !== 'string') throw new SpecError('Choice-based conjoint needs both options.choice_set and options.chosen.');
+      setC = pick(cols, o.choice_set);
+      chC = pick(cols, o.chosen);
+      used.push(setC.name, chC.name);
+    } else {
+      if (typeof o.response !== 'string') throw new SpecError('conjoint needs options.response (the rating column) for ratings-based data, or options.choice_set and options.chosen for choice-based data.');
+      yC = pick(cols, o.response);
+      used.push(yC.name);
+    }
+    const ac = Array.isArray(o.attributes) && o.attributes.length ? o.attributes.map((v) => pick(cols, String(v))) : cols.filter((c) => !used.includes(c.name));
+    if (!ac.length) throw new SpecError('Give at least one attribute column.');
+    const rows = completeRows([...(setC ? [setC, chC!] : [yC!]), ...ac], n);
+    const attrs: Attribute[] = ac.map((c) => {
+      if (isNumeric(c) && !cat.includes(c.name)) return { name: c.name, levels: null, values: rows.map((i) => c.values[i] as number) };
+      const levels = [...new Set(rows.map((i) => String(c.values[i])))];
+      return { name: c.name, levels, values: rows.map((i) => levels.indexOf(String(c.values[i]))) };
+    });
+    let r: ConjointResult;
+    if (choice) {
+      const setIds = rows.map((i) => String(setC!.values[i]));
+      const uniq = [...new Set(setIds)];
+      r = choiceConjoint(attrs, setIds.map((s) => uniq.indexOf(s)), rows.map((i) => (Number(chC!.values[i]) === 1 ? 1 : 0)));
+    } else r = ratingsConjoint(attrs, rows.map((i) => num(yC!, i)));
+    const top = [...r.importance].sort((a, b) => b.share - a.share);
+    const f = r.fit;
+    const fitLine =
+      r.kind === 'ratings'
+        ? `The model explains ${pct(f.r2)} of the variation in ratings (adjusted ${pct(f.adjR2)}; F(${f.df1}, ${f.df2}) = ${fmt(f.F)}, P ${pStr(f.p)}).`
+        : `${f.sets} choice sets. Likelihood-ratio test against picking at random: chi-square ${fmt(f.lr)} on ${f.df} DF, P ${pStr(f.p)}; McFadden pseudo R² ${fmt(f.pseudoR2)}.`;
+    const text = [
+      `# ${r.kind === 'ratings' ? 'Ratings-based' : 'Choice-based'} conjoint analysis`,
+      `${top[0].attribute} matters most (${pct(top[0].share)} of importance). ${fitLine}${dropped(n, rows.length)}`,
+      '## Attribute importance',
+      'The range of each attribute\'s part-worths as a share of the sum of ranges.',
+      table(['Attribute', 'Range', 'Importance'], top.map((x) => [x.attribute, x.range, pct(x.share)])),
+      `## Part-worths (${r.kind === 'ratings' ? 'rating points' : 'utilities on the logit scale'})`,
+      'Text attributes are effects-coded, so each attribute\'s part-worths sum to zero; the last level is minus the sum of the others. Higher is preferred.',
+      table(['Attribute', 'Level', 'Part-worth', 'SE', 'P value'], [
+        ...(r.intercept != null ? [['Intercept', '', r.intercept, '', '']] : []),
+        ...r.terms.map((t) => [t.attribute, t.level, t.estimate, t.se == null ? '' : t.se, t.p == null ? '' : formatP(t.p)] as (string | number)[]),
+      ]),
+      r.kind === 'ratings'
+        ? 'Method: ordinary least squares on effects-coded attributes; numeric attributes enter as a straight line. Pool the ratings of several respondents only if they agree; otherwise fit each person separately.'
+        : 'Method: conditional (McFadden) logit by Newton-Raphson, SEs from the information matrix. For a numeric price, the money value of a part-worth difference is the difference divided by minus the price coefficient.',
+    ].join('\n\n');
+    return { text, data: { method, kind: r.kind, rows_used: rows.length, importance: r.importance, part_worths: r.terms, intercept: r.intercept, fit: r.fit } };
   }
 
   // pls
