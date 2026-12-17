@@ -209,10 +209,10 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
             className="tb"
             disabled={!s.project.tables.length}
             aria-haspopup="menu"
-            title={t('Every table, graph and result in one document')}
+            title={t('Print every table, graph and result in one document, or build your own report')}
             onClick={(e) => openMenu(e.currentTarget, reportItems(), t('Project report'))}
           >
-            <IconExport /> {t('Report')}
+            <IconExport /> {t('Print all')}
           </button>
         </div>
         <span className="tb-label">{t('Export')}</span>
@@ -251,7 +251,7 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
                     folded >= 2 && SEP,
                     folded >= 2 && { kind: 'sub', label: t('Picture'), items: pictureItems() },
                     folded >= 2 && { label: t('Save tables as .pzfx'), disabled: !s.project.tables.length && t('This project has no tables yet'), run: savePzfx },
-                    folded >= 2 && { kind: 'sub', label: t('Report'), items: reportItems() },
+                    folded >= 2 && { kind: 'sub', label: t('Print all'), items: reportItems() },
                     SEP,
                     updateReady && { label: t('Update to the new version'), primary: true, run: () => void updateNow() },
                     !installed && { label: t('Install app'), run: () => void installApp() },

@@ -7,7 +7,7 @@ import { forwardRef, useId, useMemo } from 'react';
 import { withoutExcluded } from '../model/edit';
 import { scaleBand, scaleLinear, scaleLog } from 'd3-scale';
 import { kaplanMeier } from '../stats/survival';
-import type { DataTable, Graph } from '../model/types';
+import type { DataTable, Graph, GraphOptions } from '../model/types';
 import { cellStats, columnCellStats } from '../model/summary';
 import { type Descriptives } from '../stats/descriptive';
 import { pStars } from '../stats/format';
@@ -28,6 +28,21 @@ import { plainText, rich } from './richText';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
 export const PX_PER_MM = 96 / 25.4;
+
+/**
+ * The drawing box of a graph. Text keeps its point size as a graph is resized, until the graph
+ * gets too small for it (about 16 by 15 text heights): then the graph is drawn on a larger box
+ * and scaled down to fit, so labels shrink together instead of running into the plot.
+ */
+export function graphBox(o: Pick<GraphOptions, 'widthMm' | 'heightMm' | 'fontPt' | 'titlePt' | 'title'>): { W: number; H: number; scale: number } {
+  const w = o.widthMm * PX_PER_MM;
+  const h = o.heightMm * PX_PER_MM;
+  const fontPx = (o.fontPt ?? 8) * (96 / 72);
+  // The title must fit across too (it is centred over the plot, so allow a little margin).
+  const titleW = o.title ? textWidth(plainText(o.title), o.titlePt ?? ((o.fontPt ?? 8) + 1) * 1.1) * 1.06 + 8 : 0;
+  const scale = Math.max(1, (fontPx * 16) / w, (fontPx * 15) / h, titleW / w);
+  return { W: w * scale, H: h * scale, scale };
+}
 /** Average glyph width of the graph's typeface, in em (graph/fonts.ts). */
 let FONT_EM = 0.55;
 const AXIS = 1.1; // ~0.8 pt
@@ -182,7 +197,8 @@ function applyStyle(o: Graph['options'], datasets: DataSet[], graphId = '') {
   LINE_DASH = o.lineDash;
   ERR_PT = o.errorWidth;
   CAP_PT = o.capWidth;
-  setMoved(o, o.widthMm * PX_PER_MM, o.heightMm * PX_PER_MM);
+  const box = graphBox(o);
+  setMoved(o, box.W, box.H);
 }
 
 /**
@@ -374,8 +390,7 @@ export const GraphSVG = forwardRef<SVGSVGElement, Props>(function GraphSVG({ tab
   // Values hidden on this graph are left off it.
   const o = graph.options;
   const table = useMemo(() => hideSets(viewTable(withoutHiddenPoints(withoutExcluded(entered), o.hiddenPoints), o.view), o), [entered, o]);
-  const W = o.widthMm * PX_PER_MM;
-  const H = o.heightMm * PX_PER_MM;
+  const { W, H } = graphBox(o);
   // Read by screen readers, and kept as the description inside exported SVG files.
   const description = useMemo(() => describeGraph(table, graph), [table, graph]);
   const descId = `desc-${useId().replace(/:/g, '')}`;
