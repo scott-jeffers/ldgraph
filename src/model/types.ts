@@ -125,7 +125,7 @@ export type AnalysisType =
   | 'poisson'
   | 'glm'
   | 'cluster'
-  | 'doe'
+  | 'doe' | 'spc' | 'gaugerr'
   | 'pca'
   | 'deming'
   | 'cox'
@@ -158,6 +158,17 @@ export interface AnalysisOptions {
   doeGoals?: Record<string, { goal: 'maximize' | 'minimize' | 'target' | 'none'; low: number; high: number; target?: number; weight?: number }>;
   /** Profiler settings in coded units, one per factor. */
   doeAt?: number[];
+  /** Control charts: values per subgroup (1 = individuals), chart, run rules, and specification limits for capability. */
+  spcSubgroup?: number;
+  spcChart?: 'auto' | 'imr' | 'xbarr' | 'xbars';
+  spcRules?: 'limits' | 'we' | 'nelson';
+  specLSL?: number;
+  specUSL?: number;
+  specTarget?: number;
+  /** Gauge R&R: the part and operator columns (ids), and the tolerance (USL − LSL) for % of tolerance. yVar is the measurement. */
+  grrPart?: string;
+  grrOperator?: string;
+  grrTolerance?: number;
   /** Cluster analysis: hierarchical (default) or k-means, the linkage, the number of clusters (default: best silhouette) and z-scoring. */
   clusterMethod?: 'hierarchical' | 'kmeans';
   linkage?: 'ward' | 'average' | 'complete' | 'single';

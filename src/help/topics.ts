@@ -574,6 +574,43 @@ export const TOPICS: HelpTopic[] = [
     related: ['idea-doe'],
     keywords: 'doe design of experiments factorial response surface rsm central composite box behnken profiler desirability optimize optimum stationary point lack of fit pure error coded qbd design space',
   }),
+  A('spc', {
+    title: 'Control chart and process capability',
+    summary: 'Shows whether a process is stable over time (in statistical control), flags points that suggest a special cause, and measures how well the process fits its specification limits (Cp, Cpk, Pp, Ppk).',
+    body: [
+      'Enter the measurements down a column in the order they were made. With one value per time point the chart plots each value and the moving range between neighbours (I-MR). With subgroups, such as five tablets sampled every 15 minutes, set the values per subgroup: the chart plots each subgroup mean with the range (up to 9 per subgroup) or the SD (10 or more).',
+      'Control limits sit 3 sigma either side of the center line, with sigma estimated from the variation within subgroups (or between neighbouring values). They describe what the process does, not what it should do, so they are different from specification limits. Run rules look for patterns that are unlikely when only common-cause variation is present: the Western Electric rules flag a point beyond 3 sigma, two of three beyond 2 sigma, four of five beyond 1 sigma, or eight in a row on one side.',
+      'Capability compares the spread of the process with the specification. Cp is the tolerance width divided by six within-subgroup SDs; Cpk also accounts for how far the mean is from the center, using the nearer limit. Pp and Ppk do the same with the overall SD, which includes drift between subgroups. A Cpk of 1.33 or more is a common minimum; 1.0 means about 2,700 parts per million fall outside when centred.',
+    ],
+    checks: [
+      'The process is in control before capability is judged: indices from an unstable process do not predict the future.',
+      'Values are roughly Gaussian: check a histogram or a normality test.',
+      'Subgroups are made of units produced close together, so the within-subgroup SD reflects short-term noise.',
+    ],
+    defaults: 'Chart chosen by subgroup size (1: I-MR, 2 to 9: mean and range, 10 to 25: mean and SD), 3-sigma limits, Western Electric rules, 95% CIs for Cp (chi-square) and for Cpk and Ppk (Bissell).',
+    cite: [
+      'Montgomery DC (2019). Introduction to Statistical Quality Control, 8th ed. Wiley.',
+      'Nelson LS (1984). The Shewhart control chart: tests for special causes. J Qual Technol 16:237-9.',
+      'Bissell AF (1990). How reliable is your capability index? Appl Stat 39:331-40.',
+      'NIST/SEMATECH e-Handbook of Statistical Methods, section 6.3: Univariate and multivariate control charts. https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc3.htm',
+    ],
+    related: ['analysis-gaugerr', 'analysis-distfit'],
+    keywords: 'spc control chart shewhart xbar r s individuals moving range imr capability cp cpk pp ppk cpm western electric nelson rules special cause process stability qc quality cpv continued process verification',
+  }),
+  A('gaugerr', {
+    title: 'Gauge R&R (measurement system analysis)',
+    summary: 'Splits the variation in a measurement study into the measurement system (repeatability and reproducibility) and the real differences between parts.',
+    body: [
+      'Choose several parts (tablets, samples) that span the usual range, and have each operator measure each part two or three times in random order. Enter one row per measurement, with columns for the part, the operator and the result.',
+      'Repeatability is the spread when the same operator measures the same part again. Reproducibility is the extra spread between operators, including any part-by-operator interaction. Together they are the gauge R&R. The ANOVA method estimates each from the mean squares; when the interaction is clearly not significant (P above 0.25) it is pooled into repeatability.',
+      'Judge the result as a share of the study variation (under 10% is acceptable, 10% to 30% may be acceptable depending on use, over 30% is not), and as a share of the tolerance when you give it. The number of distinct categories says how many groups of parts the system can tell apart; 5 or more is the usual minimum.',
+    ],
+    checks: ['The parts cover the range seen in production, or % study variation looks better or worse than it is.', 'Every operator measures every part the same number of times, without knowing which part it is.'],
+    defaults: 'ANOVA method, interaction pooled when P > 0.25, study variation as 6 SD, number of distinct categories as 1.41 × part SD ÷ gauge SD (rounded down).',
+    cite: ['Automotive Industry Action Group (2010). Measurement Systems Analysis Reference Manual, 4th ed.', 'Burdick RK, Borror CM, Montgomery DC (2005). Design and Analysis of Gauge R&R Studies. SIAM/ASA.'],
+    related: ['analysis-spc'],
+    keywords: 'gauge gage r&r grr msa measurement system analysis repeatability reproducibility operator variance components ndc distinct categories precision tolerance',
+  }),
   A('cluster', {
     title: 'Cluster analysis',
     summary: 'Groups rows (samples, patients, batches) that are alike across several variables, without being told the groups in advance.',

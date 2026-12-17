@@ -1,4 +1,5 @@
 import { doeRoles } from "../analysis/doe";
+import { gaugeRoles } from "../analysis/spc";
 import { useUI } from "../model/ui";
 import { goalsFor, type Goal } from "../analysis/guide";
 import { Fragment, useState } from "react";
@@ -115,6 +116,9 @@ const CONTROL_TESTS: [PostHocMethod, string][] = [
   ["lsd", msg("Fisher's LSD (no correction for multiple comparisons)")],
 ];
 
+/** A number typed in a field, or undefined when it is empty or not a number. */
+const optNum = (s: string) => (s.trim() === "" || !Number.isFinite(Number(s.replace(",", "."))) ? undefined : Number(s.replace(",", ".")));
+
 export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   const { addAnalysis, updateAnalysis, addTable } = useStore();
   // Tables entered as mean and error can't run analyses that need every value.
@@ -152,8 +156,9 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
     const d = analysisDef(next, table.kind);
     // The general linear model uses text columns as factors; the other analyses want numbers.
     if (next === "glm") return setChosen(table.datasets.map((x) => x.id));
+    if (next === "gaugerr") return setChosen(table.datasets.map((x) => x.id));
     if (next === "doe") return setChosen(table.datasets.filter((x) => !x.levels).map((x) => x.id));
-    if (type === "glm" && table.datasets.some((x) => !x.levels)) return setChosen(chosen.filter((id) => !table.datasets.find((x) => x.id === id)?.levels));
+    if ((type === "glm" || type === "gaugerr") && table.datasets.some((x) => !x.levels)) return setChosen(chosen.filter((id) => !table.datasets.find((x) => x.id === id)?.levels));
     if (d.maxSets === 1 && chosen.length > 1) setChosen(chosen.slice(0, 1));
     else if (chosen.length < d.minSets) setChosen(table.datasets.map((x) => x.id));
   };
@@ -218,6 +223,14 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   const [clK, setClK] = useState(o0.clusterK ? String(o0.clusterK) : "");
   const [clStd, setClStd] = useState(o0.clusterStandardize ?? true);
   const [glmFactors, setGlmFactors] = useState<string[] | undefined>(o0.glmFactors);
+  const [spcN, setSpcN] = useState(String(o0.spcSubgroup ?? 1));
+  const [spcChart, setSpcChart] = useState<"auto" | "imr" | "xbarr" | "xbars">(o0.spcChart ?? "auto");
+  const [spcRules, setSpcRules] = useState<"limits" | "we" | "nelson">(o0.spcRules ?? "we");
+  const [specL, setSpecL] = useState(o0.specLSL != null ? String(o0.specLSL) : "");
+  const [specU, setSpecU] = useState(o0.specUSL != null ? String(o0.specUSL) : "");
+  const [specT, setSpecT] = useState(o0.specTarget != null ? String(o0.specTarget) : "");
+  const [grrRoles, setGrrRoles] = useState<{ part?: string; operator?: string; y?: string }>({ part: o0.grrPart, operator: o0.grrOperator, y: o0.yVar });
+  const [grrTol, setGrrTol] = useState(o0.grrTolerance != null ? String(o0.grrTolerance) : "");
   const [doeFactors, setDoeFactors] = useState<string[] | undefined>(o0.doeFactors);
   const [doeModel, setDoeModel] = useState<"auto" | "linear" | "interactions" | "quadratic">(o0.doeModel ?? "auto");
   const [glmInter, setGlmInter] = useState<"none" | "factors" | "all">(o0.glmInteractions ?? "factors");
@@ -299,6 +312,11 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   /** Factor data sets for the general linear model: the user's choice, else the text columns. */
   const glmFactorList = (y: string) =>
     picked.filter((id) => id !== y && (glmFactors ? glmFactors.includes(id) || !!table.datasets.find((d) => d.id === id)?.levels : !!table.datasets.find((d) => d.id === id)?.levels));
+  const grr = (() => {
+    const g = gaugeRoles(table, picked);
+    const ok = (id?: string) => (id && picked.includes(id) ? id : undefined);
+    return { part: ok(grrRoles.part) ?? g.part, operator: ok(grrRoles.operator) ?? g.operator, y: ok(grrRoles.y) ?? g.y };
+  })();
   const tooFew = picked.length < def.minSets;
   const tooMany = def.maxSets !== undefined && picked.length > def.maxSets;
 
@@ -360,6 +378,17 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
         ? { tKind, eqLow: eqLowN, eqHigh: eqHighN }
         : type === "distfit"
         ? { tolCoverage: Number(tolCov) }
+        : type === "spc"
+        ? {
+            spcSubgroup: Math.max(1, Math.min(25, Math.round(Number(spcN)) || 1)),
+            spcChart: spcChart,
+            spcRules: spcRules,
+            specLSL: optNum(specL),
+            specUSL: optNum(specU),
+            specTarget: optNum(specT),
+          }
+        : type === "gaugerr"
+        ? { grrPart: grr.part, grrOperator: grr.operator, yVar: grr.y, grrTolerance: optNum(grrTol) }
         : type === "kappa"
         ? { kappaWeights: kappaW }
         : type === "cmh"
@@ -731,6 +760,81 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                 ))}
               </fieldset>
             </>
+          )}
+          {type === "spc" && (
+            <>
+              <fieldset>
+                <legend>{t("Chart")}</legend>
+                <label className="field inline">
+                  <span>{t("Values per subgroup")}</span>
+                  <input inputMode="numeric" value={spcN} onChange={(e) => setSpcN(e.target.value)} style={{ width: 64 }} />
+                </label>
+                <p className="hint">{t("Values are read down each column in the order measured. 1 plots each value; 2 or more groups consecutive values, such as five tablets sampled each hour.")}</p>
+                <label className="field inline">
+                  <span>{t("Chart type")}</span>
+                  <select value={spcChart} onChange={(e) => setSpcChart(e.target.value as typeof spcChart)}>
+                    <option value="auto">{t("Automatic (by subgroup size)")}</option>
+                    <option value="imr">{t("Individuals and moving range")}</option>
+                    <option value="xbarr">{t("Mean and range")}</option>
+                    <option value="xbars">{t("Mean and SD")}</option>
+                  </select>
+                </label>
+                <label className="field inline">
+                  <span>{t("Run rules")}</span>
+                  <select value={spcRules} onChange={(e) => setSpcRules(e.target.value as typeof spcRules)}>
+                    <option value="we">{t("Western Electric rules")}</option>
+                    <option value="nelson">{t("All eight Nelson rules")}</option>
+                    <option value="limits">{t("Points beyond the limits only")}</option>
+                  </select>
+                </label>
+              </fieldset>
+              <fieldset>
+                <legend>{t("Specification limits (for capability)")}</legend>
+                <div className="spec-row">
+                  <label className="field inline">
+                    <span>{t("Lower (LSL)")}</span>
+                    <input inputMode="decimal" value={specL} onChange={(e) => setSpecL(e.target.value)} />
+                  </label>
+                  <label className="field inline">
+                    <span>{t("Target")}</span>
+                    <input inputMode="decimal" value={specT} onChange={(e) => setSpecT(e.target.value)} />
+                  </label>
+                  <label className="field inline">
+                    <span>{t("Upper (USL)")}</span>
+                    <input inputMode="decimal" value={specU} onChange={(e) => setSpecU(e.target.value)} />
+                  </label>
+                </div>
+                <p className="hint">{t("Leave empty for the control chart alone. With one or both limits you also get Cp, Cpk, Pp and Ppk.")}</p>
+              </fieldset>
+            </>
+          )}
+          {type === "gaugerr" && (
+            <fieldset>
+              <legend>{t("Columns")}</legend>
+              {(
+                [
+                  ["part", msg("Part")],
+                  ["operator", msg("Operator")],
+                  ["y", msg("Measurement")],
+                ] as const
+              ).map(([k, name]) => (
+                <label className="field inline" key={k}>
+                  <span>{t(name)}</span>
+                  <select value={grr[k] ?? ""} onChange={(e) => setGrrRoles({ ...grr, [k]: e.target.value })}>
+                    {picked.map((id) => (
+                      <option key={id} value={id}>
+                        {table.datasets.find((d) => d.id === id)?.title || id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <label className="field inline">
+                <span>{t("Tolerance (USL − LSL), optional")}</span>
+                <input inputMode="decimal" value={grrTol} onChange={(e) => setGrrTol(e.target.value)} style={{ width: 90 }} />
+              </label>
+              <p className="hint">{t("One row per measurement. Every operator measures every part the same number of times, at least twice.")}</p>
+            </fieldset>
           )}
           {type === "distfit" && (
             <fieldset>

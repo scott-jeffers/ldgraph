@@ -1,3 +1,4 @@
+import { gaugeAnalysis, spcAnalysis } from "./spc";
 import { describeExtra, type DescriptiveExtra } from "../stats/descriptiveExtra";
 import { pAdjustAnalysis } from "./padjust";
 import { anovaEffects, cohenDPaired, cohenDUnpaired, cohenDWelch, rmEffects, type DEffect } from "../stats/effectSize";
@@ -188,6 +189,10 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
         return multiRegAnalysis(a, t, idx);
       case "logistic":
         return logisticAnalysis(a, t, idx);
+      case "spc":
+        return spcAnalysis(a, t, idx);
+      case "gaugerr":
+        return gaugeAnalysis(a, t, idx);
       case "doe":
         return doeAnalysis(a, t, idx);
       case "cluster":

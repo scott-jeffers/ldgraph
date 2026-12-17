@@ -1226,6 +1226,73 @@ def _doe():
     return res
 out["doe"] = _doe()
 
+# ---- Statistical process control: chart constants (numerical integration), limits, capability,
+# gauge R&R (statsmodels ANOVA, AIAG variance components) ----
+SPC_W = [247.7, 250.7, 251.9, 249.0, 247.5, 249.9, 250.9, 252.1, 247.7, 247.5, 251.3, 250.9, 252.9, 251.9, 249.8, 249.5, 254.9, 249.5, 248.5, 247.8, 250.2, 250.3, 249.3, 249.9, 250.5, 251.3, 252.1, 250.4, 246.6, 251.3, 247.3, 249.7, 247.2, 250.0, 248.5, 250.4, 256.3, 249.9, 251.6, 247.5, 249.5, 251.3, 249.8, 250.7, 250.2, 248.1, 251.1, 248.5, 253.6, 249.0, 251.3, 250.0, 251.8, 248.9, 251.9, 249.8, 252.4, 251.2, 250.3, 248.5, 251.5, 250.9, 253.1, 249.3, 251.1, 251.0, 250.5, 250.4, 250.3, 248.9, 248.1, 249.2, 251.1, 252.9, 251.9, 252.0, 251.5, 251.3, 250.3, 251.5, 253.4, 249.4, 248.7, 253.7, 250.5, 251.8, 251.7, 247.8, 254.6, 253.4, 250.3, 251.4, 250.2, 248.3, 249.8, 252.3, 253.7, 252.9, 251.7, 254.2, 250.2, 253.1, 253.7, 251.0, 248.2, 249.9, 252.1, 252.6, 254.5, 249.7, 251.6, 252.8, 251.3, 247.1, 253.1, 256.0, 253.5, 249.9, 250.8, 252.0, 256.3, 252.8, 251.8, 254.6, 251.4]
+SPC_G = [[1, "A", 6.77], [2, "A", 6.69], [3, "A", 8.61], [4, "A", 5.51], [5, "A", 7.61], [6, "A", 5.46], [7, "A", 9.34], [8, "A", 8.23], [9, "A", 9.42], [10, "A", 7.84], [1, "A", 6.71], [2, "A", 6.63], [3, "A", 8.77], [4, "A", 5.39], [5, "A", 7.77], [6, "A", 5.46], [7, "A", 9.57], [8, "A", 8.22], [9, "A", 9.52], [10, "A", 7.57], [1, "A", 7.06], [2, "A", 6.7], [3, "A", 8.63], [4, "A", 5.93], [5, "A", 7.58], [6, "A", 5.45], [7, "A", 9.33], [8, "A", 8.63], [9, "A", 9.32], [10, "A", 7.01], [1, "B", 7.07], [2, "B", 6.9], [3, "B", 9.02], [4, "B", 5.81], [5, "B", 8.13], [6, "B", 5.82], [7, "B", 9.38], [8, "B", 8.8], [9, "B", 10.01], [10, "B", 7.71], [1, "B", 6.87], [2, "B", 7.12], [3, "B", 9.18], [4, "B", 5.54], [5, "B", 8.01], [6, "B", 5.96], [7, "B", 9.44], [8, "B", 8.51], [9, "B", 9.78], [10, "B", 7.69], [1, "B", 6.95], [2, "B", 6.64], [3, "B", 9.4], [4, "B", 5.77], [5, "B", 7.93], [6, "B", 5.95], [7, "B", 9.52], [8, "B", 8.57], [9, "B", 9.93], [10, "B", 8.11], [1, "C", 6.68], [2, "C", 6.91], [3, "C", 9.01], [4, "C", 5.18], [5, "C", 7.63], [6, "C", 5.54], [7, "C", 8.78], [8, "C", 8.05], [9, "C", 9.6], [10, "C", 7.52], [1, "C", 6.68], [2, "C", 6.28], [3, "C", 9.04], [4, "C", 5.46], [5, "C", 7.86], [6, "C", 5.49], [7, "C", 8.78], [8, "C", 7.84], [9, "C", 9.15], [10, "C", 7.68], [1, "C", 6.43], [2, "C", 6.58], [3, "C", 8.57], [4, "C", 5.46], [5, "C", 7.81], [6, "C", 5.45], [7, "C", 8.86], [8, "C", 7.54], [9, "C", 9.4], [10, "C", 7.38]]
+def _spc():
+    from scipy import integrate
+    from math import gamma, sqrt
+    res = {}
+    def d2(n):
+        return integrate.quad(lambda x: 1 - (1 - stats.norm.cdf(x)) ** n - stats.norm.cdf(x) ** n, -12, 12, limit=200)[0]
+    def d3(n):
+        # E[R^2] = 2 * double integral over x < y of 1 - F(y)^n - (1-F(x))^n + (F(y)-F(x))^n
+        F = stats.norm.cdf
+        f = lambda y, x: 1 - F(y) ** n - (1 - F(x)) ** n + (F(y) - F(x)) ** n
+        er2 = 2 * integrate.dblquad(f, -10, 10, lambda x: x, lambda x: 10, epsabs=1e-9)[0]
+        return sqrt(er2 - d2(n) ** 2)
+    res["d2"] = {str(n): d2(n) for n in range(2, 26)}
+    res["d3"] = {str(n): d3(n) for n in (2, 3, 4, 5, 8, 10, 15, 25)}
+    res["c4"] = {str(n): sqrt(2 / (n - 1)) * gamma(n / 2) / gamma((n - 1) / 2) for n in (2, 5, 10, 25)}
+    w = np.array(SPC_W)
+    # I-MR
+    mr = np.abs(np.diff(w)); sig = mr.mean() / d2(2)
+    res["imr"] = {"mean": w.mean(), "sigma": sig, "ucl": w.mean() + 3 * sig, "lcl": w.mean() - 3 * sig, "mr_ucl": (1 + 3 * d3(2) / d2(2)) * mr.mean(), "mrbar": mr.mean()}
+    g = w.reshape(25, 5)
+    r = g.max(1) - g.min(1); s = g.std(1, ddof=1)
+    sigR = r.mean() / d2(5)
+    res["xbarr"] = {"grand": g.mean(), "rbar": r.mean(), "sigma": sigR, "ucl": g.mean() + 3 * sigR / sqrt(5), "lcl": g.mean() - 3 * sigR / sqrt(5),
+                    "r_ucl": (1 + 3 * d3(5) / d2(5)) * r.mean(), "means": g.mean(1).tolist()}
+    c = sqrt(2 / 4) * gamma(2.5) / gamma(2)
+    sigS = s.mean() / c
+    res["xbars"] = {"sbar": s.mean(), "sigma": sigS, "ucl": g.mean() + 3 * sigS / sqrt(5), "s_ucl": s.mean() * (1 + 3 / c * sqrt(1 - c * c))}
+    # capability with the Xbar-R within sigma, specs 244 to 256, target 250
+    L, U, T = 244.0, 256.0, 250.0
+    n = len(w); m = w.mean(); so = w.std(ddof=1); z = stats.norm.ppf(0.975)
+    cpk = min(m - L, U - m) / (3 * sigR); ppk = min(m - L, U - m) / (3 * so)
+    cp = (U - L) / (6 * sigR)
+    h = lambda k: z * sqrt(1 / (9 * n) + k * k / (2 * (n - 1)))
+    res["capability"] = {"cp": cp, "cp_ci": [cp * sqrt(stats.chi2.ppf(0.025, n - 1) / (n - 1)), cp * sqrt(stats.chi2.ppf(0.975, n - 1) / (n - 1))],
+                         "cpk": cpk, "cpk_ci": [cpk - h(cpk), cpk + h(cpk)], "pp": (U - L) / (6 * so), "ppk": ppk,
+                         "cpm": (U - L) / (6 * sqrt(((w - T) ** 2).sum() / (n - 1))),
+                         "ppm_within": 1e6 * (stats.norm.cdf((L - m) / sigR) + stats.norm.sf((U - m) / sigR)),
+                         "ppm_overall": 1e6 * (stats.norm.cdf((L - m) / so) + stats.norm.sf((U - m) / so))}
+    # gauge R&R
+    df = pd.DataFrame(SPC_G, columns=["part", "op", "y"])
+    df["part"] = df["part"].astype(str)
+    fit = smf.ols("y ~ C(part) * C(op)", data=df, eval_env=patsy.EvalEnvironment([{"np": np}])).fit()
+    a = anova_lm(fit, typ=2)
+    msP = a.loc["C(part)", "sum_sq"] / a.loc["C(part)", "df"]; msO = a.loc["C(op)", "sum_sq"] / a.loc["C(op)", "df"]
+    msPO = a.loc["C(part):C(op)", "sum_sq"] / a.loc["C(part):C(op)", "df"]; msE = a.loc["Residual", "sum_sq"] / a.loc["Residual", "df"]
+    p, o, rr = 10, 3, 3
+    pint = stats.f.sf(msPO / msE, a.loc["C(part):C(op)", "df"], a.loc["Residual", "df"])
+    full = {"ms": [msP, msO, msPO, msE], "p_int": pint}
+    if pint > 0.25:
+        fit2 = smf.ols("y ~ C(part) + C(op)", data=df, eval_env=patsy.EvalEnvironment([{"np": np}])).fit()
+        a2 = anova_lm(fit2, typ=2); msE2 = a2.loc["Residual", "sum_sq"] / a2.loc["Residual", "df"]
+        vr = msE2; vo = max(0, (msO - msE2) / (p * rr)); vi = 0; vp = max(0, (msP - msE2) / (o * rr))
+    else:
+        vr = msE; vi = max(0, (msPO - msE) / rr); vo = max(0, (msO - msPO) / (p * rr)); vp = max(0, (msP - msPO) / (o * rr))
+    grr = vr + vo + vi; tot = grr + vp
+    full.update({"pooled": bool(pint > 0.25), "v_rep": vr, "v_op": vo, "v_int": vi, "v_part": vp, "v_grr": grr, "pct_contrib_grr": grr / tot,
+                 "pct_sv_grr": sqrt(grr / tot), "pct_tol_grr": 6 * sqrt(grr) / 6.0, "ndc": int(np.floor(1.41 * sqrt(vp / grr)))})
+    res["gauge"] = full
+    return res
+import patsy
+out["spc"] = _spc()
+out["spc_gauge_data"] = SPC_G
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):
