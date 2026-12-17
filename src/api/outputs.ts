@@ -131,7 +131,7 @@ export function ldgraphFile(p: Project): string {
 /** Variables chosen by data set id in the app are named by title in the API. */
 function optionsByTitle(o: Analysis['options'], t: DataTable | undefined): Analysis['options'] {
   const out = { ...o };
-  for (const key of ['yVar', 'timeVar', 'eventVar', 'exposureVar'] as const) {
+  for (const key of ['yVar', 'timeVar', 'eventVar', 'exposureVar', 'grrPart', 'grrOperator'] as const) {
     const d = out[key] ? t?.datasets.find((x) => x.id === out[key]) : undefined;
     if (d) out[key] = d.title;
   }

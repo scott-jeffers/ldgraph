@@ -15,7 +15,7 @@ export interface KVRow {
 export interface ResultTab {
   name: string;
   /** A tab drawn by its own component instead of a table (the DOE prediction profiler). */
-  kind?: 'profiler';
+  kind?: 'profiler' | 'spc';
   /** Column headings when the tab is a multi-column table (first column is the row label). */
   columns?: string[];
   rows: KVRow[];
@@ -39,6 +39,8 @@ export interface AnalysisOutput {
   summary?: string;
   /** Designed experiments: what the prediction profiler needs. */
   profiler?: import('./doe').ProfilerSpec;
+  /** Control charts: what the chart tab draws. */
+  spc?: import('./spc').SpcSpec;
 }
 
 export function sig(p: number) {

@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.105.0',
+    date: '2026-12-17',
+    notes: [
+      'Control charts on Column tables: individuals and moving range, mean and range, or mean and SD, with 3-sigma limits and Western Electric or Nelson run rules. Points that signal a special cause are marked, and Make a graph of this chart turns it into a graph for a layout.',
+      'Process capability: give specification limits to get Cp, Cpk, Pp, Ppk and Cpm with 95% CIs, and the expected parts per million out of specification.',
+      'Gauge R&R (measurement system analysis) on Multiple variables tables: repeatability, reproducibility, % contribution, % study variation, % tolerance and the number of distinct categories, by the ANOVA method. New sample tables: Tablet weight and Gauge study.',
+    ],
+  },
+  {
     version: '0.104.0',
     date: '2026-12-17',
     notes: [
