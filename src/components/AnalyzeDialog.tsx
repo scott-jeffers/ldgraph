@@ -258,7 +258,8 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
     o0.postHoc ?? "",
   );
   const [chosen, setChosen] = useState<string[]>(
-    existing?.datasetIds ?? table.datasets.map((d) => d.id),
+    // Category (text) columns start unticked: the tests here want numbers.
+    existing?.datasetIds ?? (table.datasets.some((d) => !d.levels) ? table.datasets.filter((d) => !d.levels) : table.datasets).map((d) => d.id),
   );
   const [tKind, setTKind] = useState<"unpaired" | "welch" | "paired">(
     existing?.options.tKind ?? "unpaired",

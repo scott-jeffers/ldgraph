@@ -16,6 +16,11 @@ export interface DataSet {
    * Absent or short rows mean nothing excluded.
    */
   excluded?: boolean[][];
+  /**
+   * A category column (Multiple variables tables): the cells hold 1, 2, 3… and these are their
+   * labels, so values[r][0] = 2 shows as levels[1]. Older versions see the codes as numbers.
+   */
+  levels?: string[];
 }
 
 export interface DataTable {

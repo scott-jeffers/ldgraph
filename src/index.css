@@ -2418,6 +2418,10 @@ input.sheet-name:focus {
 }
 
 /* Excluded values: still in the table, left out of analyses and graphs. */
+.grid td.cat {
+  text-align: left;
+  color: var(--k-table);
+}
 .grid td.excluded {
   color: var(--muted);
   font-style: italic;

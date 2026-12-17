@@ -1,0 +1,252 @@
+/* Graph builder: columns | zones, marks and preview | look. */
+.modal.wide:has(.gb) {
+  width: min(1240px, 96vw);
+  max-height: 94vh;
+}
+.gb {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) 210px;
+  gap: 18px;
+  min-height: 0;
+  padding: 14px 22px 16px;
+}
+.gb-format select {
+  width: 100%;
+  min-width: 0;
+}
+.gb h3 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.gb-hint {
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.gb-fields ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-height: 52vh;
+  overflow: auto;
+}
+.gb-field {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: grab;
+  color: var(--text);
+}
+.gb-field:hover {
+  border-color: var(--select);
+}
+.gb-field.used {
+  background: var(--select-wash);
+  border-color: var(--select);
+}
+.gb-kind {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fff;
+}
+.gb-kind.number {
+  background: var(--k-table);
+}
+.gb-kind.category {
+  background: var(--k-graph);
+}
+.gb-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.gb-zones {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.gb-zone {
+  position: relative;
+  border: 1.5px dashed var(--rule-strong);
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: var(--surface-2);
+}
+.gb-zone.full {
+  border-style: solid;
+  border-color: var(--select);
+  background: var(--paper);
+}
+.gb-zone.over {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+.gb-zone label {
+  display: grid;
+  gap: 2px;
+}
+.gb-zone-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.gb-zone select {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  padding: 0 14px 0 0;
+  color: var(--text);
+}
+.gb-clear {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.gb-clear:hover {
+  background: var(--cm-hover);
+  color: var(--text);
+}
+.gb-marks,
+.gb-seg {
+  display: inline-flex;
+  border: 1px solid var(--rule-strong);
+  border-radius: 7px;
+  overflow: hidden;
+  align-self: flex-start;
+}
+.gb-marks button,
+.gb-seg button {
+  border: 0;
+  border-right: 1px solid var(--rule);
+  background: var(--paper);
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.gb-marks button:last-child,
+.gb-seg button:last-child {
+  border-right: 0;
+}
+.gb-marks button.on,
+.gb-seg button.on {
+  background: var(--select);
+  color: var(--on-select);
+}
+.gb-seg button:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.gb-preview {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px;
+  overflow: auto;
+  max-height: 58vh;
+}
+.gb-plot {
+  display: block;
+  height: auto;
+}
+.gb-prompt {
+  margin: 0;
+  padding: 80px 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+.gb-format {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-left: 1px solid var(--rule);
+  padding-left: 16px;
+}
+.gb-format h3 {
+  margin-top: 8px;
+}
+.gb-format .field {
+  display: grid;
+  gap: 3px;
+  font-size: 12.5px;
+}
+.gb-format .check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12.5px;
+}
+.gb-levels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 12.5px;
+}
+.gb-levels li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.gb-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+}
+.gb-foot-note {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (max-width: 900px) {
+  .gb {
+    grid-template-columns: 1fr;
+  }
+  .gb-fields ul {
+    display: flex;
+    flex-wrap: wrap;
+    max-height: none;
+  }
+  .gb-field {
+    width: auto;
+  }
+  .gb-zones {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gb-format {
+    border-left: 0;
+    padding-left: 0;
+  }
+}

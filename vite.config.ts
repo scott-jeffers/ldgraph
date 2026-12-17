@@ -111,7 +111,7 @@ export default defineConfig({
         // documentation are precached pages of their own, never the app.
         navigateFallback: base + APP_PATH + 'index.html',
         navigateFallbackAllowlist: [new RegExp('^' + base + APP_PATH)],
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,ttf,pzfx,txt}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,ttf,pzfx,ldgraph,txt}'],
         // Parts of the PDF library that graph export never loads.
         // Carlito ships unsubset (its license reserves the name), so it is fetched only when a PDF needs it.
         globIgnores: ['**/html2canvas-*.js', '**/purify.es-*.js', '**/index.es-*.js', '**/fonts/carlito/**'],

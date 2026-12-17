@@ -17,6 +17,8 @@ import { tableCSV } from '../io/tableCSV';
 import { download, safeName } from '../graph/exportGraph';
 import { msg, t as tr } from '../i18n';
 import { REPORT_TEMPLATES, newReport } from '../io/report';
+import { builderTakes } from '../builder/model';
+import { useBuilder } from '../builder/state';
 
 /** What App can do that the store can't: dialogs and the rendered graph. Set by App on mount. */
 export interface AppActions {
@@ -142,6 +144,7 @@ export function sheetMenu(ref: SheetRef, opts: { rename?: () => void; open?: boo
     opts.rename && { label: msg('Rename'), shortcut: 'F2', run: opts.rename },
     SEP,
     ref.kind === 'table' && analyzeItem(ref.id),
+    ref.kind === 'table' && builderItem(p, ref.id),
     ref.kind === 'analysis' && { label: msg('Change parameters…'), run: () => app.changeParameters(ref.id) },
     ref.kind === 'analysis' && runOnOthersItem(p, ref.id),
     !!tableId && ref.kind !== 'analysis' && { label: msg('New graph of this table'), run: () => { s.addGraph(tableId!); } },
@@ -243,6 +246,12 @@ export function sectionMenu(section: 'tables' | 'results' | 'graphs' | 'layouts'
     return [{ label: msg('New graph of the selected table'), primary: true, disabled: family ? false : 'Choose a data table first', run: () => family && s.addGraph(family) }, ...help];
   if (section === 'reports') return [{ kind: 'heading', label: msg('New report from a template') }, ...reportTemplateItems(), ...help];
   return [{ label: msg('New layout'), primary: true, disabled: s.project.graphs.length ? false : 'Make a graph first', run: () => s.addLayout() }, ...help];
+}
+
+/** "Graph builder…" for tables it can read. */
+function builderItem(p: Project, tableId: string): MenuAction | false {
+  const t = p.tables.find((x) => x.id === tableId);
+  return !!t && builderTakes(t) && { label: msg('Graph builder…'), run: () => useBuilder.getState().open(tableId) };
 }
 
 /** One menu item per report template; each makes the report and opens it. */

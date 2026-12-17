@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Modal } from './Modal';
 import { EXAMPLES, CORPUS_URL, assetUrl, exampleFileUrl, type Example } from '../examples';
-import { importPzfx } from '../io/pzfx';
+
 import { newGraph } from '../model/factory';
 import { useStore } from '../model/store';
 import { useUI } from '../model/ui';
 import { GraphSVG } from '../graph/GraphSVG';
-import { exampleTables, openExample } from '../io/openExample';
+import { exampleFileTables, exampleTables, openExample } from '../io/openExample';
 import type { DataTable } from '../model/types';
 import { KINDS } from '../model/kinds';
 import { msg, t, tn } from '../i18n';
@@ -24,7 +24,7 @@ function load(e: Example): Promise<Loaded> {
         if (!r.ok) throw new Error(t('The example file could not be loaded ({status}).', { status: r.status }));
         return r.text();
       })
-      .then((xml) => ({ xml, tables: importPzfx(xml).tables }))
+      .then((xml) => ({ xml, tables: exampleFileTables(e, xml) }))
       .catch((err: unknown) => {
         cache.delete(e.id);
         return { error: err instanceof Error ? err.message : String(err) };
