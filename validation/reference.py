@@ -1044,6 +1044,36 @@ for hr, n, share, pe in [(0.5, 100, 0.5, 0.6), (0.7, 400, 0.5, 0.8), (1.5, 200, 
 out["power"] = _pw
 out["ncf"] = [[f, d1, d2, lam, float(stats.ncf.cdf(f, d1, d2, lam))] for f, d1, d2, lam in [(3.0, 2, 21, 9.5), (1.2, 3, 40, 2.0), (5.0, 1, 10, 30.0), (2.5, 4, 100, 60.0), (0.5, 2, 12, 0.3)]]
 
+# ---- Count regression: Poisson, quasi-Poisson, negative binomial (statsmodels) ----
+import statsmodels.api as _sm
+from statsmodels.discrete.discrete_model import NegativeBinomial as _NB
+CNT_Y = [20, 2, 4, 3, 0, 0, 3, 1, 2, 0, 1, 1, 0, 2, 5, 18, 5, 2, 1, 4, 2, 3, 0, 2, 0, 6, 1, 0, 3, 0]
+CNT_X1 = [6.3, 9.0, 7.8, 2.3, 3.0, 8.7, 0.1, 8.2, 8.0, 4.7, 3.0, 2.8, 2.5, 4.5, 5.0, 5.5, 10.0, 7.9, 6.2, 9.9, 2.2, 1.6, 6.1, 0.4, 0.4, 5.1, 4.7, 9.2, 6.3, 5.1]
+CNT_X2 = [0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1]
+CNT_E = [2.35, 0.73, 1.85, 1.77, 2.68, 1.4, 2.0, 0.65, 1.47, 1.31, 0.88, 2.54, 1.45, 2.95, 1.97, 2.01, 2.09, 2.19, 0.88, 1.6, 1.1, 1.51, 0.74, 2.92, 1.04, 2.18, 1.25, 2.69, 2.16, 0.83]
+def _count():
+    y = np.array(CNT_Y, float)
+    X = _sm.add_constant(np.column_stack([CNT_X1, CNT_X2]))
+    off = np.log(CNT_E)
+    res = {}
+    for name, kw in (("plain", {}), ("exposure", {"offset": off})):
+        m = _sm.GLM(y, X, family=_sm.families.Poisson(), **kw).fit()
+        null = _sm.GLM(y, np.ones((len(y), 1)), family=_sm.families.Poisson(), **kw).fit()
+        q = _sm.GLM(y, X, family=_sm.families.Poisson(), **kw).fit(scale="X2")
+        nbm = _NB(y, X, loglike_method="nb2", **kw).fit(disp=0, maxiter=500, method="bfgs", gtol=1e-12)
+        nbm = _NB(y, X, loglike_method="nb2", **kw).fit(start_params=nbm.params, disp=0, maxiter=200, method="newton")
+        nbn = _NB(y, np.ones((len(y), 1)), loglike_method="nb2", **kw).fit(disp=0, maxiter=200, method="newton")
+        res[name] = {
+            "beta": list(m.params), "se": list(m.bse), "p": list(m.pvalues),
+            "llf": m.llf, "llnull": null.llf, "deviance": m.deviance, "pearson": m.pearson_chi2,
+            "aic": m.aic, "quasi_se": list(q.bse), "quasi_p": list(q.pvalues), "scale": q.scale,
+            "nb_beta": list(nbm.params[:-1]), "nb_se": list(nbm.bse[:-1]), "nb_alpha": nbm.params[-1],
+            "nb_alpha_se": nbm.bse[-1], "nb_llf": nbm.llf, "nb_llnull": nbn.llf, "nb_aic": nbm.aic,
+        }
+    return res
+out["count"] = _count()
+out["count_data"] = {"y": CNT_Y, "x1": CNT_X1, "x2": CNT_X2, "exposure": CNT_E}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

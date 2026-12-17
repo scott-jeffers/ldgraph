@@ -352,6 +352,15 @@ export const ANALYSES: AnalysisDef[] = [
     rawOnly: true,
   },
   {
+    type: 'poisson',
+    name: msg('Poisson regression (counts)'),
+    group: msg('Multiple variable analyses'),
+    blurb: msg('Predict a count, such as colonies, cells or events, from one or more variables: rate ratios with CIs, an optional exposure, and negative binomial for counts that vary more than Poisson allows.'),
+    tables: ['multi'],
+    minSets: 2,
+    rawOnly: true,
+  },
+  {
     type: 'descriptive',
     name: msg('Descriptive statistics'),
     group: msg('Multiple variable analyses'),

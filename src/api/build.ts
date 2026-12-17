@@ -161,7 +161,7 @@ function buildAnalysis(s: AnalysisSpec, i: number, tables: DataTable[]): Analysi
   if (typeof options !== 'object' || Array.isArray(options)) throw new SpecError(`${where}.options must be an object.`);
   const opts = structuredClone(options) as AnalysisOptions;
   // Variables are named by data set title here; the app stores their ids.
-  for (const key of ['yVar', 'timeVar', 'eventVar'] as const) {
+  for (const key of ['yVar', 'timeVar', 'eventVar', 'exposureVar'] as const) {
     const v = opts[key];
     if (v === undefined) continue;
     const d = t.datasets.find((x) => x.id === v || x.title === v) ?? t.datasets.find((_, k) => letter(k) === v);

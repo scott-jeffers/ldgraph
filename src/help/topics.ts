@@ -500,6 +500,19 @@ export const TOPICS: HelpTopic[] = [
     checks: ['The outcome column holds only 0 and 1.', 'Roughly ten events or more per predictor.'],
     keywords: 'logistic regression odds ratio binary outcome',
   }),
+  A('poisson', {
+    title: 'Poisson regression (counts)',
+    summary: 'Predicts a count, such as colonies, cells, seizures or defects, from one or more variables, giving a rate ratio for each.',
+    body: [
+      'Counts are whole numbers that cannot go below zero, and their spread grows with their size, so ordinary regression fits them badly. Poisson regression models the logarithm of the expected count. Each coefficient becomes a rate ratio: how many times higher the count is for each unit of the predictor.',
+      'When counts were taken over different times, areas or volumes, choose that column as the exposure. The model then compares rates per unit (per hour, per plate, per mL) rather than raw counts.',
+      'A Poisson model assumes the variance equals the mean. Real counts often vary more. The dispersion in the results should be near 1; well above 1 means the P values are too small. The negative binomial model then fits an extra parameter for that spread, and quasi-Poisson keeps the Poisson estimates but widens the standard errors.',
+    ],
+    checks: ['The outcome holds whole-number counts, zero or more.', 'The dispersion is near 1, or you chose the negative binomial or quasi-Poisson.', 'Roughly ten events or more per predictor.'],
+    defaults: 'Poisson with a log link, Wald 95% CIs and two-tailed P values. No exposure unless you choose one.',
+    cite: ['McCullagh P, Nelder JA (1989). Generalized Linear Models, 2nd ed. Chapman & Hall.', 'Cameron AC, Trivedi PK (2013). Regression Analysis of Count Data, 2nd ed. Cambridge University Press.'],
+    keywords: 'poisson regression count rate ratio negative binomial overdispersion quasi exposure offset',
+  }),
   A('pca', {
     title: 'Principal component analysis',
     summary: 'Finds the few directions that capture most of the variation across many variables, for spotting patterns and groups.',

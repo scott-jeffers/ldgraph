@@ -192,6 +192,23 @@ export const SAMPLES: Sample[] = [
     },
   },
   {
+    key: 'ames',
+    kind: 'multi',
+    name: 'Ames test colonies',
+    description: msg('Revertant Salmonella colonies on three plates at each of six quinoline doses (Margolin and colleagues, 1981). The counts vary more than Poisson allows. Try Poisson regression with the negative binomial model.'),
+    build: () => {
+      const doses = [0, 10, 33, 100, 333, 1000];
+      const counts = [[15, 21, 29], [16, 18, 21], [16, 26, 33], [27, 41, 60], [33, 38, 41], [20, 27, 42]];
+      const rows = doses.flatMap((d, i) => counts[i].map((c) => [c, d, Math.round(Math.log10(d + 10) * 1000) / 1000]));
+      const t = newTable('multi', 'Ames test colonies', { datasets: 3, rows: rows.length });
+      ['Revertant colonies', 'Dose (µg per plate)', 'log10(Dose + 10)'].forEach((title, j) => {
+        t.datasets[j].title = title;
+        rows.forEach((r, i) => (t.datasets[j].values[i][0] = r[j]));
+      });
+      return t;
+    },
+  },
+  {
     key: 'nested',
     kind: 'nested',
     name: 'Cells within animals',
