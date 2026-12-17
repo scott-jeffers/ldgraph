@@ -114,3 +114,23 @@ describe('maps', () => {
     expect(svg).toContain('Not on this map: Atlantis');
   });
 });
+
+describe('bubble plots over time', () => {
+  it('shows one time at a time and keeps the axes of every time', async () => {
+    const { timeValues, bubbleTime } = await import('../src/graph/moreGraphs');
+    const t = table([[1, 2, 3, 4], [1, 2, 3, 4], [5, 5, 5, 5], [2001, 2001, 2002, 2002]], ['x', 'y', 'size', 'year']);
+    expect(timeValues(t, 3)).toEqual([2001, 2002]);
+    expect(bubbleTime(t, { time: 3 })).toEqual({ times: [2001, 2002], at: 2001 });
+    expect(bubbleTime(t, { time: 3, at: 2002 })!.at).toBe(2002);
+    expect(bubbleTime(t, { time: 3, at: 1999 })!.at).toBe(2001);
+    expect(bubbleTime(t, { time: null })).toBeNull();
+    const g: Graph = newGraph(t);
+    g.options.style = 'bubble';
+    g.options.bubble = { x: 0, y: 1, size: 2, time: 3, at: 2002 };
+    const svg = renderToStaticMarkup(createElement(GraphSVG, { table: t, graph: g }));
+    expect(svg.match(/<circle[^>]*data-el="point"/g)).toHaveLength(2);
+    expect(svg).toContain('Row 3:');
+    expect(svg).not.toContain('Row 1:');
+    expect(svg).toMatch(/data-el="time"[^>]*>2002</);
+  });
+});

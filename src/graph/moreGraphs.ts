@@ -86,6 +86,24 @@ export function bubblePoints(t: DataTable, xi: number, yi: number, si: number): 
   return out;
 }
 
+/** The distinct times in a time variable, in order (for bubble plots that play through time). */
+export function timeValues(t: DataTable, ti: number): number[] {
+  const set = new Set<number>();
+  for (const row of t.datasets[ti]?.values ?? []) {
+    const v = row?.[0];
+    if (v != null && Number.isFinite(v)) set.add(v);
+  }
+  return [...set].sort((a, b) => a - b);
+}
+
+/** The time a bubble plot shows: the saved one if the data has it, else the first. */
+export function bubbleTime(t: DataTable, sel: { time?: number | null; at?: number | null } | undefined): { times: number[]; at: number } | null {
+  if (sel?.time == null || !t.datasets[sel.time]) return null;
+  const times = timeValues(t, sel.time);
+  if (!times.length) return null;
+  return { times, at: sel.at != null && times.includes(sel.at) ? sel.at : times[0] };
+}
+
 /** Bubble radius with area proportional to size, the largest bubble getting maxR. */
 export function bubbleRadius(size: number, maxSize: number, maxR: number): number {
   if (!(maxSize > 0)) return maxR * 0.5;

@@ -43,3 +43,32 @@ test('map shades states and changes with the value picked', async ({ page }) => 
   await page.getByRole('combobox', { name: 'Shade by' }).selectOption({ label: 'Math score' });
   await expect(svg.locator('[data-el="legend"]')).toContainText('Math score');
 });
+
+test('bubble plot plays through time and keeps the time where it stops', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openExample(page, 'State test scores (synthetic)');
+  await page.locator('.navigator').getByText('State test scores (synthetic)', { exact: true }).first().click();
+  await page.locator('.family-tabs').getByTitle('Make another graph of this table').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('radio', { name: /^Bubble plot/ }).click();
+  await dialog.getByRole('button', { name: 'Create graph' }).click();
+  await formatTab(page, 'Data');
+  await page.getByRole('combobox', { name: 'Play through' }).selectOption({ label: 'Year' });
+  const player = page.getByRole('group', { name: 'Play through time' });
+  await expect(player).toBeVisible();
+  const svg = page.locator('main svg[role="img"]').first();
+  const first = await player.locator('output').textContent();
+  await expect(svg.locator('[data-el="time"]')).toHaveText(first!);
+  await player.getByRole('button', { name: 'Next time' }).click();
+  await expect(player.locator('output')).not.toHaveText(first!);
+  const second = await player.locator('output').textContent();
+  await expect(svg.locator('[data-el="time"]')).toHaveText(second!);
+  await player.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(player.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await page.waitForTimeout(900);
+  await player.getByRole('button', { name: 'Pause' }).click();
+  const stopped = await player.locator('output').textContent();
+  expect(Number(stopped)).toBeGreaterThan(Number(second));
+  await expect(svg.locator('[data-el="time"]')).toHaveText(stopped!);
+  expect(errors).toEqual([]);
+});

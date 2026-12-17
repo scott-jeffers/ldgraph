@@ -1,6 +1,6 @@
 import { formatDate, parseDate } from "../model/dates";
 import { useCanvasZoom } from "../ui/CanvasZoom";
-import { useMemo, forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { isSummary, Y_FORMATS } from "../model/summary";
 import { useStore } from "../model/store";
 import { flushSync } from "react-dom";
@@ -28,6 +28,8 @@ import { FormatDialog, type FormatTarget } from "./FormatDialog";
 import { FontFields } from "./FontFields";
 import type { GraphNote, LineDash, MultiPick, SeriesStyle } from "../model/types";
 import { categoryVars, numberVars, pickedVars } from "../graph/multiGraphs";
+import { bubbleTime } from "../graph/moreGraphs";
+import { BubblePlayer } from "./BubblePlayer";
 import { uid } from "../model/ids";
 import { lookFrom } from "../graph/template";
 import { GraphTypePicker } from "./GraphTypePicker";
@@ -126,6 +128,17 @@ export const GraphView = forwardRef<
   const viewed = !!o.view && o.view.kind !== source.kind;
   const table = useMemo(() => viewTable(source, o.view), [source, o.view]);
   const caption = useMemo(() => stepNote(source, o), [source, o]);
+  // Bubble plots over time: the frame on show while playing (not saved until it stops).
+  const [playAt, setPlayAt] = useState<number | null>(null);
+  const bubbleWhen = o.style === "bubble" && source.kind === "multi" ? bubbleTime(source, o.bubble) : null;
+  const shownGraph = playAt !== null && o.bubble ? { ...graph, options: { ...o, bubble: { ...o.bubble, at: playAt } } } : graph;
+  const saveBubbleAt = useCallback(
+    (at: number) => {
+      const b = useStore.getState().project.graphs.find((g) => g.id === graph.id)?.options.bubble;
+      if (b && b.at !== at) useStore.getState().updateGraph(graph.id, { bubble: { ...b, at } }, `bubble-at-${graph.id}`);
+    },
+    [graph.id],
+  );
   const set = (patch: Partial<Graph["options"]>, key?: string) =>
     updateGraph(graph.id, patch, key);
 
@@ -634,6 +647,14 @@ export const GraphView = forwardRef<
       {tplDlg && <TemplateDialog graph={graph} table={table} onClose={() => setTplDlg(false)} />}
       {axisDlg && <AxisDialog axis={axisDlg} graph={graph} table={table} set={set} onClose={() => setAxisDlg(null)} />}
       <div className="canvas-wrap">
+      {bubbleWhen && (
+        <BubblePlayer
+          times={bubbleWhen.times}
+          at={bubbleWhen.at}
+          onShow={setPlayAt}
+          onSave={saveBubbleAt}
+        />
+      )}
       {(() => {
         const hidden = graph.options.hiddenPoints?.length ?? 0;
         if (!hidden) return null;
@@ -720,7 +741,7 @@ export const GraphView = forwardRef<
             <GraphSVG
               ref={ref}
               table={source}
-              graph={graph}
+              graph={shownGraph}
               comparisons={cmpOut}
               fit={fitOut}
             />
@@ -931,7 +952,27 @@ export const GraphView = forwardRef<
                 </label>
               );
             })}
+            {(["time", "color"] as const).map((key) => {
+              const cur = o.bubble ?? { x: 0, y: 1, size: 2 };
+              return (
+                <label key={key} className="field inline">
+                  <span>{key === "time" ? t("Play through") : t("Color by")}</span>
+                  <select
+                    value={cur[key] ?? ""}
+                    onChange={(e) => set({ bubble: { ...cur, [key]: e.target.value === "" ? null : +e.target.value, ...(key === "time" ? { at: null } : {}) } })}
+                  >
+                    <option value="">{t("Nothing")}</option>
+                    {table.datasets.map((d, i) => (
+                      <option key={d.id} value={i}>
+                        {d.title || t("Variable {n}", { n: i + 1 })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
             <p className="hint">{t("A bubble's area, not its width, stands for its size, so sizes must be zero or more.")}</p>
+            {o.bubble?.time != null && <p className="hint">{t("The graph shows one time at a time; play through them with the bar under the graph. Pictures and links keep the time where you stop.")}</p>}
           </fieldset>
         )}
         {k === "multi" && ["splom", "parallel", "cellplot", "ternary", "scatter3d", "contour", "map"].includes(o.style) && (

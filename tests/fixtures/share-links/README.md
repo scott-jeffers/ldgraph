@@ -21,3 +21,5 @@ order). They must keep opening to the very same project, forever, like the rest.
 `v0.97.0-samples.txt` is the State test scores example plus one graph of each many-variable type
 added in v0.97.0 (scatterplot matrix, parallel coordinates, cell plot, ternary, 3D scatter, contour,
 map), with their `multi` options set, so those options must keep reading the same.
+
+`v0.98.0-samples.txt` adds a bubble plot over time (`bubble.time`, `bubble.at`, `bubble.color`).

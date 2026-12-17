@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.98.0',
+    date: '2026-12-17',
+    notes: [
+      'Bubble plots can play through time: pick a time column (such as Year) under Play through in Format > Data, then use the play bar under the graph. Axes and bubble sizes stay fixed so the movement is real, and the year shows faintly behind the bubbles.',
+      'Pause, step or drag the slider to any time. Pictures, layouts and share links show the time where you stopped.',
+      'Bubbles can be colored by any column, such as a region, with its own legend.',
+    ],
+  },
+  {
     version: '0.97.0',
     date: '2026-12-17',
     notes: [

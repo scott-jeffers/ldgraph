@@ -2336,4 +2336,12 @@ export const ja: Record<string, string> = {
   "Needs three numbers for each row: X, Y and Z, as in a Multiple variables table.": "多変数表のように、各行に X、Y、Z の3つの数値が必要です。",
   "Needs three parts of a whole for each row, as in a Multiple variables table.": "多変数表のように、各行に1つの全体の3つの構成部分が必要です。",
   "Needs a column of place names (US states or countries) and a value for each, as in a Multiple variables table.": "多変数表のように、地名（米国の州または国）の列とそれぞれの値が必要です。",
+  "Play through time": "時間に沿って再生",
+  "Previous time": "前の時点",
+  "Pause": "一時停止",
+  "Play": "再生",
+  "Next time": "次の時点",
+  "Time shown": "表示中の時点",
+  "Play through": "再生の軸",
+  "The graph shows one time at a time; play through them with the bar under the graph. Pictures and links keep the time where you stop.": "グラフは一度に1つの時点を表示します。グラフ下のバーで順に再生できます。画像とリンクには停止した時点が保存されます。",
 };

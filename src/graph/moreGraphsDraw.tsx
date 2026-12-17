@@ -12,7 +12,8 @@ import { formatP } from '../stats/format';
 import { shapePath } from './palette';
 import { plainText, rich } from './richText';
 import { AXIS, EmptyNote, LABEL_PT, TITLE_PT, PT, PlotMark, TICK, TICK_PT, YAxis, colorOf, errorHalf, errorLow, fmtTick, markFill, niceY, shapeOf, textWidth, yAxisWidth, titleBand } from './GraphSVG';
-import { HEAT_RAMP, VOLCANO_DEFAULT, bubbleKey, bubblePoints, bubbleRadius, heatColor, heatInk, volcanoPoints } from './moreGraphs';
+import { rowGroups } from './multiGraphs';
+import { HEAT_RAMP, VOLCANO_DEFAULT, bubbleKey, bubblePoints, bubbleRadius, bubbleTime, heatColor, heatInk, volcanoPoints } from './moreGraphs';
 
 type Linear = ReturnType<typeof scaleLinear<number, number>>;
 
@@ -255,6 +256,11 @@ export function bubbleGraph(table: DataTable, graph: Graph, W: number, H: number
   const sel = o.bubble ?? { x: 0, y: 1, size: 2 };
   const pts = bubblePoints(table, sel.x, sel.y, sel.size);
   if (!pts.length) return <EmptyNote W={W} H={H} text="Enter X, Y and size values to draw bubbles" />;
+  // Over time: the axes and bubble sizes come from every time, so they hold still while it plays.
+  const when = bubbleTime(table, sel);
+  const timeOf = (r: number) => (sel.time == null ? null : (table.datasets[sel.time]?.values[r]?.[0] ?? null));
+  const shown = when ? pts.filter((p) => timeOf(p.row) === when.at) : pts;
+  const groups = sel.color != null ? rowGroups(table, { group: sel.color }) : null;
   const name = (i: number) => table.datasets[i]?.title || `Variable ${i + 1}`;
   const maxSize = Math.max(...pts.map((p) => p.size));
   const fs = TICK_PT * PT;
@@ -264,7 +270,7 @@ export function bubbleGraph(table: DataTable, graph: Graph, W: number, H: number
   const bottom = bottomFor(H, xTitle);
   const maxR = Math.max(5, Math.min(W, H) / 20);
   const key = bubbleKey(maxSize);
-  const keyW = Math.max(textWidth(name(sel.size), TICK_PT), maxR * 2 + 6 + Math.max(0, ...key.map((k) => textWidth(fmtTick(k, k / 4), TICK_PT)))) + 12;
+  const keyW = Math.max(textWidth(name(sel.size), TICK_PT), maxR * 2 + 6 + Math.max(0, ...key.map((k) => textWidth(fmtTick(k, k / 4), TICK_PT))), ...(groups ? [textWidth(name(sel.color!), TICK_PT), ...groups.levels.slice(0, 12).map((l) => textWidth(l, TICK_PT) + 12)] : [])) + 12;
   const ys = pts.map((p) => p.y);
   const y0 = niceY(Math.min(...ys), Math.max(...ys), false, 0, Math.min(...ys));
   const left = yAxisWidth(y0, yTitle) + 2;
@@ -277,19 +283,41 @@ export function bubbleGraph(table: DataTable, graph: Graph, W: number, H: number
     .nice()
     .range([left + maxR * 0.6, right - maxR * 0.6]);
   const color = colorOf(o.palette, 0);
-  const sorted = [...pts].sort((a, b) => b.size - a.size);
+  const colorFor = (r: number) => (groups ? colorOf(o.palette, Math.max(0, groups.of(r))) : color);
+  const sorted = [...shown].sort((a, b) => b.size - a.size);
+  const keyBottom = titleH + 4 + fs + 8 + key.length * (maxR * 2 + 4);
   return (
     <g>
       {title(o, (left + right) / 2)}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={yTitle} right={right} />
+      {when && (
+        <text x={right - 8} y={bottom - 8} textAnchor="end" fontSize={Math.min(64, (right - left) / 5)} fontWeight={700} fill="#000" fillOpacity={0.08} data-el="time">
+          {fmtTick(when.at, 1)}
+        </text>
+      )}
       <g data-el="series" data-i={0} tabIndex={-1}>
         {sorted.map((p) => (
-          <circle key={p.row} cx={x(p.x)} cy={y(p.y)} r={Math.max(1.5, bubbleRadius(p.size, maxSize, maxR))} fill={color} fillOpacity={0.55} stroke="#fff" strokeWidth={1.5} data-el="point" data-i={0} data-v={p.y}>
-            <title>{`Row ${p.row + 1}: ${name(sel.x)} ${p.x}, ${name(sel.y)} ${p.y}, ${name(sel.size)} ${p.size}`}</title>
+          <circle key={p.row} cx={x(p.x)} cy={y(p.y)} r={Math.max(1.5, bubbleRadius(p.size, maxSize, maxR))} fill={colorFor(p.row)} fillOpacity={0.55} stroke="#fff" strokeWidth={1.5} data-el="point" data-i={0} data-v={p.y}>
+            <title>{`${table.rowTitles?.[p.row] || `Row ${p.row + 1}`}: ${name(sel.x)} ${p.x}, ${name(sel.y)} ${p.y}, ${name(sel.size)} ${p.size}`}</title>
           </circle>
         ))}
       </g>
       {xAxis({ x, left, right, bottom, H, title: xTitle })}
+      {groups && groups.levels.length > 0 && (
+        <g transform={`translate(${right + 12},${keyBottom + 10})`} data-el="legend" tabIndex={-1}>
+          <text y={0} dy="0.71em" fontSize={fs} fontWeight={700}>
+            {name(sel.color!)}
+          </text>
+          {groups.levels.slice(0, 12).map((l, k) => (
+            <g key={l} transform={`translate(0,${fs + 6 + k * (fs + 4)})`}>
+              <circle cx={4} cy={fs / 2} r={3.5} fill={colorOf(o.palette, k)} fillOpacity={0.75} />
+              <text x={12} y={fs / 2} dy="0.32em" fontSize={fs}>
+                {l}
+              </text>
+            </g>
+          ))}
+        </g>
+      )}
       {key.length > 0 && (
         <g transform={withMove('legend', `translate(${right + 12},${titleH + 4})`)} data-el="legend" tabIndex={-1}>
           <text x={0} y={0} dy="0.71em" fontSize={fs} fontWeight={700}>

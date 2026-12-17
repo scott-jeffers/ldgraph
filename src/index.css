@@ -6180,3 +6180,45 @@ input.sheet-name:focus {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Bubble plots over time: a play bar floating at the foot of the canvas, like a media scrubber. */
+.bubble-player {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px 5px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 4px 14px var(--shadow);
+}
+.bubble-player .bp-play {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.bubble-player .bp-step {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.bubble-player input[type="range"] {
+  width: clamp(120px, 22vw, 280px);
+  accent-color: var(--select);
+}
+.bubble-player .bp-time {
+  min-width: 3.2em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
