@@ -1,4 +1,4 @@
-import { address as cellAddress, colLetters, cycleRef, formulaAt, formulaProblem, shiftFormula } from '../model/formula';
+import { address as cellAddress, canPoint, colLetters, cycleRef, formulaAt, formulaProblem, pointRef, shiftFormula } from '../model/formula';
 import { autofill, type FillValue } from '../model/autofill';
 import { applyWrites, type CellWrite } from '../model/gridWrite';
 import { colKey, formatNumber, setGridView, shownDecimals, widthKey } from '../model/gridView';
@@ -81,7 +81,11 @@ type Drag =
   | { kind: 'cols'; from: number }
   | { kind: 'rows'; from: number }
   | { kind: 'fill'; src: Range; to: Range | null }
-  | { kind: 'move'; src: Range; start: Pos; to: Range | null };
+  | { kind: 'move'; src: Range; start: Pos; to: Range | null }
+  | { kind: 'point' };
+
+/** Where pointing at cells writes a reference: the cell editor or the formula bar. */
+type PointInput = { input: HTMLInputElement; set: (value: string, caret: number) => void };
 
 const inRange = (R: Range, r: number, c: number) => r >= R.r0 && r <= R.r1 && c >= R.c0 && c <= R.c1;
 const sameRange = (a: Range, b: Range) => a.r0 === b.r0 && a.r1 === b.r1 && a.c0 === b.c0 && a.c1 === b.c1;
@@ -190,6 +194,15 @@ export function DataGrid({ table }: { table: DataTable }) {
   /** Dashed outline of where a fill or move will land while the mouse is down. */
   const [preview, setPreview] = useState<{ kind: 'fill' | 'move'; range: Range; src: Range } | null>(null);
   const drag = useRef<Drag | null>(null);
+  /**
+   * Pointing at cells while a formula is typed, as in a spreadsheet: type "=" (or an operator)
+   * and click, drag or use the arrow keys to write the reference. `start`-`end` is the
+   * reference's place in the text; clicking again replaces it, Shift extends it to a range.
+   */
+  const point = useRef<(PointInput & { start: number; end: number; anchor: Pos; cur: Pos }) | null>(null);
+  const [pointRange, setPointRange] = useState<Range | null>(null);
+  /** The formula bar's input, filled in by the bar so pointing can write there too. */
+  const barPoint = useRef<PointInput | null>(null);
   /** Set by Ctrl+Shift+V so the paste that follows takes values only. */
   const pasteValues = useRef(false);
   /** Column where a run of Tabs began, so Enter goes back to it on the next row. */
@@ -492,6 +505,85 @@ export function DataGrid({ table }: { table: DataTable }) {
     set(next.text);
     return true;
   }
+  /** Stop pointing: typing or leaving the formula ends it. */
+  function endPoint() {
+    point.current = null;
+    setPointRange(null);
+  }
+  /** The formula input that has the keyboard, if any. */
+  function pointInput(): PointInput | null {
+    const a = document.activeElement;
+    const ed = editRef.current;
+    if (editing && ed && a === ed)
+      return {
+        input: ed,
+        set: (value, at) => {
+          pendingCaret.current = { input: ed, at };
+          setCaret(at);
+          setEditing({ value });
+        },
+      };
+    const b = barPoint.current;
+    return b && a === b.input ? b : null;
+  }
+  /** The reference for a range of the grid, or null where it can't be named (row titles). */
+  function refFor(R: Range): string | null {
+    const a = cols[R.c0];
+    const b = cols[R.c1];
+    if (!a || !b || a.col === -2 || b.col === -2) return null;
+    const s0 = cellAddress(table, a.col, a.rep, R.r0);
+    const s1 = cellAddress(table, b.col, b.rep, R.r1);
+    return s0 && s1 ? pointRef(s0, s1) : null;
+  }
+  /**
+   * Point at cell p: write its reference into the formula being typed. 'click' starts a new
+   * reference (or replaces the one just pointed at), 'extend' and 'drag' stretch the last
+   * one into a range. False when the formula has no place for a reference at the caret.
+   */
+  function pointAt(p: Pos, how: 'click' | 'extend' | 'drag'): boolean {
+    const pt = point.current;
+    const target = how === 'drag' && pt ? pt : pointInput();
+    if (!target) return false;
+    const text = target.input.value;
+    const s0 = target.input.selectionStart ?? text.length;
+    const s1 = target.input.selectionEnd ?? s0;
+    const going = !!pt && pt.input === target.input && (how === 'drag' || (s0 === pt.end && s1 === pt.end));
+    let start: number;
+    let end: number;
+    let anchor = p;
+    if (going) {
+      start = pt.start;
+      end = pt.end;
+      if (how !== 'click') anchor = pt.anchor;
+    } else if (canPoint(text, s0)) {
+      start = s0;
+      end = s1;
+    } else return false;
+    const R = { r0: Math.min(anchor.r, p.r), r1: Math.max(anchor.r, p.r), c0: Math.min(anchor.c, p.c), c1: Math.max(anchor.c, p.c) };
+    const ref = refFor(R);
+    if (!ref) return how === 'drag';
+    point.current = { input: target.input, set: target.set, start, end: start + ref.length, anchor, cur: p };
+    target.set(text.slice(0, start) + ref + text.slice(end), start + ref.length);
+    setPointRange(R);
+    return true;
+  }
+  /** Arrow keys while a formula waits for a reference point at the cell beside the last one. */
+  function pointArrow(key: string, extend: boolean): boolean {
+    const d = key === 'ArrowUp' ? [-1, 0] : key === 'ArrowDown' ? [1, 0] : key === 'ArrowLeft' ? [0, -1] : key === 'ArrowRight' ? [0, 1] : null;
+    if (!d) return false;
+    const pt = point.current;
+    const input = pointInput()?.input;
+    const going = !!pt && !!input && pt.input === input && input.selectionStart === pt.end && input.selectionEnd === pt.end;
+    const from = going ? pt.cur : focus;
+    const r = from.r + d[0];
+    const c = from.c + d[1];
+    if (r < 0 || r >= nRows || c < 0 || c >= cols.length) return going;
+    return pointAt({ r, c }, extend && going ? 'extend' : 'click');
+  }
+  useEffect(() => {
+    if (!editingOpen) endPoint();
+  }, [editingOpen]);
+
   /** Where the caret goes once a cycled reference is drawn. */
   const pendingCaret = useRef<{ input: HTMLInputElement; at: number } | null>(null);
   useLayoutEffect(() => {
@@ -1222,7 +1314,18 @@ export function DataGrid({ table }: { table: DataTable }) {
     const d = drag.current;
     const p = d && cellAt(x, y);
     if (!d || !p) return;
-    if (d.kind === 'cells') return setFocus({ r: Math.max(0, p.r), c: Math.max(0, p.c) });
+    if (d.kind === 'point') {
+      const q = { r: Math.max(0, p.r), c: Math.max(0, p.c) };
+      const cur = point.current?.cur;
+      if (!cur || cur.r !== q.r || cur.c !== q.c) pointAt(q, 'drag');
+      return;
+    }
+    // Most mouse moves stay in the same cell: only a new cell redraws the grid.
+    if (d.kind === 'cells') {
+      const r = Math.max(0, p.r);
+      const c = Math.max(0, p.c);
+      return r === focus.r && c === focus.c ? undefined : setFocus({ r, c });
+    }
     if (d.kind === 'cols') {
       noScroll.current = true;
       return setFocus({ r: 0, c: p.c >= 0 ? p.c : d.from });
@@ -1245,6 +1348,7 @@ export function DataGrid({ table }: { table: DataTable }) {
       if (!vert && !horiz) to = r < s0.r1 ? { ...s0, r1: r } : c < s0.c1 ? { ...s0, c1: c } : s0;
       else if (vert >= horiz) to = below > 0 ? { ...s0, r1: Math.min(nRows - 1, r) } : { ...s0, r0: r };
       else to = right > 0 ? { ...s0, c1: Math.min(cols.length - 1, c) } : { ...s0, c0: c };
+      if (d.to && sameRange(d.to, to)) return;
       d.to = to;
       return setPreview(sameRange(to, s0) ? null : { kind: 'fill', range: to, src: s0 });
     }
@@ -1254,6 +1358,7 @@ export function DataGrid({ table }: { table: DataTable }) {
     const r0 = Math.max(0, Math.min(nRows - 1 - h, d.src.r0 + r - d.start.r));
     const c0 = Math.max(0, Math.min(cols.length - 1 - w, d.src.c0 + c - d.start.c));
     const to = { r0, r1: r0 + h, c0, c1: c0 + w };
+    if (d.to && sameRange(d.to, to)) return;
     d.to = to;
     setPreview(sameRange(to, d.src) ? null : { kind: 'move', range: to, src: d.src });
   };
@@ -1832,6 +1937,8 @@ export function DataGrid({ table }: { table: DataTable }) {
           setFlash(null);
           gridRef.current?.focus();
         }}
+        pointTo={barPoint}
+        onPointEnd={endPoint}
       />
       <div
         className={`grid ${table.kind}${filtered ? ' filtered' : ''}`}
@@ -1990,6 +2097,8 @@ export function DataGrid({ table }: { table: DataTable }) {
                   const edges = R ? `${r === drawnRow(R.r0, 1) ? ' sel-t' : ''}${r === drawnRow(R.r1, -1) ? ' sel-b' : ''}${c === R.c0 ? ' sel-l' : ''}${c === R.c1 ? ' sel-r' : ''}` : '';
                   const P = preview && inRange(preview.range, r, c) ? preview.range : null;
                   const pv = P ? ` pv${r === P.r0 ? ' pv-t' : ''}${r === P.r1 ? ' pv-b' : ''}${c === P.c0 ? ' pv-l' : ''}${c === P.c1 ? ' pv-r' : ''}` : '';
+                  const Q = pointRange && inRange(pointRange, r, c) ? pointRange : null;
+                  const pt = Q ? ` pt${r === Q.r0 ? ' pt-t' : ''}${r === Q.r1 ? ' pt-b' : ''}${c === Q.c0 ? ' pt-l' : ''}${c === Q.c1 ? ' pt-r' : ''}` : '';
                   const clearing = preview?.kind === 'fill' && inRange(preview.src, r, c) && !P ? ' clearing' : '';
                   const handle = !editing && !more.length && !preview && r === sel.r1 && c === sel.c1;
                   const v = get(r, g);
@@ -2003,9 +2112,15 @@ export function DataGrid({ table }: { table: DataTable }) {
                       key={c}
                       data-r={r}
                       data-c={c}
-                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${edges}${pv}${clearing}${handle ? ' has-handle' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}${fx ? ' fx' : ''}${issue ? ' err' : ''}${catCol(g) ? ' cat' : ''}${freeze && c === 0 ? ' frozen' : ''}${note ? ' has-note' : ''}`}
+                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${edges}${pv}${pt}${clearing}${handle ? ' has-handle' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}${fx ? ' fx' : ''}${issue ? ' err' : ''}${catCol(g) ? ' cat' : ''}${freeze && c === 0 ? ' frozen' : ''}${note ? ' has-note' : ''}`}
                       title={note ? `${t('Note')}: ${note}` : ex ? t('Excluded: left out of analyses and graphs') : issue ? issueText(issue) : fx ? `${fx}${v == null ? ` (${t('no value')})` : ''}` : undefined}
                       onMouseDown={(e) => {
+                        // Typing a formula: a click writes this cell's reference instead of leaving the formula.
+                        if (e.button === 0 && !(editing && isFocus) && pointAt({ r, c }, e.shiftKey ? 'extend' : 'click')) {
+                          e.preventDefault();
+                          startDrag({ kind: 'point' });
+                          return;
+                        }
                         if (e.button === 2) {
                           // Right-click: the menu decides whether to move the selection.
                           e.preventDefault();
@@ -2040,7 +2155,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                           className="cell-edit"
                           value={editing.value}
                           inputMode={g.col === -2 || catCol(g) ? 'text' : 'decimal'}
-                          onChange={(e) => (setEditing({ value: e.target.value }), setCaret(e.target.selectionStart ?? e.target.value.length))}
+                          onChange={(e) => (setEditing({ value: e.target.value }), setCaret(e.target.selectionStart ?? e.target.value.length), setPointRange(null))}
                           onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
                           onKeyDown={(e) => {
                             const sug = e.key === 'Tab' && !e.shiftKey ? suggestFunctions(editing.value, e.currentTarget.selectionStart ?? editing.value.length) : [];
@@ -2051,6 +2166,8 @@ export function DataGrid({ table }: { table: DataTable }) {
                               pendingCaret.current = { input: e.currentTarget, at: done.caret };
                               setCaret(done.caret);
                               setEditing({ value: done.text });
+                            } else if (e.key.startsWith('Arrow') && !e.ctrlKey && !e.metaKey && !e.altKey && pointArrow(e.key, e.shiftKey)) {
+                              e.preventDefault();
                             } else if ((e.ctrlKey || e.metaKey) && (e.key === ';' || e.key === ':')) {
                               e.preventDefault();
                               const input = e.currentTarget;
@@ -2194,7 +2311,7 @@ export function DataGrid({ table }: { table: DataTable }) {
  * The formula bar over the grid: the picked cell's address (A is the first lettered column)
  * and its formula or value. Type "=" in a cell or here to start a formula.
  */
-function FormulaBar({ where, name, row, text, isFormula, enabled, problem, hint, onCommit, onCancel }: { where: string; name: string; row: number; text: string; isFormula: boolean; enabled: boolean; problem?: string; hint?: { caret: number; pick: (name: string) => void }; onCommit: (v: string) => void; onCancel: () => void }) {
+function FormulaBar({ where, name, row, text, isFormula, enabled, problem, hint, onCommit, onCancel, pointTo, onPointEnd }: { where: string; name: string; row: number; text: string; isFormula: boolean; enabled: boolean; problem?: string; hint?: { caret: number; pick: (name: string) => void }; onCommit: (v: string) => void; onCancel: () => void; pointTo: { current: PointInput | null }; onPointEnd: () => void }) {
   const [local, setLocal] = useState<string | null>(null);
   const shown = local ?? text;
   const caret = useRef<{ input: HTMLInputElement; at: number } | null>(null);
@@ -2212,6 +2329,20 @@ function FormulaBar({ where, name, row, text, isFormula, enabled, problem, hint,
     caret.current = null;
     p.input.setSelectionRange(p.at, p.at);
   });
+  // Clicking cells while a formula is typed here writes their references here.
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    pointTo.current = input
+      ? {
+          input,
+          set: (v, c) => {
+            caret.current = { input, at: c };
+            setLocal(v);
+            setAt(c);
+          },
+        }
+      : null;
+  }, [pointTo]);
   return (
     <div className="formula-bar">
       <span className="fx-where" title={t('{name}, row {n}', { name, n: row + 1 })}>
@@ -2229,7 +2360,7 @@ function FormulaBar({ where, name, row, text, isFormula, enabled, problem, hint,
         ref={inputRef}
         spellCheck={false}
         onFocus={() => setLocal(text)}
-        onChange={(e) => (setLocal(e.target.value), setAt(e.target.selectionStart ?? e.target.value.length))}
+        onChange={(e) => (setLocal(e.target.value), setAt(e.target.selectionStart ?? e.target.value.length), onPointEnd())}
         onSelect={(e) => setAt(e.currentTarget.selectionStart ?? 0)}
         onKeyDown={(e) => {
           const sug = e.key === 'Tab' && !e.shiftKey && local !== null ? suggestFunctions(local, e.currentTarget.selectionStart ?? local.length) : [];
@@ -2254,7 +2385,7 @@ function FormulaBar({ where, name, row, text, isFormula, enabled, problem, hint,
             }
           }
         }}
-        onBlur={() => setLocal(null)}
+        onBlur={() => (setLocal(null), onPointEnd())}
       />
       {problem && (
         <span className="fx-problem" role="status" title={problem}>

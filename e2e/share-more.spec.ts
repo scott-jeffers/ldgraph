@@ -52,6 +52,11 @@ test('Share can lock a link and split a long one', async ({ page, context }) => 
   await expect(dialog.getByRole('textbox', { name: 'Share link' })).toHaveValue('Type a passphrase to make the link');
   await dialog.getByRole('textbox', { name: 'Passphrase' }).fill('plants 42');
   await expect(dialog.getByRole('textbox', { name: 'Share link' })).toHaveValue(/#sharelock=1\./);
+  // Another letter keeps the last link on screen (dimmed) while the new one is sealed, so nothing jumps.
+  await dialog.getByRole('textbox', { name: 'Passphrase' }).press('!');
+  await expect(dialog.getByRole('textbox', { name: 'Share link' })).toHaveValue(/#sharelock=1\./);
+  await expect(dialog.getByRole('button', { name: 'Locking…' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeEnabled();
   const locked = await dialog.getByRole('textbox', { name: 'Share link' }).inputValue();
   // A short project fits one link, so there is nothing to split.
   if (locked.length <= 2000) await expect(dialog.locator('.share-split')).toHaveCount(0);

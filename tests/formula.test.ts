@@ -109,3 +109,45 @@ describe('formulas in tables', () => {
     expect(useStore.getState().project.tables[0].formulas).toBeUndefined();
   });
 });
+
+describe('filling formulas down a long column', () => {
+  it('writes many cells at once the same as one at a time', async () => {
+    const { writeCell, writeCells } = await import('../src/model/store');
+    let t = newTable('column', 'T', { datasets: 2, rows: 5 });
+    const edits = [
+      ...Array.from({ length: 30 }, (_, r) => ({ col: 1, row: r, rep: 0, value: null, formula: shiftFormula('=A1*2', r, 0) })),
+      { col: 0, row: 3, rep: 0, value: 7 },
+      { col: 1, row: 2, rep: 0, value: 4, formula: null },
+    ];
+    t = writeCell(t, 0, 0, 0, 1);
+    const one = edits.reduce((acc, e) => writeCell(acc, e.col, e.row, e.rep, e.value, e.formula), t);
+    expect(writeCells(t, edits)).toEqual(one);
+  });
+
+  it('settles a running total filled down 1,000 rows', async () => {
+    const { writeCells } = await import('../src/model/store');
+    const N = 1000;
+    let t = newTable('column', 'T', { datasets: 2, rows: N });
+    t = writeCells(t, [
+      ...Array.from({ length: N }, (_, r) => ({ col: 0, row: r, rep: 0, value: r + 1 })),
+      { col: 1, row: 0, rep: 0, value: null, formula: '=A1' },
+      ...Array.from({ length: N - 1 }, (_, r) => ({ col: 1, row: r + 1, rep: 0, value: null, formula: shiftFormula('=B1+A2', r, 0) })),
+    ]);
+    const p = recalcProject({ ...emptyProject(), tables: [t] });
+    expect(p.tables[0].datasets[1].values[N - 1][0]).toBe((N * (N + 1)) / 2);
+  });
+});
+
+describe('pointing at cells while typing a formula', () => {
+  it('drops a reference only where one can go', async () => {
+    const { canPoint, pointRef } = await import('../src/model/formula');
+    expect(canPoint('=', 1)).toBe(true);
+    expect(canPoint('=SUM(', 5)).toBe(true);
+    expect(canPoint('=A1 + ', 6)).toBe(true);
+    expect(canPoint('=A1', 3)).toBe(false);
+    expect(canPoint('12', 2)).toBe(false);
+    expect(canPoint('=SUM(A1,', 8)).toBe(true);
+    expect(pointRef('B2', 'B2')).toBe('B2');
+    expect(pointRef('B2', 'C5')).toBe('B2:C5');
+  });
+});

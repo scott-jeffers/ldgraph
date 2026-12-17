@@ -1426,6 +1426,8 @@ export const fr: Record<string, string> = {
   "Copy link": "Copier le lien",
   "Anyone who opens the link sees every table, result, graph and layout, view only, and can save their own copy.": "Toute personne qui ouvre le lien voit chaque tableau, résultat, graphique et mise en page, en lecture seule, et peut enregistrer sa propre copie.",
   "The project travels inside the link itself, so it isn't uploaded anywhere.": "Le projet voyage dans le lien lui-même : rien n'est envoyé nulle part.",
+  "Locking…": "Verrouillage…",
+  "Locking the link…": "Verrouillage du lien…",
   "Packing the project…": "Préparation du projet…",
   "Share link": "Lien de partage",
   "{n} characters": "{n} caractères",
