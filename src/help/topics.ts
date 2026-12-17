@@ -500,6 +500,23 @@ export const TOPICS: HelpTopic[] = [
     checks: ['The outcome column holds only 0 and 1.', 'Roughly ten events or more per predictor.'],
     keywords: 'logistic regression odds ratio binary outcome',
   }),
+  A('glm', {
+    title: 'General linear model (ANCOVA)',
+    summary: 'Tests factors and measured covariates together, such as site and coating with tablet hardness as a covariate, and gives means adjusted for the covariates.',
+    body: [
+      'Choose the outcome, then mark each other variable as a factor (groups, such as site or coating) or a covariate (a measured number, such as hardness or body weight). Text columns are always factors. With factors alone this is a factorial ANOVA that copes with unequal group sizes; with a covariate it is an analysis of covariance (ANCOVA).',
+      'Each effect is tested with Type III sums of squares: how much worse the model fits without that term, with everything else kept in. This is the usual choice when groups have different sizes.',
+      'LS means (least-squares means) are the mean of each level predicted by the model, with the covariates held at their averages and the other factors weighted equally. They answer "how would the groups compare if they had the same hardness?" Differences between LS means use the Tukey-Kramer adjustment when a factor has more than two levels.',
+    ],
+    checks: [
+      'Residuals are roughly Gaussian with even scatter in every group.',
+      'For ANCOVA, the covariate has the same slope in every group: run once with interactions between factors and covariates and check those terms are not significant.',
+      'The covariate is measured before treatment, or is not changed by the factors.',
+    ],
+    defaults: 'Two-way interactions between factors, Type III tests, LS means at the covariate means with 95% CIs, Tukey-Kramer comparisons.',
+    cite: ['Searle SR, Speed FM, Milliken GA (1980). Population marginal means in the linear model: an alternative to least squares means. Am Stat 34:216-21.', 'Searle SR (1987). Linear Models for Unbalanced Data. Wiley.'],
+    keywords: 'general linear model glm ancova covariate factorial unbalanced type iii ls means least squares marginal means adjusted means',
+  }),
   A('poisson', {
     title: 'Poisson regression (counts)',
     summary: 'Predicts a count, such as colonies, cells, seizures or defects, from one or more variables, giving a rate ratio for each.',

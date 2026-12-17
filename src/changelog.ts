@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.102.0',
+    date: '2026-12-17',
+    notes: [
+      'General linear model (ANCOVA) on Multiple variables tables: mark each variable as a factor (such as site or coating) or a covariate (such as hardness), and test them together with Type III sums of squares, which handle unequal group sizes.',
+      'LS means for every factor, adjusted for the covariates, with 95% CIs and Tukey-Kramer comparisons. Add interactions between factors, or between factors and covariates to check that slopes are equal.',
+      'Text columns work as factors, also through the Claude connector. A new sample table, Tablet dissolution, shows the idea.',
+    ],
+  },
+  {
     version: '0.101.0',
     date: '2026-12-17',
     notes: [

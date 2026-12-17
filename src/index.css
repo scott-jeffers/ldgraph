@@ -6376,3 +6376,32 @@ input.sheet-name:focus {
     grid-template-columns: 1fr;
   }
 }
+
+/* General linear model: each chosen variable is a factor or a covariate. */
+.glm-roles {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.glm-role {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  align-items: center;
+  gap: 12px;
+}
+.glm-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.glm-role .seg button {
+  flex-direction: row;
+  justify-content: center;
+  padding: 5px 4px;
+}
+.glm-role .seg button:disabled {
+  color: var(--faint, var(--muted));
+  opacity: 0.55;
+  cursor: not-allowed;
+}

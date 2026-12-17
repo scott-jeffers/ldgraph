@@ -183,3 +183,37 @@ describe('API: tools', () => {
     expect(g).not.toContain('**transform**');
   });
 });
+
+describe('API: text columns and the general linear model', () => {
+  const spec: ProjectSpec = {
+    tables: [
+      {
+        name: 'Tablets',
+        type: 'multi',
+        data_sets: [
+          { title: 'Dissolution', values: [70, 72, 68, 75, 77, 74, 69, 71, 80, 82] },
+          { title: 'Site', values: ['North', 'North', 'North', 'South', 'South', 'South', 'north', 'East', 'East', 'East'] },
+          { title: 'Hardness', values: [8, 9, 7, 9, 10, 8, 7, 8, 11, 12] },
+        ],
+      },
+    ],
+    analyses: [{ type: 'glm', options: { yVar: 'Dissolution', glmInteractions: 'none' } }],
+  };
+  it('makes a category column from text and runs the model with it as a factor', () => {
+    const p = buildProject(spec);
+    const site = p.tables[0].datasets[1];
+    expect(site.levels).toEqual(['North', 'South', 'East']);
+    expect(site.values.map((r) => r[0])).toEqual([1, 1, 1, 2, 2, 2, 1, 3, 3, 3]);
+    const out = runAnalysis(p.analyses[0], p.tables[0]);
+    expect(out.error).toBeUndefined();
+    expect(out.tabs[0].rows.map((r) => r.label)).toContain('Site');
+    expect(out.tabs[1].rows.map((r) => r.label)).toContain('North − South');
+  });
+  it('gives the labels back as text and keeps factor choices by title', () => {
+    const p = buildProject({ ...spec, analyses: [{ type: 'glm', options: { yVar: 'Dissolution', glmFactors: ['Hardness'] } }] });
+    expect(p.analyses[0].options.glmFactors).toEqual([p.tables[0].datasets[2].id]);
+    const back = projectToSpec(p);
+    expect(back.tables![0].data_sets![1].values).toEqual(['North', 'North', 'North', 'South', 'South', 'South', 'North', 'East', 'East', 'East']);
+    expect(back.analyses![0].options!.glmFactors).toEqual(['Hardness']);
+  });
+});

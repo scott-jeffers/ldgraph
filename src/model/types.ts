@@ -123,6 +123,7 @@ export type AnalysisType =
   | 'multireg'
   | 'logistic'
   | 'poisson'
+  | 'glm'
   | 'pca'
   | 'deming'
   | 'cox'
@@ -149,6 +150,10 @@ export interface AnalysisOptions {
   yVar?: string;
   /** Count regression: Poisson, quasi-Poisson (SEs scaled by dispersion) or negative binomial. */
   countModel?: 'poisson' | 'quasi' | 'negbin';
+  /** General linear model: data set ids treated as factors (default: the text columns). */
+  glmFactors?: string[];
+  /** General linear model: which two-way interactions to include. */
+  glmInteractions?: 'none' | 'factors' | 'all';
   /** Count regression: data set id of the exposure (time, area, volume) each count was taken over. */
   exposureVar?: string;
   /** Deming regression: ratio of the Y to the X error variance. */

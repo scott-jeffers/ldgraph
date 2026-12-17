@@ -66,7 +66,7 @@ const TABLE_SCHEMA = {
         type: 'object',
         properties: {
           title: { type: 'string' },
-          values: { type: 'array', items: { anyOf: [num, { type: 'array', items: num }] }, description: 'One value per row, or per row a list of replicates (xy, grouped, nested) or of summary numbers (entry).' },
+          values: { type: 'array', items: { anyOf: [num, { type: 'string' }, { type: 'array', items: num }] }, description: 'One value per row, or per row a list of replicates (xy, grouped, nested) or of summary numbers (entry). On a multi table a column of text labels becomes a category column (a factor).' },
           times: { type: 'array', items: num, description: 'Survival tables: time of each subject.' },
           events: { type: 'array', items: num, description: 'Survival tables: 1 if the event happened, 0 if censored.' },
         },

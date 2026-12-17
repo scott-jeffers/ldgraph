@@ -148,6 +148,9 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
     setStep("set");
     if (existing) return;
     const d = analysisDef(next, table.kind);
+    // The general linear model uses text columns as factors; the other analyses want numbers.
+    if (next === "glm") return setChosen(table.datasets.map((x) => x.id));
+    if (type === "glm" && table.datasets.some((x) => !x.levels)) return setChosen(chosen.filter((id) => !table.datasets.find((x) => x.id === id)?.levels));
     if (d.maxSets === 1 && chosen.length > 1) setChosen(chosen.slice(0, 1));
     else if (chosen.length < d.minSets) setChosen(table.datasets.map((x) => x.id));
   };
@@ -207,6 +210,8 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   const [timeVar, setTimeVar] = useState<string>(o0.timeVar ?? "");
   const [eventVar, setEventVar] = useState<string>(o0.eventVar ?? "");
   const [yVar, setYVar] = useState<string>(o0.yVar ?? "");
+  const [glmFactors, setGlmFactors] = useState<string[] | undefined>(o0.glmFactors);
+  const [glmInter, setGlmInter] = useState<"none" | "factors" | "all">(o0.glmInteractions ?? "factors");
   const [countModel, setCountModel] = useState<"poisson" | "quasi" | "negbin">(o0.countModel ?? "poisson");
   const [exposureVar, setExposureVar] = useState<string>(o0.exposureVar ?? "");
   const [rowScope, setRowScope] = useState<"each" | "all">(o0.rowScope ?? "each");
@@ -282,6 +287,9 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
   const picked = table.datasets
     .filter((d) => chosen.includes(d.id))
     .map((d) => d.id);
+  /** Factor data sets for the general linear model: the user's choice, else the text columns. */
+  const glmFactorList = (y: string) =>
+    picked.filter((id) => id !== y && (glmFactors ? glmFactors.includes(id) || !!table.datasets.find((d) => d.id === id)?.levels : !!table.datasets.find((d) => d.id === id)?.levels));
   const tooFew = picked.length < def.minSets;
   const tooMany = def.maxSets !== undefined && picked.length > def.maxSets;
 
@@ -417,6 +425,11 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                           ? { demingRatio: Number(demRatio) > 0 ? Number(demRatio) : 1 }
                         : type === "multireg" || type === "logistic"
                           ? { yVar: picked.includes(yVar) ? yVar : picked[0] }
+                        : type === "glm"
+                          ? (() => {
+                              const y = picked.includes(yVar) ? yVar : picked[0];
+                              return { yVar: y, glmFactors: glmFactorList(y), glmInteractions: glmInter };
+                            })()
                         : type === "poisson"
                           ? {
                               yVar: picked.includes(yVar) ? yVar : picked[0],
@@ -1188,7 +1201,7 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
               <p className="hint">{t("Use 1 when both methods are equally precise (orthogonal regression).")}</p>
             </fieldset>
           )}
-          {(type === "multireg" || type === "logistic" || type === "poisson") && picked.length > 0 && (
+          {(type === "multireg" || type === "logistic" || type === "poisson" || type === "glm") && picked.length > 0 && (
             <fieldset>
               <legend>{t("Outcome")}</legend>
               <label className="field inline">
@@ -1222,7 +1235,64 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                   </select>
                 </label>
               )}
-              <p className="hint">{t("Every other chosen variable is a predictor. Rows with a blank value in any of them are left out.")}</p>
+              {type !== "glm" && <p className="hint">{t("Every other chosen variable is a predictor. Rows with a blank value in any of them are left out.")}</p>}
+            </fieldset>
+          )}
+          {type === "glm" && picked.length > 1 && (
+            <fieldset>
+              <legend>{t("Factors and covariates")}</legend>
+              <div className="glm-roles">
+                {picked
+                  .filter((id) => id !== (picked.includes(yVar) ? yVar : picked[0]))
+                  .map((id) => {
+                    const d = table.datasets.find((x) => x.id === id);
+                    const isText = !!d?.levels;
+                    const isFactor = glmFactorList(picked.includes(yVar) ? yVar : picked[0]).includes(id);
+                    const setRole = (factor: boolean) => {
+                      const cur = glmFactorList(picked.includes(yVar) ? yVar : picked[0]);
+                      setGlmFactors(factor ? [...cur.filter((x) => x !== id), id] : cur.filter((x) => x !== id));
+                    };
+                    return (
+                      <div className="glm-role" key={id}>
+                        <span className="glm-name">{d?.title || id}</span>
+                        <div className="seg" role="radiogroup" aria-label={d?.title || id}>
+                          <button type="button" role="radio" aria-checked={isFactor} className={isFactor ? "on" : ""} onClick={() => setRole(true)}>
+                            <span>{t("Factor")}</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={!isFactor}
+                            className={!isFactor ? "on" : ""}
+                            disabled={isText}
+                            title={isText ? t("Text columns can only be factors.") : undefined}
+                            onClick={() => setRole(false)}
+                          >
+                            <span>{t("Covariate")}</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+              <p className="hint">{t("A factor sorts rows into groups, such as site or coating. A covariate is a measured number, such as weight or hardness, that the model adjusts for.")}</p>
+            </fieldset>
+          )}
+          {type === "glm" && (
+            <fieldset>
+              <legend>{t("Interactions")}</legend>
+              <label className="radio">
+                <input type="radio" name="glminter" checked={glmInter === "factors"} onChange={() => setGlmInter("factors")} />
+                <span>{t("Between factors")}<small>{t("Does the effect of one factor depend on another?")}</small></span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="glminter" checked={glmInter === "all"} onChange={() => setGlmInter("all")} />
+                <span>{t("Also each factor with each covariate")}<small>{t("Tests whether the covariate's slope is the same in every group, which ANCOVA assumes.")}</small></span>
+              </label>
+              <label className="radio">
+                <input type="radio" name="glminter" checked={glmInter === "none"} onChange={() => setGlmInter("none")} />
+                <span>{t("None (main effects only)")}<small>{t("Use when there are too few rows in some combinations of levels.")}</small></span>
+              </label>
             </fieldset>
           )}
           {type === "poisson" && (

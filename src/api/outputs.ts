@@ -135,6 +135,7 @@ function optionsByTitle(o: Analysis['options'], t: DataTable | undefined): Analy
     const d = out[key] ? t?.datasets.find((x) => x.id === out[key]) : undefined;
     if (d) out[key] = d.title;
   }
+  if (out.glmFactors) out.glmFactors = out.glmFactors.map((id) => t?.datasets.find((x) => x.id === id)?.title ?? id);
   return out;
 }
 
@@ -165,7 +166,9 @@ export function projectToSpec(p: Project): ProjectSpec {
     }
     spec.data_sets = t.datasets.map((d) => ({
       title: d.title,
-      values: d.values.slice(0, rows).map((r) => (reps > 1 || spec.entry ? r.slice(0, reps) : (r[0] ?? null))),
+      values: d.levels
+        ? d.values.slice(0, rows).map((r) => (r[0] == null ? null : (d.levels![r[0] - 1] ?? String(r[0]))))
+        : d.values.slice(0, rows).map((r) => (reps > 1 || spec.entry ? r.slice(0, reps) : (r[0] ?? null))),
     }));
     return spec;
   });

@@ -352,6 +352,15 @@ export const ANALYSES: AnalysisDef[] = [
     rawOnly: true,
   },
   {
+    type: 'glm',
+    name: msg('General linear model (ANCOVA)'),
+    group: msg('Multiple variable analyses'),
+    blurb: msg('Factors and covariates together, such as site and coating with tablet hardness as a covariate: Type III tests, LS means adjusted for the covariates, and Tukey-Kramer comparisons.'),
+    tables: ['multi'],
+    minSets: 2,
+    rawOnly: true,
+  },
+  {
     type: 'poisson',
     name: msg('Poisson regression (counts)'),
     group: msg('Multiple variable analyses'),
