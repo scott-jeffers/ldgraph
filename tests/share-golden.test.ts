@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { decodeProject, encodeProject } from '../src/io/shareLink';
+import { recalcProject } from '../src/model/formula';
 import { runAnalysis } from '../src/analysis/run';
 import { GraphSVG } from '../src/graph/GraphSVG';
 import { graphOutputs, graphSource } from '../src/graph/outputs';
@@ -48,6 +49,9 @@ describe('golden share links', () => {
         const file = `${DIR}/${f.replace(/\.txt$/, '.expect.json')}`;
         if (!existsSync(file) || process.env.UPDATE_GOLDEN) writeFileSync(file, JSON.stringify(got, null, 1) + '\n');
         expect(got).toEqual(JSON.parse(readFileSync(file, 'utf8')));
+      });
+      it('keeps the values its formulas gave', () => {
+        expect(recalcProject(p)).toBe(p);
       });
       it('survives being shared again by this version', () => {
         expect(decodeProject(encodeProject(p))).toEqual(p);

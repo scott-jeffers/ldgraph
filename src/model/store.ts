@@ -6,6 +6,7 @@ import { uid } from './ids';
 import { t } from '../i18n';
 import { useUI } from './ui';
 import { schedulePersist as persist, type ProjectFile } from '../io/library';
+import { formulaAt, recalcProject, setFormula } from './formula';
 
 const HISTORY_LIMIT = 200;
 
@@ -39,7 +40,7 @@ export interface State {
   addTable: (kind: TableKind, name: string, table?: DataTable) => string;
   importTables: (tables: DataTable[]) => void;
   setCell: (tableId: string, col: number, row: number, rep: number, value: Cell) => void;
-  setCells: (tableId: string, edits: { col: number; row: number; rep: number; value: Cell }[]) => void;
+  setCells: (tableId: string, edits: { col: number; row: number; rep: number; value: Cell; formula?: string | null }[]) => void;
   renameTable: (tableId: string, name: string) => void;
   renameDataSet: (tableId: string, col: number, title: string) => void;
   setXTitle: (tableId: string, title: string) => void;
@@ -107,8 +108,10 @@ function ensureSize(t: DataTable, row: number, col: number): DataTable {
 }
 
 /** col = -1 addresses the X column, -3 its X error column. */
-function writeCell(t: DataTable, col: number, row: number, rep: number, value: Cell): DataTable {
+function writeCell(t: DataTable, col: number, row: number, rep: number, value: Cell, formula?: string | null): DataTable {
   t = ensureSize(t, row, Math.max(col, 0));
+  // Typing a value over a formula replaces it; a formula keeps its cell's last value until recalculated.
+  if (formula !== undefined || formulaAt(t, col, row, rep)) t = setFormula(t, col, row, rep, formula ?? null);
   if (col === -3) {
     const xErr = [...(t.xErr ?? [])];
     while (xErr.length < row) xErr.push(null);
@@ -183,7 +186,8 @@ export const useStore = create<State>((set, get) => ({
   update(fn, coalesceKey) {
     if (get().viewOnly) return viewOnlyNotice();
     const prev = get().project;
-    const next = fn(prev);
+    // Formulas in tables follow every change.
+    const next = recalcProject(fn(prev));
     if (next === prev) return;
     const now = Date.now();
     const coalesce = coalesceKey && lastCoalesce && lastCoalesce.key === coalesceKey && now - lastCoalesce.at < 800;
@@ -249,7 +253,7 @@ export const useStore = create<State>((set, get) => ({
     get().update((p) => mapTable(p, tableId, (t) => writeCell(t, col, row, rep, value)));
   },
   setCells(tableId, edits) {
-    get().update((p) => mapTable(p, tableId, (t) => edits.reduce((acc, e) => writeCell(acc, e.col, e.row, e.rep, e.value), t)));
+    get().update((p) => mapTable(p, tableId, (t) => edits.reduce((acc, e) => writeCell(acc, e.col, e.row, e.rep, e.value, e.formula), t)));
   },
   renameTable(tableId, name) {
     get().update((p) => mapTable(p, tableId, (t) => ({ ...t, name })), `rename-${tableId}`);

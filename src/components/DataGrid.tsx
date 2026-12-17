@@ -1,3 +1,4 @@
+import { address as cellAddress, colLetters, formulaAt, formulaProblem, shiftFormula, FUNCTION_NAMES } from '../model/formula';
 import { useUI } from '../model/ui';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from '../model/store';
@@ -169,7 +170,9 @@ export function DataGrid({ table }: { table: DataTable }) {
     return typeof v === 'string' ? v : display(v);
   };
   /** Cell text for editing or copying: plain minus signs. */
-  const rawText = (r: number, g: GCol) => cellText(r, g).replace('−', '-');
+  const rawText = (r: number, g: GCol) => (g.col !== -2 && formulaAt(table, g.col, r, g.rep)) || cellText(r, g).replace('−', '-');
+  /** Formulas go in number cells, not row titles or a date X column. */
+  const takesFormula = (g: GCol) => g.col !== -2 && !(g.col === -1 && xDate);
 
   const sel: Range = {
     r0: Math.min(anchor.r, focus.r),
@@ -231,6 +234,16 @@ export function DataGrid({ table }: { table: DataTable }) {
       if (!keepKeyboard.current) gridRef.current?.focus();
       then?.();
       return true;
+    }
+    if (value.trim().startsWith('=') && takesFormula(g0)) {
+      const problem = formulaProblem(value);
+      if (problem) {
+        setFlash(t('That formula has a problem: {why}', { why: problem }));
+        return false;
+      }
+      committed.current = true;
+      if (formulaAt(table, g0.col, focus.r, g0.rep) !== value.trim()) setCells(table.id, [{ col: g0.col, row: focus.r, rep: g0.rep, value: null, formula: value.trim() }]);
+      return finish();
     }
     if (g0.col === -1 && table.kind === 'xy') {
       const d = value.trim() ? parseDate(value) : null;
@@ -467,13 +480,16 @@ export function DataGrid({ table }: { table: DataTable }) {
   /** Copy the top row of the range down through the rest of it. */
   function fillDown(range: Range = sel) {
     if (range.r1 <= range.r0) return setFlash(t('Select the cell to copy and the cells below it, then fill down.'));
-    const edits: { col: number; row: number; rep: number; value: Cell }[] = [];
+    const edits: { col: number; row: number; rep: number; value: Cell; formula?: string }[] = [];
     const titles: { row: number; title: string }[] = [];
     for (let c = range.c0; c <= range.c1; c++) {
       const g = cols[c];
       const top = get(range.r0, g);
       for (let r = range.r0 + 1; r <= range.r1; r++) {
+        const f = g.col !== -2 ? formulaAt(table, g.col, range.r0, g.rep) : undefined;
         if (g.col === -2) titles.push({ row: r, title: (top as string | undefined) ?? '' });
+        // A formula fills down with its references moved row by row, as in a spreadsheet.
+        else if (f) edits.push({ col: g.col, rep: g.rep, row: r, value: null, formula: shiftFormula(f, r - range.r0, 0) });
         else edits.push({ col: g.col, rep: g.rep, row: r, value: (top as Cell | undefined) ?? null });
       }
     }
@@ -748,6 +764,23 @@ export function DataGrid({ table }: { table: DataTable }) {
           </button>
         </div>
       )}
+      <FormulaBar
+        where={cols[focus.c] && cols[focus.c].col !== -2 ? (cellAddress(table, cols[focus.c].col, cols[focus.c].rep, focus.r) ?? '') : ''}
+        name={cellName(cols[focus.c])}
+        row={focus.r}
+        text={editing ? editing.value : rawText(focus.r, cols[focus.c] ?? cols[0])}
+        isFormula={!!(cols[focus.c] && takesFormula(cols[focus.c]) && formulaAt(table, cols[focus.c].col, focus.r, cols[focus.c].rep))}
+        enabled={!!cols[focus.c] && cols[focus.c].col !== -2}
+        onCommit={(v) => {
+          committed.current = false;
+          commit(v, () => move(1, 0));
+        }}
+        onCancel={() => {
+          setEditing(null);
+          setFlash(null);
+          gridRef.current?.focus();
+        }}
+      />
       <div
         className={`grid ${table.kind}`}
         ref={gridRef}
@@ -772,7 +805,7 @@ export function DataGrid({ table }: { table: DataTable }) {
           </colgroup>
           <thead>
             <tr className="hdr-letters">
-              <th className="corner" rowSpan={reps > 1 ? 3 : 2} />
+              <th className="corner" rowSpan={reps > 1 ? 4 : 3} />
               {leftCols.map((g) => (
                 <th key={g.col} className="x-head">
                   {g.col === -1 ? 'X' : g.col === -3 ? '± X' : t('Row title')}
@@ -783,7 +816,7 @@ export function DataGrid({ table }: { table: DataTable }) {
                   {t(info.setWord)} {letter(i)}
                 </th>
               ))}
-              <th className="add-cell" rowSpan={reps > 1 ? 3 : 2}>
+              <th className="add-cell" rowSpan={reps > 1 ? 4 : 3}>
                 <button className="add-ds" onClick={() => addDataSet(table.id)} title={t('Add a data set')} aria-label={t('Add a data set')}>
                   +
                 </button>
@@ -822,6 +855,17 @@ export function DataGrid({ table }: { table: DataTable }) {
                   ))}
               </tr>
             )}
+            {/* Column letters, for formulas: A is the first column that holds numbers. */}
+            <tr className={reps > 1 ? 'hdr-cols with-subs' : 'hdr-cols'} aria-hidden>
+              {(() => {
+                let k = 0;
+                return cols.map((g, c) => (
+                  <th key={c} className={c === focus.c ? 'on' : undefined}>
+                    {g.col === -2 ? '' : colLetters(k++)}
+                  </th>
+                ));
+              })()}
+            </tr>
           </thead>
           <tbody>
             {first > 0 && (
@@ -839,13 +883,14 @@ export function DataGrid({ table }: { table: DataTable }) {
                   const isFocus = r === focus.r && c === focus.c;
                   const v = get(r, g);
                   const ex = g.col >= 0 && v != null && isExcluded(table.datasets[g.col], r, g.rep);
+                  const fx = g.col !== -2 && table.formulas ? formulaAt(table, g.col, r, g.rep) : undefined;
                   return (
                     <td
                       key={c}
                       data-r={r}
                       data-c={c}
-                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}`}
-                      title={ex ? t('Excluded: left out of analyses and graphs') : undefined}
+                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}${fx ? ' fx' : ''}`}
+                      title={ex ? t('Excluded: left out of analyses and graphs') : fx ? `${fx}${v == null ? ` (${t('no value')})` : ''}` : undefined}
                       onMouseDown={(e) => {
                         if (e.button === 2) {
                           // Right-click: the menu decides whether to move the selection.
@@ -948,6 +993,53 @@ export function DataGrid({ table }: { table: DataTable }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The formula bar over the grid: the picked cell's address (A is the first lettered column)
+ * and its formula or value. Type "=" in a cell or here to start a formula.
+ */
+function FormulaBar({ where, name, row, text, isFormula, enabled, onCommit, onCancel }: { where: string; name: string; row: number; text: string; isFormula: boolean; enabled: boolean; onCommit: (v: string) => void; onCancel: () => void }) {
+  const [local, setLocal] = useState<string | null>(null);
+  const shown = local ?? text;
+  return (
+    <div className="formula-bar">
+      <span className="fx-where" title={t('{name}, row {n}', { name, n: row + 1 })}>
+        {where || '—'}
+      </span>
+      <span className="fx-sign" aria-hidden>
+        <i>f</i>x
+      </span>
+      <input
+        className={isFormula || shown.trim().startsWith('=') ? 'fx-input is-formula' : 'fx-input'}
+        aria-label={t('Formula or value of the picked cell')}
+        placeholder={enabled ? t('Type a value, or a formula such as =AVERAGE(B1:D1)') : ''}
+        disabled={!enabled}
+        value={shown}
+        list="fx-functions"
+        spellCheck={false}
+        onFocus={() => setLocal(text)}
+        onChange={(e) => setLocal(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const v = local ?? text;
+            setLocal(null);
+            onCommit(v);
+          } else if (e.key === 'Escape') {
+            setLocal(null);
+            onCancel();
+          }
+        }}
+        onBlur={() => setLocal(null)}
+      />
+      <datalist id="fx-functions">
+        {FUNCTION_NAMES.map((f) => (
+          <option key={f} value={`=${f}(`} />
+        ))}
+      </datalist>
     </div>
   );
 }

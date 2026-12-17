@@ -5,6 +5,7 @@
  */
 import type { Cell, DataSet, DataTable } from './types';
 import { emptyDataSet, usedRows } from './factory';
+import { remapFormulaRows } from './formula';
 
 function rowCount(t: DataTable) {
   return Math.max(t.x.length, t.rowTitles?.length ?? 0, ...t.datasets.map((d) => d.values.length));
@@ -25,7 +26,7 @@ function spliceRows<T>(arr: T[] | undefined, at: number, count: number, make: ()
 /** Insert `count` blank rows before row `at`. */
 export function insertRows(t: DataTable, at: number, count = 1): DataTable {
   if (count <= 0 || at > rowCount(t) + 1000) return t;
-  return {
+  return remapFormulaRows({
     ...t,
     x: spliceRows(t.x, at, count, () => null)!,
     xErr: t.xErr && spliceRows(t.xErr, at, count, () => null),
@@ -35,7 +36,7 @@ export function insertRows(t: DataTable, at: number, count = 1): DataTable {
       values: spliceRows(d.values, at, count, () => blankRow(t.replicates))!,
       excluded: d.excluded && spliceRows(d.excluded, at, count, () => []),
     })),
-  };
+  }, (r) => (r >= at ? r + count : r));
 }
 
 /** Delete the given rows; the rows below move up. */
@@ -43,13 +44,14 @@ export function deleteRows(t: DataTable, rows: number[]): DataTable {
   const gone = new Set(rows);
   if (!gone.size) return t;
   const keep = <T>(arr: T[] | undefined) => arr && arr.filter((_, i) => !gone.has(i));
-  return {
+  const below = [...gone].sort((a, b) => a - b);
+  return remapFormulaRows({
     ...t,
     x: keep(t.x)!,
     xErr: keep(t.xErr),
     rowTitles: keep(t.rowTitles),
     datasets: t.datasets.map((d) => ({ ...d, values: keep(d.values)!, excluded: keep(d.excluded) })),
-  };
+  }, (r) => (gone.has(r) ? -1 : r - below.filter((g) => g < r).length));
 }
 
 /** Insert a blank data set before index `at` (or at the end). */
@@ -110,7 +112,8 @@ export function sortRows(t: DataTable, key: ColKey, dir: 1 | -1): DataTable {
     return c === 0 ? a - b : c * dir;
   });
   const pick = <T>(arr: T[] | undefined, fill: () => T) => arr && [...order.map((i) => arr[i] ?? fill()), ...arr.slice(n)];
-  return {
+  const where = new Map(order.map((from, to) => [from, to]));
+  return remapFormulaRows({
     ...t,
     x: pick(t.x, () => null)!,
     xErr: pick(t.xErr, () => null),
@@ -120,7 +123,7 @@ export function sortRows(t: DataTable, key: ColKey, dir: 1 | -1): DataTable {
       values: pick(d.values, () => blankRow(t.replicates))!,
       excluded: d.excluded && pick(d.excluded, () => []),
     })),
-  };
+  }, (r) => where.get(r) ?? r);
 }
 
 /**
