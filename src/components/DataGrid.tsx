@@ -1,8 +1,11 @@
-import { address as cellAddress, colLetters, cycleRef, formulaAt, formulaProblem, shiftFormula, FUNCTION_NAMES } from '../model/formula';
+import { address as cellAddress, colLetters, cycleRef, formulaAt, formulaProblem, shiftFormula } from '../model/formula';
 import { autofill, type FillValue } from '../model/autofill';
 import { applyWrites, type CellWrite } from '../model/gridWrite';
 import { colKey, formatNumber, setGridView, shownDecimals, widthKey } from '../model/gridView';
-import { formulaIssue } from '../model/formula';
+import { colIndex, formulaIssue } from '../model/formula';
+import { FilterPanel, FormulaHint, GoToPanel, NotePanel, SortPanel, SplitPanel, type SortLevel } from './GridTools';
+import { completeFunction, suggestFunctions } from '../model/formulaHelp';
+import { deleteRows as deleteRowsAt } from '../model/edit';
 import type { NumberFormat } from '../model/types';
 import { useUI } from '../model/ui';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -136,17 +139,43 @@ export function DataGrid({ table }: { table: DataTable }) {
   const nRows = Math.max(40, usedRows(table) + 25);
   // Hidden rows are left out of the drawing; `shown` lists the rows drawn, in order.
   const hiddenRows = table.grid?.hiddenRows;
+  const filters = table.grid?.filters;
   const { shown, shownAt } = useMemo(() => {
     const hide = new Set(hiddenRows ?? []);
+    // Filters hide the used rows whose value doesn't pass; empty rows below stay for typing.
+    const tests = Object.entries(filters ?? {})
+      .map(([key, f]) => ({ g: cols.find((g) => g.wkey === key), f, keep: f.values ? new Set(f.values) : null }))
+      .filter((x) => x.g);
+    const used = tests.length ? usedRows(table) : 0;
+    const textAt = (g: GCol, r: number): string => {
+      if (g.col === -2) return table.rowTitles?.[r] ?? '';
+      const v = g.col === -1 ? table.x[r] : g.col === -3 ? table.xErr?.[r] : table.datasets[g.col]?.values[r]?.[g.rep];
+      const ds = g.col >= 0 ? table.datasets[g.col] : undefined;
+      if (ds?.levels) return levelLabel(ds, v) ?? '';
+      return v == null ? '' : String(v);
+    };
     const list: number[] = [];
     const at = new Map<number, number>();
     for (let r = 0; r < nRows; r++)
-      if (!hide.has(r)) {
+      if (!hide.has(r) && (r >= used || tests.every(({ g, f, keep }) => {
+        const s = textAt(g!, r);
+        if (keep && !keep.has(s)) return false;
+        const n = Number(s);
+        if (f.min != null && !(s !== '' && n >= f.min)) return false;
+        if (f.max != null && !(s !== '' && n <= f.max)) return false;
+        return true;
+      }))) {
         at.set(r, list.length);
         list.push(r);
       }
     return { shown: list, shownAt: at };
-  }, [hiddenRows, nRows]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hiddenRows, nRows, filters, filters && table, cols]);
+  const filtered = !!filters && Object.keys(filters).length > 0;
+  /** A floating panel over the table: filter, sort, note, go to or split. */
+  const [pop, setPop] = useState<null | { kind: 'filter'; c: number } | { kind: 'sort' } | { kind: 'note'; r: number; c: number } | { kind: 'goto' } | { kind: 'split'; range: Range }>(null);
+  /** Caret in the cell editor, for the formula hint. */
+  const [caret, setCaret] = useState(0);
   const isHiddenRow = (r: number) => !shownAt.has(r);
   const [anchor, setAnchor] = useState<Pos>({ r: 0, c: 0 });
   const [focus, setFocus] = useState<Pos>({ r: 0, c: 0 });
@@ -589,6 +618,14 @@ export function DataGrid({ table }: { table: DataTable }) {
 
   function onGridKey(e: KeyboardEvent<HTMLDivElement>) {
     if (editing) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'g' || e.key === 'G')) {
+      e.preventDefault();
+      return setPop({ kind: 'goto' });
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === ';' || e.key === ':')) {
+      e.preventDefault();
+      return stampToday(e.key === ':' || e.shiftKey);
+    }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'h')) {
       e.preventDefault();
       setFinding(e.key === 'h');
@@ -1042,6 +1079,24 @@ export function DataGrid({ table }: { table: DataTable }) {
           { label: keyCol.col === -2 ? msg('Z to A') : msg('Largest first'), run: () => editTable(table.id, (t) => sortRows(t, keyCol, -1)) },
         ],
       },
+      {
+        label: msg('Sort by several columns…'),
+        run: () => setPop({ kind: 'sort' }),
+      },
+      keyCol && {
+        label: filters?.[keyCol.wkey] ? t('Change the filter on {name}…', { name: colLabel(keyCol) }) : t('Filter rows by {name}…', { name: colLabel(keyCol) }),
+        run: () => setPop({ kind: 'filter', c: at?.c ?? range.c0 }),
+      },
+      filtered && { label: msg('Show all rows (clear every filter)'), run: () => patchGrid({ filters: undefined }) },
+      {
+        label: msg('Remove duplicate rows'),
+        disabled: usedRows(table) > 1 ? false : msg('The table has fewer than two rows'),
+        run: () => removeDuplicates(range),
+      },
+      range.c0 === range.c1 && keyCol && (keyCol.col === -2 || catCol(keyCol)) && {
+        label: msg('Split text into columns…'),
+        run: () => setPop({ kind: 'split', range }),
+      },
       canReps && {
         kind: 'sub',
         label: table.kind === 'nested' ? msg('Subcolumns per group') : msg('Replicates per row'),
@@ -1110,7 +1165,14 @@ export function DataGrid({ table }: { table: DataTable }) {
         ],
       },
       SEP,
+      at && {
+        label: table.grid?.notes?.[noteKey(at.r, cols[at.c])] ? msg('Edit note…') : msg('Add note…'),
+        run: () => setPop({ kind: 'note', r: at.r, c: at.c }),
+      },
+      at && table.grid?.notes?.[noteKey(at.r, cols[at.c])] && { label: msg('Delete note'), run: () => saveNote(at.r, at.c, null) },
+      SEP,
       { label: msg('Select all'), shortcut: 'Mod+A', run: selectAll },
+      { label: msg('Go to…'), shortcut: 'Mod+G', run: () => setPop({ kind: 'goto' }) },
       { label: msg('Find…'), shortcut: 'Mod+F', run: () => setFinding(false) },
       { label: msg('Find and replace…'), shortcut: 'Mod+H', run: () => setFinding(true) },
       SEP,
@@ -1468,6 +1530,189 @@ export function DataGrid({ table }: { table: DataTable }) {
   }
   const issueText = (i: NonNullable<ReturnType<typeof formulaIssue>>) => (i.from ? t('{code} from {cell}: {why}', { code: i.code, cell: i.from, why: t(i.why) }) : `${i.code}: ${t(i.why)}`);
 
+  // ---------- Filter, sort, notes, go to, today's date, duplicates, text to columns ----------
+
+  const noteKey = (r: number, g: GCol) => `${colKey(table, g.col)}:${r}:${g.rep}`;
+  const colLabel = (g: GCol) => (g.col === -2 ? t('Row title') : g.col === -1 ? table.xTitle || 'X' : g.col === -3 ? t('X error') : `${table.datasets[g.col]?.title || setName(g.col)}${reps > 1 ? ` ${subLabel(g)}` : ''}`);
+
+  /** Today's date (or the time) as typed text: 2026-12-17 or 14:30. */
+  function nowText(time: boolean): string {
+    const d = new Date();
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    return time ? `${p2(d.getHours())}:${p2(d.getMinutes())}` : `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  }
+
+  /** Ctrl+; puts today's date in the cell (Ctrl+Shift+; the time), where the cell holds dates or text. */
+  function stampToday(time: boolean) {
+    const g = cols[focus.c];
+    if (!g) return;
+    const text = nowText(time);
+    if (g.col === -2 || catCol(g)) return write([{ col: g.col, rep: g.rep, row: focus.r, value: text }]);
+    if (g.col === -1 && table.kind === 'xy') {
+      const now = new Date();
+      const days = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000 + (time ? (now.getHours() * 60 + now.getMinutes()) / 1440 : 0);
+      if (!xDate) setXDate(table.id, time ? 'datetime' : 'date', [{ row: focus.r, value: days }]);
+      else if (time && xDate === 'date') setXDate(table.id, 'datetime', [{ row: focus.r, value: days }]);
+      else setCell(table.id, -1, focus.r, 0, days);
+      return;
+    }
+    setFlash(t('Dates go in the X column of an XY table, in row titles or in text columns.'));
+  }
+
+  function saveNote(r: number, c: number, text: string | null) {
+    const notes = { ...table.grid?.notes };
+    const k = noteKey(r, cols[c]);
+    if (text) notes[k] = text;
+    else delete notes[k];
+    patchGrid({ notes });
+    setPop(null);
+    gridRef.current?.focus({ preventScroll: true });
+  }
+
+  /** Ctrl+G: go to B12, select B2:D10, go to row 12, or select the column with that title. */
+  function goTo(text: string): string | null {
+    const q = text.trim().replace(/\$/g, '');
+    if (!q) return t('Type a cell such as B12, a range such as B2:D10, a row number or a title.');
+    const cellOfRef = (ref: string): Pos | null => {
+      const m = /^([A-Za-z]{1,3})(\d+)$/.exec(ref);
+      if (!m) return null;
+      const c = cols.findIndex((g) => g.letter === colIndex(m[1]));
+      const r = Number(m[2]) - 1;
+      return c >= 0 && r >= 0 && r < nRows ? { r, c } : null;
+    };
+    const parts = q.split(':');
+    if (parts.length <= 2 && parts.every((x) => /^[A-Za-z]{1,3}\d+$/.test(x))) {
+      const a = cellOfRef(parts[0]);
+      const b = parts[1] ? cellOfRef(parts[1]) : a;
+      if (!a || !b) return t('{ref} is outside this table.', { ref: q.toUpperCase() });
+      if (isHiddenRow(a.r)) unhideRows({ r0: a.r, r1: a.r, c0: 0, c1: 0 });
+      setMore([]);
+      setAnchor(a);
+      setFocus(b);
+    } else if (/^\d+$/.test(q)) {
+      const r = Number(q) - 1;
+      if (r < 0 || r >= nRows) return t('Row {n} is outside this table.', { n: q });
+      selectRows(r, r);
+      noScroll.current = false;
+    } else {
+      const c = cols.findIndex((g) => colLabel(g).toLowerCase() === q.toLowerCase() || (g.col >= 0 && (table.datasets[g.col]?.title ?? '').toLowerCase() === q.toLowerCase()));
+      if (c < 0) return t('Nothing in this table is called “{q}”.', { q });
+      selectCols(c, c);
+      noScroll.current = false;
+    }
+    setPop(null);
+    gridRef.current?.focus({ preventScroll: true });
+    return null;
+  }
+
+  /** Remove rows that repeat an earlier row, comparing the selected columns (the whole row if one cell is selected). */
+  function removeDuplicates(range: Range) {
+    const one = range.c0 === range.c1 && range.r0 === range.r1;
+    const c0 = one ? 0 : range.c0;
+    const c1 = one ? cols.length - 1 : range.c1;
+    const used = usedRows(table);
+    const seen = new Set<string>();
+    const gone: number[] = [];
+    for (let r = 0; r < used; r++) {
+      const vals: string[] = [];
+      for (let c = c0; c <= c1; c++) vals.push(rawText(r, cols[c]));
+      if (vals.every((v) => v === '')) continue;
+      const k = vals.join('\u0001');
+      if (seen.has(k)) gone.push(r);
+      else seen.add(k);
+    }
+    if (!gone.length) return setFlash(t('No duplicate rows: every row is different.'));
+    editTable(table.id, (tb) => deleteRowsAt(tb, gone));
+    setFlash(t('Removed {n} duplicate rows. {k} different rows remain. Press Ctrl+Z to bring them back.', { n: gone.length, k: seen.size }));
+  }
+
+  /** Text to columns: split each selected text cell at the separator into the cells to its right. */
+  function splitText(range: Range, sep: string) {
+    const ws: CellWrite[] = [];
+    for (let r = range.r0; r <= Math.min(range.r1, usedRows(table) - 1); r++) {
+      const text = cellText(r, cols[range.c0], false);
+      if (!text.includes(sep)) continue;
+      text.split(sep).forEach((part, k) => {
+        const g = cols[range.c0 + k];
+        if (g) ws.push({ col: g.col, rep: g.rep, row: r, value: part.trim(), formula: null });
+      });
+    }
+    write(ws);
+    setPop(null);
+  }
+
+  /** Sort by several columns: the last level first, so each earlier level wins (the sort keeps ties in order). */
+  function sortBy(levels: SortLevel[]) {
+    editTable(table.id, (tb) => {
+      let out = tb;
+      for (const l of [...levels].reverse()) {
+        const g = cols.find((x) => x.wkey === l.key);
+        if (g) out = sortRows(out, g, l.dir);
+      }
+      return out;
+    });
+    setPop(null);
+  }
+
+  /** Distinct values of a column, as written, with how often each appears. */
+  function valuesIn(c: number) {
+    const g = cols[c];
+    const counts = new Map<string, number>();
+    for (let r = 0; r < usedRows(table); r++) {
+      const s0 = g.col === -2 || catCol(g) || (g.col === -1 && xDate) ? cellText(r, g, false) : rawNumberText(r, g);
+      counts.set(s0, (counts.get(s0) ?? 0) + 1);
+    }
+    const list = [...counts].map(([text, n]) => ({ text, n }));
+    list.sort((a, b) => (a.text === '' ? 1 : b.text === '' ? -1 : a.text.localeCompare(b.text, undefined, { numeric: true })));
+    return list;
+  }
+  const rawNumberText = (r: number, g: GCol) => {
+    const v = get(r, g);
+    return v == null ? '' : String(v);
+  };
+
+  function renderPop() {
+    if (!pop) return null;
+    const close = () => {
+      setPop(null);
+      requestAnimationFrame(() => gridRef.current?.focus({ preventScroll: true }));
+    };
+    if (pop.kind === 'filter') {
+      const g = cols[pop.c];
+      if (!g) return null;
+      return (
+        <FilterPanel
+          key={g.wkey}
+          name={colLabel(g)}
+          values={valuesIn(pop.c)}
+          numeric={g.col !== -2 && !catCol(g)}
+          current={filters?.[g.wkey]}
+          onClose={close}
+          onApply={(f) => {
+            const next = { ...filters };
+            if (f) next[g.wkey] = f;
+            else delete next[g.wkey];
+            patchGrid({ filters: next });
+            close();
+          }}
+        />
+      );
+    }
+    if (pop.kind === 'sort') return <SortPanel columns={cols.map((g) => ({ key: g.wkey, label: colLabel(g) }))} first={cols[focus.c]?.wkey} onApply={sortBy} onClose={close} />;
+    if (pop.kind === 'note') {
+      const g = cols[pop.c];
+      return <NotePanel key={`${pop.r}:${pop.c}`} where={`${colLabel(g)}, ${t('row {n}', { n: pop.r + 1 })}`} text={table.grid?.notes?.[noteKey(pop.r, g)] ?? ''} onSave={(v) => saveNote(pop.r, pop.c, v)} onClose={close} />;
+    }
+    if (pop.kind === 'goto') return <GoToPanel onGo={goTo} onClose={close} />;
+    const R = pop.range;
+    const sample: string[] = [];
+    for (let r = R.r0; r <= Math.min(R.r1, usedRows(table) - 1) && sample.length < 6; r++) {
+      const s0 = cellText(r, cols[R.c0], false);
+      if (s0) sample.push(s0);
+    }
+    return <SplitPanel sample={sample} onApply={(sep) => splitText(R, sep)} onClose={close} />;
+  }
+
   function onCellMenu(r: number, c: number, whole?: Range, focusSet?: number) {
     return menuHandler(t('{name} data', { name: table.name }), () => {
       if (editing) commit(editing.value);
@@ -1511,6 +1756,7 @@ export function DataGrid({ table }: { table: DataTable }) {
           }}
         />
       )}
+      {pop && renderPop()}
       {(hint || table.kind === 'xy') && (
         <p className="grid-hint">
           {hint}
@@ -1564,6 +1810,13 @@ export function DataGrid({ table }: { table: DataTable }) {
         text={editing ? editing.value : rawText(focus.r, cols[focus.c] ?? cols[0])}
         isFormula={!!(cols[focus.c] && takesFormula(cols[focus.c]) && formulaAt(table, cols[focus.c].col, focus.r, cols[focus.c].rep))}
         enabled={!!cols[focus.c] && cols[focus.c].col !== -2}
+        hint={editing ? { caret, pick: (name: string) => {
+          const done = completeFunction(editing.value, caret, name);
+          if (editRef.current) pendingCaret.current = { input: editRef.current, at: done.caret };
+          setCaret(done.caret);
+          setEditing({ value: done.text });
+          editRef.current?.focus();
+        } } : undefined}
         problem={(() => {
           const g = cols[focus.c];
           const f = g && !editing && g.col !== -2 ? formulaAt(table, g.col, focus.r, g.rep) : undefined;
@@ -1581,7 +1834,7 @@ export function DataGrid({ table }: { table: DataTable }) {
         }}
       />
       <div
-        className={`grid ${table.kind}`}
+        className={`grid ${table.kind}${filtered ? ' filtered' : ''}`}
         ref={gridRef}
         tabIndex={0}
         role="region"
@@ -1692,6 +1945,19 @@ export function DataGrid({ table }: { table: DataTable }) {
                     onMouseDown={(e) => headDown(e, 'cols', c)}
                   >
                     {g.col === -2 ? '' : colLetters(g.letter)}
+                    {filters?.[g.wkey] && (
+                      <button
+                        className="filt-on"
+                        title={t('Filtered. Click to change the filter.')}
+                        aria-label={t('Change the filter')}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={() => setPop({ kind: 'filter', c })}
+                      >
+                        <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden>
+                          <path d="M1 1.5h8L6 5.2V9L4 8V5.2z" fill="currentColor" />
+                        </svg>
+                      </button>
+                    )}
                     <span className="col-resize" onMouseDown={(e) => resizeDown(e, c)} onDoubleClick={(e) => (e.stopPropagation(), autofit(c))} />
                   </th>
                 );
@@ -1731,13 +1997,14 @@ export function DataGrid({ table }: { table: DataTable }) {
                   const fx = g.col !== -2 && table.formulas ? formulaAt(table, g.col, r, g.rep) : undefined;
                   // A formula with no value shows its error code, and says why and where it came from.
                   const issue = fx && v == null ? issueOf(fx) : null;
+                  const note = table.grid?.notes?.[noteKey(r, g)];
                   return (
                     <td
                       key={c}
                       data-r={r}
                       data-c={c}
-                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${edges}${pv}${clearing}${handle ? ' has-handle' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}${fx ? ' fx' : ''}${issue ? ' err' : ''}${catCol(g) ? ' cat' : ''}${freeze && c === 0 ? ' frozen' : ''}`}
-                      title={ex ? t('Excluded: left out of analyses and graphs') : issue ? issueText(issue) : fx ? `${fx}${v == null ? ` (${t('no value')})` : ''}` : undefined}
+                      className={`${g.col === -2 ? 'tcell' : g.col < 0 ? 'xcell' : ''}${inSel ? ' sel' : ''}${edges}${pv}${clearing}${handle ? ' has-handle' : ''}${isFocus ? ' focus' : ''}${g.rep === reps - 1 ? ' last-rep' : ''}${ex ? ' excluded' : ''}${fx ? ' fx' : ''}${issue ? ' err' : ''}${catCol(g) ? ' cat' : ''}${freeze && c === 0 ? ' frozen' : ''}${note ? ' has-note' : ''}`}
+                      title={note ? `${t('Note')}: ${note}` : ex ? t('Excluded: left out of analyses and graphs') : issue ? issueText(issue) : fx ? `${fx}${v == null ? ` (${t('no value')})` : ''}` : undefined}
                       onMouseDown={(e) => {
                         if (e.button === 2) {
                           // Right-click: the menu decides whether to move the selection.
@@ -1773,9 +2040,25 @@ export function DataGrid({ table }: { table: DataTable }) {
                           className="cell-edit"
                           value={editing.value}
                           inputMode={g.col === -2 || catCol(g) ? 'text' : 'decimal'}
-                          onChange={(e) => setEditing({ value: e.target.value })}
+                          onChange={(e) => (setEditing({ value: e.target.value }), setCaret(e.target.selectionStart ?? e.target.value.length))}
+                          onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                            const sug = e.key === 'Tab' && !e.shiftKey ? suggestFunctions(editing.value, e.currentTarget.selectionStart ?? editing.value.length) : [];
+                            if (sug.length) {
+                              // Tab takes the first function the hint offers.
+                              e.preventDefault();
+                              const done = completeFunction(editing.value, e.currentTarget.selectionStart ?? editing.value.length, sug[0]);
+                              pendingCaret.current = { input: e.currentTarget, at: done.caret };
+                              setCaret(done.caret);
+                              setEditing({ value: done.text });
+                            } else if ((e.ctrlKey || e.metaKey) && (e.key === ';' || e.key === ':')) {
+                              e.preventDefault();
+                              const input = e.currentTarget;
+                              const at = input.selectionStart ?? editing.value.length;
+                              const stamp = nowText(e.key === ':' || e.shiftKey);
+                              pendingCaret.current = { input, at: at + stamp.length };
+                              setEditing({ value: editing.value.slice(0, at) + stamp + editing.value.slice(input.selectionEnd ?? at) });
+                            } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                               e.preventDefault();
                               commitAll(editing.value);
                             } else if (e.key === 'Enter') {
@@ -1911,10 +2194,18 @@ export function DataGrid({ table }: { table: DataTable }) {
  * The formula bar over the grid: the picked cell's address (A is the first lettered column)
  * and its formula or value. Type "=" in a cell or here to start a formula.
  */
-function FormulaBar({ where, name, row, text, isFormula, enabled, problem, onCommit, onCancel }: { where: string; name: string; row: number; text: string; isFormula: boolean; enabled: boolean; problem?: string; onCommit: (v: string) => void; onCancel: () => void }) {
+function FormulaBar({ where, name, row, text, isFormula, enabled, problem, hint, onCommit, onCancel }: { where: string; name: string; row: number; text: string; isFormula: boolean; enabled: boolean; problem?: string; hint?: { caret: number; pick: (name: string) => void }; onCommit: (v: string) => void; onCancel: () => void }) {
   const [local, setLocal] = useState<string | null>(null);
   const shown = local ?? text;
   const caret = useRef<{ input: HTMLInputElement; at: number } | null>(null);
+  const [at, setAt] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pickHere = (name: string) => {
+    const done = completeFunction(local ?? text, at, name);
+    if (inputRef.current) caret.current = { input: inputRef.current, at: done.caret };
+    setAt(done.caret);
+    setLocal(done.text);
+  };
   useLayoutEffect(() => {
     const p = caret.current;
     if (!p) return;
@@ -1935,12 +2226,17 @@ function FormulaBar({ where, name, row, text, isFormula, enabled, problem, onCom
         placeholder={enabled ? t('Type a value, or a formula such as =AVERAGE(B1:D1)') : ''}
         disabled={!enabled}
         value={shown}
-        list="fx-functions"
+        ref={inputRef}
         spellCheck={false}
         onFocus={() => setLocal(text)}
-        onChange={(e) => setLocal(e.target.value)}
+        onChange={(e) => (setLocal(e.target.value), setAt(e.target.selectionStart ?? e.target.value.length))}
+        onSelect={(e) => setAt(e.currentTarget.selectionStart ?? 0)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') {
+          const sug = e.key === 'Tab' && !e.shiftKey && local !== null ? suggestFunctions(local, e.currentTarget.selectionStart ?? local.length) : [];
+          if (sug.length) {
+            e.preventDefault();
+            pickHere(sug[0]);
+          } else if (e.key === 'Enter') {
             e.preventDefault();
             const v = local ?? text;
             setLocal(null);
@@ -1965,11 +2261,7 @@ function FormulaBar({ where, name, row, text, isFormula, enabled, problem, onCom
           {problem}
         </span>
       )}
-      <datalist id="fx-functions">
-        {FUNCTION_NAMES.map((f) => (
-          <option key={f} value={`=${f}(`} />
-        ))}
-      </datalist>
+      {local !== null ? <FormulaHint text={local} caret={at} onPick={pickHere} /> : hint ? <FormulaHint text={text} caret={hint.caret} onPick={hint.pick} /> : null}
     </div>
   );
 }

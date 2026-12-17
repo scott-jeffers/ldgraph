@@ -6116,3 +6116,31 @@ input.sheet-name:focus {
 .grid td.xcell.sel {
   background: color-mix(in srgb, var(--select) 9%, var(--x-tint));
 }
+
+/* Notes, filters and the formula hint's anchor. */
+.formula-bar {
+  position: relative;
+}
+.grid td.has-note {
+  background-image: linear-gradient(225deg, var(--accent) 0 6px, transparent 6px);
+}
+.grid .hdr-cols th .filt-on {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 13px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--select);
+  color: var(--on-select);
+  cursor: pointer;
+}
+.grid.filtered tbody th.rownum {
+  color: var(--select-strong);
+  font-weight: 600;
+}

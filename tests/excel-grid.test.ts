@@ -79,3 +79,15 @@ it('keeps view settings in share links (v0.93.0 golden link)', () => {
   expect(Object.values(g.formats!)[0]).toEqual({ kind: 'fixed', decimals: 3 });
   expect(Object.values(g.notes!)[0]).toBe('Checked twice');
 });
+
+import { argumentAt, completeFunction, partialName, suggestFunctions } from '../src/model/formulaHelp';
+it('suggests functions and shows which argument is being typed', () => {
+  expect(suggestFunctions('=AV', 3)).toEqual(['AVERAGE']);
+  expect(suggestFunctions('=S', 2)).toEqual(['SUM', 'STDEV', 'SEM', 'SQRT']);
+  expect(partialName('=B12', 4)).toBeNull();
+  expect(suggestFunctions('5', 1)).toEqual([]);
+  expect(completeFunction('=1+av', 5, 'AVERAGE')).toEqual({ text: '=1+AVERAGE(', caret: 11 });
+  expect(argumentAt('=ROUND(A1, ', 11)).toEqual({ name: 'ROUND', arg: 1 });
+  expect(argumentAt('=IF(SUM(A1:A3)>2, 1', 19)).toEqual({ name: 'IF', arg: 1 });
+  expect(argumentAt('=SUM(A1)+', 9)).toBeNull();
+});
