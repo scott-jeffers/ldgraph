@@ -5894,7 +5894,7 @@ input.sheet-name:focus {
 .grid td.pv::before {
   content: '';
   position: absolute;
-  inset: -1px 0 0 -1px;
+  inset: 0;
   pointer-events: none;
   border: 0 solid var(--select);
   z-index: 0;
@@ -6005,7 +6005,7 @@ input.sheet-name:focus {
 .grid tbody th.rownum.in {
   background: color-mix(in srgb, var(--select) 16%, var(--paper));
   color: var(--select-strong);
-  box-shadow: inset -2px 0 0 var(--select);
+  border-right-color: var(--select);
 }
 .grid tbody th.rownum.full {
   background: var(--select);
@@ -6105,4 +6105,14 @@ input.sheet-name:focus {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Excel-like selection fill: a light tint that keeps the grid lines visible inside the range. */
+.grid td.sel {
+  background: color-mix(in srgb, var(--select) 7%, var(--paper));
+  border-right-color: color-mix(in srgb, var(--select) 20%, var(--cell-rule));
+  border-bottom-color: color-mix(in srgb, var(--select) 20%, var(--cell-rule));
+}
+.grid td.xcell.sel {
+  background: color-mix(in srgb, var(--select) 9%, var(--x-tint));
 }
