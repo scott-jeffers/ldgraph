@@ -1739,6 +1739,15 @@ input.sheet-name:focus {
 }
 .an-item.later {
   cursor: default;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-left: 12px;
+  border-left: 2px dotted var(--rule-strong);
+  border-radius: 0;
+}
+.an-item.later small {
+  line-height: 1.35;
 }
 .an-detail fieldset {
   margin-top: 16px;

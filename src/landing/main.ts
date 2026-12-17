@@ -81,10 +81,10 @@ const MORE: [string, string][] = [
 ];
 
 const ANALYSES: Record<string, string[]> = {
-  'Compare groups': ['t test (unpaired, Welch, paired)', 'One-way ANOVA', 'Two-way ANOVA', 'Three-way ANOVA', 'Nested t test and one-way ANOVA', 'Mann-Whitney and Kruskal-Wallis', 'Multiple t or Mann-Whitney tests', 'One sample t and Wilcoxon test'],
+  'Compare groups': ['t test (unpaired, Welch, paired)', 'One-way ANOVA', 'Two-way ANOVA', 'Three-way ANOVA', 'Nested t test and one-way ANOVA', 'Mann-Whitney and Kruskal-Wallis', 'Multiple t or Mann-Whitney tests', 'One sample t and Wilcoxon test', 'Equivalence test (TOST)'],
   'Curves and regression': ['Nonlinear regression (curve fit)', 'Interpolate a standard curve', 'Simple linear regression', 'Deming regression', 'Multiple linear regression', 'Simple and multiple logistic regression', 'Area under curve'],
-  'Describe and check': ['Descriptive statistics', 'Normality and lognormality tests', 'Identify outliers', 'Frequency distribution', 'Correlation and correlation matrix', 'Principal component analysis', 'Bland-Altman method comparison', 'ROC curve'],
-  'Survival, counts and tools': ['Kaplan-Meier with log-rank', 'Cox proportional hazards', 'Chi-square goodness of fit', 'Fraction of total', 'Correct a list of P values', 'Row statistics', 'Transform and normalize'],
+  'Describe and check': ['Descriptive statistics', 'Normality and lognormality tests', 'Identify outliers', 'Frequency distribution', 'Correlation and correlation matrix', 'Principal component analysis', 'Bland-Altman method comparison', 'ROC curve', 'Distribution fits and tolerance intervals'],
+  'Survival, counts and tools': ['Kaplan-Meier with log-rank', 'Cox proportional hazards', 'Chi-square goodness of fit', "Cohen's kappa", 'Cochran-Mantel-Haenszel', 'Fraction of total', 'Correct a list of P values', 'Row statistics', 'Transform and normalize'],
 };
 
 const PLAY = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>';

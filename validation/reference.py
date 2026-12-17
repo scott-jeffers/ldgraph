@@ -947,6 +947,68 @@ _lx3 = np.round(_lr.normal(500, 40, 60)); _ly3 = np.round(0.8 * _lx3 + _lr.norma
 out["lowess"] = [{"x": a.tolist(), "y": b.tolist(), "frac": f, "it": it, "fit": _lowess(b, a, frac=f, it=it, delta=0.0)[:, 1].tolist()}
                  for a, b, f, it in [(_lx1, _ly1, 2 / 3, 3), (_lx2, _ly2, 0.5, 3), (_lx3, _ly3, 2 / 3, 3)]]
 
+# ---- Equivalence (TOST), Levene, Cohen's kappa, Cochran-Mantel-Haenszel, distribution fits, tolerance factors.
+from statsmodels.stats.weightstats import ttost_ind, ttost_paired
+from statsmodels.stats.inter_rater import cohens_kappa
+from statsmodels.stats.contingency_tables import StratifiedTable
+from scipy import integrate, optimize
+
+def _tost(a, b, low, upp, kind):
+    # LDGraph reports B minus A; statsmodels tests x1 - x2, so x1 = B.
+    if kind == "paired":
+        pm, r1, r2 = ttost_paired(np.array(b), np.array(a), low, upp)
+    else:
+        pm, r1, r2 = ttost_ind(np.array(b), np.array(a), low, upp, usevar="pooled" if kind == "unpaired" else "unequal")
+    return {"a": a, "b": b, "low": low, "high": upp, "kind": kind, "p": pm, "tLow": r1[0], "pLow": r1[1], "tHigh": r2[0], "pHigh": r2[1], "df": r1[2]}
+out["tost"] = [_tost(PLANT["ctrl"], PLANT["trt2"], -0.5, 0.5, "unpaired"), _tost(PLANT["ctrl"], PLANT["trt2"], -1, 1, "welch"),
+               _tost(SLEEP["g1"], SLEEP["g2"], -2, 2, "paired"), _tost(UNEQUAL[0], UNEQUAL[2], -1.5, 1.5, "welch"), _tost(UNEQUAL[0], UNEQUAL[2], -0.2, 2.0, "unpaired")]
+out["levene"] = [{"groups": g, "F": float(stats.levene(*g, center="mean").statistic), "p": float(stats.levene(*g, center="mean").pvalue)}
+                 for g in [list(PLANT.values()), UNEQUAL, [SLEEP["g1"], SLEEP["g2"]]]]
+
+_kt = [[[22, 2, 2], [5, 7, 14], [0, 2, 36]],  # Fleiss, Statistical Methods for Rates and Proportions, 3 categories
+       [[40, 9], [6, 45]],
+       [[11, 3, 1, 0], [2, 13, 3, 4], [1, 2, 8, 2], [0, 1, 3, 9]]]
+def _kap(t, wt):
+    r = cohens_kappa(np.array(t), wt=wt)
+    return {"table": t, "weights": wt or "none", "kappa": r.kappa, "se": r.std_kappa, "se0": r.std_kappa0, "z": r.z_value, "p": r.pvalue_two_sided, "low": r.kappa_low, "high": r.kappa_upp}
+out["kappa"] = [_kap(t, w) for t in _kt for w in [None, "linear", "quadratic"] if not (w and len(t) == 2)]
+
+_strata = [
+    [[[0, 0], [6, 5]], [[3, 0], [3, 6]], [[6, 2], [0, 4]], [[5, 6], [1, 0]], [[2, 5], [0, 0]]],  # Agresti, Categorical Data Analysis: R's mantelhaen.test example (penicillin)
+    [[[20, 80], [10, 90]], [[30, 70], [20, 80]], [[15, 35], [8, 42]]],
+    [[[12, 8], [6, 14]], [[9, 11], [7, 13]]],
+]
+def _cmh(st, corr):
+    tbl = np.stack([np.array(x, float) for x in st], axis=2)
+    t = StratifiedTable(tbl)
+    r = t.test_null_odds(correction=corr); bd = t.test_equal_odds()
+    lo, hi = t.oddsratio_pooled_confint()
+    return {"strata": st, "correction": corr, "or": t.oddsratio_pooled, "orLow": lo, "orHigh": hi, "logOrSE": t.logodds_pooled_se, "rr": t.riskratio_pooled,
+            "chi2": r.statistic, "p": r.pvalue, "bd": bd.statistic, "bdP": bd.pvalue}
+out["cmh"] = [_cmh(st, c) for st in _strata for c in [False, True]]
+
+_rngd = np.random.default_rng(11)
+_dsets = [PLANT["ctrl"], UNEQUAL[1], np.round(_rngd.gamma(2.5, 3.0, 30), 3).tolist(), np.round(_rngd.weibull(1.7, 25) * 4, 3).tolist(),
+          np.round(_rngd.lognormal(1.0, 0.6, 20), 3).tolist(), np.round(_rngd.exponential(5.0, 15), 3).tolist()]
+def _dfit(x):
+    x = np.asarray(x, float); n = len(x)
+    r = {"x": x.tolist(), "normal": {"mean": x.mean(), "sd": x.std(ddof=1), "ll": float(stats.norm.logpdf(x, x.mean(), x.std()).sum())}}
+    s, _, sc = stats.lognorm.fit(x, floc=0); r["lognormal"] = {"sigma": s, "gmean": sc, "ll": float(stats.lognorm.logpdf(x, s, 0, sc).sum())}
+    a, _, sc = stats.gamma.fit(x, floc=0); r["gamma"] = {"shape": a, "scale": sc, "ll": float(stats.gamma.logpdf(x, a, 0, sc).sum())}
+    k, _, sc = stats.weibull_min.fit(x, floc=0); r["weibull"] = {"shape": k, "scale": sc, "ll": float(stats.weibull_min.logpdf(x, k, 0, sc).sum())}
+    _, sc = stats.expon.fit(x, floc=0); r["exponential"] = {"scale": sc, "ll": float(stats.expon.logpdf(x, 0, sc).sum())}
+    return r
+out["distfit"] = [_dfit(x) for x in _dsets]
+
+def _tolk(n, P, g):
+    nu = n - 1
+    def r_of(z): return optimize.brentq(lambda r: stats.norm.cdf(z + r) - stats.norm.cdf(z - r) - P, 0, 50)
+    def conf(k):
+        f = lambda z: stats.chi2.sf(nu * r_of(z) ** 2 / k ** 2, nu) * np.exp(-n * z * z / 2)
+        return np.sqrt(2 * n / np.pi) * integrate.quad(f, 0, 12 / np.sqrt(n), epsabs=1e-13, epsrel=1e-12, limit=400)[0]
+    return optimize.brentq(lambda k: conf(k) - g, 0.1, 200, xtol=1e-12)
+out["tolerance"] = [[n, P, g, _tolk(n, P, g)] for n, P, g in [(10, 0.90, 0.95), (10, 0.95, 0.95), (25, 0.99, 0.95), (5, 0.95, 0.99), (100, 0.95, 0.90), (3, 0.9, 0.95)]]
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

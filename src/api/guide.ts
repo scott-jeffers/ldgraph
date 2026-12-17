@@ -46,6 +46,10 @@ const OPTIONS: Partial<Record<string, string>> = {
   cox: 'timeVar and eventVar: titles of the time and the 1/0 event variables; the rest are covariates.',
   deming: 'demingRatio: ratio of Y to X error variances (default 1).',
   normality: 'logValues: true to test lognormality.',
+  equivalence: 'eqLow and eqHigh: the equivalence bounds on the difference (second data set minus first), e.g. -0.5 and 0.5; tKind: "unpaired" (default), "welch" or "paired".',
+  distfit: 'tolCoverage: share of the population the normal tolerance interval covers (default 0.95), at 95% confidence.',
+  kappa: 'kappaWeights: "none" (default), "linear" or "quadratic" for ordered categories. Rows are rater 1, data sets (columns) rater 2, same categories in the same order.',
+  cmh: 'Two data sets (the outcomes); each pair of rows is one stratum (rows 1-2, 3-4, ...). yates: true for a continuity correction.',
 };
 
 /** Reading data off a picture of a graph, for a caller that can see images. */
