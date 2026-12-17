@@ -116,3 +116,29 @@ test('legend box and columns, and error bars above only for one data set', async
   await page.screenshot({ path: 'test-results/legend-look.png' });
   expect(errors).toEqual([]);
 });
+
+test('type a label for one point on the quick bar; center a dragged legend over the plot', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openExample(page, 'Exponential decay');
+  await page.locator('.family-tabs [title^="Graph:"]').first().click();
+  const svg = page.locator('main svg[role="img"]').first();
+  await svg.locator('[data-el="point"][data-i="1"]').last().click({ button: 'right', force: true });
+  const field = page.getByRole('toolbar', { name: 'Quick format' }).getByRole('textbox', { name: 'Label' });
+  await field.fill('Day 50 rebound');
+  await field.press('Enter');
+  await expect(svg.locator('[data-el="point-label"]')).toHaveText('Day 50 rebound');
+
+  // Center the legend over the plot: its middle lines up with the plot's.
+  const legend = svg.locator('[data-el="legend"]').first();
+  await legend.click({ button: 'right', force: true });
+  await page.getByRole('menuitem', { name: 'Center over the plot' }).click();
+  await expect
+    .poll(async () => {
+      const a = (await legend.boundingBox())!;
+      const b = (await svg.locator('[data-el="plot"]').boundingBox())!;
+      return Math.abs(a.x + a.width / 2 - (b.x + b.width / 2));
+    })
+    .toBeLessThan(1.5);
+  await page.screenshot({ path: 'test-results/center-label.png' });
+  expect(errors).toEqual([]);
+});

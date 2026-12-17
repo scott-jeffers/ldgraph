@@ -2712,4 +2712,7 @@ export const zh: Record<string, string> = {
   "Box round the legend": "图例边框",
   "Legend columns": "图例列数",
   "Legend text size": "图例文字大小",
+  "Center over the plot": "在绘图区上方居中",
+  "Center beside the plot": "在绘图区旁居中",
+  "Type a label": "输入标签",
 };

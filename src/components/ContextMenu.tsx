@@ -4,7 +4,7 @@ import { uiScale } from '../ui/zoom';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useMenu } from '../menu/menu';
-import { findByPrefix, first, formatShortcut, last, placeAtPoint, placeBeside, step, type MenuAction, type MenuEntry, type QuickGroup, type Rect } from '../menu/model';
+import { findByPrefix, first, formatShortcut, last, placeAtPoint, placeBeside, step, type MenuAction, type MenuEntry, type QuickControl, type QuickGroup, type Rect } from '../menu/model';
 import { useStore } from '../model/store';
 import { typeIcon } from '../graph/typeIcons';
 
@@ -314,6 +314,7 @@ function QuickBar({ build, menuAt }: { build: () => QuickGroup[]; menuAt: { x: n
                   <span style={c.glyph === 'B' ? { fontWeight: 800 } : { fontStyle: 'italic', fontFamily: 'Georgia, serif' }}>{c.glyph}</span>
                 </button>
               );
+            if (c.kind === 'text') return <QuickText key={i} c={c} />;
             if (c.kind === 'marker')
               return (
                 <button
@@ -349,5 +350,40 @@ function QuickBar({ build, menuAt }: { build: () => QuickGroup[]; menuAt: { x: n
         </div>
       ))}
     </div>
+  );
+}
+
+/** A short text field on the quick bar (a point's label): Enter or leaving the field applies it. */
+function QuickText({ c }: { c: Extract<QuickControl, { kind: 'text' }> }) {
+  const [v, setV] = useState(c.value);
+  const done = useRef(c.value);
+  const apply = () => {
+    if (v === done.current) return;
+    done.current = v;
+    c.run(v);
+  };
+  return (
+    <label className="cm-q-text">
+      <small>{t(c.label)}</small>
+      <input
+        type="text"
+        value={v}
+        maxLength={80}
+        placeholder={c.placeholder ? t(c.placeholder) : undefined}
+        aria-label={t(c.label)}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={apply}
+        onKeyDown={(e) => {
+          // Typing goes to the field, not to the menu's own keys.
+          if (e.key === 'Escape') return;
+          e.stopPropagation();
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            apply();
+            useMenu.getState().close(true);
+          }
+        }}
+      />
+    </label>
   );
 }
