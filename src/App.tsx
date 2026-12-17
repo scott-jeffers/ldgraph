@@ -51,6 +51,7 @@ import { PhoneBar } from './components/mobile/PhoneBar';
 import { PhoneNav } from './components/mobile/PhoneNav';
 import { TabletRail } from './components/mobile/TabletRail';
 import { IconAnalyze } from './components/icons';
+import { PowerDialog } from './components/PowerDialog';
 import { ShareDialog } from './components/ShareDialog';
 import { SharedBanner } from './components/SharedBanner';
 
@@ -90,6 +91,7 @@ export default function App() {
   const toast = useUI((u) => u.toast);
   const home = useUI((u) => u.home);
   const shareOpen = useUI((u) => u.shareOpen);
+  const powerOpen = useUI((u) => u.powerOpen);
   const builderFor = useBuilder((b) => b.tableId);
   // Opening or starting any project leaves the start screen.
   useEffect(() => useUI.getState().setHome(false), [s.projectId]);
@@ -322,6 +324,7 @@ export default function App() {
       <Toasts />
       <ContextMenu />
       {shareOpen && s.projectId && <ShareDialog />}
+      {powerOpen && <PowerDialog onClose={() => useUI.getState().setPowerOpen(false)} />}
       {builderFor && (
         <Suspense fallback={null}>
           <GraphBuilder />

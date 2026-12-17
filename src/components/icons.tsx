@@ -127,6 +127,12 @@ export const IconAnalyze = (p: P) => (
     <path d="M12.5 4V2.5h-9L8.5 8l-5 5.5h9V12" />
   </svg>
 );
+export const IconPower = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2.5 13.5h11M2.5 13.5V2.5" />
+    <path d="M3.5 12C6 11.5 7 4.5 13 4" />
+  </svg>
+);
 export const IconExport = (p: P) => (
   <svg {...base(p)}>
     <path d="M8 10V2.5M5 5.5l3-3 3 3" />

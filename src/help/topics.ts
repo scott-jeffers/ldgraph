@@ -186,6 +186,21 @@ export const TOPICS: HelpTopic[] = [
     body: ['Put each subject on its own row. The paired t test, Wilcoxon signed-rank test, repeated-measures ANOVA and Friedman test all read rows as matched.'],
     keywords: 'paired repeated measures matched before after',
   },
+  {
+    id: 'idea-power',
+    title: 'Sample size and power',
+    group: 'Ideas',
+    summary: 'Power is the chance that an experiment finds an effect that is really there. Sample size and power (on the toolbar) works out how many subjects you need, the power you have, or the smallest effect you can detect.',
+    body: [
+      'You need three things: the effect you want to be able to detect (a difference, hazard ratio or correlation), how variable the data are (an SD, or the proportion in the control group), and the alpha and power you want. The SD usually comes from a pilot study or published data.',
+      'The answer is only as good as those guesses. Make a power curve table to see how quickly power falls if the real effect is smaller than you hope, and plan for some subjects to drop out.',
+    ],
+    checks: ['The SD and the effect come from real data, not from the result you hope for.', 'Allow for dropouts by adding them on top of the number calculated.'],
+    defaults: 'Two-sided tests, alpha 0.05, power 0.8. t tests and ANOVA use the exact noncentral t and F distributions.',
+    cite: ['Cohen J (1988). Statistical Power Analysis for the Behavioral Sciences, 2nd ed. Lawrence Erlbaum.', 'Schoenfeld D (1983). Sample-size formula for the proportional-hazards regression model. Biometrics 39:499-503.'],
+    related: ['idea-p', 'analysis-ttest'],
+    keywords: 'power sample size how many animals subjects n calculator planning grant protocol effect size',
+  },
 
   // ------------------------------------------------------------------ Graphs and layouts
   {
