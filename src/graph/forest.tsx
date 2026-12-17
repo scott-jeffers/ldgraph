@@ -8,7 +8,7 @@ import { scaleLinear, scaleLog } from 'd3-scale';
 import { ratioRows } from './ratios';
 import type { DataTable, Graph } from '../model/types';
 import { columnCellStats } from '../model/summary';
-import { AXIS, PlotMark, EmptyNote, LABEL_PT, TITLE_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand } from './GraphSVG';
+import { look, PlotMark, EmptyNote, LABEL_PT, TITLE_PT, PT, TICK, TICK_PT, colorOf, errorHalf, errorLow, fmtTick, markFill, shapeOf, textWidth, titleBand, axisStroke, tickSpan, markR, fillOf } from './GraphSVG';
 import { shapePath } from './palette';
 import { rich } from './richText';
 
@@ -76,7 +76,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
     <g>
       <PlotMark left={left} top={titleH} right={right} bottom={bottom} />
       {o.title && (
-        <text x={W / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={W / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
@@ -99,7 +99,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
             <line x1={x(Math.max(d0, r.lo))} x2={x(Math.min(d1, r.hi))} y1={cy} y2={cy} stroke="transparent" strokeWidth={8} data-screen-only="" />
             <line x1={x(Math.max(d0, r.lo))} x2={x(Math.min(d1, r.hi))} y1={cy} y2={cy} stroke={color} strokeWidth={1.4} />
             {[r.lo, r.hi].map((v, j) => (v >= d0 && v <= d1 ? <line key={j} x1={x(v)} x2={x(v)} y1={cy - m * 0.9} y2={cy + m * 0.9} stroke={color} strokeWidth={1.2} /> : null))}
-            <path d={shapePath(shapeOf(r.i), m * 1.15)} transform={`translate(${x(r.mean).toFixed(2)},${cy.toFixed(2)})`} fill={markFill(r.i, color)} stroke={color} strokeWidth={0.9} data-el="point" data-i={r.i} data-v={r.mean}>
+            <path d={shapePath(shapeOf(r.i), markR(r.i, m * 1.15))} fillOpacity={fillOf(r.i)} transform={`translate(${x(r.mean).toFixed(2)},${cy.toFixed(2)})`} fill={markFill(r.i, color)} stroke={color} strokeWidth={0.9} data-el="point" data-i={r.i} data-v={r.mean}>
               <title>{`${r.title}: ${label(r)}`}</title>
             </path>
           </g>
@@ -114,11 +114,11 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
           ))}
         </g>
       )}
-      <g data-el="axis-x" tabIndex={-1}>
-        <line x1={left + 6} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
+        <line x1={left + 6} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
         {ticks.map((t) => (
           <g key={t} transform={`translate(${x(t)},${bottom})`}>
-            <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
             <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={fs}>
               {tickText(t)}
             </text>
@@ -126,7 +126,7 @@ export function forestGraph(table: DataTable, graph: Graph, W: number, H: number
         ))}
       </g>
       {xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(xTitle, LABEL_PT * PT)}
         </text>
       )}

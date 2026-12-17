@@ -9,7 +9,7 @@ import type { DataTable, Graph } from '../model/types';
 import { flatValues } from '../model/factory';
 import { clean } from '../stats/descriptive';
 import { autoBins, binCounts } from '../stats/moreTests';
-import { wholeYTicks, AXIS, EmptyNote, LABEL_PT, TITLE_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth, titleBand } from './GraphSVG';
+import { look, wholeYTicks, EmptyNote, LABEL_PT, TITLE_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth, titleBand, axisStroke, tickSpan } from './GraphSVG';
 import { rich } from './richText';
 
 export function histogramGraph(table: DataTable, graph: Graph, W: number, H: number) {
@@ -45,7 +45,7 @@ export function histogramGraph(table: DataTable, graph: Graph, W: number, H: num
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
@@ -64,24 +64,24 @@ export function histogramGraph(table: DataTable, graph: Graph, W: number, H: num
           </g>
         );
       })}
-      <g data-el="axis-x" tabIndex={-1}>
-        <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
+        <line x1={left} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
         {xticks.map((t) => (
           <g key={t} transform={`translate(${x(t)},${bottom})`}>
-            <line y1={0} y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
             <text y={TICK + 3 + TICK_PT * PT * 0.8} textAnchor="middle" fontSize={TICK_PT * PT}>
               {fmtTick(t, xstep)}
             </text>
           </g>
         ))}
         {o.xTitle && (
-          <text x={(left + right) / 2} y={H - 6} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+          <text x={(left + right) / 2} y={H - 6} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
             {rich(o.xTitle, LABEL_PT * PT)}
           </text>
         )}
       </g>
       {showLegend && (
-        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
           {sets.map((s, k) => (
             <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={s.i}>
               <rect x={0} y={-4} width={9} height={8} fill={colorOf(o.palette, s.i)} fillOpacity={0.85} />

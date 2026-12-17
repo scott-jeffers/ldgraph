@@ -4,7 +4,7 @@
  * tags each part with data-el (and data-i, data-a, data-b, data-v, data-x).
  */
 import { useStore } from '../model/store';
-import type { DataTable, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle } from '../model/types';
+import type { AxisLook, DataTable, Graph, GraphOptions, LineDash, PaletteName, SeriesStyle, TextLook, TextPart } from '../model/types';
 import { draws } from '../analysis/registry';
 import { colorFor, NAMED_COLORS, PALETTES, SHAPE_NAMES, SHAPES, type Shape } from '../graph/palette';
 import { fitCurve, modelName, QUICK_MODELS, suggestModel } from '../graph/quickFit';
@@ -13,7 +13,7 @@ import { defaultGraphOptions, letter } from '../model/factory';
 import { MAX_MM, MIN_MM, WIDTH_SNAPS } from '../graph/resize';
 import { pairKey } from '../graph/GraphSVG';
 import { isExcluded, setExcluded } from '../model/edit';
-import { SEP, type MenuSource, type MenuSub, type QuickControl, type QuickGroup } from './model';
+import { SEP, type MenuEntry, type MenuSource, type MenuSub, type QuickControl, type QuickGroup } from './model';
 import { clampPt, DEFAULT_FONT, fontInfo, FONTS, MAX_PT, MIN_PT, stepSize, TEXT_SIZES } from '../graph/fonts';
 import { currentType, typeStates, type TypeState } from '../graph/graphTypes';
 import { msg, t as tr } from '../i18n';
@@ -71,6 +71,8 @@ export interface GraphTarget {
   /** An excluded value's row and replicate. */
   r?: number;
   k?: number;
+  /** Set when the click was on an axis title rather than its ticks. */
+  title?: 'x' | 'y';
 }
 
 export function graphTarget(target: EventTarget | null): GraphTarget | null {
@@ -78,7 +80,8 @@ export function graphTarget(target: EventTarget | null): GraphTarget | null {
   if (!node) return null;
   const n = (k: string) => (node.dataset[k] !== undefined ? Number(node.dataset[k]) : undefined);
   const el = node.dataset.el === 'y-title' ? 'axis-y' : node.dataset.el!;
-  return { el, i: n('i'), a: n('a'), b: n('b'), v: n('v'), x: n('x'), row: n('row'), r: n('r'), k: n('k') };
+  const title = node.dataset.el === 'y-title' || node.dataset.el === 'y2-title' ? 'y' : node.dataset.el === 'axis-x' && node.tagName.toLowerCase() === 'text' ? 'x' : undefined;
+  return { el, i: n('i'), a: n('a'), b: n('b'), v: n('v'), x: n('x'), row: n('row'), r: n('r'), k: n('k'), ...(title ? { title } : {}) };
 }
 
 function setTitle(t: DataTable, i: number) {
@@ -187,6 +190,32 @@ function lineItems(ctx: GraphMenuContext, i: number): MenuSource {
   ];
 }
 
+const SET_MARKER_SCALES = [0.6, 0.8, 1, 1.3, 1.6, 2];
+const FILL_LEVELS = [1, 0.75, 0.5, 0.25, 0];
+
+/** The fitted curve's own thickness and pattern, apart from the data set's connecting line. */
+export function fitStyleItems(ctx: GraphMenuContext, i: number): MenuSource {
+  const { graph: g, table: t, set } = ctx;
+  const own = g.options.series?.[t.datasets[i]?.id];
+  const line = lineStyleOf(g, t, i);
+  const width = own?.fitWidth ?? line.width;
+  const dash = own?.fitDash ?? line.dash;
+  return [
+    {
+      kind: 'sub',
+      label: msg('Curve thickness'),
+      value: `${width} pt`,
+      items: LINE_WIDTHS.map((w) => ({ label: `${w} pt`, role: 'radio' as const, checked: width === w, run: () => set(patchSeries(ctx, i, { fitWidth: w })) })),
+    },
+    {
+      kind: 'sub',
+      label: msg('Curve pattern'),
+      value: tr(LINE_DASHES.find((d) => d.id === dash)!.label),
+      items: LINE_DASHES.map((d) => ({ label: d.label, role: 'radio' as const, checked: dash === d.id, run: () => set(patchSeries(ctx, i, { fitDash: d.id })) })),
+    },
+  ];
+}
+
 function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
   const { graph: g, table: t, set } = ctx;
   const cur = seriesStyle(g, t, i);
@@ -230,7 +259,23 @@ function seriesItems(ctx: GraphMenuContext, i: number): MenuSource {
       }),
     },
     hasMarkers(g, t) && { label: msg('Open markers'), role: 'checkbox', checked: cur.open, run: () => set(patchSeries(ctx, i, { open: !cur.open })) },
+    hasMarkers(g, t) && {
+      kind: 'sub',
+      label: msg('Marker size'),
+      value: `${Math.round((g.options.series?.[t.datasets[i]?.id]?.markerScale ?? 1) * 100)}%`,
+      items: SET_MARKER_SCALES.map((k) => ({ label: `${Math.round(k * 100)}%`, role: 'radio' as const, checked: (g.options.series?.[t.datasets[i]?.id]?.markerScale ?? 1) === k, run: () => set(patchSeries(ctx, i, { markerScale: k === 1 ? undefined : k })) })),
+    },
+    {
+      kind: 'sub',
+      label: msg('Fill'),
+      value: g.options.series?.[t.datasets[i]?.id]?.fillOpacity == null ? tr('Automatic') : `${Math.round(g.options.series?.[t.datasets[i]?.id]!.fillOpacity! * 100)}%`,
+      items: [
+        { label: msg('Automatic'), role: 'radio' as const, checked: g.options.series?.[t.datasets[i]?.id]?.fillOpacity == null, run: () => set(patchSeries(ctx, i, { fillOpacity: undefined })) },
+        ...FILL_LEVELS.map((f) => ({ label: f === 0 ? msg('Clear') : `${Math.round(f * 100)}%`, role: 'radio' as const, checked: g.options.series?.[t.datasets[i]?.id]?.fillOpacity === f, run: () => set(patchSeries(ctx, i, { fillOpacity: f })) })),
+      ],
+    },
     ...lineItems(ctx, i),
+    ...(t.kind === 'xy' && g.options.fitFrom ? fitStyleItems(ctx, i) : []),
     {
       label: msg('Hide data set on this graph'),
       role: 'checkbox',
@@ -461,6 +506,7 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
         t.kind !== 'survival' && { label: msg('Logarithmic scale'), role: 'checkbox', checked: !!o.yLog, run: () => set({ yLog: !o.yLog }) },
         t.kind !== 'survival' && !o.yLog && { label: msg('Start at zero'), role: 'checkbox', checked: o.yFromZero, run: () => set({ yFromZero: !o.yFromZero }) },
         !o.yLog && { kind: 'sub', label: msg('Tick spacing'), items: axisStepItems(o.yStep, o.yStep || drawnStep(svg, 'y'), (v) => set({ yStep: v })) },
+        axisLookMenu(o, set, 'y'),
         anyRange && { label: msg('Automatic range'), run: () => set({ yMin: null, yMax: null }) },
         o.yTicks?.length && { label: msg('Automatic ticks'), run: () => set({ yTicks: null, yTickLabels: null }) },
         SEP,
@@ -477,6 +523,7 @@ function elementItems(ctx: GraphMenuContext, tgt: GraphTarget, svg: SVGSVGElemen
         SEP,
         isXY && { label: msg('Logarithmic scale'), role: 'checkbox', checked: !!o.xLog, run: () => set({ xLog: !o.xLog }) },
         isXY && !o.xLog && { kind: 'sub', label: msg('Tick spacing'), items: axisStepItems(o.xStep, o.xStep || drawnStep(svg, 'x'), (v) => set({ xStep: v })) },
+        axisLookMenu(o, set, isXY ? 'x' : null),
         isXY && anyRange && { label: msg('Automatic range'), run: () => set({ xMin: null, xMax: null }) },
         isXY && o.xTicks?.length && { label: msg('Automatic ticks'), run: () => set({ xTicks: null, xTickLabels: null }) },
         SEP,
@@ -683,6 +730,45 @@ export function sizeMenu(g: Graph, t: DataTable, resize: (w: number, h: number) 
 const MARKER_SCALES = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
 const stepIn = (list: number[], cur: number, dir: 1 | -1) => (dir > 0 ? list.find((v) => v > cur + 1e-9) : [...list].reverse().find((v) => v < cur - 1e-9));
 
+/** Axis lines and plot area: gridlines, frame, tick direction and thickness, from an axis's right-click menu. */
+function axisLookMenu(o: GraphOptions, set: (p: Partial<GraphOptions>) => void, grid: 'x' | 'y' | null): MenuSub {
+  const a = o.axisLook ?? {};
+  const put = (p: Partial<AxisLook>) => {
+    const next: AxisLook = { ...a, ...p };
+    for (const k of Object.keys(next) as (keyof AxisLook)[]) if (next[k] === undefined || next[k] === false) delete next[k];
+    set({ axisLook: Object.keys(next).length ? next : undefined });
+  };
+  const ticks = [
+    { id: 'out', label: msg('Out') },
+    { id: 'in', label: msg('In') },
+    { id: 'cross', label: msg('Across') },
+    { id: 'none', label: msg('None') },
+  ] as const;
+  return {
+    kind: 'sub',
+    label: msg('Axis look'),
+    items: [
+      grid === 'y' && { label: msg('Gridlines across the plot'), role: 'checkbox', checked: !!a.grid, run: () => put({ grid: !a.grid }) },
+      grid === 'x' && { label: msg('Gridlines up the plot'), role: 'checkbox', checked: !!a.xGrid, run: () => put({ xGrid: !a.xGrid }) },
+      { label: msg('Frame round the plot'), role: 'checkbox', checked: !!a.frame, run: () => put({ frame: !a.frame }) },
+      SEP,
+      { kind: 'sub', label: msg('Tick marks'), items: ticks.map((k) => ({ label: k.label, role: 'radio' as const, checked: (a.ticks ?? 'out') === k.id, run: () => put({ ticks: k.id === 'out' ? undefined : k.id }) })) },
+      { kind: 'sub', label: msg('Axis thickness'), items: [0.5, 0.8, 1, 1.5, 2, 3].map((w) => ({ label: `${w} pt`, role: 'radio' as const, checked: (a.width ?? 0.8) === w, run: () => put({ width: w === 0.8 ? undefined : w }) })) },
+    ].filter(Boolean) as MenuEntry[],
+  };
+}
+
+/** Which kind of text a right-click landed on, for its bold, italic and color. */
+export function textPartOf(tgt: GraphTarget | null): TextPart | null {
+  if (!tgt) return null;
+  if (tgt.el === 'title') return 'title';
+  if (tgt.title === 'y' || tgt.el === 'y-title' || tgt.el === 'y2-title') return 'yTitle';
+  if (tgt.title === 'x') return 'xTitle';
+  if (tgt.el === 'axis-x' || tgt.el === 'axis-y' || tgt.el === 'axis-y2') return 'ticks';
+  if (tgt.el === 'legend' || tgt.el === 'legend-item') return 'legend';
+  return null;
+}
+
 /**
  * The quick bar for a right-click on a graph: colors, marker shapes, line thickness and sizes
  * for a data set, or text size for words on the graph. `fresh` gives the graph as it is now,
@@ -752,6 +838,31 @@ export function graphQuickBar(fresh: () => GraphMenuContext | null, tgt: GraphTa
       ];
       if (!tgt && t.kind !== 'parts' && t.kind !== 'contingency') controls.push(markerStep(o, set));
       groups.push({ label: msg('Sizes'), controls });
+      // Bold, italic and color for the kind of text that was clicked.
+      const part = textPartOf(tgt);
+      if (part) {
+        const lk = o.textLook?.[part] ?? {};
+        const boldNow = lk.bold ?? (part === 'title' || part === 'xTitle' || part === 'yTitle');
+        const setLook = (patch: Partial<TextLook>) => set({ textLook: { ...o.textLook, [part]: { ...lk, ...patch } } });
+        groups.push({
+          label: msg('Style'),
+          controls: [
+            { kind: 'toggle', label: msg('Bold'), glyph: 'B', on: boldNow, run: () => setLook({ bold: !boldNow }) },
+            { kind: 'toggle', label: msg('Italic'), glyph: 'I', on: !!lk.italic, run: () => setLook({ italic: !lk.italic || undefined }) },
+          ],
+        });
+        const textColors = [{ color: '#000000', name: msg('Black') }, { color: '#555555', name: msg('Dark gray') }, ...NAMED_COLORS.slice(0, 6)];
+        groups.push({
+          label: msg('Text color'),
+          controls: textColors.map((c, k) => ({
+            kind: 'swatch' as const,
+            label: c.name,
+            color: c.color,
+            on: (lk.color ?? '#000000').toUpperCase() === c.color.toUpperCase(),
+            run: () => setLook({ color: k === 0 ? undefined : c.color }),
+          })),
+        });
+      }
     }
     return groups;
   };

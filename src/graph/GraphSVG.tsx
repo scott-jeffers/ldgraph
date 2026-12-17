@@ -23,7 +23,7 @@ import { MapGraph } from './mapDraw';
 import { kde } from '../stats/kde';
 import { formatTick, type NumFormat } from './numberFormat';
 import { BREAK_GAP, breakScale, isBroken } from './axisBreak';
-import type { DataSet, LineDash, SeriesStyle } from '../model/types';
+import type { DataSet, LineDash, SeriesStyle, TextLook, TextPart, AxisLook } from '../model/types';
 import { plainText, rich } from './richText';
 
 /** Graph geometry is laid out in CSS px at 96 dpi so mm sizes are exact on export. */
@@ -46,12 +46,63 @@ export function graphBox(o: Pick<GraphOptions, 'widthMm' | 'heightMm' | 'fontPt'
 /** Average glyph width of the graph's typeface, in em (graph/fonts.ts). */
 let FONT_EM = 0.55;
 const AXIS = 1.1; // ~0.8 pt
+// Axis looks, set per graph in applyStyle.
+let AXIS_W = AXIS;
+let AXIS_C = '#000';
+let AXIS_LOOK: AxisLook = {};
+const HEX = /^#[0-9a-f]{6}$/i;
+/** Stroke for axis lines, ticks and frames (scale: a fraction of the axis width, e.g. 0.8 for minor ticks). */
+export function axisStroke(scale = 1): { stroke: string; strokeWidth: number } {
+  return { stroke: AXIS_C, strokeWidth: AXIS_W * scale };
+}
+/** Where a tick runs, measured outward from the axis: [start, end] in px (minor ticks pass a shorter length). */
+export function tickSpan(len = TICK): [number, number] {
+  switch (AXIS_LOOK.ticks) {
+    case 'in': return [-len, 0];
+    case 'cross': return [-len, len];
+    case 'none': return [0, 0];
+    default: return [0, len];
+  }
+}
+/** Gridlines at each Y (and, where asked, X) tick, and the plot background and frame. */
+export function axisGrid(): { y: boolean; x: boolean } {
+  return { y: !!AXIS_LOOK.grid, x: !!AXIS_LOOK.xGrid };
+}
+const GRID_STROKE = { stroke: '#d6d6d6', strokeWidth: 0.7 };
+/** The plot area's fill, Y gridlines and frame, drawn behind the data. */
+function PlotBack({ left, top, right, bottom, ys }: { left: number; top: number; right: number; bottom: number; ys: number[] }) {
+  const bg = AXIS_LOOK.background && HEX.test(AXIS_LOOK.background) ? AXIS_LOOK.background : null;
+  return (
+    <>
+      {bg && <rect x={left} y={top} width={Math.max(1, right - left)} height={Math.max(1, bottom - top)} fill={bg} data-el="plot-back" />}
+      {AXIS_LOOK.grid && ys.filter((v) => v > top + 0.5 && v < bottom - 0.5).map((v) => <line key={`g${v}`} x1={left} x2={right} y1={v} y2={v} {...GRID_STROKE} data-grid="y" />)}
+      {AXIS_LOOK.frame && <rect x={left} y={top} width={Math.max(1, right - left)} height={Math.max(1, bottom - top)} fill="none" {...axisStroke()} data-frame="" />}
+    </>
+  );
+}
+/** Vertical gridlines at X ticks, for drawers with a number X axis. */
+export function XGrid({ xs, top, bottom }: { xs: number[]; top: number; bottom: number }) {
+  if (!AXIS_LOOK.xGrid) return null;
+  return <>{xs.map((v) => <line key={`gx${v}`} x1={v} x2={v} y1={top} y2={bottom} {...GRID_STROKE} data-grid="x" />)}</>;
+}
 const TICK = 4;
 // Text and marker sizes are set from each graph's options just before it is laid out.
 let LABEL_PT = 9;
 /** Graph title size in points: its own when set, else a little larger than the axis titles. */
 let TITLE_PT = 9.9;
 let TICK_PT = 8;
+let TEXT_LOOK: Partial<Record<TextPart, TextLook>> = {};
+/** Weight, slant and color for a kind of text, from the graph's text looks. Titles are bold unless turned off. */
+function look(part: TextPart): { fontWeight?: number; fontStyle?: string; fill?: string } {
+  const l = TEXT_LOOK[part] ?? {};
+  const boldByDefault = part === 'title' || part === 'xTitle' || part === 'yTitle';
+  const bold = l.bold ?? boldByDefault;
+  return {
+    fontWeight: bold ? 700 : boldByDefault ? 400 : undefined,
+    ...(l.italic ? { fontStyle: 'italic' } : {}),
+    ...(l.color && /^#[0-9a-f]{6}$/i.test(l.color) ? { fill: l.color } : {}),
+  };
+}
 let MARK = 1;
 let Y_RANGE: { min?: number; max?: number } = {};
 /** Y ticks typed by the person, their labels (any text) and minor ticks between them. */
@@ -136,7 +187,17 @@ function notesLayer(o: Graph['options'], W: number, H: number) {
 /** A bar's fill: the data set's pattern if it has one, else its color washed to `opacity`. */
 function barFill(i: number, color: string, opacity: number) {
   const pat = SERIES[i]?.pattern;
-  return pat ? { fill: `url(#pat-${GRAPH_ID}-${i})`, fillOpacity: 1 } : { fill: color, fillOpacity: opacity };
+  return pat ? { fill: `url(#pat-${GRAPH_ID}-${i})`, fillOpacity: 1 } : { fill: color, fillOpacity: fillOf(i) ?? opacity };
+}
+/** A data set's own fill opacity (0 to 1), if set. */
+function fillOf(i: number): number | undefined {
+  const f = SERIES[i]?.fillOpacity;
+  return f != null && Number.isFinite(f) ? Math.max(0, Math.min(1, f)) : undefined;
+}
+/** A data set's marker radius: the drawing's, times its own marker size. */
+function markR(i: number, r: number): number {
+  const k = SERIES[i]?.markerScale;
+  return k != null && Number.isFinite(k) ? r * Math.max(0.5, Math.min(2.5, k)) : r;
 }
 /** Per-data-set style by data set index, from the graph's series overrides. */
 let SERIES: (SeriesStyle | undefined)[] = [];
@@ -161,6 +222,14 @@ function dashOf(i: number): LineDash | undefined {
   return SERIES[i]?.dash ?? LINE_DASH;
 }
 /** Props for a data set's line: width, dash and round dots. */
+/** A fitted curve's stroke: its own thickness and pattern where set, else the data set's line. */
+function fitProps(i: number) {
+  const st = SERIES[i];
+  if (st?.fitWidth == null && !st?.fitDash) return lineProps(i);
+  const w = st?.fitWidth != null ? Math.max(0.25, Math.min(6, st.fitWidth)) * PT : lineWOf(i, 1.5);
+  const dash = st?.fitDash ?? dashOf(i);
+  return { strokeWidth: w, strokeDasharray: dashArray(dash, w), strokeLinecap: dash === 'dot' || dash === 'dashdot' ? ('round' as const) : undefined };
+}
 function lineProps(i: number, base = 1.5, dash = dashOf(i)) {
   const w = lineWOf(i, base);
   return { strokeWidth: w, strokeDasharray: dashArray(dash, w), strokeLinecap: dash === 'dot' || dash === 'dashdot' ? ('round' as const) : undefined };
@@ -179,7 +248,11 @@ function capOf(i: number, base: number): number {
 function applyStyle(o: Graph['options'], datasets: DataSet[], graphId = '') {
   GRAPH_ID = graphId;
   TICK_PT = o.fontPt ?? 8;
-  LABEL_PT = TICK_PT + 1;
+  LABEL_PT = o.labelPt ?? TICK_PT + 1;
+  TEXT_LOOK = o.textLook ?? {};
+  AXIS_LOOK = o.axisLook ?? {};
+  AXIS_W = AXIS_LOOK.width && AXIS_LOOK.width > 0 ? Math.min(6, AXIS_LOOK.width) * PT : AXIS;
+  AXIS_C = AXIS_LOOK.color && HEX.test(AXIS_LOOK.color) ? AXIS_LOOK.color : '#000';
   TITLE_PT = o.titlePt ?? LABEL_PT * 1.1;
   FONT_EM = fontInfo(o.fontFamily).em;
   MARK = o.markerScale ?? 1;
@@ -585,25 +658,26 @@ function YAxis({ y, left, top, bottom, title, right }: { y: ReturnType<typeof sc
   const log = isLogScale(y);
   return (
     <>
+    {right !== undefined && <PlotBack left={left} top={top} right={right} bottom={bottom} ys={ticks.map((t) => y(t))} />}
     {right !== undefined && <PlotMark left={left} top={top} right={right} bottom={bottom} />}
-    <g data-el="axis-y" tabIndex={-1}>
+    <g data-el="axis-y" tabIndex={-1} {...look('ticks')}>
       {/* A wider invisible target so the thin axis is easy to right-click. */}
       <rect data-screen-only x={left - widest - TICK - (title ? 8 + LABEL_PT * PT : 0) - 6} y={top} width={widest + TICK + (title ? 8 + LABEL_PT * PT : 0) + 10} height={Math.max(1, bottom - top)} fill="transparent" />
       {isBroken(y) ? (
         <>
-          <line x1={left} x2={left} y1={y.gapPx[0]} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
-          <line x1={left} x2={left} y1={top} y2={y.gapPx[1]} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
-          <path d={`M${left - 4},${y.gapPx[0] + 2}l8,-4M${left - 4},${y.gapPx[1] + 2}l8,-4`} stroke="#000" strokeWidth={AXIS} />
+          <line x1={left} x2={left} y1={y.gapPx[0]} y2={bottom} {...axisStroke()} strokeLinecap="square" />
+          <line x1={left} x2={left} y1={top} y2={y.gapPx[1]} {...axisStroke()} strokeLinecap="square" />
+          <path d={`M${left - 4},${y.gapPx[0] + 2}l8,-4M${left - 4},${y.gapPx[1] + 2}l8,-4`} {...axisStroke()} />
         </>
       ) : (
-        <line x1={left} x2={left} y1={top} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+        <line x1={left} x2={left} y1={top} y2={bottom} {...axisStroke()} strokeLinecap="square" />
       )}
       {(log && !Y_MINOR ? minorLogTicks(y.domain()) : minorTicks(ticks, Y_MINOR, y.domain(), log)).map((t) => (
-        <line key={`m${t}`} x1={left - TICK * 0.55} x2={left} y1={y(t)} y2={y(t)} stroke="#000" strokeWidth={AXIS * 0.8} />
+        <line key={`m${t}`} x1={left - tickSpan(TICK * 0.55)[0]} x2={left - tickSpan(TICK * 0.55)[1]} y1={y(t)} y2={y(t)} {...axisStroke(0.8)} />
       ))}
       {ticks.map((t) => (
         <g key={t} transform={`translate(${left},${y(t)})`}>
-          <line x1={-TICK} x2={0} stroke="#000" strokeWidth={AXIS} />
+          <line x1={-tickSpan()[0]} x2={-tickSpan()[1]} {...axisStroke()} />
           <text x={-TICK - 3} dy="0.32em" textAnchor="end" fontSize={TICK_PT * PT}>
             {ownLabel(Y_TICKS, Y_LABELS, t) ?? (log ? <PowerOfTen v={t} /> : fmtTick(t, step))}
           </text>
@@ -614,7 +688,7 @@ function YAxis({ y, left, top, bottom, title, right }: { y: ReturnType<typeof sc
           transform={withMove('yTitle', `translate(${left - TICK - 8 - widest},${mid}) rotate(-90)`)}
           textAnchor="middle"
           fontSize={LABEL_PT * PT}
-          fontWeight={700}
+          {...look('yTitle')}
           data-el="y-title"
         >
           {rich(title, LABEL_PT * PT)}
@@ -667,17 +741,17 @@ function RightYAxis({ y, right, top, bottom, title }: { y: ReturnType<typeof sca
   return (
     <g data-el="axis-y2" tabIndex={-1}>
       <rect data-screen-only x={right} y={top} width={widest + TICK + (title ? 8 + LABEL_PT * PT : 0) + 10} height={Math.max(1, bottom - top)} fill="transparent" />
-      <line x1={right} x2={right} y1={top} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <line x1={right} x2={right} y1={top} y2={bottom} {...axisStroke()} strokeLinecap="square" />
       {ticks.map((t) => (
         <g key={t} transform={`translate(${right},${y(t)})`}>
-          <line x1={0} x2={TICK} stroke="#000" strokeWidth={AXIS} />
+          <line x1={tickSpan()[0]} x2={tickSpan()[1]} {...axisStroke()} />
           <text x={TICK + 3} dy="0.32em" fontSize={TICK_PT * PT}>
             {fmtTick(t, step)}
           </text>
         </g>
       ))}
       {title && (
-        <text transform={withMove('y2Title', `translate(${right + TICK + 8 + widest},${(top + bottom) / 2}) rotate(90)`)} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="y2-title" tabIndex={-1}>
+        <text transform={withMove('y2Title', `translate(${right + TICK + 8 + widest},${(top + bottom) / 2}) rotate(90)`)} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('yTitle')} data-el="y2-title" tabIndex={-1}>
           {rich(title, LABEL_PT * PT)}
         </text>
       )}
@@ -788,11 +862,12 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
     const shape = shapeOf(s.i);
     const e = errorHalf(d, o.errorBar);
     const eLow = errorLow(d, o.errorBar);
-    const points = o.showPoints ? beeswarm(s.vals, (v) => y(v), r, bw * 0.42) : [];
+    const points = o.showPoints ? beeswarm(s.vals, (v) => y(v), markR(s.i, r), bw * 0.42) : [];
     const pointMarks = points.map((p, j) => (
       <path
         key={j}
-        d={shapePath(shape, r)}
+        d={shapePath(shape, markR(s.i, r))}
+        fillOpacity={fillOf(s.i)}
         transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`}
         fill={o.style === 'bar' ? '#fff' : markFill(s.i, color)}
         stroke={o.style === 'bar' || SERIES[s.i]?.open ? color : '#fff'}
@@ -838,7 +913,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
           <rect data-screen-only x={x(k)} width={bw} y={top} height={Math.max(1, bottom - top)} fill="transparent" />
           {s.rows.map((v, r) =>
             v === null ? null : (
-              <path key={r} d={shapePath(shape, r0)} transform={`translate(${cx.toFixed(2)},${y(v).toFixed(2)})`} fill={markFill(s.i, color)} stroke={SERIES[s.i]?.open ? color : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-v={v}>
+              <path key={r} d={shapePath(shape, markR(s.i, r0))} fillOpacity={fillOf(s.i)} transform={`translate(${cx.toFixed(2)},${y(v).toFixed(2)})`} fill={markFill(s.i, color)} stroke={SERIES[s.i]?.open ? color : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-v={v}>
                 <title>{`${s.title}, ${table.rowTitles?.[r] || `row ${r + 1}`}: ${v}`}</title>
               </path>
             ),
@@ -910,21 +985,21 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={top} bottom={bottom} title={o.yTitle} right={right} />
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
-      <g data-el="axis-x" tabIndex={-1}>
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
       <rect data-screen-only x={left} y={xAxisY - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
-      <line x1={left} x2={right} y1={xAxisY} y2={xAxisY} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <line x1={left} x2={right} y1={xAxisY} y2={xAxisY} {...axisStroke()} strokeLinecap="square" />
       {y.domain()[0] < 0 && y.domain()[1] > 0 && <line x1={left} x2={right} y1={y(0)} y2={y(0)} stroke="#000" strokeWidth={0.6} strokeDasharray="2 2" />}
       {sets.map((s, k) => {
         const cx = x(k)! + bw / 2;
         return (
           <g key={s.i} transform={`translate(${cx},${xAxisY})`}>
-            <line y1={0} y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
             {rotate ? (
               <text
                 transform={upright ? `translate(0,${TICK + 3}) rotate(-90)` : `translate(4,${TICK + 4}) rotate(-45)`}
@@ -950,7 +1025,7 @@ function columnGraph(table: DataTable, graph: Graph, W: number, H: number, cmp: 
       })}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
@@ -1087,22 +1162,23 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
+      <XGrid xs={xticks.map((t) => x(t))} top={titleH} bottom={bottom} />
       {y2 && RightYAxis({ y: y2, right, top: titleH, bottom, title: o.y2Title ?? '' })}
-      <g data-el="axis-x" tabIndex={-1}>
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={TICK_PT * PT + 13} fill="transparent" />
-      <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <line x1={left} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
       {xminor.map((t) => (
-        <line key={`m${t}`} x1={x(t)} x2={x(t)} y1={bottom} y2={bottom + TICK * 0.55} stroke="#000" strokeWidth={AXIS * 0.8} />
+        <line key={`m${t}`} x1={x(t)} x2={x(t)} y1={bottom + tickSpan(TICK * 0.55)[0]} y2={bottom + tickSpan(TICK * 0.55)[1]} {...axisStroke(0.8)} />
       ))}
       {xticks.map((t) => (
         <g key={t} transform={`translate(${x(t)},${bottom})`}>
-          <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+          <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
           <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
             {ownLabel(xOwn, o.xTickLabels, t) ?? (logX ? <PowerOfTen v={t} /> : xDateTicks ? xDateTicks.find((d) => d.v === t)?.label : fmtTick(t, xstep))}
           </text>
@@ -1110,7 +1186,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       ))}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
@@ -1131,7 +1207,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
             {fit && (
               <g data-el="curve" data-i={s.i}>
                 <polyline points={curvePath(fit, y)} fill="none" stroke="transparent" strokeWidth={8} data-screen-only />
-                <polyline clipPath={`url(#clip-${graph.id})`} points={curvePath(fit, y)} fill="none" stroke={color} {...lineProps(s.i)} />
+                <polyline clipPath={`url(#clip-${graph.id})`} points={curvePath(fit, y)} fill="none" stroke={color} {...fitProps(s.i)} />
               </g>
             )}
             {o.style === 'area' && s.pts.length > 1 && (() => {
@@ -1180,7 +1256,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
                 ) : null,
               )}
             {(showReps ? s.pts.flatMap((p) => p.reps.map((v) => ({ x: p.x, v }))) : s.pts.map((p) => ({ x: p.x, v: p.mean }))).map((p, j) => (
-              <path key={j} d={shapePath(shape, r)} transform={`translate(${x(p.x).toFixed(2)},${y(p.v).toFixed(2)})`} fill={markFill(s.i, color)} stroke={SERIES[s.i]?.open ? color : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-x={p.x} data-v={p.v}>
+              <path key={j} d={shapePath(shape, markR(s.i, r))} fillOpacity={fillOf(s.i)} transform={`translate(${x(p.x).toFixed(2)},${y(p.v).toFixed(2)})`} fill={markFill(s.i, color)} stroke={SERIES[s.i]?.open ? color : '#fff'} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0.6} data-el="point" data-i={s.i} data-x={p.x} data-v={p.v}>
                 <title>{`${s.title}: X=${p.x}, Y=${+p.v.toPrecision(6)}`}</title>
               </path>
             ))}
@@ -1199,11 +1275,11 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
         </g>
       )}
       {showLegend && (
-        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + rightW + 12},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + rightW + 12},${titleH + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
           {series.map((s, k) => (
             <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={s.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, s.i)} {...lineProps(s.i)} />
-              <path d={shapePath(shapeOf(s.i), r)} transform="translate(7,0)" fill={markFill(s.i, colorOf(o.palette, s.i))} stroke={colorOf(o.palette, s.i)} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0} />
+              <path d={shapePath(shapeOf(s.i), Math.min(markR(s.i, r), 5))} fillOpacity={fillOf(s.i)} transform="translate(7,0)" fill={markFill(s.i, colorOf(o.palette, s.i))} stroke={colorOf(o.palette, s.i)} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0} />
               <text x={19} dy="0.32em" fontSize={TICK_PT * PT}>
                 {legendTitle(s)}
               </text>
@@ -1375,20 +1451,20 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
-      <g data-el="axis-x" tabIndex={-1}>
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
       <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={xLabelH + 3} fill="transparent" />
-      <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <line x1={left} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
       {rows.map((_, a) => {
         const cx = outer(a)! + outer.bandwidth() / 2;
         return (
           <g key={a} transform={`translate(${cx},${bottom})`}>
-            <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
             <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT} data-tick="row" data-row={rows[a]}>
               {labels[a]}
             </text>
@@ -1397,7 +1473,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       })}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
@@ -1428,7 +1504,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
           const hasErr = o.errorBar !== 'none' && Number.isFinite(e) && e > 0;
           const yb = y(Math.max(y.domain()[0], 0));
           const ym = y(d.mean);
-          const pts = o.showPoints && d.points.length > 1 ? beeswarm(d.points, (v) => y(v), rr, bw * 0.4) : [];
+          const pts = o.showPoints && d.points.length > 1 ? beeswarm(d.points, (v) => y(v), markR(s.i, rr), bw * 0.4) : [];
           return (
             <g key={`${a}-${b}`} data-el="series" data-i={s.i}>
               {isBar ? (
@@ -1439,7 +1515,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
                 <line x1={cx - bw * 0.3} x2={cx + bw * 0.3} y1={ym} y2={ym} stroke="#000" strokeWidth={AXIS * 1.3} />
               )}
               {pts.map((p, j) => (
-                <path key={j} d={shapePath(shape, rr)} transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`} fill={isBar ? '#fff' : markFill(s.i, color)} stroke={isBar || SERIES[s.i]?.open ? color : '#fff'} strokeWidth={isBar || SERIES[s.i]?.open ? 0.9 : 0.5} data-el="point" data-i={s.i} data-v={p.v} />
+                <path key={j} d={shapePath(shape, markR(s.i, rr))} fillOpacity={isBar ? undefined : fillOf(s.i)} transform={`translate(${(cx + p.dx).toFixed(2)},${y(p.v).toFixed(2)})`} fill={isBar ? '#fff' : markFill(s.i, color)} stroke={isBar || SERIES[s.i]?.open ? color : '#fff'} strokeWidth={isBar || SERIES[s.i]?.open ? 0.9 : 0.5} data-el="point" data-i={s.i} data-v={p.v} />
               ))}
               {hasErr && (() => {
                 const cw = capOf(s.i, capW);
@@ -1457,7 +1533,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       )}
       {BreakBand({ y, left, right })}
       {showLegend && (
-        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
           {sets.map((s, k) => (
             <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={s.i}>
               <rect x={0} y={-4} width={9} height={8} {...(isBar ? barFill(s.i, colorOf(o.palette, s.i), isStacked ? 0.55 : 0.22) : { fill: colorOf(o.palette, s.i) })} stroke={colorOf(o.palette, s.i)} />
@@ -1515,17 +1591,17 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={(left + right) / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={o.yTitle} right={right} />
       {o.zeroLine && <ZeroLine y={y} left={left} right={right} />}
-      <g data-el="axis-x" tabIndex={-1}>
-      <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
+      <line x1={left} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
       {xticks.map((t) => (
         <g key={t} transform={`translate(${x(t)},${bottom})`}>
-          <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+          <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
           <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
             {fmtTick(t, xstep)}
           </text>
@@ -1533,7 +1609,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
       ))}
       </g>
       {o.xTitle && (
-        <text x={(left + right) / 2} y={bottom + TICK_PT * PT + 16 + LABEL_PT * PT} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={bottom + TICK_PT * PT + 16 + LABEL_PT * PT} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
@@ -1587,7 +1663,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
         );
       })}
       {showLegend && (
-        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 12},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 12},${titleH + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
           {curves.map((c, k) => (
             <g key={c.i} transform={legendAt(`i${c.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={c.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, c.i)} strokeWidth={1.5} strokeDasharray={k % 2 ? '4 2' : undefined} />
@@ -1641,12 +1717,12 @@ function partsGraph(table: DataTable, graph: Graph, W: number, H: number) {
   return (
     <g>
       {o.title && (
-        <text x={W / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+        <text x={W / 2} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
           {rich(o.title, TITLE_PT * PT)}
         </text>
       )}
       {arcs}
-      <g transform={withMove('legend', `translate(${cx + R + 14},${cy - (parts.length * (TICK_PT * PT + 6)) / 2 + 6})`)} data-el="legend" tabIndex={-1}>
+      <g transform={withMove('legend', `translate(${cx + R + 14},${cy - (parts.length * (TICK_PT * PT + 6)) / 2 + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
         {parts.map((p, k) => (
           <g key={p.r} transform={legendAt(`r${p.r}`, `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-row={p.r}>
             <rect x={0} y={-4} width={9} height={8} fill={k < 6 ? colorFor(o.palette, k) : '#9a9a9a'} />
@@ -1735,4 +1811,4 @@ function EmptyNote({ W, H, text }: { W: number; H: number; text: string }) {
 }
 
 /** Shared with graph renderers in their own files (histogram.tsx). */
-export { TITLE_PT, errorHalf, errorLow, markFill, shapeOf, wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth };
+export { look, markR, fillOf, TITLE_PT, errorHalf, errorLow, markFill, shapeOf, wholeYTicks, AXIS, EmptyNote, LABEL_PT, LEGEND_TOP, PT, TICK, TICK_PT, YAxis, colorOf, fmtTick, legendRows, niceY, stepTicks, textWidth, yAxisWidth };

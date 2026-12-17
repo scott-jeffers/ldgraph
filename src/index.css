@@ -5607,7 +5607,8 @@ input.sheet-name:focus {
   cursor: default;
 }
 .cm-q-swatch,
-.cm-q-marker {
+.cm-q-marker,
+.cm-q-toggle {
   width: 24px;
   height: 24px;
   padding: 0;
@@ -7027,3 +7028,52 @@ input.sheet-name:focus {
 .spec-row input {
   width: 84px;
 }
+
+.cm-q-toggle span {
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* Format panel: bold, italic and color for each kind of graph text, one compact row each. */
+.text-looks {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.text-look {
+  display: grid;
+  grid-template-columns: 1fr 26px 26px 30px;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.text-look .tl-btn {
+  height: 26px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  font-family: Georgia, serif;
+}
+.text-look .tl-btn b {
+  font-family: inherit;
+}
+.text-look .tl-btn.on {
+  border-color: var(--select);
+  background: color-mix(in srgb, var(--select) 14%, var(--paper));
+}
+.text-look input[type="color"] {
+  width: 30px;
+  height: 26px;
+  padding: 1px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+/* Axis look: thickness and color side by side, color wells the same size as the text-look ones. */
+.axis-look { display: grid; gap: 6px; margin-top: 6px; }
+.axis-look-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.axis-look-row .field { margin: 0; }
+.axis-color input[type="color"] { width: 34px; height: 26px; padding: 1px; border: 1px solid var(--line, #cfcfd8); border-radius: 4px; background: #fff; cursor: pointer; }

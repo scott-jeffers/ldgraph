@@ -26,7 +26,7 @@ import { AxisDialog } from "./AxisDialog";
 import { TemplateDialog } from "./TemplateDialog";
 import { FormatDialog, type FormatTarget } from "./FormatDialog";
 import { FontFields } from "./FontFields";
-import type { GraphNote, LineDash, MultiPick, SeriesStyle } from "../model/types";
+import type { AxisLook, GraphNote, GraphOptions, LineDash, MultiPick, SeriesStyle } from "../model/types";
 import { categoryVars, numberVars, pickedVars } from "../graph/multiGraphs";
 import { bubbleTime } from "../graph/moreGraphs";
 import { BubblePlayer } from "./BubblePlayer";
@@ -1479,6 +1479,9 @@ export const GraphView = forwardRef<
               </select>
             </label>
           )}
+          {k !== "parts" && !["map", "ternary", "scatter3d", "heatmap", "cellplot", "splom", "parallel"].includes(o.style) && (
+            <AxisLookFields o={o} set={set} xy={isXY} />
+          )}
           {k !== "parts" && k !== "contingency" && (
             <div className="field">
               <span>{t("Marker size")}</span>
@@ -1837,3 +1840,71 @@ export const GraphView = forwardRef<
     </div>
   );
 });
+
+/** Axis line thickness and color, tick direction, gridlines, a frame round the plot and its background. */
+function AxisLookFields({ o, set, xy }: { o: GraphOptions; set: (patch: Partial<GraphOptions>, key?: string) => void; xy: boolean }) {
+  const t = useT();
+  const a = o.axisLook ?? {};
+  const patch = (p: Partial<AxisLook>) => {
+    const next: AxisLook = { ...a, ...p };
+    for (const key of Object.keys(next) as (keyof AxisLook)[]) if (next[key] === undefined || next[key] === false) delete next[key];
+    set({ axisLook: Object.keys(next).length ? next : undefined }, "axisLook");
+  };
+  return (
+    <div className="axis-look" data-section="axis-look" data-learn="axis-look">
+      <div className="axis-look-row">
+        <label className="field">
+          <span>{t("Axis thickness")}</span>
+          <select data-field="axis-width" value={String(a.width ?? 0.8)} onChange={(e) => patch({ width: +e.target.value === 0.8 ? undefined : +e.target.value })}>
+            {[0.5, 0.8, 1, 1.5, 2, 3].map((w) => (
+              <option key={w} value={String(w)}>{`${w} pt`}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field axis-color">
+          <span>{t("Axis color")}</span>
+          <input type="color" aria-label={t("Axis color")} value={a.color ?? "#000000"} onChange={(e) => patch({ color: e.target.value.toLowerCase() === "#000000" ? undefined : e.target.value })} />
+        </label>
+      </div>
+      <div className="field">
+        <span>{t("Tick marks")}</span>
+        <Seg<string>
+          label={t("Tick marks")}
+          value={a.ticks ?? "out"}
+          onChange={(v) => patch({ ticks: v === "out" ? undefined : (v as AxisLook["ticks"]) })}
+          options={[
+            { v: "out", label: msg("Out") },
+            { v: "in", label: msg("In") },
+            { v: "cross", label: msg("Across") },
+            { v: "none", label: msg("None") },
+          ]}
+        />
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={!!a.grid} onChange={(e) => patch({ grid: e.target.checked })} />
+        {t("Gridlines across the plot")}
+      </label>
+      {xy && (
+        <label className="check">
+          <input type="checkbox" checked={!!a.xGrid} onChange={(e) => patch({ xGrid: e.target.checked })} />
+          {t("Gridlines up the plot")}
+        </label>
+      )}
+      <label className="check">
+        <input type="checkbox" checked={!!a.frame} onChange={(e) => patch({ frame: e.target.checked })} />
+        {t("Frame round the plot")}
+      </label>
+      <div className="axis-look-row">
+        <label className="field axis-color">
+          <span>{t("Plot background")}</span>
+          <input type="color" aria-label={t("Plot background")} value={a.background ?? "#ffffff"} onChange={(e) => patch({ background: e.target.value.toLowerCase() === "#ffffff" ? undefined : e.target.value })} />
+        </label>
+        {a.background && (
+          <button type="button" className="btn ghost small" onClick={() => patch({ background: undefined })}>
+            {t("No background")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

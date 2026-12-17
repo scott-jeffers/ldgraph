@@ -64,7 +64,8 @@ export type MenuEntry = MenuAction | MenuSub | MenuSeparator | MenuHeading;
 export type QuickControl =
   | { kind: 'swatch'; label: string; color: string; on: boolean; run: () => void }
   | { kind: 'marker'; label: string; shape: string; color: string; open?: boolean; on: boolean; disabled?: string | false; run: () => void }
-  | { kind: 'step'; label: string; value: string; dec?: () => void; inc?: () => void };
+  | { kind: 'step'; label: string; value: string; dec?: () => void; inc?: () => void }
+  | { kind: 'toggle'; label: string; glyph: 'B' | 'I'; on: boolean; run: () => void };
 
 export interface QuickGroup {
   label: string;

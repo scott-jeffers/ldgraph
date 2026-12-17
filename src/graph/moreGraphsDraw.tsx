@@ -11,7 +11,7 @@ import { clean } from '../stats/descriptive';
 import { formatP } from '../stats/format';
 import { shapePath } from './palette';
 import { plainText, rich } from './richText';
-import { AXIS, EmptyNote, LABEL_PT, TITLE_PT, PT, PlotMark, TICK, TICK_PT, YAxis, colorOf, errorHalf, errorLow, fmtTick, markFill, niceY, shapeOf, textWidth, yAxisWidth, titleBand } from './GraphSVG';
+import { look, AXIS, EmptyNote, LABEL_PT, TITLE_PT, PT, PlotMark, TICK, TICK_PT, YAxis, colorOf, errorHalf, errorLow, fmtTick, markFill, niceY, shapeOf, textWidth, yAxisWidth, titleBand, axisStroke, tickSpan, markR, fillOf } from './GraphSVG';
 import { rowGroups } from './multiGraphs';
 import { HEAT_RAMP, VOLCANO_DEFAULT, bubbleKey, bubblePoints, bubbleRadius, bubbleTime, heatColor, heatInk, volcanoPoints } from './moreGraphs';
 
@@ -20,7 +20,7 @@ type Linear = ReturnType<typeof scaleLinear<number, number>>;
 function title(o: Graph['options'], x: number) {
   if (!o.title) return null;
   return (
-    <text x={x} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+    <text x={x} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
       {rich(o.title, TITLE_PT * PT)}
     </text>
   );
@@ -32,12 +32,12 @@ function xAxis({ x, left, right, bottom, H, title }: { x: Linear; left: number; 
   const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
   return (
     <>
-      <g data-el="axis-x" tabIndex={-1}>
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
         <rect data-screen-only x={left} y={bottom - 3} width={Math.max(1, right - left)} height={TICK_PT * PT + 13} fill="transparent" />
-        <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+        <line x1={left} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
         {ticks.map((t) => (
           <g key={t} transform={`translate(${x(t)},${bottom})`}>
-            <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
             <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={TICK_PT * PT}>
               {fmtTick(t, step)}
             </text>
@@ -45,7 +45,7 @@ function xAxis({ x, left, right, bottom, H, title }: { x: Linear; left: number; 
         ))}
       </g>
       {title && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(title, LABEL_PT * PT)}
         </text>
       )}
@@ -99,8 +99,8 @@ export function hbarGraph(table: DataTable, graph: Graph, W: number, H: number) 
     <g>
       <PlotMark left={left} top={titleH} right={right} bottom={bottom} />
       {title(o, (left + right) / 2)}
-      <g data-el="axis-y" tabIndex={-1}>
-        <line x1={left} x2={left} y1={titleH} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <g data-el="axis-y" tabIndex={-1} {...look('ticks')}>
+        <line x1={left} x2={left} y1={titleH} y2={bottom} {...axisStroke()} strokeLinecap="square" />
         {rows.map((row, k) => (
           <text key={row.i} x={left - 6} y={(band(k) ?? 0) + bh / 2} dy="0.32em" textAnchor="end" fontSize={TICK_PT * PT} data-tick="ds" data-i={row.i}>
             {row.title}
@@ -126,7 +126,7 @@ export function hbarGraph(table: DataTable, graph: Graph, W: number, H: number) 
             )}
             {pts &&
               row.vals.map((v, j) => (
-                <path key={j} d={shapePath(shapeOf(row.i), r)} transform={`translate(${x(v).toFixed(2)},${(mid + jitter(j, row.vals.length, bh * 0.3)).toFixed(2)})`} fill={markFill(row.i, color)} stroke="#fff" strokeWidth={0.6} data-el="point" data-i={row.i} data-v={v}>
+                <path key={j} d={shapePath(shapeOf(row.i), markR(row.i, r))} fillOpacity={fillOf(row.i)} transform={`translate(${x(v).toFixed(2)},${(mid + jitter(j, row.vals.length, bh * 0.3)).toFixed(2)})`} fill={markFill(row.i, color)} stroke="#fff" strokeWidth={0.6} data-el="point" data-i={row.i} data-v={v}>
                   <title>{`${row.title}: ${v}`}</title>
                 </path>
               ))}
@@ -198,14 +198,14 @@ export function heatmapGraph(table: DataTable, graph: Graph, W: number, H: numbe
           }),
         )}
       </g>
-      <g data-el="axis-y" tabIndex={-1}>
+      <g data-el="axis-y" tabIndex={-1} {...look('ticks')}>
         {rowLabels.map((l, a) => (
           <text key={a} x={left - 6} y={titleH + (a + 0.5) * ch} dy="0.32em" textAnchor="end" fontSize={fs} data-tick="row" data-row={rows[a]}>
             {l}
           </text>
         ))}
       </g>
-      <g data-el="axis-x" tabIndex={-1}>
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
         {sets.map((s, b) => (
           <text key={s.i} x={left + (b + 0.5) * cw} y={bottom + 6} dy="0.71em" textAnchor="middle" fontSize={fs} data-tick="ds" data-i={s.i}>
             {s.title}
@@ -213,11 +213,11 @@ export function heatmapGraph(table: DataTable, graph: Graph, W: number, H: numbe
         ))}
       </g>
       {o.xTitle && (
-        <text transform={withMove('xTitle', `translate(${LABEL_PT * PT},${(titleH + bottom) / 2}) rotate(-90)`)} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1}>
+        <text transform={withMove('xTitle', `translate(${LABEL_PT * PT},${(titleH + bottom) / 2}) rotate(-90)`)} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1}>
           {rich(o.xTitle, LABEL_PT * PT)}
         </text>
       )}
-      <g transform={withMove('legend', `translate(${right + 10},${keyTop})`)} data-el="legend" tabIndex={-1}>
+      <g transform={withMove('legend', `translate(${right + 10},${keyTop})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
         <defs>
           <linearGradient id={gid} x1="0" y1="1" x2="0" y2="0">
             {HEAT_RAMP.map((c, k) => (
@@ -230,7 +230,7 @@ export function heatmapGraph(table: DataTable, graph: Graph, W: number, H: numbe
           const yy = keyH - ((t - lo) / span) * keyH;
           return (
             <g key={t} transform={`translate(${barW},${yy})`}>
-              <line x2={3} stroke="#000" strokeWidth={AXIS} />
+              <line x2={3} {...axisStroke()} />
               <text x={6} dy="0.32em" fontSize={fs}>
                 {fmtTick(t, keyStep)}
               </text>
@@ -304,7 +304,7 @@ export function bubbleGraph(table: DataTable, graph: Graph, W: number, H: number
       </g>
       {xAxis({ x, left, right, bottom, H, title: xTitle })}
       {groups && groups.levels.length > 0 && (
-        <g transform={`translate(${right + 12},${keyBottom + 10})`} data-el="legend" tabIndex={-1}>
+        <g transform={`translate(${right + 12},${keyBottom + 10})`} {...look('legend')} data-el="legend" tabIndex={-1}>
           <text y={0} dy="0.71em" fontSize={fs} fontWeight={700}>
             {name(sel.color!)}
           </text>
@@ -319,7 +319,7 @@ export function bubbleGraph(table: DataTable, graph: Graph, W: number, H: number
         </g>
       )}
       {key.length > 0 && (
-        <g transform={withMove('legend', `translate(${right + 12},${titleH + 4})`)} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', `translate(${right + 12},${titleH + 4})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
           <text x={0} y={0} dy="0.71em" fontSize={fs} fontWeight={700}>
             {name(sel.size)}
           </text>
@@ -403,7 +403,7 @@ export function volcanoGraph(table: DataTable, graph: Graph, W: number, H: numbe
       </g>
       {xAxis({ x, left, right, bottom, H, title: xTitle })}
       {o.legend !== false && (
-        <g transform={withMove('legend', `translate(${right + 12},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
+        <g transform={withMove('legend', `translate(${right + 12},${titleH + 6})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
           {legend.map((l, k) => (
             <g key={l.cls} transform={`translate(0,${k * (fs + 6)})`} data-el="legend-item" data-id={l.cls}>
               <path d={shapePath(VOLCANO_SHAPES[l.cls], r)} transform="translate(5,0)" fill={VOLCANO_COLORS[l.cls]} />

@@ -9,7 +9,7 @@ import { usedRows } from '../model/factory';
 import { mv, withMove } from './moved';
 import { shapePath } from './palette';
 import { rich } from './richText';
-import { AXIS, EmptyNote, LABEL_PT, PT, TICK, TICK_PT, TITLE_PT, YAxis, colorOf, fmtTick, niceY, shapeOf, textWidth, titleBand, yAxisWidth } from './GraphSVG';
+import { look, AXIS, EmptyNote, LABEL_PT, PT, TICK, TICK_PT, TITLE_PT, YAxis, colorOf, fmtTick, niceY, shapeOf, textWidth, titleBand, yAxisWidth, axisStroke, tickSpan } from './GraphSVG';
 import { heatColor } from './moreGraphs';
 import { categoryVars, cell, clusterLayout, completeRows, dendrogramPath, contourGrid, isoBands, numberVars, pickedVars, project3d, rangeOf, rowGroups, ternaryPoints, ternaryXY, varName } from './multiGraphs';
 
@@ -19,7 +19,7 @@ const FS = () => TICK_PT * PT;
 function title(o: Graph['options'], x: number) {
   if (!o.title) return null;
   return (
-    <text x={x} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} fontWeight={700} data-el="title" tabIndex={-1} transform={mv('title')}>
+    <text x={x} y={TITLE_PT * PT} textAnchor="middle" fontSize={TITLE_PT * PT} {...look('title')} data-el="title" tabIndex={-1} transform={mv('title')}>
       {rich(o.title, TITLE_PT * PT)}
     </text>
   );
@@ -35,7 +35,7 @@ function groupLegend(o: Graph['options'], groups: { levels: string[] } | null, n
   return {
     w,
     el: (xx: number) => (
-      <g transform={withMove('legend', `translate(${xx},${top + 2})`)} data-el="legend" tabIndex={-1}>
+      <g transform={withMove('legend', `translate(${xx},${top + 2})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
         <text y={0} dy="0.71em" fontSize={fs} fontWeight={700}>
           {name}
         </text>
@@ -74,11 +74,11 @@ function bottomAxis(x: Linear, left: number, right: number, bottom: number, labe
   const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
   return (
     <>
-      <g data-el="axis-x" tabIndex={-1}>
-        <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="#000" strokeWidth={AXIS} strokeLinecap="square" />
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
+        <line x1={left} x2={right} y1={bottom} y2={bottom} {...axisStroke()} strokeLinecap="square" />
         {ticks.map((t) => (
           <g key={t} transform={`translate(${x(t)},${bottom})`}>
-            <line y2={TICK} stroke="#000" strokeWidth={AXIS} />
+            <line y1={tickSpan()[0]} y2={tickSpan()[1]} {...axisStroke()} />
             <text y={TICK + 3} dy="0.71em" textAnchor="middle" fontSize={FS()}>
               {fmtTick(t, step)}
             </text>
@@ -86,7 +86,7 @@ function bottomAxis(x: Linear, left: number, right: number, bottom: number, labe
         ))}
       </g>
       {label && (
-        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
+        <text x={(left + right) / 2} y={H - 4} textAnchor="middle" fontSize={LABEL_PT * PT} {...look('xTitle')} data-el="axis-x" tabIndex={-1} transform={mv('xTitle')}>
           {rich(label, LABEL_PT * PT)}
         </text>
       )}
@@ -162,7 +162,7 @@ export function splomGraph(table: DataTable, graph: Graph, W: number, H: number)
       }
       cells.push(
         <g key={`${i}-${j}`} data-el="series" data-i={0}>
-          <rect x={x0} y={y0} width={inner} height={inner} fill="none" stroke="#000" strokeWidth={AXIS} />
+          <rect x={x0} y={y0} width={inner} height={inner} fill="none" {...axisStroke()} />
           {body}
         </g>,
       );
@@ -177,7 +177,7 @@ export function splomGraph(table: DataTable, graph: Graph, W: number, H: number)
     yt.forEach((t) =>
       ticks.push(
         <g key={`yt${i}-${t}`} transform={`translate(${left},${ys(t)})`}>
-          <line x2={-TICK * 0.7} stroke="#000" strokeWidth={AXIS} />
+          <line x2={-TICK * 0.7} {...axisStroke()} />
           <text x={-TICK - 2} dy="0.32em" textAnchor="end" fontSize={fs * 0.85}>
             {fmtTick(t, ystep)}
           </text>
@@ -191,7 +191,7 @@ export function splomGraph(table: DataTable, graph: Graph, W: number, H: number)
     xt.forEach((t) =>
       ticks.push(
         <g key={`xt${i}-${t}`} transform={`translate(${xs(t)},${by})`}>
-          <line y2={TICK * 0.7} stroke="#000" strokeWidth={AXIS} />
+          <line y2={TICK * 0.7} {...axisStroke()} />
           <text y={TICK + 2} dy="0.71em" textAnchor="middle" fontSize={fs * 0.85}>
             {fmtTick(t, xstep)}
           </text>
@@ -253,7 +253,7 @@ export function parallelGraph(table: DataTable, graph: Graph, W: number, H: numb
         const label = fitText(name, end ? room / 2 : room, LABEL_PT * 0.9 * 1.1);
         return (
           <g key={c} data-el="axis-x" tabIndex={-1}>
-            <line x1={x} x2={x} y1={top} y2={bottom} stroke="#000" strokeWidth={AXIS} />
+            <line x1={x} x2={x} y1={top} y2={bottom} {...axisStroke()} />
             <text x={x} y={top - 4} textAnchor={k === 0 ? 'start' : k === vars.length - 1 ? 'end' : 'middle'} fontSize={fs * 0.9} fill="#333">
               {fmtTick(hi, (hi - lo) / 4)}
             </text>
@@ -354,7 +354,7 @@ export function cellPlotGraph(table: DataTable, graph: Graph, W: number, H: numb
         const name = varName(table, c);
         const maxChars = Math.max(2, Math.floor(cw / (fs * 0.55)));
         return (
-          <text key={c} x={left + k * cw + cw / 2} y={titleH + treeH + headH - 6} textAnchor="middle" fontSize={fs} fontWeight={700} data-el="axis-x" tabIndex={-1}>
+          <text key={c} x={left + k * cw + cw / 2} y={titleH + treeH + headH - 6} textAnchor="middle" fontSize={fs} {...look('xTitle')} data-el="axis-x" tabIndex={-1}>
             {name.length > maxChars ? `${name.slice(0, maxChars - 1)}…` : name}
           </text>
         );
@@ -362,7 +362,7 @@ export function cellPlotGraph(table: DataTable, graph: Graph, W: number, H: numb
       <g data-el="series" data-i={0}>
         {out}
       </g>
-      <g transform={withMove('legend', `translate(${right + 10},${top})`)} data-el="legend" tabIndex={-1}>
+      <g transform={withMove('legend', `translate(${right + 10},${top})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
         <text y={-6} fontSize={fs * 0.9}>
           high
         </text>
@@ -428,7 +428,7 @@ export function ternaryGraph(table: DataTable, graph: Graph, W: number, H: numbe
     <g>
       {title(o, ox + side / 2)}
       {grid}
-      <path d={`M${tA[0]},${tA[1]}L${tB[0]},${tB[1]}L${tC[0]},${tC[1]}Z`} fill="none" stroke="#000" strokeWidth={AXIS} data-el="axis-x" tabIndex={-1} />
+      <path d={`M${tA[0]},${tA[1]}L${tB[0]},${tB[1]}L${tC[0]},${tC[1]}Z`} fill="none" {...axisStroke()} data-el="axis-x" tabIndex={-1} />
       <text x={tA[0]} y={tA[1] - 6} textAnchor="middle" fontSize={LABEL_PT * PT} fontWeight={700}>
         {varName(table, a)}
       </text>
@@ -522,7 +522,7 @@ export function scatter3dGraph(table: DataTable, graph: Graph, W: number, H: num
   return (
     <g>
       {title(o, cx)}
-      <g data-el="axis-x" tabIndex={-1}>
+      <g data-el="axis-x" tabIndex={-1} {...look('ticks')}>
         {CUBE.map(([a, b], k) => {
           const p = P(a);
           const q = P(b);
@@ -536,7 +536,7 @@ export function scatter3dGraph(table: DataTable, graph: Graph, W: number, H: num
           </circle>
         ))}
       </g>
-      <g data-el="axis-y" tabIndex={-1}>
+      <g data-el="axis-y" tabIndex={-1} {...look('ticks')}>
         {axisEnd([1.35, -1, -1], varName(table, xi), rx[0], rx[1])}
         {axisEnd([-1, 1.35, -1], varName(table, yi), ry[0], ry[1])}
         {axisEnd([-1, -1, 1.25], varName(table, zi), rz[0], rz[1])}
@@ -592,10 +592,10 @@ export function contourGraph(table: DataTable, graph: Graph, W: number, H: numbe
           </circle>
         ))}
       </g>
-      <rect x={left} y={titleH} width={right - left} height={bottom - titleH} fill="none" stroke="#000" strokeWidth={AXIS} />
+      <rect x={left} y={titleH} width={right - left} height={bottom - titleH} fill="none" {...axisStroke()} />
       <YAxis y={y} left={left} top={titleH} bottom={bottom} title={yTitle} right={right} />
       {bottomAxis(x, left, right, bottom, xTitle, H)}
-      <g transform={withMove('legend', `translate(${right + 10},${titleH + 2})`)} data-el="legend" tabIndex={-1}>
+      <g transform={withMove('legend', `translate(${right + 10},${titleH + 2})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
         <text y={0} dy="0.71em" fontSize={fs} fontWeight={700}>
           {varName(table, zi)}
         </text>
@@ -683,7 +683,7 @@ export function mapGraph(table: DataTable, graph: Graph, W: number, H: number, g
       <g data-el="series" data-i={0}>
         {shapes}
       </g>
-      <g transform={withMove('legend', `translate(${W - keyW},${titleH + 14})`)} data-el="legend" tabIndex={-1}>
+      <g transform={withMove('legend', `translate(${W - keyW},${titleH + 14})`)} {...look('legend')} data-el="legend" tabIndex={-1}>
         <text y={-6} fontSize={fs} fontWeight={700}>
           {varName(table, vi)}
         </text>

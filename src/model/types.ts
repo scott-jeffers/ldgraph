@@ -423,6 +423,12 @@ export interface GraphOptions {
   };
   /** Scatterplot matrix, parallel coordinates, cell plot, ternary, 3D scatter, contour and maps. */
   multi?: MultiPick;
+  /** Axis title size in points. Default: a point larger than the text size. */
+  labelPt?: number;
+  /** Bold, italic and color for each kind of text: the title, each axis title, tick labels and the legend. */
+  textLook?: Partial<Record<TextPart, TextLook>>;
+  /** Axis lines, ticks, gridlines, a frame round the plot and its background color. */
+  axisLook?: AxisLook;
   /** Volcano plots (Multiple variables tables): the effect and P value variables by data set index, and the cut-offs that mark a change as notable. */
   volcano?: { fc: number; p: number; fcCut: number; pCut: number };
   /** XY graphs of tables with an X error column: draw the horizontal error bars. Default true. */
@@ -464,6 +470,34 @@ export interface GraphNote {
 }
 
 /** How one data set is drawn, when it differs from the palette's defaults. */
+/** How one kind of text on a graph looks, beyond its size. Absent fields keep the usual look. */
+/** How the axes and plot area look. Absent fields keep the defaults (thin black axes, ticks out, no grid, no frame). */
+export interface AxisLook {
+  /** Axis line and tick thickness in points (default 0.8). */
+  width?: number;
+  /** Axis line, tick and frame color, #rrggbb. */
+  color?: string;
+  /** Tick marks point out of the plot (default), into it, across the axis, or are left off. */
+  ticks?: 'out' | 'in' | 'cross' | 'none';
+  /** Light lines across the plot at each Y tick. */
+  grid?: boolean;
+  /** Light lines up the plot at each X tick (graphs with a number X axis). */
+  xGrid?: boolean;
+  /** A box round the whole plot area. */
+  frame?: boolean;
+  /** Plot area fill, #rrggbb. */
+  background?: string;
+}
+
+export interface TextLook {
+  bold?: boolean;
+  italic?: boolean;
+  /** A #rrggbb color; black when absent. */
+  color?: string;
+}
+/** The kinds of text a graph styles on their own. */
+export type TextPart = 'title' | 'xTitle' | 'yTitle' | 'ticks' | 'legend';
+
 export interface SeriesStyle {
   /** A color from one of the validated palettes. */
   color?: string;
@@ -485,6 +519,14 @@ export interface SeriesStyle {
   errorWidth?: number;
   /** Error bar cap width, in points (0 = no caps). Default: the graph's. */
   capWidth?: number;
+  /** Marker size for this data set, as a multiple of the graph's (0.5 to 2.5). */
+  markerScale?: number;
+  /** How solid markers and bars are filled, 0 (clear) to 1 (solid). Default: the drawing's own. */
+  fillOpacity?: number;
+  /** Fitted curve thickness in points, apart from the connecting line. Default: the line's. */
+  fitWidth?: number;
+  /** Fitted curve pattern, apart from the connecting line. Default: the line's. */
+  fitDash?: LineDash;
 }
 
 export type LineDash = 'solid' | 'dash' | 'dot' | 'dashdot' | 'long';
