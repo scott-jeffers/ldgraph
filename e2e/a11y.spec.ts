@@ -68,6 +68,6 @@ test('documentation site', async ({ page }) => {
 
 test('landing page', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Scientific graphs');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Change a number');
   await audit(page, 'landing page');
 });

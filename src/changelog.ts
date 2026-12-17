@@ -1,6 +1,13 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.95.0',
+    date: '2026-12-17',
+    notes: [
+      'The ldgraph.com front page is new: a small working table at the top that recalculates its means, graph and t test as you type, clips of formulas and the graph builder, the features added since it was made, and how to use LDGraph from Claude.',
+    ],
+  },
+  {
     version: '0.94.0',
     date: '2026-12-17',
     notes: [
