@@ -8,6 +8,8 @@ import '@fontsource/instrument-sans/500.css';
 import '@fontsource/instrument-sans/600.css';
 import '@fontsource/instrument-sans/700.css';
 import './landing.css';
+import { API_URL } from '../brand';
+import { mountSpecimen } from './specimen';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -15,42 +17,49 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** The clips in the "See it working" grid. Ids match scripts/record-demos.mjs. */
 const DEMOS: { id: string; title: string; data: string; phone?: boolean }[] = [
+  { id: 'formulas', title: 'Type a formula and fill it down', data: 'Cat body and heart weight' },
+  { id: 'builder', title: 'Drag columns into a graph', data: 'State test scores (made up)' },
   { id: 'ttest', title: 'Compare two groups with a t test', data: 'Body temperature by sex' },
   { id: 'regression', title: 'Fit a straight line', data: 'Cat body and heart weight' },
   { id: 'graphs', title: 'Try every graph style', data: 'Body temperature by sex' },
-  { id: 'newtable', title: 'Start a table from sample data', data: 'XY sample data' },
-  { id: 'looks', title: 'Change the look for slides', data: 'Dose-response curves' },
   { id: 'phone', title: 'Use it on a phone', data: 'Dose-response curves', phone: true },
 ];
 
 const FEATURES: { title: string; text: string; points: string[]; shot: string; alt: string }[] = [
   {
-    title: 'Choose the table first',
-    text: 'The start screen asks what kind of data you have, then lays out the right table: XY, column, grouped, contingency, survival, parts of whole, multiple variables or nested.',
-    points: ['Sample data for every table type', '28 real example data sets to explore', 'Recent projects open with one click'],
-    shot: 'welcome',
-    alt: 'The LDGraph start screen with table types and examples',
+    title: 'A table that works like a spreadsheet',
+    text: 'Choose the kind of table first (XY, column, grouped, survival, contingency and more), then type, paste and calculate the way you already do in a spreadsheet.',
+    points: ['Formulas such as =AVERAGE(B1:B6), filled down with the handle', 'Copy and paste keep their references, F4 pins them', 'Number formats, hidden rows, a frozen first column'],
+    shot: 'table',
+    alt: 'A data table with a formula in the formula bar and computed cells tinted green',
   },
   {
     title: 'Analyze, with the defaults you expect',
     text: 'One Analyze button lists the tests that fit the table. Choose a test and its options; each result states which test ran and cites the published method.',
-    points: ['Help me choose, for when you are not sure', 'Leave out outliers without deleting them', 'Two-tailed and 95% unless you say otherwise'],
+    points: ['Help me choose, for when you are not sure', 'Two-tailed and 95% unless you say otherwise', 'Send a result to a new table to graph it'],
     shot: 'analyze',
     alt: 'The Analyze window with nonlinear regression chosen',
   },
   {
     title: 'Results that stay live',
     text: 'Change a value in the table and every result and graph that uses it updates. Results read like a methods section: P value, summary, effect size and confidence interval.',
-    points: ['Change parameters at any time', 'Export results to a spreadsheet or a report', 'About this test explains each number'],
+    points: ['Exclude a value from analyses, or hide a point on one graph only', 'Change parameters at any time', 'About this test explains each number'],
     shot: 'results',
     alt: 'Unpaired t test results with P value and confidence interval',
   },
   {
-    title: 'Figures ready for the journal',
-    text: 'Graphs draw black on white at the size you set in millimetres, with a distinct marker shape for every data set so they survive grey-scale printing.',
-    points: ['Column, XY, grouped, survival and more', 'Log axes, error bars as SD, SEM or 95% CI', 'Picture export and multi-panel layouts'],
-    shot: 'graph',
-    alt: 'Four fitted dose-response curves with a legend',
+    title: 'Graphs from a drag or a template',
+    text: 'Drag columns onto X, Y, color and panels in the graph builder and watch the graph form before you make it. Or start from a template and keep the look you like.',
+    points: ['A panel for each year, group or condition in one go', 'A fitted curve with the data line together', 'Black on white at the size you set, a marker shape for every data set'],
+    shot: 'builder',
+    alt: 'The graph builder with Verbal score on X, Math score on Y, colored by region, a panel per year',
+  },
+  {
+    title: 'Figures and reports for the paper',
+    text: 'Arrange graphs into a multi-panel figure, make them the same size and center them on the page, then print or export it. Reports gather tables, results and graphs into one document.',
+    points: ['PDF, SVG and PNG at journal sizes', 'A picture you export remembers its data: drop it back in to edit', 'Panel letters, free-form text and pictures'],
+    shot: 'layout',
+    alt: 'A figure layout with eight graph panels on one page',
   },
   {
     title: 'Your language, your look',
@@ -59,6 +68,16 @@ const FEATURES: { title: string; text: string; points: string[]; shot: string; a
     shot: 'dark',
     alt: 'LDGraph in its dark look with a column graph',
   },
+];
+
+/** "Share it, check it, learn it": a title and one sentence each. */
+const MORE: [string, string][] = [
+  ['Share a link', 'The whole project travels inside the link: data, results and graphs. Whoever opens it gets their own copy.'],
+  ['Lock it with a passphrase', 'Encrypted in your browser before it leaves. Only someone with the passphrase can open it.'],
+  ['Split a long link', 'Big projects go as a few shorter links, for chat apps that cut long messages.'],
+  ['Read data from a graph', 'Drop in a picture of a published graph, mark two values on each axis, and click the points to get the numbers back.'],
+  ['Learn by doing', 'Walkthroughs point at the next control and wait for you to press it, with a short clip beside each one.'],
+  ['Back up everything', 'One file holds every project in this browser. Restore it on another computer next to what is already there.'],
 ];
 
 const ANALYSES: Record<string, string[]> = {
@@ -83,9 +102,33 @@ $('feats').innerHTML = FEATURES.map(
     `<div class="shot media"><img src="/demos/shot-${f.shot}.jpg" alt="${esc(f.alt)}" loading="lazy"></div></div>`,
 ).join('');
 
+$('more-list').innerHTML = MORE.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('');
+
 $('an').innerHTML = Object.entries(ANALYSES)
   .map(([k, v]) => `<div><h3>${esc(k)}</h3><ul>${v.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`)
   .join('');
+
+mountSpecimen();
+
+// ---- Claude connector address, with a copy button -----------------------------------
+
+const mcpUrl = `${API_URL}/mcp`;
+$('mcp-url').textContent = mcpUrl;
+const copyBtn = $<HTMLButtonElement>('copy-url');
+copyBtn.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(mcpUrl);
+    copyBtn.textContent = 'Copied';
+  } catch {
+    // No clipboard access: select the address so Ctrl+C works.
+    const r = document.createRange();
+    r.selectNodeContents($('mcp-url'));
+    getSelection()?.removeAllRanges();
+    getSelection()?.addRange(r);
+    copyBtn.textContent = 'Press Ctrl+C';
+  }
+  setTimeout(() => (copyBtn.textContent = 'Copy'), 2400);
+});
 
 $('ver').textContent = `LDGraph ${__APP_VERSION__}. Free software under the AGPL.`;
 

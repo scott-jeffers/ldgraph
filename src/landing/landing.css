@@ -220,3 +220,92 @@ dialog form { position: absolute; right: 8px; top: 8px; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
 }
+
+/* ---- The working table in the hero ---------------------------------------------------
+   Built like the app's own table (letter row, formula bar, formula cells tinted green),
+   so the first thing on the page is the product, not a picture of it. */
+.hero { grid-template-columns: minmax(0, 1fr) minmax(0, 560px); align-items: center; column-gap: clamp(28px, 5vw, 72px); }
+.hero-text { display: grid; gap: 26px; align-content: start; }
+.hero h1 { max-width: none; font-size: clamp(36px, 3.7vw, 54px); }
+.sp-wrap { display: grid; gap: 12px; }
+.specimen { margin: 0; background: var(--paper); border-radius: 12px; box-shadow: 0 1px 2px rgba(30, 28, 59, 0.12), 0 24px 60px rgba(30, 28, 59, 0.18); overflow: hidden; font-size: 14px; }
+.sp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 16px; background: var(--ink); color: var(--navfg); font-size: 13px; }
+.sp-head b { color: #fff; font-size: 15px; font-weight: 600; }
+.sp-bar { display: flex; align-items: stretch; border-bottom: 1px solid var(--rule); min-height: 32px; font-variant-numeric: tabular-nums; }
+.sp-where { min-width: 58px; display: grid; place-items: center; border-right: 1px solid var(--rule); font-weight: 600; color: var(--select); font-size: 13px; }
+.sp-fx { padding: 0 9px; display: flex; align-items: center; color: var(--muted); font-style: italic; border-right: 1px solid var(--rule); }
+.sp-formula { display: flex; align-items: center; padding: 0 10px; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; color: var(--text); }
+.sp-body { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr); }
+.sp-grid { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; border-right: 1px solid var(--rule); align-self: start; }
+.sp-grid th, .sp-grid td { border-bottom: 1px solid var(--rule); border-left: 1px solid var(--rule); height: 29px; padding: 0; }
+.sp-grid th { font-weight: 500; color: var(--muted); font-size: 12px; background: var(--surf); }
+.sp-grid tr > :first-child { border-left: 0; width: 46px; }
+.sp-grid tbody th, .sp-grid tfoot th { text-align: center; }
+.sp-letters th { height: 22px; font-size: 11px; }
+.sp-titles th { color: var(--text); font-weight: 600; font-size: 13px; background: var(--paper); }
+.sp-titles i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
+.sp-grid td { position: relative; text-align: right; }
+.sp-grid input { all: unset; box-sizing: border-box; width: 100%; height: 29px; padding: 0 9px; text-align: right; cursor: cell; }
+.sp-grid td.sel, .sp-grid td:focus-within { outline: 2px solid var(--select); outline-offset: -2px; }
+.sp-grid td.bad { background: #fdf0f4; }
+.sp-grid td.ex input { color: var(--muted); font-style: italic; text-decoration: line-through; }
+.sp-grid td.fx { background: #f1f6f4; color: #145c52; padding: 0 9px; cursor: default; }
+.sp-grid td.fx:focus { outline: 2px solid var(--select); outline-offset: -2px; }
+.sp-grid tfoot tr:first-child > * { border-top: 2px solid var(--rule-strong); }
+.sp-grid tfoot th { font-size: 12px; }
+.sp-graph { width: 100%; height: auto; display: block; padding: 6px 4px 0 0; font: 11px 'Instrument Sans', system-ui, sans-serif; }
+.sp-graph .ax line { stroke: var(--text); stroke-width: 1; }
+.sp-graph .ax text { fill: var(--text); }
+.sp-graph .ytitle, .sp-graph .xlab { font-size: 12px; font-weight: 600; fill: var(--text); }
+.sp-graph .pt { stroke-width: 1.4; cursor: pointer; transition: fill 0.15s; }
+.sp-graph .pt:hover { stroke-width: 2.6; }
+.sp-graph .pt:focus { outline: none; }
+.sp-graph .pt:focus-visible { stroke: var(--text); stroke-width: 2.6; }
+.sp-graph .bracket { fill: none; stroke: var(--text); stroke-width: 1; }
+.sp-graph .stars { font-size: 13px; font-weight: 700; fill: var(--text); }
+.sp-result { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; padding: 11px 16px 13px; border-top: 1px solid var(--rule); background: var(--surf); font-size: 14px; font-variant-numeric: tabular-nums; }
+.sp-result b { color: var(--select); font-weight: 600; }
+.sp-result span { color: var(--text); }
+.sp-result .sp-ex { color: var(--eosin-strong); }
+.sp-hint { font-size: 14px; color: var(--muted); padding-left: 4px; }
+
+/* ---- Share it, check it, learn it ------------------------------------------------- */
+.more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-top: 2px solid var(--ink); }
+.more div { padding: 22px 26px 26px 0; border-bottom: 1px solid var(--rule-strong); }
+.more div:not(:nth-child(3n + 1)) { padding-left: 26px; border-left: 1px solid var(--rule); }
+.more dt { font-weight: 600; font-size: 19px; letter-spacing: -0.01em; margin-bottom: 6px; }
+.more dd { margin: 0; color: var(--muted); font-size: 16px; max-width: 34ch; }
+
+/* ---- Claude connector ------------------------------------------------------------- */
+.cl { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(28px, 5vw, 72px); align-items: start; }
+.cl-lead { display: grid; gap: 20px; }
+.cl-lead p { font-size: 19px; }
+.cl-lead .cl-small { font-size: 15px; border-left: 3px solid var(--rail); padding-left: 14px; }
+.cl-panel { border: 1px solid var(--rail); border-radius: 12px; padding: clamp(20px, 3vw, 32px); display: grid; gap: 22px; }
+.cl-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 20px; }
+.cl-steps li { counter-increment: s; position: relative; padding-left: 44px; font-size: 16px; }
+.cl-steps li::before { content: counter(s); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--navfg); display: grid; place-items: center; font-weight: 600; font-size: 14px; color: #fff; }
+.cl-steps b { color: #fff; }
+.cl-url { display: flex; gap: 10px; align-items: center; margin-top: 12px; padding: 6px 6px 6px 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--rail); border-radius: 10px; }
+.cl-url code { flex: 1; font: 14px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: #fff; overflow-wrap: anywhere; }
+.cl-url .btn { min-height: 38px; }
+.cl-steps blockquote { margin: 12px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--paper); color: var(--text); font-size: 15px; }
+.cl-doc { color: #fff; font-size: 15px; }
+
+@media (max-width: 1000px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero h1 { font-size: clamp(36px, 7vw, 58px); }
+  .specimen { max-width: 600px; }
+  .cl { grid-template-columns: minmax(0, 1fr); }
+  .more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .more div:not(:nth-child(3n + 1)) { padding-left: 0; border-left: 0; }
+  .more div:nth-child(even) { padding-left: 26px; border-left: 1px solid var(--rule); }
+}
+@media (max-width: 600px) {
+  .sp-body { grid-template-columns: minmax(0, 1fr); }
+  .sp-grid { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .sp-graph { max-width: 340px; margin: 0 auto; }
+  .sp-head span { display: none; }
+  .more { grid-template-columns: minmax(0, 1fr); }
+  .more div:nth-child(even) { padding-left: 0; border-left: 0; }
+}
