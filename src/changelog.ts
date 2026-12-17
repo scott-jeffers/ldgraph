@@ -1,6 +1,17 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.82.0',
+    date: '2026-12-17',
+    notes: [
+      'Fixed: a layout saved as a PDF page drew each graph tiny in a corner of the page. Graphs now fill their panels in the PDF, as on screen, on grid and free-form layouts alike.',
+      '.pzfx files LDGraph saves now follow openly shared files more closely (the format\'s namespace, the standard project info, an advanced X column on XY tables, no entry format on column tables), so other programs should open them without warning that the file may be incomplete. Graphs still aren\'t saved in .pzfx files; only data tables are.',
+      'Opening a .prism file now makes one graph for each graph in the file, with its name and only the data sets it showed. The graph\'s look (axes, colors, number formats) is stored in a part LDGraph doesn\'t read, so it takes LDGraph\'s defaults.',
+      'Share links now say which version made them. If you open a link made by a newer LDGraph than the one you have, a notice says so and asks you to reload to see everything in it.',
+      'Every share link ever made keeps working: links made by earlier versions are now checked on every build, and must open, draw every graph and give the same results.',
+    ],
+  },
+  {
     version: '0.81.0',
     date: '2026-12-17',
     notes: [

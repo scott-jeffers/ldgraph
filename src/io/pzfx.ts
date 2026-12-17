@@ -58,8 +58,9 @@ function tableXml(t: DataTable, i: number): string {
   const summary = isSummary(t);
   const reps = info.allowReps || summary ? t.replicates : 1;
   const parts: string[] = [];
+  // Column (one-way), contingency and survival tables carry no YFormat in openly shared files.
   const yFormat =
-    t.kind === 'contingency' || t.kind === 'survival'
+    t.kind === 'contingency' || t.kind === 'survival' || (t.kind === 'column' && !summary)
       ? ''
       : summary
         ? ` YFormat="${XML_YFORMAT[t.yFormat as Exclude<YFormat, 'replicates'>]}"`
@@ -73,6 +74,8 @@ function tableXml(t: DataTable, i: number): string {
   if (info.hasX) {
     const xs = Array.from({ length: rows }, (_, r) => t.x[r] ?? null);
     parts.push(`<XColumn Width="89" Decimals="${decimals(xs)}" Subcolumns="1"><Title>${esc(t.xTitle)}</Title>${subcolumn(xs)}</XColumn>`);
+    // Shared XY files repeat the X values in an advanced X column right after the X column.
+    if (t.kind === 'xy') parts.push(`<XAdvancedColumn Version="1" Width="89" Decimals="${decimals(xs)}" Subcolumns="1"><Title>${esc(t.xTitle)}</Title>${subcolumn(xs)}</XAdvancedColumn>`);
   }
   for (const ds of t.datasets) {
     const subs: string[] = [];
@@ -100,13 +103,23 @@ export function exportPzfx(p: Project): string {
     ? `<Notes><Font Color="#000000" Face="Helvetica">${info.notes.split('\n').map(esc).join('<BR/>')}</Font></Notes>`
     : '<Notes><Font Color="#000000" Face="Helvetica"/></Notes>';
   const tables = p.tables.filter((t) => XML_TYPE[t.kind]);
+  // The standard project-info constants, in the order shared files list them.
+  const constant = (name: string, value = '') => `<Constant><Name>${name}</Name>${value ? `<Value>${esc(value)}</Value>` : '<Value/>'}</Constant>`;
+  const constants = [
+    constant('Experiment Date', now.slice(0, 10)),
+    constant('Experiment ID'),
+    constant('Notebook ID'),
+    constant('Project'),
+    constant('Experimenter', info.experimenter),
+    constant('Protocol'),
+  ].join('');
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<GraphPadPrismFile PrismXMLVersion="5.00">',
+    '<GraphPadPrismFile xmlns="http://graphpad.com/prism/Prism.htm" PrismXMLVersion="5.00">',
     `<Created><OriginalVersion CreatedByProgram="LDGraph" CreatedByVersion="0.1" Login="" DateTime="${now}"/></Created>`,
     '<InfoSequence><Ref ID="Info0" Selected="1"/></InfoSequence>',
-    `<Info ID="Info0"><Title>${esc(info.title)}</Title>${notes}<Constant><Name>Experimenter</Name><Value>${esc(info.experimenter)}</Value></Constant></Info>`,
-    `<TableSequence>${tables.map((_, i) => `<Ref ID="Table${i}"${i === 0 ? ' Selected="1"' : ''}/>`).join('')}</TableSequence>`,
+    `<Info ID="Info0"><Title>${esc(info.title)}</Title>${notes}${constants}</Info>`,
+    `<TableSequence Selected="1">${tables.map((_, i) => `<Ref ID="Table${i}"${i === 0 ? ' Selected="1"' : ''}/>`).join('')}</TableSequence>`,
     ...tables.map(tableXml),
     '</GraphPadPrismFile>',
     '',
@@ -118,6 +131,11 @@ export function exportPzfx(p: Project): string {
 export interface PzfxImport {
   tables: DataTable[];
   skipped: string[];
+  /**
+   * Graphs the file names, when it lists them in a readable form: each one's title, the table
+   * it draws and which of that table's data sets it shows. Without this, every table gets one graph.
+   */
+  graphs?: { title: string; table: number; dataSets: number[] }[];
 }
 
 const kids = (el: Element, name: string) => Array.from(el.children).filter((c) => c.localName === name);

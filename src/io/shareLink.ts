@@ -47,9 +47,35 @@ function fromBase64Url(s: string): Uint8Array {
   return out;
 }
 
-/** The fragment that carries a project ("#share=1.…"). */
+/** This build's version, when built by Vite (the Worker bundle has none). */
+const BUILD_VERSION: string | undefined = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : undefined;
+
+/**
+ * The fragment that carries a project ("#share=1.…").
+ *
+ * COMPATIBILITY RULE: every link ever made must keep opening, in every later version, and an
+ * older copy of the app must cope with a newer link. So this encoding is frozen: never change
+ * "#share=1." or its packing. A new encoding gets a new prefix and this decoder stays. Project
+ * fields are only ever added (optional, with defaults), never removed or renamed. The links in
+ * tests/fixtures/share-links/ are made by past versions and must all still open.
+ */
 export function encodeProject(p: Project): string {
-  return PREFIX + toBase64Url(deflateSync(strToU8(JSON.stringify(p)), { level: 9 }));
+  const { savedBy: _old, ...rest } = p;
+  const body = BUILD_VERSION ? { ...rest, savedBy: BUILD_VERSION } : rest;
+  return PREFIX + toBase64Url(deflateSync(strToU8(JSON.stringify(body)), { level: 9 }));
+}
+
+/** Compare dotted versions ("0.82.0"); positive when a is newer. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = b.split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+  return 0;
+}
+
+/** When a link was made by a newer LDGraph than this one, that version; otherwise null. */
+export function newerVersion(p: Project, mine = BUILD_VERSION): string | null {
+  return p.savedBy && mine && compareVersions(p.savedBy, mine) > 0 ? p.savedBy : null;
 }
 
 /** A full link to the app with the project inside. */
@@ -63,6 +89,10 @@ export function isShareHash(hash: string): boolean {
 
 /** Read a project from a share fragment. Throws a message for the person when the link is damaged. */
 export function decodeProject(hash: string): Project {
+  return decodeShare(hash).project;
+}
+
+function decodeRaw(hash: string): Project {
   if (!isShareHash(hash)) throw new Error("This link doesn't hold a project.");
   let p: Project;
   try {
@@ -75,6 +105,12 @@ export function decodeProject(hash: string): Project {
     throw new Error("This share link doesn't hold a project this version can open.");
   }
   return sanitize(p);
+}
+
+/** decodeProject, with the version that made the link split off (it isn't part of the project). */
+export function decodeShare(hash: string): { project: Project; savedBy?: string } {
+  const { savedBy, ...project } = decodeRaw(hash);
+  return { project: project as Project, savedBy };
 }
 
 /** Unpack, stopping once the output passes MAX_UNPACKED (a few bytes can unpack to gigabytes). */

@@ -97,7 +97,7 @@ interface SheetJson {
 export function importPrism(bytes: Uint8Array): PzfxImport {
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes, { filter: (f) => f.name === 'document.json' || f.name.startsWith('data/') });
+    files = unzipSync(bytes, { filter: (f) => f.name === 'document.json' || f.name.startsWith('data/') || /^graphs\/[^/]+\/sheet\.json$/.test(f.name) });
   } catch {
     throw new Error('This file could not be opened. It may use an older format that LDGraph can’t read; try a .pzfx copy of it instead.');
   }
@@ -110,9 +110,11 @@ export function importPrism(bytes: Uint8Array): PzfxImport {
       return null;
     }
   };
-  const doc = json<{ sheets?: { data?: string[] } }>('document.json');
+  const doc = json<{ sheets?: { data?: string[]; graphs?: string[] } }>('document.json');
   if (!doc) throw new Error('This file is not a project LDGraph can read.');
   const out: PzfxImport = { tables: [], skipped: [] };
+  // Data set ids in the file, mapped to [table index, data set index] in what we read.
+  const setAt = new Map<string, [number, number]>();
   for (const sid of doc.sheets?.data ?? []) {
     const sheet = json<SheetJson>(`data/sheets/${sid}/sheet.json`);
     const tj = sheet?.table;
@@ -164,8 +166,20 @@ export function importPrism(bytes: Uint8Array): PzfxImport {
       });
     });
     if (spread > 1) compactColumns(t);
+    setIds.forEach((id, i) => setAt.set(id, [out.tables.length, i]));
     out.tables.push(t);
   }
+  // Graph sheets keep their title and the data sets they draw in plain JSON; their look is
+  // in a binary part LDGraph does not read.
+  const graphs: NonNullable<PzfxImport['graphs']> = [];
+  for (const gid of doc.sheets?.graphs ?? []) {
+    const g = json<{ title?: unknown; inputDataSets?: string[] }>(`graphs/${gid}/sheet.json`);
+    const at = (g?.inputDataSets ?? []).map((id) => setAt.get(id)).filter((x): x is [number, number] => !!x);
+    if (!g || !at.length) continue;
+    const table = at[0][0];
+    graphs.push({ title: textOf(g.title) || out.tables[table].name, table, dataSets: at.filter((a) => a[0] === table).map((a) => a[1]) });
+  }
+  if (graphs.length) out.graphs = graphs;
   return out;
 }
 
