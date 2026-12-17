@@ -1,6 +1,18 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.95.0',
+    date: '2026-12-17',
+    notes: [
+      'The graph builder works on the graph itself: drop columns on its edges (Y on the left, X below, splits above and to the right) or anywhere in the middle and it picks the spot. The preview changes while you hover, before you let go.',
+      'Columns sit in the zones as chips: drag one to another zone to move it, or off the graph to take it out. Undo (Ctrl+Z) and Start over are above the graph, and an empty builder offers ready-made starting points from your own columns.',
+      'Split the data across and down at once for a grid of small graphs (for example region by year). A number column used as a split, or as a filter, is cut into five groups of about equal size.',
+      'Put several columns on Y to draw them together, show every value on top of boxes, bars or lines, choose SD, SEM or 95% CI error bars, stack bars, order categories by their mean, and write N, mean and median in each panel.',
+      'Trend lines: a straight line or a smooth LOWESS curve for each color. A number column on Color shades the points from light to dark.',
+      'Tick groups in the Look panel to give them a color of your own, or one color together; Make this a graph keeps those colors, error bars and stacking. Show only some groups with the filter, and hover a point to see which row it is.',
+    ],
+  },
+  {
     version: '0.94.0',
     date: '2026-12-17',
     notes: [

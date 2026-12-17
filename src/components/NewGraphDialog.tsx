@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { builderTakes } from "../builder/model";
+import { IconSparkle } from "./icons";
 import { useBuilder } from "../builder/state";
 import { typeIcon } from "../graph/typeIcons";
 import { Modal } from "./Modal";
@@ -79,6 +80,7 @@ export function NewGraphDialog({
                 useBuilder.getState().open(table.id);
               }}
             >
+              <IconSparkle className="gb-sparkle" />
               {t("Explore in the graph builder…")}
             </button>
           )}

@@ -938,6 +938,15 @@ _kcases = [(PLANT["ctrl"], PLANT["trt1"]), (SLEEP["g1"], SLEEP["g2"]), (np.round
            ([1, 2, 3, 4, 5, 6, 7, 8], [2, 1, 4, 3, 6, 5, 8, 7])]
 out["kendall"] = [{"x": list(map(float, a)), "y": list(map(float, b)), "tau": float(stats.kendalltau(a, b).statistic), "p": float(stats.kendalltau(a, b).pvalue)} for a, b in _kcases]
 
+# LOWESS smoother for the graph builder (Cleveland 1979), statsmodels with delta=0.
+from statsmodels.nonparametric.smoothers_lowess import lowess as _lowess
+_lr = np.random.default_rng(3)
+_lx1 = np.round(_lr.uniform(0, 10, 40), 2); _ly1 = np.round(np.sin(_lx1) + _lr.normal(0, 0.3, 40), 3)
+_lx2 = np.arange(1, 21, dtype=float); _ly2 = np.round(_lx2 * 0.5 + _lr.normal(0, 1, 20), 3); _ly2[7] += 8
+_lx3 = np.round(_lr.normal(500, 40, 60)); _ly3 = np.round(0.8 * _lx3 + _lr.normal(0, 25, 60))
+out["lowess"] = [{"x": a.tolist(), "y": b.tolist(), "frac": f, "it": it, "fit": _lowess(b, a, frac=f, it=it, delta=0.0)[:, 1].tolist()}
+                 for a, b, f, it in [(_lx1, _ly1, 2 / 3, 3), (_lx2, _ly2, 0.5, 3), (_lx3, _ly3, 2 / 3, 3)]]
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

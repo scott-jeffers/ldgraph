@@ -169,3 +169,11 @@ export const IconShare = (p: P) => (
     <path d="M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9" />
   </svg>
 );
+/** Four-pointed sparkles, for the graph builder: exploring feels a little magic. */
+export const IconSparkle = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6.5 2.5c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4Z" fill="currentColor" fillOpacity={0.18} />
+    <path d="M12.2 9.6c.2 1.2.7 1.7 1.8 1.9-1.1.2-1.6.7-1.8 1.9-.2-1.2-.7-1.7-1.9-1.9 1.2-.2 1.7-.7 1.9-1.9Z" fill="currentColor" strokeWidth={1.1} />
+    <path d="M12.5 2.2v1.8M11.6 3.1h1.8" strokeWidth={1.2} />
+  </svg>
+);

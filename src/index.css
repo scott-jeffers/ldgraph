@@ -6144,3 +6144,23 @@ input.sheet-name:focus {
   color: var(--select-strong);
   font-weight: 600;
 }
+
+/* The way into the graph builder carries a small sparkle: exploring is the fun part. */
+.gb-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.gb-sparkle {
+  color: var(--select);
+  transition: transform 0.25s ease;
+}
+.gb-open:hover .gb-sparkle,
+.gb-open:focus-visible .gb-sparkle {
+  transform: rotate(-12deg) scale(1.15);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gb-sparkle {
+    transition: none;
+  }
+}
