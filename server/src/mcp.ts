@@ -19,7 +19,7 @@ export const LATEST = PROTOCOL_VERSIONS[0];
 export const INSTRUCTIONS = [
   `${APP_NAME} is free, open-source scientific graphing and statistics that runs in the browser.`,
   'Use create_project to turn a person\'s data into a finished project: results, graph pictures and a link that opens everything in LDGraph, live-linked. Always give the person the link.',
-  'Pick the table type first (column for groups, xy for Y against X, grouped for two factors, survival, contingency). Read ldgraph_guide for anything unusual.',
+  'Pick the table type first (column for groups, xy for Y against X, grouped for two factors, survival, contingency). Read ldgraph_guide for anything unusual, and ldgraph_guide with topic "pictures" before reading data from a picture of a graph.',
   'All P values are two-tailed and confidence intervals are 95%; say so when reporting results.',
 ].join(' ');
 

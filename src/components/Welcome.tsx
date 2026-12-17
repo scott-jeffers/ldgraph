@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLearn } from '../learn/learnState';
+import { useDigitize } from '../digitize/state';
 import { APP_NAME } from '../brand';
 import { Brand } from './Brand';
 import { SaveStatus } from './SaveStatus';
@@ -430,6 +431,12 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
               {t('New here?')}{' '}
               <button className="linkish" onClick={() => useLearn.getState().show()}>
                 {t('Learn by doing, with walkthroughs that wait for you')}
+              </button>
+            </p>
+            <p className="welcome-learn">
+              {t('Only have a picture of a graph?')}{' '}
+              <button className="linkish" onClick={() => useDigitize.getState().show()}>
+                {t('Read its numbers into a table')}
               </button>
             </p>
           </section>

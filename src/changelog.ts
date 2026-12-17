@@ -1,6 +1,16 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.90.0',
+    date: '2026-12-17',
+    notes: [
+      'Read data from a graph picture. When all you have is a figure from a paper, a slide or a screenshot, drop or paste the picture, mark two labelled ticks on each axis, and click the points. A magnifier beside the pointer helps you hit each marker. Make table and graph turns them into an XY or Column table with a graph to check against the picture. Log axes and several data sets work too, and the picture never leaves your computer.',
+      'Open it from the start screen (Only have a picture of a graph?), from File, with Ctrl+K, or by dropping any picture of a graph on the window.',
+      'Values are rounded to what one pixel can tell apart. Tests read graphs drawn by LDGraph back to within half a percent of the axis range from a 1000-pixel picture.',
+      'A new help page explains reading numbers off a graph picture, and the LDGraph connector for Claude has a guide for doing it there, with a redraw check against the original.',
+    ],
+  },
+  {
     version: '0.89.0',
     date: '2026-12-17',
     notes: [

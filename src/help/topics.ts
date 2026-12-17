@@ -209,6 +209,20 @@ export const TOPICS: HelpTopic[] = [
     keywords: 'export pdf svg png tiff dpi journal figure',
   },
   {
+    id: 'graphs-digitize',
+    title: 'Reading numbers off a graph picture',
+    group: 'Graphs and layouts',
+    summary: 'When all you have is a picture of a graph, from a paper, a slide or a screenshot, File, Read data from a graph picture turns its points back into a table you can analyze and redraw.',
+    body: [
+      'Drop or paste the picture, then mark two labelled ticks on each axis and type their values. Tick Log scale for a log axis. Then click each point; add a data set for each series, and take back a wrong click with Ctrl+Z. The magnifier beside the pointer helps you hit the centre of each marker.',
+      'Values are rounded to what one pixel can tell apart, so a bigger, sharper picture gives more exact numbers. The picture must be upright, and it never leaves your computer.',
+      'Claude can do the same through the LDGraph connector: give it the picture and ask it to read the points and make a project. It writes the table, draws the graph again, and gives you a link. Either way, check the redrawn graph against the picture before you rely on the numbers, and say in your methods that values were read from a figure.',
+    ],
+    checks: ['The redrawn graph lies on top of the original, point for point.', 'Error bars, if any, were read too, or left out on purpose.'],
+    related: ['graphs-basics'],
+    keywords: 'digitize digitise extract data from figure picture image screenshot paper plot points webplotdigitizer',
+  },
+  {
     id: 'layouts',
     title: 'Figure layouts',
     group: 'Graphs and layouts',
