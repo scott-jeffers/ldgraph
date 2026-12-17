@@ -74,6 +74,7 @@ export function NewGraphDialog({
           </button>
           <button
             className="btn primary"
+            data-learn="create-graph"
             onClick={create}
             disabled={!table || !choice}
           >

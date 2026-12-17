@@ -38,6 +38,7 @@ import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HelpPanel } from './help/HelpPanel';
 import { Tour } from './components/Tour';
+import { LearnPanel } from './learn/LearnPanel';
 
 // Free twins of the graph fonts (see graph/fonts.ts), fetched only when a graph uses one.
 {
@@ -68,6 +69,7 @@ void loadLibrary().then(async () => {
         <App />
         <HelpPanel />
         <Tour />
+        <LearnPanel />
       </ErrorBoundary>
     </StrictMode>,
   );

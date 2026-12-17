@@ -16,6 +16,8 @@ import { PICTURE_FORMATS } from "../graph/exportGraph";
 import { importWithPicker, openWithPicker, saveProject, saveProjectAs } from "../io/projectFile";
 import { msg, t as tr, useLang } from "../i18n";
 import { localTopic, useHelpTexts } from "../help/localized";
+import { useLearn } from "../learn/learnState";
+import { newReport } from "../io/report";
 import { IconAnalyze, IconGraph, IconInfo, IconLayout, IconResults, IconTable } from "./icons";
 
 interface Item {
@@ -93,6 +95,8 @@ export function QuickSwitch({ onClose, actions }: { onClose: () => void; actions
       c("open", msg("Open a project or data file…"), () => void openWithPicker(() => document.querySelector<HTMLInputElement>(".toolbar input[type=file]")?.click()), { shortcut: "Mod+O", keywords: "csv excel xlsx file" }),
       c("import", msg("Import data into this project…"), importWithPicker, { keywords: "csv excel xlsx add file" }),
       c("examples", msg("Examples…"), actions.examples, { keywords: "sample demo data gallery" }),
+      c("learn", msg("Walkthroughs that wait for you"), () => useLearn.getState().show(), { keywords: "learn tutorial tour help how to guide" }),
+      c("new-report", msg("New report"), () => st.addReport(newReport(st.project, "full")), { keywords: "report print pdf word document" }),
       c("home", msg("Start screen"), () => useUI.getState().setHome(true), { keywords: "home welcome recent projects new project" }),
       ...(onPicture
         ? [

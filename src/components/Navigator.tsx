@@ -695,6 +695,7 @@ export function Navigator({
           {secHead(msg("Layouts"), project.layouts?.length ?? 0)}
           <button
             className="nav-add"
+            data-learn="new-layout"
             onClick={() => addLayout()}
             title={tr("New layout")}
             aria-label={tr("New layout")}

@@ -5633,3 +5633,9 @@ input.sheet-name:focus {
     padding: 8px;
   }
 }
+
+.welcome-learn {
+  margin: 12px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}

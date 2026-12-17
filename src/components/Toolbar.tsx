@@ -123,7 +123,7 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
           >
             <IconSave /> {canSaveInPlace ? t('Save') : t('Download')}
           </button>
-          <button className="tb share-btn" onClick={() => useUI.getState().setShareOpen(true)} aria-label={t('Share')} title={t('Make a link that holds the whole project, for anyone to view')}>
+          <button className="tb share-btn" data-learn="share" onClick={() => useUI.getState().setShareOpen(true)} aria-label={t('Share')} title={t('Make a link that holds the whole project, for anyone to view')}>
             <IconShare /> <span className="tb-text">{t('Share')}</span>
           </button>
           <input

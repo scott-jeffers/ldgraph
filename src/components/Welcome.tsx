@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLearn } from '../learn/learnState';
 import { APP_NAME } from '../brand';
 import { Brand } from './Brand';
 import { SaveStatus } from './SaveStatus';
@@ -425,6 +426,12 @@ export function Welcome({ resume, onNewTable, onExamples, onInstallHelp }: Props
                 {t('Browse')}
               </span>
             </button>
+            <p className="welcome-learn">
+              {t('New here?')}{' '}
+              <button className="linkish" onClick={() => useLearn.getState().show()}>
+                {t('Learn by doing, with walkthroughs that wait for you')}
+              </button>
+            </p>
           </section>
         </main>
         {phone && (

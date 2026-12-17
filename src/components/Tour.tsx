@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useStore } from '../model/store';
 import { seen, useTour } from './tourState';
+import { useLearn } from '../learn/learnState';
 import { formFactor } from '../ui/formFactor';
 import './Tour.css';
 import { msg, t, useT } from '../i18n';
@@ -70,13 +71,23 @@ export function Tour() {
     return (
       <div className="tour-offer" role="dialog" aria-label={t('Take the tour')}>
         <b>{t('New to {app}?', { app: APP_NAME })}</b>
-        <p>{t('A four-step tour of the table, Analyze, graphs and the navigator. Under a minute.')}</p>
+        <p>{t('Learn by doing: short walkthroughs that wait for you to do each step, or a one-minute look around.')}</p>
         <div className="tour-actions">
           <button className="tour-btn" onClick={dismiss}>
             {t('Not now')}
           </button>
-          <button className="tour-btn pri" onClick={() => useTour.getState().start()} autoFocus>
-            {t('Take the tour')}
+          <button className="tour-btn" onClick={() => useTour.getState().start()}>
+            {t('Look around')}
+          </button>
+          <button
+            className="tour-btn pri"
+            onClick={() => {
+              dismiss();
+              useLearn.getState().show();
+            }}
+            autoFocus
+          >
+            {t('Show walkthroughs')}
           </button>
         </div>
       </div>
