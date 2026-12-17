@@ -32,7 +32,10 @@ export function exampleTables(ex: Example, xml: string): DataTable[] {
 /** Open an example as a project of its own, with credit on every table. */
 export async function openExample(ex: Example, xml: string): Promise<number> {
   const tables = exampleTables(ex, xml);
-  await newProject({ ...emptyProject(), info: { title: ex.title, experimenter: '', notes: '' }, tables, graphs: tables.map((t) => newGraph(t)) });
+  // A whole example project (its own analyses, graphs and layouts) opens as it was made.
+  const whole = ex.file?.endsWith('.ldgraph') ? (JSON.parse(xml) as Project) : null;
+  if (whole?.graphs?.length) await newProject({ ...whole, tables });
+  else await newProject({ ...emptyProject(), info: { title: ex.title, experimenter: '', notes: '' }, tables, graphs: tables.map((t) => newGraph(t)) });
   if (ex.builder && tables[0]) useBuilder.getState().open(tables[0].id);
   return tables.length;
 }

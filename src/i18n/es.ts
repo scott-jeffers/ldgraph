@@ -2065,7 +2065,7 @@ export const es: Record<string, string> = {
   "Graph builder…": "Generador de gráficos…",
   "Real data shared openly by researchers, and one made-up set to explore": "Datos reales compartidos abiertamente por investigadores, y un conjunto inventado para explorar",
   "State test scores (synthetic)": "Puntuaciones de exámenes por estado (sintéticas)",
-  "Made-up test scores, spending and class sizes for every US state and year from 2001 to 2008: 408 rows, with State and Region as text categories. Generated at random for exploring, not real data.": "Puntuaciones, gasto y tamaño de clase inventados para cada estado de EE. UU. y año de 2001 a 2008: 408 filas, con Estado y Región como categorías de texto. Generados al azar para explorar, no son datos reales.",
+  "Made-up test scores, spending and class sizes for every US state and year from 2001 to 2008: 408 rows, plus five tables cut from them, six analyses, five graphs and a figure layout to explore. Generated at random, not real data.": "Puntuaciones de examen, gasto y tamaño de clase inventados para cada estado de EE. UU. y cada año de 2001 a 2008: 408 filas, más cinco tablas sacadas de ellas, seis análisis, cinco gráficos y un diseño de figura para explorar. Generados al azar, no son datos reales.",
   "Explore it in the graph builder. Drag Verbal score to X, Math score to Y, Region to Color and Year to Panels.": "Explórelo en el generador de gráficos. Arrastre Verbal score a X, Math score a Y, Region a Color y Year a Paneles.",
   "Hide sheet tabs": "Ocultar pestañas de hojas",
   "Show sheet tabs": "Mostrar pestañas de hojas",

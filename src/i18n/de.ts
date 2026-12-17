@@ -2065,7 +2065,7 @@ export const de: Record<string, string> = {
   "Graph builder…": "Diagramm-Baukasten…",
   "Real data shared openly by researchers, and one made-up set to explore": "Echte, offen geteilte Daten von Forschenden und ein erfundener Datensatz zum Erkunden",
   "State test scores (synthetic)": "Testergebnisse nach Bundesstaat (synthetisch)",
-  "Made-up test scores, spending and class sizes for every US state and year from 2001 to 2008: 408 rows, with State and Region as text categories. Generated at random for exploring, not real data.": "Erfundene Testergebnisse, Ausgaben und Klassengrößen für jeden US-Bundesstaat und jedes Jahr von 2001 bis 2008: 408 Zeilen, Bundesstaat und Region als Text-Kategorien. Zufällig erzeugt zum Erkunden, keine echten Daten.",
+  "Made-up test scores, spending and class sizes for every US state and year from 2001 to 2008: 408 rows, plus five tables cut from them, six analyses, five graphs and a figure layout to explore. Generated at random, not real data.": "Erfundene Testergebnisse, Ausgaben und Klassengrößen für jeden US-Bundesstaat und jedes Jahr von 2001 bis 2008: 408 Zeilen, dazu fünf daraus abgeleitete Tabellen, sechs Analysen, fünf Diagramme und ein Abbildungslayout zum Erkunden. Zufällig erzeugt, keine echten Daten.",
   "Explore it in the graph builder. Drag Verbal score to X, Math score to Y, Region to Color and Year to Panels.": "Erkunden Sie ihn im Diagramm-Baukasten. Ziehen Sie Verbal score auf X, Math score auf Y, Region auf Farbe und Year auf Felder.",
   "Hide sheet tabs": "Blattregister ausblenden",
   "Show sheet tabs": "Blattregister anzeigen",
