@@ -1,7 +1,7 @@
 import { fontCss, fontInfo } from './fonts';
 import { viewTable } from '../model/convert';
 import { describeGraph } from './describe';
-import { mv, setMoved, withMove } from './moved';
+import { legendAt, mv, setMoved, withMove } from './moved';
 import { dateTicks } from '../model/dates';
 import { forwardRef, useId, useMemo } from 'react';
 import { withoutExcluded } from '../model/edit';
@@ -1167,7 +1167,7 @@ function xyGraph(table: DataTable, graph: Graph, W: number, H: number, fitOut: A
       {showLegend && (
         <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + rightW + 12},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
           {series.map((s, k) => (
-            <g key={s.i} transform={topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-i={s.i}>
+            <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={s.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, s.i)} {...lineProps(s.i)} />
               <path d={shapePath(shapeOf(s.i), r)} transform="translate(7,0)" fill={markFill(s.i, colorOf(o.palette, s.i))} stroke={colorOf(o.palette, s.i)} strokeWidth={SERIES[s.i]?.open ? 1.1 : 0} />
               <text x={19} dy="0.32em" fontSize={TICK_PT * PT}>
@@ -1425,7 +1425,7 @@ function groupedGraph(table: DataTable, graph: Graph, W: number, H: number) {
       {showLegend && (
         <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 10},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
           {sets.map((s, k) => (
-            <g key={s.i} transform={topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-i={s.i}>
+            <g key={s.i} transform={legendAt(`i${s.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={s.i}>
               <rect x={0} y={-4} width={9} height={8} {...(isBar ? barFill(s.i, colorOf(o.palette, s.i), isStacked ? 0.55 : 0.22) : { fill: colorOf(o.palette, s.i) })} stroke={colorOf(o.palette, s.i)} />
               <text x={14} dy="0.32em" fontSize={TICK_PT * PT}>
                 {s.title}
@@ -1555,7 +1555,7 @@ function survivalGraph(table: DataTable, graph: Graph, W: number, H: number) {
       {showLegend && (
         <g transform={withMove('legend', topLegend ? `translate(8,${titleH0 + 2 + (TICK_PT * PT) / 2})` : `translate(${right + 12},${titleH + 6})`)} data-el="legend" tabIndex={-1}>
           {curves.map((c, k) => (
-            <g key={c.i} transform={topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-i={c.i}>
+            <g key={c.i} transform={legendAt(`i${c.i}`, topLegend ? `translate(${topLegend.pos[k].x},${topLegend.pos[k].y})` : `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-i={c.i}>
               <line x1={0} x2={14} stroke={colorOf(o.palette, c.i)} strokeWidth={1.5} strokeDasharray={k % 2 ? '4 2' : undefined} />
               <text x={19} dy="0.32em" fontSize={TICK_PT * PT}>
                 {c.title}
@@ -1614,7 +1614,7 @@ function partsGraph(table: DataTable, graph: Graph, W: number, H: number) {
       {arcs}
       <g transform={withMove('legend', `translate(${cx + R + 14},${cy - (parts.length * (TICK_PT * PT + 6)) / 2 + 6})`)} data-el="legend" tabIndex={-1}>
         {parts.map((p, k) => (
-          <g key={p.r} transform={`translate(0,${k * (TICK_PT * PT + 6)})`} data-el="legend-item" data-row={p.r}>
+          <g key={p.r} transform={legendAt(`r${p.r}`, `translate(0,${k * (TICK_PT * PT + 6)})`)} data-el="legend-item" data-row={p.r}>
             <rect x={0} y={-4} width={9} height={8} fill={k < 6 ? colorFor(o.palette, k) : '#9a9a9a'} />
             <text x={14} dy="0.32em" fontSize={TICK_PT * PT} data-tick="row" data-row={p.r}>
               {p.label}

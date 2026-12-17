@@ -290,6 +290,8 @@ export interface GraphOptions {
   ratio?: 'or' | 'rr';
   /** Labels dragged from their usual place, as [dx, dy] fractions of the graph's width and height. */
   moved?: Partial<Record<MovablePart, [number, number]>>;
+  /** Legend entries dragged on their own inside the legend, by entry ("i0" data set, "r0" row), as graph fractions. */
+  legendMoved?: Record<string, [number, number]>;
   /** Free text placed on the graph, optionally with an arrow. Positions are fractions of the graph's width and height. */
   notes?: GraphNote[];
   /**

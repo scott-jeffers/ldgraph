@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openExample, watchErrors } from './helpers';
+import { openExample, watchErrors, formatTab } from './helpers';
 
 test('fit a curve from the graph menu, then graph a best-fit value from the results', async ({ page }) => {
   const errors = watchErrors(page);
@@ -28,8 +28,10 @@ test('a column graph gets comparison brackets with one click, and its colors fro
   await openExample(page, 'Body temperature by sex');
   await page.locator('.family-tabs [title^="Graph:"]').first().click();
   const section = page.locator('[data-section="significance"]');
+  await formatTab(page, 'Analysis');
   await section.getByRole('button', { name: /Run Unpaired t test and add brackets/ }).click();
   await expect(page.locator('main svg[role="img"] [data-el="bracket"]').first()).toBeAttached();
+  await formatTab(page, 'Graph');
   await page.locator('.palette-button').click();
   await page.getByRole('option', { name: /Harbor/ }).click();
   await expect(page.locator('.palette-button')).toContainText('Harbor');

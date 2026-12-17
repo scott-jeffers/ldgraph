@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openExample, watchErrors } from './helpers';
+import { openExample, watchErrors, formatTab } from './helpers';
 
 test('a point hides on the graph only', async ({ page }) => {
   const errors = watchErrors(page);
@@ -29,6 +29,7 @@ test('a fit draws with its data line, and goes to a data table', async ({ page }
   await page.getByRole('menuitemradio', { name: /^One phase decay/ }).click();
   await expect(g2.locator('[data-el="curve"]').first()).toBeAttached();
   // The fit and the connecting line together.
+  await formatTab(page, 'Analysis');
   await page.getByRole('checkbox', { name: 'Also connect the data points' }).check();
   await page.screenshot({ path: 'test-results/fit-and-line.png' });
 

@@ -3,6 +3,7 @@ import { useCanvasZoom } from "../ui/CanvasZoom";
 import { useMemo, forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { isSummary, Y_FORMATS } from "../model/summary";
 import { useStore } from "../model/store";
+import { flushSync } from "react-dom";
 import type {
   DataTable,
   ErrorBarKind,
@@ -18,10 +19,12 @@ import { quickTest, runQuickTest } from "../graph/quickFit";
 import { menuHandler } from "../menu/menu";
 import { SEP, type MenuSource } from "../menu/model";
 import { app, pictureItems, sheetMenu } from "../menu/sheets";
-import { CAP_WIDTHS, colorsMenu, fitCurveMenu, fitItems, graphElementMenu, graphTarget, graphTypeMenu, hasErrorBars as hasErrorBarsDrawn, hasLines, LINE_DASHES, LINE_WIDTHS, seriesStyle, sizeMenu, textMenus } from "../menu/graphMenus";
+import { CAP_WIDTHS, graphQuickBar, colorsMenu, fitCurveMenu, fitItems, graphElementMenu, graphTarget, graphTypeMenu, hasErrorBars as hasErrorBarsDrawn, hasLines, LINE_DASHES, LINE_WIDTHS, seriesStyle, sizeMenu, textMenus } from "../menu/graphMenus";
 import { SHAPES, colorFor } from "../graph/palette";
 import { ColorSwatches, ShapeButtons } from "./SeriesPick";
 import { AxisDialog } from "./AxisDialog";
+import { TemplateDialog } from "./TemplateDialog";
+import { FormatDialog, type FormatTarget } from "./FormatDialog";
 import { FontFields } from "./FontFields";
 import type { GraphNote, LineDash, SeriesStyle } from "../model/types";
 import { uid } from "../model/ids";
@@ -32,7 +35,7 @@ import { viewTable } from "../model/convert";
 import { drill, formatSpot, hitNear, hitTarget, parentSel, plotAt, partsInOrder, sameSel, selGroup, selName, tickTarget, type GraphSel } from "../graph/selection";
 import { InlineText, SelectionFrames, useSelectionLayer } from "./GraphSelection";
 import { RichField } from "./RichField";
-import { movablePart, snapMove } from "../graph/moved";
+import { entryKey, movablePart, snapMove } from "../graph/moved";
 import type { MovablePart } from "../model/types";
 import { pairKey } from "../graph/GraphSVG";
 import { MAX_MM, MIN_MM, scaledFont, widthLabel, WIDTH_SNAPS, type ResizeResult } from "../graph/resize";
@@ -96,6 +99,13 @@ const NO_ERROR_BARS = new Set<string>(["box", "histogram", "violin", "before-aft
 /** Styles drawn from each value or cell rather than means with points on top. */
 const NO_POINTS = new Set<string>(["histogram", "before-after", "stacked", "heatmap", "bubble", "volcano"]);
 
+type FormatTab = "data" | "graph" | "analysis";
+const FORMAT_TABS: { id: FormatTab; label: string }[] = [
+  { id: "data", label: "Data" },
+  { id: "graph", label: "Graph" },
+  { id: "analysis", label: "Analysis" },
+];
+
 export const GraphView = forwardRef<
   SVGSVGElement,
   { graph: Graph; table: DataTable; onChangeTable?: () => void }
@@ -133,6 +143,8 @@ export const GraphView = forwardRef<
 
 
   const formatPanel = useRef<HTMLElement>(null);
+  // The Format panel's three tabs: what is plotted, how it looks, and what analyses add.
+  const [fmtTab, setFmtTab] = useState<FormatTab>("graph");
   // On a phone the Format panel is a sheet over the canvas: a handle, a peek with the
   // selected part's controls, or the whole panel.
   const phone = useFormFactor() === "phone";
@@ -151,6 +163,10 @@ export const GraphView = forwardRef<
     if (!panel) return;
     if (phone) setSheet((v) => (focus ? "full" : v === "min" ? "peek" : v));
     const sec = section ? panel.querySelector<HTMLElement>(`[data-section="${section}"]`) : panel;
+    // The section may sit on another tab of the panel: show that tab first.
+    const fieldEl = field ? panel.querySelector<HTMLElement>(`[data-field="${field}"]`) : null;
+    const onTab = (fieldEl ?? sec)?.closest<HTMLElement>("[data-tab]")?.dataset.tab as FormatTab | undefined;
+    if (onTab && onTab !== fmtTab) flushSync(() => setFmtTab(onTab));
     const target =
       (field && panel.querySelector<HTMLElement>(`[data-field="${field}"]`)) ||
       sec?.querySelector<HTMLElement>("input, select, button");
@@ -159,6 +175,14 @@ export const GraphView = forwardRef<
     target?.focus({ preventScroll: true });
     if (target instanceof HTMLInputElement) target.select();
     flashSection(sec);
+  };
+
+  const dialogFor = (s: GraphSel): FormatTarget | null => {
+    if (s.i !== undefined && ["series", "point", "curve", "excluded", "legend-item"].includes(s.el) && table.datasets[s.i] && !fromResults) return { kind: "series", i: s.i };
+    if (s.el === "axis-y") return { kind: "axis", axis: "y" };
+    if (s.el === "axis-x") return { kind: "axis", axis: "x" };
+    if (s.el === "graph" || s.el === "plot") return { kind: "graph" };
+    return null;
   };
 
   const setSeries = (i: number, patch: Partial<SeriesStyle>) => {
@@ -204,6 +228,8 @@ export const GraphView = forwardRef<
   const [hover, setHover] = useState<GraphSel | null>(null);
   const [editing, setEditing] = useState<{ sel: GraphSel; value: string } | null>(null);
   const [axisDlg, setAxisDlg] = useState<"x" | "y" | null>(null);
+  const [tplDlg, setTplDlg] = useState(false);
+  const [fmtDlg, setFmtDlg] = useState<FormatTarget | null>(null);
   useEffect(() => {
     setSel(null);
     setHover(null);
@@ -341,6 +367,34 @@ export const GraphView = forwardRef<
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   };
+  /** Drag one legend entry; it snaps back to its row near its usual place. */
+  const startEntryMove = (e: React.PointerEvent, key: string) => {
+    e.preventDefault();
+    const p0 = toGraph(e.clientX, e.clientY);
+    if (!p0) return;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const from = o.legendMoved?.[key] ?? [0, 0];
+    const undoKey = `move-entry-${key}-${Date.now()}`;
+    let dragging = false;
+    const move = (ev: PointerEvent) => {
+      if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return;
+      dragging = true;
+      const p = toGraph(ev.clientX, ev.clientY);
+      if (!p) return;
+      const [dx, dy] = snapMove("legend", from[0] + p.x - p0.x, from[1] + p.y - p0.y, !ev.altKey);
+      const next = { ...(o.legendMoved ?? {}) };
+      if (dx || dy) next[key] = [dx, dy];
+      else delete next[key];
+      set({ legendMoved: Object.keys(next).length ? next : undefined }, undoKey);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
   /** Arrow keys move a movable selection: 0.5% of the graph, or 2.5% with Shift. */
   const nudgeSelected = (s: GraphSel, key: string, big: boolean): boolean => {
     const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[key];
@@ -350,6 +404,17 @@ export const GraphView = forwardRef<
       const n = notes.find((x) => x.id === s.id);
       if (!n) return false;
       setNote(n.id, { x: Math.min(1, Math.max(0, n.x + d[0] * step)), y: Math.min(1, Math.max(0, n.y + d[1] * step)) }, `nudge-${n.id}`);
+      return true;
+    }
+    const entry = s.el === "legend-item" ? entryKey(s) : null;
+    if (entry) {
+      const from = o.legendMoved?.[entry] ?? [0, 0];
+      const nx = +(from[0] + d[0] * step).toFixed(4);
+      const ny = +(from[1] + d[1] * step).toFixed(4);
+      const next = { ...(o.legendMoved ?? {}) };
+      if (nx || ny) next[entry] = [nx, ny];
+      else delete next[entry];
+      set({ legendMoved: Object.keys(next).length ? next : undefined }, `nudge-${entry}`);
       return true;
     }
     const part = movablePart(s.el, s.label);
@@ -407,6 +472,9 @@ export const GraphView = forwardRef<
     const next = hit ? drill(sel, hit) : plotAt(e.clientX, e.clientY, e.currentTarget) ? { el: "plot" } : { el: "graph" };
     choose(next);
     // A legend entry inside the chosen legend is picked on click, but a drag still moves the legend.
+    // A legend entry that was already picked moves on its own inside the legend.
+    const entry = next.el === "legend-item" && sel?.el === "legend-item" && sameSel(sel, next) ? entryKey(next) : null;
+    if (entry) return startEntryMove(e, entry);
     const part = movablePart(next.el, next.label) ?? (next.el === "legend-item" ? "legend" : null);
     if (part) return startMove(e, part);
     const el = (e.target as Element).closest<SVGElement>('[data-el="note"], [data-el="note-arrow"]');
@@ -474,6 +542,7 @@ export const GraphView = forwardRef<
     return [
       { label: msg("Format graph…"), primary: true, run: () => openFormat() },
       { label: msg("Add text here"), run: () => addNote(clickAt ?? undefined) },
+      { label: msg("Use a template…"), run: () => setTplDlg(true) },
       SEP,
       canFit && fitCurveMenu(graph, source, fitMore),
       isColumn && quick && !hasBrackets && {
@@ -536,10 +605,32 @@ export const GraphView = forwardRef<
       SEP,
       ...sheetMenu(ref, { open: false, pictures: false }),
     ];
+  }, (e) => {
+    if ((e.target as Element).closest?.('[data-el="note"], [data-el="note-arrow"]')) return null;
+    const tgt = graphTarget(e.target);
+    const id = graph.id;
+    // The bar stays open while the graph changes, so it reads the graph afresh each time.
+    return graphQuickBar(() => {
+      const g = useStore.getState().project.graphs.find((x) => x.id === id);
+      return g ? { graph: g, table, set: (p) => set(p), openFormat, viewed: viewed || fromResults } : null;
+    }, tgt);
   });
 
   return (
     <div className="graph-view">
+      {fmtDlg && (
+        <FormatDialog
+          graphId={graph.id}
+          table={table}
+          target={fmtDlg}
+          onClose={() => setFmtDlg(null)}
+          onMoreAxis={(a) => {
+            setFmtDlg(null);
+            setAxisDlg(a);
+          }}
+        />
+      )}
+      {tplDlg && <TemplateDialog graph={graph} table={table} onClose={() => setTplDlg(false)} />}
       {axisDlg && <AxisDialog axis={axisDlg} graph={graph} table={table} set={set} onClose={() => setAxisDlg(null)} />}
       <div className="canvas-wrap">
       {(() => {
@@ -591,10 +682,13 @@ export const GraphView = forwardRef<
                 return setEditing({ sel: tick, value: tickText.value });
               }
               const hit = hitTarget(e.target);
-              if (!hit) return openFormat("size");
+              if (!hit) return setFmtDlg({ kind: "graph" });
               const target = drill(sel, hit);
               const t = editableText(hit.el === "legend-item" ? hit : target);
               if (t && layerRef.current.sel) return setEditing({ sel: hit.el === "legend-item" ? hit : target, value: t.value });
+              // A data set, an axis or the graph itself gets the full Format dialog.
+              const dlg = dialogFor(target);
+              if (dlg) return setFmtDlg(dlg);
               const spot = formatSpot(target, table);
               openFormat(spot.section, spot.field);
             }}
@@ -667,7 +761,7 @@ export const GraphView = forwardRef<
       {canvas.control}
       </div>
 
-      <aside className="format" aria-label={t("Format graph")} ref={formatPanel} data-sheet={phone ? sheet : undefined}>
+      <aside className="format" aria-label={t("Format graph")} ref={formatPanel} data-sheet={phone ? sheet : undefined} data-tab={fmtTab}>
         {phone && (
           <button
             type="button"
@@ -695,36 +789,68 @@ export const GraphView = forwardRef<
             </>
           )}
         </nav>
-        {project.graphs.length > 1 && (
-          <label className="field match-look">
-            <span>{t("Match the look of")}</span>
-            <select
-              value=""
-              onChange={(e) => {
-                const src = project.graphs.find((g) => g.id === e.target.value);
-                if (src) set(lookFrom(src, project.tables.find((t) => t.id === src.tableId), table));
+        <div className="fmt-tabs" role="tablist" aria-label={t("Format graph")}>
+          {FORMAT_TABS.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              role="tab"
+              id={`fmt-tab-${x.id}`}
+              aria-selected={fmtTab === x.id}
+              className={fmtTab === x.id ? "on" : ""}
+              onClick={() => setFmtTab(x.id)}
+              onKeyDown={(e) => {
+                const i = FORMAT_TABS.findIndex((y) => y.id === fmtTab);
+                const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                if (!d) return;
+                e.preventDefault();
+                const next = FORMAT_TABS[(i + d + FORMAT_TABS.length) % FORMAT_TABS.length].id;
+                setFmtTab(next);
+                (e.currentTarget.parentElement?.querySelector(`#fmt-tab-${next}`) as HTMLElement | null)?.focus();
               }}
             >
-              <option value="">{t("Choose a graph…")}</option>
-              {project.graphs
-                .filter((g) => g.id !== graph.id)
-                .map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-        )}
+              {t(x.label)}
+            </button>
+          ))}
+        </div>
+        <p className="hint fmt-tab-empty" data-tab-empty="">{fmtTab === "analysis" ? t("Nothing from an analysis is drawn on this kind of graph.") : t("Nothing to set here for this kind of graph.")}</p>
 
-        <fieldset data-section="type">
+        <div data-tab="graph" className="look-row">
+          <button type="button" className="btn ghost small tpl-open" onClick={() => setTplDlg(true)}>
+            {t("Use a template…")}
+          </button>
+          {project.graphs.length > 1 && (
+            <label className="field match-look">
+              <span>{t("Match the look of")}</span>
+              <select
+                value=""
+                onChange={(e) => {
+                  const src = project.graphs.find((g) => g.id === e.target.value);
+                  if (src) set(lookFrom(src, project.tables.find((t) => t.id === src.tableId), table));
+                }}
+              >
+                <option value="">{t("Choose a graph…")}</option>
+                {project.graphs
+                  .filter((g) => g.id !== graph.id)
+                  .map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+        </div>
+
+
+        <fieldset data-tab="graph" data-section="type">
           <legend>{t("Graph type")}</legend>
           <GraphTypePicker table={source} options={o} set={(p) => set(p)} onChangeTable={onChangeTable} />
           {k === "survival" && <p className="hint">{t("Kaplan-Meier staircase. Censored subjects show as tick marks.")}</p>}
         </fieldset>
 
         {o.style === "forest" && (
-          <fieldset>
+          <fieldset data-tab="graph">
             <legend>{t("Reference line")}</legend>
             <label className="field inline">
               <span>{t("No effect at")}</span>
@@ -756,7 +882,7 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
         {o.style === "histogram" && (
-          <fieldset>
+          <fieldset data-tab="data">
             <legend>{t("Bins")}</legend>
             <label className="field inline">
               <span>{t("Bin width")}</span>
@@ -777,7 +903,7 @@ export const GraphView = forwardRef<
         )}
 
         {o.style === "heatmap" && (
-          <fieldset>
+          <fieldset data-tab="graph">
             <legend>{t("Cells")}</legend>
             <label className="check">
               <input type="checkbox" checked={o.cellValues !== false} onChange={(e) => set({ cellValues: e.target.checked })} />
@@ -787,7 +913,7 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
         {o.style === "bubble" && k === "multi" && (
-          <fieldset>
+          <fieldset data-tab="data">
             <legend>{t("Variables")}</legend>
             {(["x", "y", "size"] as const).map((axis) => {
               const cur = o.bubble ?? { x: 0, y: 1, size: 2 };
@@ -808,7 +934,7 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
         {o.style === "volcano" && k === "multi" && (
-          <fieldset>
+          <fieldset data-tab="data">
             <legend>{t("Volcano")}</legend>
             {(() => {
               const cur = { fc: 0, p: 1, fcCut: 1, pCut: 0.05, ...o.volcano };
@@ -843,7 +969,7 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
         {!NO_ERROR_BARS.has(o.style) && hasErrorBars && (
-          <fieldset>
+          <fieldset data-tab="data">
             <legend>{t("Error bars")}</legend>
             <Seg<ErrorBarKind>
               label={t("Error bars")}
@@ -873,7 +999,7 @@ export const GraphView = forwardRef<
         )}
 
         {(hasLines(graph, table) || hasErrorBarsDrawn(graph, table)) && (
-          <fieldset data-section="lines">
+          <fieldset data-tab="graph" data-section="lines">
             <legend>{t("Lines and error bars")}</legend>
             {hasLines(graph, table) && (
               <>
@@ -921,13 +1047,13 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
         {(isXY || isColumn) && !isSummary(table) && table.datasets.some((d) => d.excluded?.some((r) => r?.some(Boolean))) && (
-          <label className="check">
+          <label data-tab="data" className="check">
             <input type="checkbox" checked={o.showExcluded !== false} onChange={(e) => set({ showExcluded: e.target.checked ? undefined : false })} />
             {t("Show excluded values, faded")}
           </label>
         )}
         {(isColumn || isXY || k === "grouped") && !isSummary(table) && !NO_POINTS.has(o.style) && (
-          <label className="check">
+          <label data-tab="data" className="check">
             <input
               type="checkbox"
               checked={o.showPoints}
@@ -939,7 +1065,7 @@ export const GraphView = forwardRef<
           </label>
         )}
         {(isColumn || isXY || isGrouped) && o.style !== "heatmap" && o.style !== "bubble" && o.style !== "volcano" && (
-          <label className="check">
+          <label data-tab="graph" className="check">
             <input
               type="checkbox"
               checked={o.yFromZero}
@@ -949,7 +1075,7 @@ export const GraphView = forwardRef<
           </label>
         )}
         {isXY && !table.xDate && (
-          <label className="check">
+          <label data-tab="graph" className="check">
             <input
               type="checkbox"
               checked={!!o.xLog}
@@ -959,13 +1085,13 @@ export const GraphView = forwardRef<
           </label>
         )}
         {isXY && table.xErr && (
-          <label className="check">
+          <label data-tab="data" className="check">
             <input type="checkbox" checked={o.xErrorBars !== false} onChange={(e) => set({ xErrorBars: e.target.checked })} />
             {t("Show X error bars")}
           </label>
         )}
 
-        <fieldset data-section="titles">
+        <fieldset data-tab="graph" data-section="titles">
           <legend>{t("Titles")}</legend>
           <label className="field">
             <span>{t("Graph")}</span>
@@ -985,15 +1111,15 @@ export const GraphView = forwardRef<
             <span>{t("X axis")}</span>
             <RichField data-field="x-title" value={o.xTitle} onValue={(v) => set({ xTitle: v }, `x-${graph.id}`)} />
           </label>
-          {o.moved && Object.keys(o.moved).length > 0 && (
-            <button type="button" className="btn ghost small" onClick={() => set({ moved: undefined })}>
+          {((o.moved && Object.keys(o.moved).length > 0) || o.legendMoved) && (
+            <button type="button" className="btn ghost small" onClick={() => set({ moved: undefined, legendMoved: undefined })}>
               {t("Put moved labels back in place")}
             </button>
           )}
           <p className="hint">{t("Drag the title, legend, axis titles, brackets and other labels on the graph to move them. Double-click a title or a legend entry to type in place. Select part of a title and use the B, I, x² and x₂ buttons (or Ctrl+B, Ctrl+I, Ctrl+. and Ctrl+,) for bold, italic, superscript and subscript.")}</p>
         </fieldset>
 
-        <fieldset data-section="axes">
+        <fieldset data-tab="graph" data-section="axes">
           <legend>{t("Axes and text")}</legend>
           {k !== "parts" && k !== "survival" && (
             <div className="size-row">
@@ -1225,7 +1351,7 @@ export const GraphView = forwardRef<
         </fieldset>
 
         {k !== "parts" && (
-          <fieldset data-section="datasets">
+          <fieldset data-tab="data" data-section="datasets">
             <legend>{t("Data sets")}</legend>
             {table.datasets.map((ds, i) => {
               const st = seriesStyle(graph, table, i);
@@ -1293,13 +1419,13 @@ export const GraphView = forwardRef<
           </fieldset>
         )}
 
-        <fieldset data-section="colors">
+        <fieldset data-tab="graph" data-section="colors">
           <legend>{t("Colors")}</legend>
           <PalettePicker graph={graph} table={table} set={(p) => set(p)} />
         </fieldset>
 
         {isColumn ? (
-          <fieldset data-section="significance">
+          <fieldset data-tab="analysis" data-section="significance">
             <legend>{t("Comparison brackets (significance)")}</legend>
             <p className="hint lead">{t("Lines over pairs of groups that a test found different. Stars show how sure: * P < 0.05, ** P < 0.01, *** P < 0.001.")}</p>
             {related.some((a) => draws(a.type) === "comparisons") ? (
@@ -1361,7 +1487,7 @@ export const GraphView = forwardRef<
             {o.comparisonsFrom && <p className="hint">{t("Right-click a bracket to hide it.")}</p>}
           </fieldset>
         ) : isXY ? (
-          <fieldset>
+          <fieldset data-tab="analysis">
             <legend>{t("Fitted curve")}</legend>
             <label className="field">
               <span>{t("Draw the curve from")}</span>
@@ -1408,7 +1534,7 @@ export const GraphView = forwardRef<
           </fieldset>
         ) : null}
 
-        <fieldset data-section="notes">
+        <fieldset data-tab="graph" data-section="notes">
           <legend>{t("Text and arrows")}</legend>
           {notes.map((n) => (
             <div className="note-row" key={n.id}>
@@ -1438,7 +1564,7 @@ export const GraphView = forwardRef<
           <p className="hint">{t("Drag text, or an arrow's tip, on the graph to move it. Right-click the graph to add text where you click.")}</p>
         </fieldset>
 
-        <fieldset data-section="size">
+        <fieldset data-tab="graph" data-section="size">
           <legend>{t("Size (mm)")}</legend>
           <div className="size-row">
             <label className="field">

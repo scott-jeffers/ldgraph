@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSample, watchErrors } from './helpers';
+import { openSample, watchErrors, formatTab } from './helpers';
 
 const CASES = [
   { kind: 'Column', sample: 'Plant growth', type: 'Horizontal bars', desc: /Horizontal bar graph/ },
@@ -32,6 +32,7 @@ test('volcano plot explains what it needs and offers its variable pickers', asyn
   await dialog.getByRole('button', { name: 'Create graph' }).click();
   // Iris has no P values, so the graph says what it needs instead of drawing nonsense.
   await expect(page.locator('main svg[role="img"]').first()).toContainText('P values');
+  await formatTab(page, 'Data');
   await expect(page.getByRole('combobox', { name: 'P value' })).toBeVisible();
   expect(errors).toEqual([]);
 });
