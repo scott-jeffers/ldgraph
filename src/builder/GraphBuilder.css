@@ -79,50 +79,152 @@
   gap: 10px;
   min-width: 0;
 }
-.gb-zones {
+.gb-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gb-bar-gap {
+  flex: 1;
+}
+.gb-bar .btn.sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+.gb-side-zones {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+}
+/* The preview with its drop zones on the edges, the way the axes sit on a graph. */
+.gb-stage {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 92px;
+  /* A fixed-height preview, so zones never move under the pointer while the preview changes. */
+  grid-template-rows: auto clamp(280px, 48vh, 540px) auto;
+  grid-template-areas:
+    ". across ."
+    "y plot down"
+    ". x .";
+  gap: 6px;
+  min-height: 0;
+}
+.gb-z-across {
+  grid-area: across;
+}
+.gb-z-y {
+  grid-area: y;
+}
+.gb-z-down {
+  grid-area: down;
+}
+.gb-z-x {
+  grid-area: x;
+}
+.gb-stage .gb-preview {
+  grid-area: plot;
 }
 .gb-zone {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   border: 1.5px dashed var(--rule-strong);
   border-radius: 8px;
   padding: 6px 8px;
   background: var(--surface-2);
+  transition: border-color 0.12s, background-color 0.12s;
+  min-width: 0;
+}
+.gb-z-y,
+.gb-z-down {
+  justify-content: center;
 }
 .gb-zone.full {
   border-style: solid;
-  border-color: var(--select);
+  border-color: color-mix(in srgb, var(--select) 55%, var(--rule));
   background: var(--paper);
 }
-.gb-zone.over {
-  border-color: var(--accent);
-  background: var(--accent-wash);
+.gb-zone.armed {
+  border-color: var(--select);
 }
-.gb-zone label {
-  display: grid;
-  gap: 2px;
+.gb-zone.over,
+.gb-preview.over {
+  border-color: var(--select);
+  background: var(--select-wash);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--select) 18%, transparent);
 }
 .gb-zone-name {
   font-size: 11.5px;
   font-weight: 700;
   color: var(--muted);
 }
-.gb-zone select {
+.gb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 24px;
+  align-items: center;
+}
+.gb-z-y .gb-chips,
+.gb-z-down .gb-chips {
+  flex-direction: column;
+  align-items: stretch;
+}
+.gb-zone-empty {
+  font-size: 12px;
+  color: var(--muted);
+}
+.gb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px 2px 2px 8px;
+  border-radius: 6px;
+  background: var(--select);
+  color: var(--on-select);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: grab;
+  overflow-wrap: anywhere;
+}
+.gb-chip .gb-clear {
+  color: inherit;
+  opacity: 0.75;
+}
+.gb-chip .gb-clear:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.18);
+  color: inherit;
+}
+.gb-add {
+  border: 1px dashed var(--rule-strong);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: center;
+}
+.gb-add.over {
+  border-color: var(--select);
+  color: var(--select);
+  background: var(--select-wash);
+}
+.gb-pick {
   width: 100%;
   min-width: 0;
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 12.5px;
-  padding: 0 14px 0 0;
-  color: var(--text);
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 0;
 }
 .gb-clear {
-  position: absolute;
-  top: 2px;
-  right: 3px;
   border: 0;
   background: none;
   color: var(--muted);
@@ -167,7 +269,7 @@
   opacity: 0.6;
 }
 .gb-preview {
-  border: 1px solid var(--rule);
+  border: 1.5px solid var(--rule);
   border-radius: 8px;
   background: #fff;
   padding: 8px;
@@ -242,11 +344,115 @@
   .gb-field {
     width: auto;
   }
-  .gb-zones {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .gb-stage {
+    grid-template-columns: 70px minmax(0, 1fr) 70px;
   }
   .gb-format {
     border-left: 0;
     padding-left: 0;
   }
+}
+
+/* An empty builder offers ways in, made from this table's columns. */
+.gb-start {
+  padding: 28px 24px;
+  max-width: 520px;
+  margin: 0 auto;
+}
+.gb-start-lead {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--text);
+}
+.gb-start-lead svg {
+  color: var(--select);
+  flex: none;
+}
+.gb-start ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.gb-starter {
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+}
+.gb-starter:hover,
+.gb-starter:focus-visible {
+  border-color: var(--select);
+  background: var(--select-wash);
+}
+.gb-levels label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.gb-swatches {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 3px;
+}
+.gb-swatch-btn {
+  aspect-ratio: 1;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 4px;
+  padding: 0;
+}
+.gb-swatch-btn:hover,
+.gb-swatch-btn:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 1px;
+}
+.gb-keep {
+  max-height: 160px;
+  overflow: auto;
+}
+.gb-format {
+  overflow: auto;
+  max-height: 70vh;
+}
+
+/* Filled zones show their chips; the keyboard menu shrinks to a small chevron. */
+.gb-zone.full .gb-pick {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 20px;
+  color: transparent;
+  cursor: pointer;
+}
+.gb-zone.full .gb-pick option {
+  color: var(--text);
+}
+.gb-zone:not(.full) .gb-chips {
+  display: none;
+}
+.gb-zone:not(.full) .gb-pick {
+  font-size: 12px;
+}
+.gb-format .gb-seg {
+  display: flex;
+  align-self: stretch;
+}
+.gb-format .gb-seg button {
+  flex: 1;
+  padding: 5px 6px;
+  font-size: 12px;
+}
+.gb-stage .gb-preview {
+  max-height: none;
+  min-height: 0;
 }

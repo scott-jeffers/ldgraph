@@ -9,6 +9,7 @@ import { defaultGraphOptions, newTable } from '../model/factory';
 import { uid } from '../model/ids';
 import type { Field, Spec, View } from './model';
 import { msg } from '../i18n';
+import { describe } from '../stats/descriptive';
 
 export interface Made {
   project: Project;
@@ -65,7 +66,7 @@ export function makeGraphs(p: Project, source: DataTable, fields: Field[], spec:
       Object.assign(t, credit);
       tables.push(t);
       const g = graphOf(t, { ...common, style: spec.mark === 'line' ? 'points-line' : 'points', xTitle: view.xName, yTitle: view.yName });
-      if (spec.smoother === 'linear') {
+      if (spec.trend === 'linear') {
         const a: Analysis = { id: uid('an'), name: `Linear regression of ${t.name}`, type: 'linreg', tableId: t.id, datasetIds: t.datasets.map((d) => d.id), options: {} };
         analyses.push(a);
         g.options.fitFrom = a.id;
@@ -113,6 +114,32 @@ export function makeGraphs(p: Project, source: DataTable, fields: Field[], spec:
     if (spec.mark === 'box') notes.push(msg('Boxes split by color are drawn as dot plots with mean and SD.'));
     graphs.push(graphOf(t, { ...common, style: spec.mark === 'bars' ? 'bar' : 'scatter', showPoints: spec.mark !== 'bars', xTitle: view.xName, yTitle: view.yName }));
   }
+  // What the person picked in the builder's Look panel carries over.
+  graphs.forEach((g, gi) => {
+    const t = tables[gi];
+    if (Object.keys(spec.colors).length && view.colorLevels.length) {
+      const series: Record<string, { color: string }> = {};
+      t.datasets.forEach((d) => {
+        if (d.title && spec.colors[d.title]) series[d.id] = { color: spec.colors[d.title] };
+      });
+      if (Object.keys(series).length) g.options.series = { ...g.options.series, ...series };
+    }
+    if (view.kind === 'categories') {
+      g.options.errorBar = spec.errors;
+      if (spec.points && (spec.mark === 'box' || spec.mark === 'bars')) g.options.showPoints = true;
+      if (spec.mark === 'bars' && spec.stacked && t.kind === 'grouped') Object.assign(g.options, { style: 'stacked', showPoints: false });
+    }
+    if (spec.caption) {
+      const vals = view.panels[gi]?.points.map((pt) => pt.y) ?? [];
+      if (vals.length) {
+        const d = describe(vals);
+        const r = (v: number) => String(+v.toPrecision(4));
+        g.options.notes = [...(g.options.notes ?? []), { id: uid('note'), text: `N ${d.n}, mean ${r(d.mean)}, median ${r(d.median)}`, x: 0.62, y: 0.1 }];
+      }
+    }
+  });
+  if (spec.trend === 'smooth' && view.kind === 'scatter') notes.push(msg('The smooth curve stays in the builder; the made graphs show the points (add a fit from Analyze).'));
+  if (view.shade) notes.push(msg('Shading by a number column stays in the builder; the made graphs use one color.'));
   if (sizeField && view.colorLevels.length) notes.push(msg('Size is left out when Color is used: bubble plots take one set of points.'));
 
   // Panels with shared axes get the same ranges.
@@ -140,21 +167,22 @@ export function makeGraphs(p: Project, source: DataTable, fields: Field[], spec:
 
   let layout: Layout | null = null;
   if (many) {
-    const shown = graphs.slice(0, 12);
-    const cols = shown.length <= 2 ? shown.length : shown.length <= 4 ? 2 : 3;
+    const gridCols = view.grid && view.grid.cols.length <= 6 ? view.grid.cols.length : 0;
+    const shown = graphs.slice(0, gridCols ? Math.floor(24 / gridCols) * gridCols : 12);
+    const cols = gridCols || (shown.length <= 2 ? shown.length : shown.length <= 4 ? 2 : 3);
     const rows = Math.ceil(shown.length / cols);
     layout = {
       id: uid('lay'),
-      name: nice(`${base} by ${fields.find((f) => f.key === spec.panels)?.name ?? 'panel'}`),
+      name: nice(`${base} by ${[spec.down, spec.across].map((k) => fields.find((f) => f.key === k)?.name).filter(Boolean).join(' and ') || 'panel'}`),
       widthMm: 175,
-      heightMm: Math.min(240, rows * 62 + 5),
+      heightMm: Math.min(240, rows * (gridCols > 3 ? 45 : 62) + 5),
       rows,
       cols,
       panels: Array.from({ length: rows * cols }, (_, i) => shown[i]?.id ?? null),
       letters: 'none',
       gapMm: 3,
     };
-    if (graphs.length > 12) notes.push(msg('The layout holds the first 12 panels; every panel has its own graph.'));
+    if (graphs.length > shown.length) notes.push(msg('The layout holds the first panels only; every panel has its own graph.'));
   }
 
   // Many panels: their tables go in a folder of their own, so the navigator stays tidy.
