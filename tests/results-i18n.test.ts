@@ -83,7 +83,7 @@ describe('coverage', () => {
     x = x.replace(/\bvs\.|\bY = .*|\bP\b|\bHR\b|\bns\b|\b[a-zA-Z]\b|e[+−-]\d+|\bPC\d+|[A-Z][a-z]+\d+[A-Za-z]*/g, ' ');
     return !/[A-Za-z]{2}/.test(x);
   };
-  const variants: Record<string, unknown>[] = [{}, { tKind: 'paired' }, { tKind: 'welch' }, { paired: true }, { unequalVar: true }, { model: 'hill' }, { model: 'decay1' }, { posthoc: 'dunnett' }, { posthoc: 'sidak' }, { countModel: 'negbin' }, { countModel: 'quasi' }, { glmInteractions: 'all' }, { glmInteractions: 'none' }];
+  const variants: Record<string, unknown>[] = [{}, { tKind: 'paired' }, { tKind: 'welch' }, { paired: true }, { unequalVar: true }, { model: 'hill' }, { model: 'decay1' }, { posthoc: 'dunnett' }, { posthoc: 'sidak' }, { countModel: 'negbin' }, { countModel: 'quasi' }, { glmInteractions: 'all' }, { glmInteractions: 'none' }, { doeModel: 'linear' }, { doeModel: 'interactions' }];
 
   it('every result string translates', () => {
     const tr = compile('es', es);

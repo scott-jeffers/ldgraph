@@ -1164,6 +1164,68 @@ def _cluster():
 out["cluster"] = _cluster()
 out["cluster_data"] = CLU_X
 
+# ---- Design of experiments: designs (pyDOE3), response surface fit (statsmodels) ----
+DOE_Y = [76.23, 74.36, 69.93, 70.95, 76.24, 78.23, 74.38, 77.61, 68.7, 79.12, 77.44, 72.27, 76.56, 79.28, 79.16, 79.69, 80.39, 79.81, 80.77, 79.84]
+def _doe():
+    import pyDOE3 as pd3
+    import statsmodels.api as sm
+    srt = lambda M: sorted([[round(float(v), 9) for v in r] for r in np.asarray(M)])
+    res = {"full": {}, "frac": {}, "ccd": {}, "bbd": {}}
+    for k in (2, 3, 4, 5):
+        res["full"][str(k)] = srt(pd3.ff2n(k))
+    L = "abcdefgh"
+    gens = {(3, 1): ["AB"], (4, 1): ["ABC"], (5, 1): ["ABCD"], (5, 2): ["AB", "AC"], (6, 1): ["ABCDE"], (6, 2): ["ABC", "BCD"], (6, 3): ["AB", "AC", "BC"],
+            (7, 1): ["ABCDEF"], (7, 2): ["ABCD", "ABDE"], (7, 3): ["ABC", "BCD", "ACD"], (7, 4): ["AB", "AC", "BC", "ABC"],
+            (8, 2): ["ABCD", "ABEF"], (8, 3): ["ABC", "ABD", "BCDE"], (8, 4): ["BCD", "ACD", "ABC", "ABD"]}
+    for (k, p), g in gens.items():
+        spec = " ".join(list(L[: k - p]) + [w.lower() for w in g])
+        M = pd3.fracfact(spec)
+        # Resolution: shortest word among products of the defining words.
+        words = [set(w.lower()) | {L[k - p + i]} for i, w in enumerate(g)]
+        best = 99
+        for mask in range(1, 1 << len(words)):
+            w = set()
+            for i, ww in enumerate(words):
+                if mask >> i & 1:
+                    w ^= ww
+            best = min(best, len(w))
+        res["frac"][f"{k},{p}"] = {"rows": srt(M), "resolution": best}
+    for k in (2, 3, 4):
+        res["ccd"][str(k) + "r"] = srt(pd3.ccdesign(k, center=(0, 0), alpha="r", face="ccc"))
+        res["ccd"][str(k) + "f"] = srt(pd3.ccdesign(k, center=(0, 0), alpha="r", face="ccf"))
+    for k in (3, 4, 5):
+        res["bbd"][str(k)] = srt(pd3.bbdesign(k, center=0))
+    # Response surface fit on a rotatable CCD with six center points.
+    D = pd3.ccdesign(3, center=(0, 6), alpha="r", face="ccc")
+    y = np.array(DOE_Y)
+    cols = [D[:, 0], D[:, 1], D[:, 2], D[:, 0] * D[:, 1], D[:, 0] * D[:, 2], D[:, 1] * D[:, 2], D[:, 0] ** 2, D[:, 1] ** 2, D[:, 2] ** 2]
+    X = sm.add_constant(np.column_stack(cols))
+    m = sm.OLS(y, X).fit()
+    infl = m.get_influence()
+    press = float(np.sum((m.resid / (1 - infl.hat_matrix_diag)) ** 2))
+    # Pure error from the replicated center points.
+    keys = {}
+    for i, r in enumerate(D):
+        keys.setdefault(tuple(np.round(r, 9)), []).append(y[i])
+    pure = sum(float(np.sum((np.array(v) - np.mean(v)) ** 2)) for v in keys.values())
+    pdf = sum(len(v) - 1 for v in keys.values())
+    b = m.params[1:4]
+    B = np.array([[m.params[7], m.params[4] / 2, m.params[5] / 2], [m.params[4] / 2, m.params[8], m.params[6] / 2], [m.params[5] / 2, m.params[6] / 2, m.params[9]]])
+    xs = -0.5 * np.linalg.solve(B, b)
+    row = np.concatenate([[1], xs, [xs[0] * xs[1], xs[0] * xs[2], xs[1] * xs[2], xs[0] ** 2, xs[1] ** 2, xs[2] ** 2]])
+    pr = m.get_prediction(row.reshape(1, -1)).summary_frame(alpha=0.05)
+    lin = sm.OLS(y, sm.add_constant(D)).fit()
+    res["fit"] = {
+        "x": D.tolist(), "params": list(m.params), "bse": list(m.bse), "pvalues": list(m.pvalues), "r2": m.rsquared, "adjr2": m.rsquared_adj,
+        "press": press, "predr2": 1 - press / m.centered_tss, "sse": m.ssr, "dfe": m.df_resid, "F": m.fvalue, "Fp": m.f_pvalue,
+        "pure": pure, "pure_df": pdf, "lof_F": ((m.ssr - pure) / (m.df_resid - pdf)) / (pure / pdf),
+        "stationary": xs.tolist(), "stationary_y": float(row @ m.params), "stationary_ci": [float(pr["mean_ci_lower"].iloc[0]), float(pr["mean_ci_upper"].iloc[0])],
+        "eigen": sorted(np.linalg.eigvalsh(B).tolist(), reverse=True),
+        "linear_params": list(lin.params), "linear_p": list(lin.pvalues),
+    }
+    return res
+out["doe"] = _doe()
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

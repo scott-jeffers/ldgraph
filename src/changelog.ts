@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.104.0',
+    date: '2026-12-17',
+    notes: [
+      'Design an experiment: list your factors with their low and high settings and get a table of runs in random order, from a full or fractional factorial, a Plackett-Burman screening design, a central composite (face-centred or rotatable) or a Box-Behnken design. Open it from New table (Multiple variables) or the command search.',
+      'Fit a designed experiment: effects with lack of fit against pure error, coefficients in coded units, predicted R squared, and the stationary point of a response surface.',
+      'A prediction profiler: drag each factor and watch every response move, with 95% confidence bands. Give each response a goal and Find best settings searches for the settings with the highest overall desirability; Make a contour plot draws the surface over two factors. A new sample table, Granulation design, shows it all.',
+    ],
+  },
+  {
     version: '0.103.0',
     date: '2026-12-17',
     notes: [

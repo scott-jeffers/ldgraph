@@ -4,6 +4,7 @@ import { anovaEffects, cohenDPaired, cohenDUnpaired, cohenDWelch, rmEffects, typ
 import { anova3Analysis, blandAltmanAnalysis, gofAnalysis, outliers, rocAnalysis, rowStats } from "./column3";
 import { glmAnalysis } from "./glm";
 import { clusterAnalysis } from "./cluster";
+import { doeAnalysis } from "./doe";
 import { coxAnalysis, demingAnalysis, logisticAnalysis, multiRegAnalysis, pcaAnalysis, poissonAnalysis } from "./regress";
 import { runsTest } from "../stats/runs";
 import { cmhAnalysis, distFitAnalysis, equivalenceAnalysis, kappaAnalysis } from "./extras";
@@ -187,6 +188,8 @@ function runRaw(a: Analysis, t: DataTable): AnalysisOutput {
         return multiRegAnalysis(a, t, idx);
       case "logistic":
         return logisticAnalysis(a, t, idx);
+      case "doe":
+        return doeAnalysis(a, t, idx);
       case "cluster":
         return clusterAnalysis(a, t, idx);
       case "glm":

@@ -135,7 +135,10 @@ function optionsByTitle(o: Analysis['options'], t: DataTable | undefined): Analy
     const d = out[key] ? t?.datasets.find((x) => x.id === out[key]) : undefined;
     if (d) out[key] = d.title;
   }
-  if (out.glmFactors) out.glmFactors = out.glmFactors.map((id) => t?.datasets.find((x) => x.id === id)?.title ?? id);
+  for (const key of ['glmFactors', 'doeFactors'] as const) {
+    const list = out[key];
+    if (list) out[key] = list.map((id) => t?.datasets.find((x) => x.id === id)?.title ?? id);
+  }
   return out;
 }
 

@@ -99,6 +99,7 @@ export function QuickSwitch({ onClose, actions }: { onClose: () => void; actions
       c("open", msg("Open a project or data file…"), () => void openWithPicker(() => document.querySelector<HTMLInputElement>(".toolbar input[type=file]")?.click()), { shortcut: "Mod+O", keywords: "csv excel xlsx file" }),
       c("import", msg("Import data into this project…"), importWithPicker, { keywords: "csv excel xlsx add file" }),
       c("examples", msg("Examples…"), actions.examples, { keywords: "sample demo data gallery" }),
+      c("design", msg("Design an experiment…"), () => useUI.getState().setDesignOpen(true), { keywords: "doe design of experiments factorial fractional plackett burman screening central composite box behnken response surface" }),
       c("power", msg("Sample size and power…"), () => useUI.getState().setPowerOpen(true), { keywords: "power sample size calculator planning how many animals subjects n" }),
       c("digitize", msg("Read data from a graph picture…"), () => useDigitize.getState().show(), { keywords: "digitize digitise extract picture image screenshot paper plot points" }),
       fam && builderTakes(fam) && c("builder", msg("Graph builder…"), () => useBuilder.getState().open(fam.id), { keywords: "explore drag drop panels color facet", icon: <IconGraph /> }),

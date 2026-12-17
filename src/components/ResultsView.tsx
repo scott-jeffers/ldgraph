@@ -23,6 +23,7 @@ import { makePresentationTable } from '../model/presentTable';
 import { openHelp } from '../help/state';
 import { topicForAnalysis } from '../help/topics';
 import { t as tr } from '../i18n';
+import { Profiler } from './Profiler';
 import { localizeOutput, translateLabel, useResultsTranslator } from '../i18n/results';
 
 const EMPTY: AnalysisOutput = { tabs: [] };
@@ -278,7 +279,9 @@ export function ResultsView({ analysis, table, onChangeParams }: { analysis: Ana
       ) : (
         <>
           {out.summary && <p className="results-summary">{out.summary}</p>}
-          {t && (
+          {t?.kind === 'profiler' && raw.profiler ? (
+            <Profiler analysis={analysis} spec={raw.profiler} />
+          ) : t && (
             <div className="results-sheet">
               <table>
                 {t.columns && t.columns.some((c) => c) && (

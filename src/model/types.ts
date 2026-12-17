@@ -125,6 +125,7 @@ export type AnalysisType =
   | 'poisson'
   | 'glm'
   | 'cluster'
+  | 'doe'
   | 'pca'
   | 'deming'
   | 'cox'
@@ -151,6 +152,12 @@ export interface AnalysisOptions {
   yVar?: string;
   /** Count regression: Poisson, quasi-Poisson (SEs scaled by dispersion) or negative binomial. */
   countModel?: 'poisson' | 'quasi' | 'negbin';
+  /** Designed experiments: data set ids of the factors (default: columns with five or fewer values), the model, and the profiler's goals and settings. */
+  doeFactors?: string[];
+  doeModel?: 'auto' | 'linear' | 'interactions' | 'quadratic';
+  doeGoals?: Record<string, { goal: 'maximize' | 'minimize' | 'target' | 'none'; low: number; high: number; target?: number; weight?: number }>;
+  /** Profiler settings in coded units, one per factor. */
+  doeAt?: number[];
   /** Cluster analysis: hierarchical (default) or k-means, the linkage, the number of clusters (default: best silhouette) and z-scoring. */
   clusterMethod?: 'hierarchical' | 'kmeans';
   linkage?: 'ward' | 'average' | 'complete' | 'single';
@@ -275,6 +282,8 @@ export interface MultiPick {
   cluster?: boolean;
   /** Contour: how many shaded bands. Default 8. */
   bands?: number;
+  /** Contour: mark each data row with a dot (default true; off for a grid of predictions). */
+  points?: boolean;
   /** Maps: the column of place names and the value that shades each place. */
   region?: number;
   value?: number;
