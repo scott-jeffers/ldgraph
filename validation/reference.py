@@ -1323,6 +1323,169 @@ def _stability():
     return res
 out["stability"] = _stability()
 
+def _multivariate():
+    from sklearn.datasets import load_iris, load_linnerud
+    from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+    from sklearn.decomposition import FactorAnalysis
+    from sklearn.cross_decomposition import PLSRegression
+    from sklearn.model_selection import LeaveOneOut, cross_val_predict
+    from statsmodels.multivariate.manova import MANOVA
+    import scipy.linalg as sla
+    res = {}
+    # --- Discriminant: Fisher's iris data
+    ir = load_iris()
+    X = ir.data; g = ir.target
+    lda = LinearDiscriminantAnalysis(solver="svd").fit(X, g)
+    pred = lda.predict(X)
+    # Posteriors with the unbiased pooled covariance (divisor N - k), as MASS::lda in R and most
+    # statistics packages; scikit-learn's predict_proba divides by N instead.
+    mk = np.array([X[g == c].mean(0) for c in range(3)])
+    Si = np.linalg.inv(sum((X[g == c] - mk[c]).T @ (X[g == c] - mk[c]) for c in range(3)) / (len(g) - 3))
+    pri = np.bincount(g) / len(g)
+    sc = X @ Si @ mk.T - 0.5 * np.einsum("ij,jk,ik->i", mk, Si, mk) + np.log(pri)
+    post = np.exp(sc - sc.max(1, keepdims=True)); post /= post.sum(1, keepdims=True)
+    loo = cross_val_predict(LinearDiscriminantAnalysis(solver="svd"), X, g, cv=LeaveOneOut())
+    df = pd.DataFrame(X, columns=["a", "b", "c", "d"]); df["g"] = g.astype(str)
+    mv = MANOVA.from_formula("a + b + c + d ~ g", data=df).mv_test().results["g"]["stat"]
+    k = 3; N = len(g)
+    means = np.array([X[g == c].mean(0) for c in range(k)]); grand = X.mean(0)
+    W = sum(((X[g == c] - means[c]).T @ (X[g == c] - means[c])) for c in range(k))
+    B = sum((g == c).sum() * np.outer(means[c] - grand, means[c] - grand) for c in range(k))
+    ev = sla.eigh(B, W, eigvals_only=True)[::-1][:2]
+    res["lda"] = {"X": X.tolist(), "g": g.tolist(), "pred": pred.tolist(), "post_first": post[:5].tolist(), "post_70": post[70].tolist(),
+                  "loo": loo.tolist(), "eigen": ev.tolist(),
+                  "wilks": [float(mv.loc["Wilks' lambda", c]) for c in ["Value", "F Value", "Num DF", "Den DF", "Pr > F"]]}
+    # --- Factor analysis: two-factor structure, six variables
+    rng = np.random.default_rng(20261217)
+    f = rng.normal(size=(120, 2))
+    Lt = np.array([[0.8, 0.1], [0.7, 0.2], [0.75, 0.0], [0.1, 0.8], [0.2, 0.7], [0.0, 0.65]])
+    Xf = f @ Lt.T + rng.normal(scale=0.5, size=(120, 6))
+    Xf = np.round(Xf * 10 + 50, 1)
+    Z = (Xf - Xf.mean(0)) / Xf.std(0)
+    def norm(L):
+        ss = (L ** 2).sum(0); o = np.argsort(-ss); L = L[:, o]
+        for j in range(L.shape[1]):
+            if L[np.argmax(np.abs(L[:, j])), j] < 0: L[:, j] *= -1
+        return L
+    fa = FactorAnalysis(n_components=2, rotation="varimax", tol=1e-10, max_iter=100000, svd_method="lapack").fit(Z)
+    fa0 = FactorAnalysis(n_components=2, tol=1e-10, max_iter=100000, svd_method="lapack").fit(Z)
+    R = np.corrcoef(Xf.T)
+    p = 6; n = 120
+    chi = -(n - 1 - (2 * p + 5) / 6) * np.log(np.linalg.det(R))
+    Ri = np.linalg.inv(R); P = -Ri / np.sqrt(np.outer(np.diag(Ri), np.diag(Ri)))
+    np.fill_diagonal(P, 0); R0 = R.copy(); np.fill_diagonal(R0, 0)
+    kmo = (R0 ** 2).sum() / ((R0 ** 2).sum() + (P ** 2).sum())
+    res["factor"] = {"X": Xf.tolist(), "loadings": norm(fa.components_.T).tolist(), "loadings_none": norm(fa0.components_.T).tolist(),
+                     "uniq": fa.noise_variance_.tolist(), "eigen": np.sort(np.linalg.eigvalsh(R))[::-1].tolist(),
+                     "bartlett": [float(chi), float(stats.chi2.sf(chi, p * (p - 1) / 2))], "kmo": float(kmo)}
+    # --- PLS: Linnerud (exercise -> physiology)
+    ln = load_linnerud()
+    Xp = ln.data.astype(float); Yp = ln.target.astype(float)
+    out_p = {"X": Xp.tolist(), "Y": Yp.tolist(), "coef": {}, "q2": []}
+    for A in (1, 2):
+        m = PLSRegression(n_components=A, scale=True, tol=1e-12, max_iter=5000).fit(Xp, Yp)
+        out_p["coef"][str(A)] = {"coef": m.coef_.T.tolist(), "intercept": (Yp.mean(0) - m.coef_ @ Xp.mean(0)).tolist(), "x_weights": m.x_weights_.tolist()}
+    ssk = ((Yp - Yp.mean(0)) ** 2).sum(0)
+    for A in (1, 2, 3):
+        pr = cross_val_predict(PLSRegression(n_components=A, scale=True, tol=1e-12, max_iter=5000), Xp, Yp, cv=LeaveOneOut())
+        out_p["q2"].append(float(1 - (((Yp - pr) ** 2).sum(0) / ssk).sum() / Yp.shape[1]))
+    res["pls"] = out_p
+    return res
+out["multivariate"] = _multivariate()
+
+def _timeseries():
+    import statsmodels.api as sm
+    from statsmodels.tsa.stattools import acf as sm_acf, pacf as sm_pacf
+    from statsmodels.stats.diagnostic import acorr_ljungbox
+    from statsmodels.tsa.seasonal import seasonal_decompose
+    from statsmodels.tsa.ar_model import AutoReg, ar_select_order
+    res = {}
+    ss = sm.datasets.sunspots.load_pandas().data["SUNACTIVITY"].values.astype(float)
+    res["sunspots"] = ss.tolist()
+    a, ci = sm_acf(ss, nlags=20, alpha=0.05, fft=False, result_object=False)
+    res["acf"] = a.tolist(); res["acf_half"] = (ci[:, 1] - a).tolist()
+    res["pacf"] = sm_pacf(ss, nlags=20, method="ywadjusted").tolist()
+    lb = acorr_ljungbox(ss, lags=[10, 20])
+    res["ljung"] = [[float(q), float(p)] for q, p in zip(lb["lb_stat"], lb["lb_pvalue"])]
+    sel = ar_select_order(ss, maxlag=12, ic="aic", trend="c")
+    p = int(max(sel.ar_lags)) if sel.ar_lags else 0
+    fit = AutoReg(ss, lags=p, trend="c").fit()
+    fc = fit.get_prediction(start=len(ss), end=len(ss) + 4)
+    res["ar"] = {"p": p, "params": fit.params.tolist(), "bse": fit.bse.tolist(), "sigma2": float(fit.sigma2),
+                 "fc": fc.predicted_mean.tolist(), "fc_ci": fc.conf_int(alpha=0.05).tolist()}
+    fit3 = AutoReg(ss, lags=3, trend="c").fit()
+    f3 = fit3.get_prediction(start=len(ss), end=len(ss) + 5)
+    res["ar3"] = {"params": fit3.params.tolist(), "fc": f3.predicted_mean.tolist(), "fc_ci": f3.conf_int(alpha=0.05).tolist()}
+    rng = np.random.default_rng(1217)
+    t = np.arange(60)
+    seas = np.array([3, 5, 2, -1, -4, -6, -5, -2, 0, 2, 4, 2], float)
+    y = np.round(100 + 0.4 * t + seas[t % 12] + rng.normal(scale=1.0, size=60), 2)
+    d = seasonal_decompose(y, model="additive", period=12)
+    d5 = seasonal_decompose(y[:40], model="additive", period=5)
+    res["decomp"] = {"y": y.tolist(), "trend": [None if np.isnan(v) else float(v) for v in d.trend], "seasonal12": d.seasonal[:12].tolist(),
+                     "seasonal5": d5.seasonal[:5].tolist(), "trend5_2": float(d5.trend[2])}
+    return res
+out["timeseries"] = _timeseries()
+
+def _growth():
+    # Crow-AMSAA (MIL-HDBK-189C): MLEs in closed form, chi-square bounds from SciPy.
+    tt = [2.6, 16.5, 16.5, 17.0, 20.9, 29.1, 53.2, 82.5, 111.8, 145.5, 156.6, 180.8, 188.2, 203.6, 228.4, 268.0, 330.8, 372.4, 436.9, 498.6]
+    out_g = {"times": tt}
+    for name, T in (("time", 600.0), ("failure", None)):
+        n = len(tt); end = T if T is not None else tt[-1]
+        s = sum(np.log(end / v) for v in tt)
+        b = n / s; lam = n / end ** b
+        df = 2 * n if T is not None else 2 * (n - 1)
+        lo = b * stats.chi2.ppf(0.025, df) / (2 * n); hi = b * stats.chi2.ppf(0.975, df) / (2 * n)
+        up = stats.chi2.sf(2 * s, df)
+        out_g[name] = {"beta": b, "lambda": lam, "ci": [lo, hi], "p": float(min(1, 2 * min(up, 1 - up))),
+                       "mtbf": 1 / (lam * b * end ** (b - 1))}
+    return out_g
+out["growth"] = _growth()
+
+def _trees_conjoint():
+    from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+    from statsmodels.discrete.conditional_models import ConditionalLogit
+    res = {}
+    rng = np.random.default_rng(1712)
+    X = np.round(rng.normal(size=(200, 4)) * [10, 5, 2, 1] + [50, 20, 7, 3], 3)
+    score = 0.08 * (X[:, 0] - 50) - 0.3 * (X[:, 1] - 20) + rng.normal(scale=0.6, size=200)
+    yc = np.where(score < -0.8, 0, np.where(score < 0.8, 1, 2))
+    clf = DecisionTreeClassifier(max_depth=3, min_samples_leaf=5, random_state=0).fit(X, yc)
+    yr = np.round(3 + 0.05 * X[:, 0] ** 1.2 - 0.4 * X[:, 2] ** 2 + rng.normal(scale=1.0, size=200), 3)
+    reg = DecisionTreeRegressor(max_depth=3, min_samples_leaf=8, random_state=0).fit(X, yr)
+    res["tree"] = {"X": X.tolist(), "yc": yc.tolist(), "yr": yr.tolist(),
+                   "clf_pred": clf.predict(X).tolist(), "clf_imp": clf.feature_importances_.tolist(), "clf_leaves": int(clf.get_n_leaves()),
+                   "clf_root": [int(clf.tree_.feature[0]), float(clf.tree_.threshold[0])],
+                   "reg_pred": reg.predict(X).tolist(), "reg_imp": reg.feature_importances_.tolist(), "reg_leaves": int(reg.get_n_leaves())}
+    # Ratings conjoint: 3 x 3 x 2 full factorial, each profile rated twice
+    lv = {"Brand": ["A", "B", "C"], "Dose form": ["Tablet", "Capsule", "Liquid"], "Pack": ["Bottle", "Blister"]}
+    pw = {"Brand": [0.8, -0.2, -0.6], "Dose form": [0.5, 0.3, -0.8], "Pack": [-0.4, 0.4]}
+    rows = [(b, d, p) for b in range(3) for d in range(3) for p in range(2)] * 2
+    rating = [round(5 + pw["Brand"][b] + pw["Dose form"][d] + pw["Pack"][p] + rng.normal(scale=0.5), 2) for b, d, p in rows]
+    R_ = np.array(rows)
+    eff = lambda v, k: [(v == l) * 1.0 - (v == k - 1) for l in range(k - 1)]
+    Xr = np.column_stack([np.ones(len(rows))] + eff(R_[:, 0], 3) + eff(R_[:, 1], 3) + eff(R_[:, 2], 2))
+    import statsmodels.api as sm
+    m = sm.OLS(np.array(rating), Xr).fit()
+    res["ratings"] = {"rows": [list(r) for r in rows], "y": rating, "params": m.params.tolist(), "bse": m.bse.tolist(), "r2": float(m.rsquared), "F": float(m.fvalue)}
+    # Choice-based conjoint: 120 sets of 3 alternatives, a 3-level and a 2-level attribute and price
+    beta = np.array([0.7, -0.1, 0.5, -0.04])
+    sets, A, B, P, ch = [], [], [], [], []
+    for s in range(120):
+        a = rng.integers(0, 3, 3); b = rng.integers(0, 2, 3); pr = rng.choice([10, 15, 20, 25], 3)
+        Xs = np.column_stack([(a == 0) * 1.0 - (a == 2), (a == 1) * 1.0 - (a == 2), (b == 0) * 1.0 - (b == 1), pr])
+        u = Xs @ beta + rng.gumbel(size=3)
+        c = int(np.argmax(u))
+        for j in range(3):
+            sets.append(s); A.append(int(a[j])); B.append(int(b[j])); P.append(int(pr[j])); ch.append(int(j == c))
+    A_ = np.array(A); B_ = np.array(B)
+    exog = np.column_stack([(A_ == 0) * 1.0 - (A_ == 2), (A_ == 1) * 1.0 - (A_ == 2), (B_ == 0) * 1.0 - (B_ == 1), np.array(P, float)])
+    cl = ConditionalLogit(np.array(ch), exog, groups=np.array(sets)).fit(disp=0, method="bfgs", maxiter=1000, gtol=1e-10)
+    res["choice"] = {"set": sets, "a": A, "b": B, "price": P, "chosen": ch, "params": cl.params.tolist(), "bse": cl.bse.tolist(), "llf": float(cl.llf)}
+    return res
+out["trees_conjoint"] = _trees_conjoint()
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

@@ -188,7 +188,7 @@ export function controlChart(values: number[], n: number, kind: ChartKind | 'aut
 }
 
 /** Chi-square quantile by bisection on the upper tail. */
-function qchisq(p: number, df: number): number {
+export function qchisq(p: number, df: number): number {
   let lo = 0;
   let hi = Math.max(10, df * 10);
   while (1 - chiSqUpper(hi, df) < p) hi *= 2;
