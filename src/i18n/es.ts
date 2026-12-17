@@ -2712,4 +2712,7 @@ export const es: Record<string, string> = {
   "Box round the legend": "Recuadro alrededor de la leyenda",
   "Legend columns": "Columnas de la leyenda",
   "Legend text size": "Tamaño del texto de la leyenda",
+  "Center over the plot": "Centrar sobre el gráfico",
+  "Center beside the plot": "Centrar junto al gráfico",
+  "Type a label": "Escriba una etiqueta",
 };

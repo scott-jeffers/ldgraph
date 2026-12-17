@@ -2712,4 +2712,7 @@ export const ja: Record<string, string> = {
   "Box round the legend": "凡例の枠",
   "Legend columns": "凡例の列数",
   "Legend text size": "凡例の文字サイズ",
+  "Center over the plot": "プロットの中央に揃える",
+  "Center beside the plot": "プロットの横で中央に揃える",
+  "Type a label": "ラベルを入力",
 };
