@@ -48,7 +48,21 @@ const OPTIONS: Partial<Record<string, string>> = {
   normality: 'logValues: true to test lognormality.',
 };
 
-export function guideText(topic: 'all' | 'tables' | 'analyses' | 'graphs' = 'all'): string {
+/** Reading data off a picture of a graph, for a caller that can see images. */
+const PICTURES = [
+  '## Data from a picture of a graph',
+  'When someone gives you only a picture of a graph (a figure from a paper, a slide, a screenshot) and wants the numbers, a table, a new analysis or a redrawn graph:',
+  '1. Read the axes first: the axis titles and units, the lowest and highest labelled ticks on each axis, and whether an axis is logarithmic (ticks such as 1, 10, 100 evenly spaced). Note any axis break.',
+  '2. Pick the table type from what the graph shows: points or curves against a numeric X give an xy table (one data set per series, one row per X); bars or dot plots of groups give a column table, or grouped when bars are clustered. Bars with error bars are summaries: use entry "sdn" or "semn" when the legend says what the bars show and n is known, else "sd" or "sem".',
+  '3. Estimate each value by its position between the nearest labelled ticks (on a log axis, interpolate the logarithms). Read every point, not a smoothed curve. Keep about three significant figures; more is false precision.',
+  '4. Call create_project with the table and a graph of the same type, with the same axis ranges (yMin, yMax, xMin, xMax, yLog, xLog) and titles as the original.',
+  '5. Redraw check: compare the returned picture with the original, point by point. If any point is off by more than about 1% of the axis range, correct it and call create_project again. Report the largest difference you still see.',
+  '6. Tell the person the values were read from a picture, give the link, and say they can check or refine every point in LDGraph with File, Read data from a graph picture, which reads clicked points exactly from the pixels.',
+  'Never present read-off values as the original data, and never invent points hidden behind others or outside the plot.',
+].join('\n');
+
+export function guideText(topic: 'all' | 'tables' | 'analyses' | 'graphs' | 'pictures' = 'all'): string {
+  if (topic === 'pictures') return PICTURES;
   const out: string[] = [];
   if (topic === 'all') {
     out.push(
@@ -99,5 +113,6 @@ export function guideText(topic: 'all' | 'tables' | 'analyses' | 'graphs' = 'all
       'More settings go in options: yFromZero, yMin, yMax, yStep, yLog, xLog, xMin, xMax, palette ("stain", "mono", "contrast"), showPoints, showNs, legend, legendPos ("right", "top"), pLabel ("stars", "p"), fitBand, fitEquation, atRisk, widthMm, heightMm, fontPt, markerScale, numFormat ("auto", "thousands", "sci").',
     );
   }
+  if (topic === 'all') out.push('', 'Reading data from a picture of a graph: call ldgraph_guide with topic "pictures".');
   return out.join('\n');
 }

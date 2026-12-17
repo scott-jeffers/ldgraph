@@ -19,6 +19,7 @@ import { AnalyzeDialog } from './components/AnalyzeDialog';
 import { copyGraphImage, exportPicture, type PictureFormat } from './graph/exportGraph';
 import { graphLink, linkInPicture } from './io/pngLink';
 import { useBuilder } from './builder/state';
+import { pictureUrl, useDigitize } from './digitize/state';
 import { ContextMenu } from './components/ContextMenu';
 import { menuHandler } from './menu/menu';
 import { app, sameSheet, setAppActions, sheetMenu, sheetName } from './menu/sheets';
@@ -141,7 +142,7 @@ export default function App() {
       void (async () => {
         for (const f of files) {
           // A graph picture exported from here holds a link to the graph: open that.
-          if (/\.(png|svg)$/i.test(f.name) || f.type === 'image/png' || f.type === 'image/svg+xml') {
+          if (/\.(png|svg|jpe?g|gif|webp)$/i.test(f.name) || f.type.startsWith('image/')) {
             const link = await linkInPicture(f).catch(() => null);
             const hash = link ? link.slice(link.indexOf('#')) : '';
             if (link && isShareHash(hash)) {
@@ -153,6 +154,9 @@ export default function App() {
               } catch (err) {
                 toast(err instanceof Error ? err.message : String(err));
               }
+            } else if (f.type !== 'image/svg+xml') {
+              // Any other picture of a graph: offer to read its numbers off it.
+              useDigitize.getState().show(await pictureUrl(f), f.name);
             } else toast(tr("{name} doesn't hold a graph link. Only PNG and SVG files exported from this app do.", { name: f.name }));
             continue;
           }

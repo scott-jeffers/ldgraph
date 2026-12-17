@@ -183,10 +183,10 @@ export const TOOLS: ToolDef[] = [
     name: 'ldgraph_guide',
     title: 'LDGraph guide',
     description: 'How to describe an LDGraph project: the table types and how each lays out its data, which analyses fit each table (with options and defaults), and which graph types fit. Read this before building anything other than a simple column, XY or grouped project.',
-    inputSchema: { type: 'object', properties: { topic: { type: 'string', enum: ['all', 'tables', 'analyses', 'graphs'], description: 'Default all.' } } },
+    inputSchema: { type: 'object', properties: { topic: { type: 'string', enum: ['all', 'tables', 'analyses', 'graphs', 'pictures'], description: 'Default all. "pictures": how to read data from a picture of a graph and check the redraw.' } } },
     run(args) {
-      const topic = (args.topic as 'all' | 'tables' | 'analyses' | 'graphs' | undefined) ?? 'all';
-      if (!['all', 'tables', 'analyses', 'graphs'].includes(topic)) throw new SpecError('topic must be all, tables, analyses or graphs.');
+      const topic = (args.topic as 'all' | 'tables' | 'analyses' | 'graphs' | 'pictures' | undefined) ?? 'all';
+      if (!['all', 'tables', 'analyses', 'graphs', 'pictures'].includes(topic)) throw new SpecError('topic must be all, tables, analyses, graphs or pictures.');
       return { text: guideText(topic), graphs: [], files: [], data: {} };
     },
   },

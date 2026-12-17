@@ -1,3 +1,4 @@
+import { useDigitize } from '../digitize/state';
 import { PICTURE_FORMATS, download, safeName, type PictureFormat } from '../graph/exportGraph';
 import { useStore } from '../model/store';
 import { useUI } from '../model/ui';
@@ -49,6 +50,7 @@ export function fileMenuItems(o: { openFallback: () => void; onExamples: () => v
     { label: t('Open…'), shortcut: 'Mod+O', run: () => void openWithPicker(o.openFallback) },
     { label: t('Import data into this project…'), run: importWithPicker },
     { label: t('Examples…'), run: o.onExamples },
+    { label: t('Read data from a graph picture…'), run: () => useDigitize.getState().show() },
     SEP,
     { label: s.file?.handle && canSaveInPlace ? t('Save to {file}', { file: s.file.name }) : canSaveInPlace ? t('Save') : canShareFiles() ? t('Share a copy') : t('Download a copy'), shortcut: 'Mod+S', primary: true, run: () => void saveProject() },
     canSaveInPlace && { label: t('Save as…'), shortcut: 'Mod+Shift+S', run: () => void saveProjectAs() },

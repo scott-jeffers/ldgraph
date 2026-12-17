@@ -1,0 +1,241 @@
+/* Digitiser: the picture fills the left, the steps run down a narrow column on the right. */
+.dg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 0;
+  min-height: min(70vh, 620px);
+}
+.dg-stage {
+  position: relative;
+  background: var(--desk);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+}
+.dg-stage.empty {
+  border: 2px dashed var(--rule-strong);
+  margin: 16px;
+  border-radius: var(--radius-m);
+}
+.dg-empty {
+  max-width: 40ch;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.dg-empty p {
+  margin: 0;
+  line-height: 1.5;
+}
+.dg-pic {
+  position: relative;
+  line-height: 0;
+  box-shadow: 0 1px 3px var(--shadow);
+}
+.dg-pic img {
+  display: block;
+  max-width: 100%;
+  max-height: min(66vh, 600px);
+  user-select: none;
+}
+.dg-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+.dg-cal line {
+  stroke: var(--select);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 5 3;
+}
+.dg-cal text {
+  fill: var(--select-strong);
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.dg-pt {
+  stroke: var(--paper);
+}
+/* A magnifier beside the pointer, with a crosshair at its centre. */
+.dg-loupe {
+  position: absolute;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  border: 2px solid var(--nav-bg);
+  box-shadow: 0 4px 14px var(--shadow-strong);
+  background-repeat: no-repeat;
+  background-color: var(--paper);
+  pointer-events: none;
+}
+.dg-loupe::before,
+.dg-loupe::after {
+  content: '';
+  position: absolute;
+  background: var(--accent);
+}
+.dg-loupe::before {
+  left: 50%;
+  top: 30%;
+  bottom: 30%;
+  width: 1px;
+}
+.dg-loupe::after {
+  top: 50%;
+  left: 30%;
+  right: 30%;
+  height: 1px;
+}
+.dg-side {
+  border-left: 1px solid var(--rule);
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  max-height: min(70vh, 620px);
+}
+.dg-prompt {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--select-wash);
+  border-left: 3px solid var(--select);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  line-height: 1.45;
+  font-weight: 600;
+}
+.dg-side section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dg-side h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.dg-mark {
+  display: grid;
+  grid-template-columns: 1fr 96px;
+  gap: 6px;
+}
+.dg-mark .btn {
+  justify-content: flex-start;
+}
+.dg-mark input,
+.dg-name input,
+.dg-set input {
+  min-width: 0;
+  font: inherit;
+  padding: 5px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--text);
+}
+.dg-mark input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dg-mark input:focus,
+.dg-name input:focus,
+.dg-set input:focus {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.dg-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.dg-sub {
+  margin-left: 22px;
+}
+.dg-warn {
+  margin: 0;
+  color: var(--warn);
+  font-size: 12.5px;
+}
+.dg-sets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dg-set {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: var(--radius-s);
+}
+.dg-set.on {
+  background: var(--select-wash);
+}
+.dg-set svg {
+  width: 14px;
+  height: 14px;
+}
+.dg-set small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.dg-pts-head {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dg-table {
+  max-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+}
+.dg-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.dg-table th,
+.dg-table td {
+  padding: 3px 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--cell-rule);
+}
+.dg-table td:first-child {
+  text-align: left;
+  color: var(--muted);
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dg-foot {
+  margin-right: auto;
+  font-size: 12.5px;
+}
+@media (max-width: 760px) {
+  .dg {
+    grid-template-columns: 1fr;
+  }
+  .dg-side {
+    border-left: none;
+    border-top: 1px solid var(--rule);
+    max-height: none;
+  }
+}
