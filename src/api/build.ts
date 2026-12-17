@@ -12,6 +12,7 @@ import { KINDS } from '../model/kinds';
 import { SUMMARY_KINDS, summaryWidth, Y_FORMATS } from '../model/summary';
 import type { Analysis, AnalysisOptions, Cell, DataTable, Graph, GraphOptions, Project, TableKind, YFormat } from '../model/types';
 import { uid } from '../model/ids';
+import { codeFor } from '../model/levels';
 import { LIMITS, SpecError, type AnalysisSpec, type DataSetSpec, type GraphSpec, type Num, type ProjectSpec, type TableRef, type TableSpec } from './spec';
 
 const TABLE_KINDS = Object.keys(KINDS) as TableKind[];
@@ -65,6 +66,7 @@ function buildTable(s: TableSpec, i: number, budget: { values: number }): DataTa
   // Survival data can come as times and events per group; each subject becomes a row.
   let x: Cell[] = list<Num>(s.x, `${where}.x`).map((v, r) => num(v, `${where}.x row ${r + 1}`));
   let setRows: Cell[][][];
+  const catLevels: (string[] | undefined)[] = [];
   if (kind === 'survival' && sets.some((d) => d.times !== undefined)) {
     x = [];
     setRows = sets.map(() => []);
@@ -80,7 +82,23 @@ function buildTable(s: TableSpec, i: number, budget: { values: number }): DataTa
       });
     });
   } else {
-    setRows = sets.map((d, g) => rowsOf(list<Num | Num[]>(d.values, `${where}.data_sets[${g}].values`), `${where}.data_sets[${g}]`));
+    setRows = sets.map((d, g) => {
+      const vals = list<Num | Num[]>(d.values, `${where}.data_sets[${g}].values`);
+      // On a Multiple variables table, a column of text labels becomes a category column.
+      if (kind === 'multi' && (vals as unknown[]).some((v) => typeof v === 'string' && v.trim() !== '' && !Number.isFinite(Number(v)))) {
+        let levels: string[] = [];
+        const codes = (vals as unknown[]).map((v, r) => {
+          if (Array.isArray(v)) throw new SpecError(`${where}.data_sets[${g}] row ${r + 1}: a text column takes one label per row.`);
+          if (v === null || v === undefined) return [null];
+          const c = codeFor(levels, text(String(v), `${where}.data_sets[${g}] row ${r + 1}`));
+          levels = c.levels;
+          return [c.code];
+        });
+        catLevels[g] = levels;
+        return codes;
+      }
+      return rowsOf(vals, `${where}.data_sets[${g}]`);
+    });
   }
 
   const width = entry ? summaryWidth(entry) : info.allowReps ? Math.max(1, ...setRows.flatMap((rows) => rows.map((r) => r.length))) : 1;
@@ -105,6 +123,7 @@ function buildTable(s: TableSpec, i: number, budget: { values: number }): DataTa
   t.datasets.forEach((ds, g) => {
     ds.title = text(sets[g].title, `${where}.data_sets[${g}].title`) || ds.title;
     ds.values = Array.from({ length: rows }, (_, r) => Array.from({ length: t.replicates }, (_, k) => setRows[g][r]?.[k] ?? null));
+    if (catLevels[g]) ds.levels = catLevels[g];
   });
   return t;
 }
@@ -167,6 +186,14 @@ function buildAnalysis(s: AnalysisSpec, i: number, tables: DataTable[]): Analysi
     const d = t.datasets.find((x) => x.id === v || x.title === v) ?? t.datasets.find((_, k) => letter(k) === v);
     if (!d) throw new SpecError(`${where}.options.${key}: "${t.name}" has no data set "${v}".`);
     opts[key] = d.id;
+  }
+  if (opts.glmFactors !== undefined) {
+    if (!Array.isArray(opts.glmFactors)) throw new SpecError(`${where}.options.glmFactors must be a list of data set titles.`);
+    opts.glmFactors = opts.glmFactors.map((v) => {
+      const d = t.datasets.find((x) => x.id === v || x.title === v) ?? t.datasets.find((_, k) => letter(k) === v);
+      if (!d) throw new SpecError(`${where}.options.glmFactors: "${t.name}" has no data set "${v}".`);
+      return d.id;
+    });
   }
   return {
     id: uid('an'),

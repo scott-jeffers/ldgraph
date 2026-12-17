@@ -1074,6 +1074,69 @@ def _count():
 out["count"] = _count()
 out["count_data"] = {"y": CNT_Y, "x1": CNT_X1, "x2": CNT_X2, "exposure": CNT_E}
 
+# ---- General linear model / ANCOVA: Type III SS and LS means (statsmodels + SciPy) ----
+GLM_SITE = ['North', 'North', 'North', 'North', 'North', 'North', 'North', 'North', 'North', 'North', 'South', 'South', 'South', 'South', 'South', 'South', 'South', 'South', 'South', 'South', 'South', 'South', 'East', 'East', 'East', 'East', 'East', 'East', 'East', 'East', 'East', 'East', 'East']
+GLM_COAT = ['Film', 'Film', 'Film', 'Film', 'Film', 'Film', 'Sugar', 'Sugar', 'Sugar', 'Sugar', 'Film', 'Film', 'Film', 'Film', 'Film', 'Film', 'Film', 'Sugar', 'Sugar', 'Sugar', 'Sugar', 'Sugar', 'Film', 'Film', 'Film', 'Film', 'Film', 'Film', 'Film', 'Film', 'Sugar', 'Sugar', 'Sugar']
+GLM_H = [6.8, 9.6, 6.9, 6.4, 11.7, 8.2, 10.0, 6.8, 10.0, 10.9, 11.9, 9.3, 8.1, 7.4, 11.2, 8.8, 6.5, 8.6, 10.0, 11.4, 6.2, 8.1, 11.4, 8.0, 7.0, 8.8, 6.3, 11.1, 7.9, 6.5, 6.1, 8.8, 10.4]
+GLM_Y = [69.4, 69.8, 64.9, 65.2, 70.2, 68.3, 68.3, 61.4, 68.1, 72.7, 74.4, 71.9, 69.3, 67.1, 77.1, 72.1, 69.5, 67.2, 74.2, 73.2, 62.3, 63.4, 78.2, 74.5, 70.6, 77.7, 72.1, 76.5, 75.5, 72.4, 66.4, 71.4, 78.3]
+def _glm():
+    import pandas as pd
+    import statsmodels.formula.api as smf
+    from statsmodels.stats.anova import anova_lm
+    from scipy.stats import studentized_range, t as tdist
+    df = pd.DataFrame({"y": GLM_Y, "site": pd.Categorical(GLM_SITE, ["North", "South", "East"]), "coat": pd.Categorical(GLM_COAT, ["Film", "Sugar"]), "h": GLM_H})
+    forms = {
+        "none": "y ~ C(site, Sum) + C(coat, Sum) + h",
+        "factors": "y ~ C(site, Sum) * C(coat, Sum) + h",
+        "all": "y ~ C(site, Sum) * C(coat, Sum) + h + C(site, Sum):h + C(coat, Sum):h",
+        "oneway": "y ~ C(site, Sum) + h",
+    }
+    out_ = {}
+    hbar = float(np.mean(GLM_H))
+    for key, f in forms.items():
+        import patsy
+        m = smf.ols(f, data=df, eval_env=patsy.EvalEnvironment([{"np": np}])).fit()
+        a = anova_lm(m, typ=3)
+        rows = [(i, float(r["sum_sq"]), float(r["df"]), float(r["F"]), float(r["PR(>F)"])) for i, r in a.iterrows() if i not in ("Intercept", "Residual")]
+        di = m.model.data.model_spec
+        V = m.cov_params().values
+        b = m.params.values
+        lsm = {}
+        facs = [("site", ["North", "South", "East"]), ("coat", ["Film", "Sugar"])]
+        if key == "oneway":
+            facs = facs[:1]
+        for fname, levels in facs:
+            others = [(o, l) for o, l in facs if o != fname]
+            Ls = []
+            for lev in levels:
+                grid = []
+                if others:
+                    for ol in others[0][1]:
+                        grid.append({fname: lev, others[0][0]: ol, "h": hbar})
+                else:
+                    grid.append({fname: lev, "h": hbar, "coat": "Film"})
+                g = pd.DataFrame(grid)
+                for c, l in facs + ([("coat", ["Film", "Sugar"])] if key == "oneway" else []):
+                    g[c] = pd.Categorical(g[c], l)
+                import patsy
+                Xg = np.asarray(patsy.build_design_matrices([di], g)[0])
+                Ls.append(Xg.mean(axis=0))
+            dfe = m.df_resid
+            k = len(levels)
+            means = [(float(L @ b), float(np.sqrt(L @ V @ L))) for L in Ls]
+            diffs = []
+            for i in range(k):
+                for j in range(i + 1, k):
+                    L = Ls[i] - Ls[j]
+                    d = float(L @ b); se = float(np.sqrt(L @ V @ L)); tt = d / se
+                    pv = 2 * tdist.sf(abs(tt), dfe) if k == 2 else float(studentized_range.sf(abs(tt) * np.sqrt(2), k, dfe))
+                    diffs.append([d, se, tt, pv])
+            lsm[fname] = {"means": means, "diffs": diffs}
+        out_[key] = {"terms": rows, "params": list(m.params.values), "bse": list(m.bse.values), "r2": m.rsquared, "adjr2": m.rsquared_adj, "sse": m.ssr, "dfe": m.df_resid, "F": m.fvalue, "Fp": m.f_pvalue, "lsmeans": lsm}
+    return out_
+out["glm"] = _glm()
+out["glm_data"] = {"site": GLM_SITE, "coat": GLM_COAT, "h": GLM_H, "y": GLM_Y}
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

@@ -209,6 +209,62 @@ export const SAMPLES: Sample[] = [
     },
   },
   {
+    key: 'tablets',
+    kind: 'multi',
+    name: 'Tablet dissolution',
+    description: msg("Illustrative data: dissolution at 30 minutes (%) of tablets from three sites with two coatings, and each tablet's hardness (kp). Try the general linear model, with hardness as a covariate."),
+    build: () => {
+      const rows: [string, string, number, number][] = [
+        ['North', 'Film', 6.8, 69.4],
+        ['North', 'Film', 9.6, 69.8],
+        ['North', 'Film', 6.9, 64.9],
+        ['North', 'Film', 6.4, 65.2],
+        ['North', 'Film', 11.7, 70.2],
+        ['North', 'Film', 8.2, 68.3],
+        ['North', 'Sugar', 10.0, 68.3],
+        ['North', 'Sugar', 6.8, 61.4],
+        ['North', 'Sugar', 10.0, 68.1],
+        ['North', 'Sugar', 10.9, 72.7],
+        ['South', 'Film', 11.9, 74.4],
+        ['South', 'Film', 9.3, 71.9],
+        ['South', 'Film', 8.1, 69.3],
+        ['South', 'Film', 7.4, 67.1],
+        ['South', 'Film', 11.2, 77.1],
+        ['South', 'Film', 8.8, 72.1],
+        ['South', 'Film', 6.5, 69.5],
+        ['South', 'Sugar', 8.6, 67.2],
+        ['South', 'Sugar', 10.0, 74.2],
+        ['South', 'Sugar', 11.4, 73.2],
+        ['South', 'Sugar', 6.2, 62.3],
+        ['South', 'Sugar', 8.1, 63.4],
+        ['East', 'Film', 11.4, 78.2],
+        ['East', 'Film', 8.0, 74.5],
+        ['East', 'Film', 7.0, 70.6],
+        ['East', 'Film', 8.8, 77.7],
+        ['East', 'Film', 6.3, 72.1],
+        ['East', 'Film', 11.1, 76.5],
+        ['East', 'Film', 7.9, 75.5],
+        ['East', 'Film', 6.5, 72.4],
+        ['East', 'Sugar', 6.1, 66.4],
+        ['East', 'Sugar', 8.8, 71.4],
+        ['East', 'Sugar', 10.4, 78.3],
+      ];
+      const t = newTable('multi', 'Tablet dissolution', { datasets: 4, rows: rows.length });
+      ['Dissolution (%)', 'Site', 'Coating', 'Hardness (kp)'].forEach((title, j) => (t.datasets[j].title = title));
+      const sites = ['North', 'South', 'East'];
+      const coats = ['Film', 'Sugar'];
+      t.datasets[1].levels = sites;
+      t.datasets[2].levels = coats;
+      rows.forEach(([site, coat, h, y], i) => {
+        t.datasets[0].values[i][0] = y;
+        t.datasets[1].values[i][0] = sites.indexOf(site) + 1;
+        t.datasets[2].values[i][0] = coats.indexOf(coat) + 1;
+        t.datasets[3].values[i][0] = h;
+      });
+      return t;
+    },
+  },
+  {
     key: 'nested',
     kind: 'nested',
     name: 'Cells within animals',

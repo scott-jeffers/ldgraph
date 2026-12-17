@@ -16,9 +16,10 @@ export interface DataSetSpec {
   /**
    * The values, one per row. For tables with replicates (XY, Grouped, Nested) each row
    * may be a list of replicates instead; for tables entered as means (see `entry`) each
-   * row is the summary, such as [mean, SD, n].
+   * row is the summary, such as [mean, SD, n]. On a Multiple variables table a column may
+   * hold text labels instead (such as "North"), which makes it a category column.
    */
-  values?: (Num | Num[])[];
+  values?: (Num | string | Num[])[];
   /** Survival tables only: each subject's time, and whether the event happened (1) or the subject was censored (0). */
   times?: Num[];
   events?: Num[];

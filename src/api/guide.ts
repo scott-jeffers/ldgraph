@@ -20,7 +20,7 @@ const LAYOUT: Record<TableKind, string> = {
   contingency: 'row_titles name the groups (e.g. treatments); each data set is an outcome (e.g. "Died", "Survived"); values are counts, one per row.',
   survival: 'Each data set is a group with times (time to event or last follow-up) and events (1 = event happened, 0 = censored). x_title names the time unit, e.g. "Days".',
   parts: 'row_titles name the parts; each data set is one whole, values one per part.',
-  multi: 'Each data set is a variable (column) and each row is one subject or sample; values are flat lists of the same length.',
+  multi: 'Each data set is a variable (column) and each row is one subject or sample; values are flat lists of the same length. A data set may hold text labels (such as "North", "South") to make a category column, used as a factor by the general linear model.',
   nested: 'Each data set is a group; each row of values lists one value per subcolumn (subject or replicate unit), e.g. [[3.1, 2.9], [3.4, 3.0]].',
 };
 
@@ -43,6 +43,7 @@ const OPTIONS: Partial<Record<string, string>> = {
   outliers: 'outlierAlpha (default 0.05); outlierIterate: true to keep removing.',
   multireg: 'yVar: the title of the outcome variable\'s data set (the others are predictors).',
   logistic: 'yVar: the title of the 0/1 outcome variable\'s data set.',
+  glm: 'yVar: the title of the outcome\'s data set; glmFactors: titles of the data sets to treat as factors (default: the text columns; the other chosen data sets are covariates); glmInteractions: "factors" (default, two-way between factors), "none" or "all" (also each factor with each covariate, to test equal slopes). Type III tests, LS means at the covariate means, Tukey-Kramer comparisons.',
   poisson: 'yVar: the title of the count outcome\'s data set; exposureVar: optional title of the exposure (time, area or volume each count covers, so rate ratios are per unit); countModel: "poisson" (default), "quasi" (SEs scaled by Pearson dispersion) or "negbin" (negative binomial, NB2). The other data sets are predictors.',
   cox: 'timeVar and eventVar: titles of the time and the 1/0 event variables; the rest are covariates.',
   deming: 'demingRatio: ratio of Y to X error variances (default 1).',
