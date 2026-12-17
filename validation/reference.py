@@ -1009,6 +1009,41 @@ def _tolk(n, P, g):
     return optimize.brentq(lambda k: conf(k) - g, 0.1, 200, xtol=1e-12)
 out["tolerance"] = [[n, P, g, _tolk(n, P, g)] for n, P, g in [(10, 0.90, 0.95), (10, 0.95, 0.95), (25, 0.99, 0.95), (5, 0.95, 0.99), (100, 0.95, 0.90), (3, 0.9, 0.95)]]
 
+
+# ---- Sample size and power (two-sided).
+from statsmodels.stats.power import TTestIndPower, TTestPower, FTestAnovaPower
+from statsmodels.stats.proportion import power_proportions_2indep
+_pw = []
+for d, sd, n, ratio in [(5, 6, 17, 1), (1, 1, 8, 1), (0.5, 1.2, 40, 2), (2, 3, 5.5, 0.5)]:
+    _pw.append({"test": "ttest", "diff": d, "sd": sd, "n": n, "ratio": ratio, "alpha": 0.05, "power": TTestIndPower().power(d / sd, n, 0.05, ratio),
+                "nFor80": TTestIndPower().solve_power(d / sd, None, 0.05, 0.8, ratio), "nFor90": TTestIndPower().solve_power(d / sd, None, 0.05, 0.9, ratio)})
+for d, sd, n in [(3, 4, 12), (0.4, 1, 30), (1, 1, 6)]:
+    _pw.append({"test": "paired", "diff": d, "sd": sd, "n": n, "alpha": 0.05, "power": TTestPower().power(d / sd, n, 0.05),
+                "nFor80": TTestPower().solve_power(d / sd, None, 0.05, 0.8), "nFor90": TTestPower().solve_power(d / sd, None, 0.05, 0.9)})
+for means, sd, n in [([10, 12, 15], 4, 8), ([1, 1.5, 2, 2.5], 1.5, 10), ([5, 7], 2, 6)]:
+    m = np.mean(means); f = np.sqrt(np.mean((np.array(means) - m) ** 2)) / sd; k = len(means)
+    _pw.append({"test": "anova", "means": means, "sd": sd, "n": n, "alpha": 0.05, "f": f, "power": FTestAnovaPower().power(f, n * k, 0.05, k),
+                "nFor80": FTestAnovaPower().solve_power(f, None, 0.05, 0.8, k) / k, "nFor90": FTestAnovaPower().solve_power(f, None, 0.05, 0.9, k) / k})
+for p1, p2, n, ratio in [(0.3, 0.15, 100, 1), (0.6, 0.4, 50, 1), (0.1, 0.05, 300, 2)]:
+    pw = lambda nn: power_proportions_2indep(p1 - p2, p2, nn, ratio=ratio, alpha=0.05).power
+    _pw.append({"test": "proportions", "p1": p1, "p2": p2, "n": n, "ratio": ratio, "alpha": 0.05, "power": pw(n),
+                "nFor80": optimize.brentq(lambda nn: pw(nn) - 0.8, 2, 1e6, xtol=1e-10), "nFor90": optimize.brentq(lambda nn: pw(nn) - 0.9, 2, 1e6, xtol=1e-10)})
+def _corr_pow(r, n, a=0.05):
+    z = abs(np.arctanh(r)) * np.sqrt(n - 3); c = stats.norm.isf(a / 2)
+    return stats.norm.cdf(z - c) + stats.norm.cdf(-z - c)
+for r, n in [(0.5, 20), (0.3, 50), (0.2, 100)]:
+    _pw.append({"test": "correlation", "r": r, "n": n, "alpha": 0.05, "power": _corr_pow(r, n),
+                "nFor80": optimize.brentq(lambda nn: _corr_pow(r, nn) - 0.8, 3.0001, 1e7, xtol=1e-10), "nFor90": optimize.brentq(lambda nn: _corr_pow(r, nn) - 0.9, 3.0001, 1e7, xtol=1e-10)})
+def _lr_pow(hr, n, share, pe, a=0.05):
+    z = abs(np.log(hr)) * np.sqrt(n * pe * share * (1 - share)); c = stats.norm.isf(a / 2)
+    return stats.norm.cdf(z - c) + stats.norm.cdf(-z - c)
+for hr, n, share, pe in [(0.5, 100, 0.5, 0.6), (0.7, 400, 0.5, 0.8), (1.5, 200, 0.4, 0.5)]:
+    _pw.append({"test": "logrank", "hr": hr, "share": share, "eventProb": pe, "n": n, "alpha": 0.05, "power": _lr_pow(hr, n, share, pe),
+                "nFor80": optimize.brentq(lambda nn: _lr_pow(hr, nn, share, pe) - 0.8, 1e-6, 1e8, xtol=1e-10), "nFor90": optimize.brentq(lambda nn: _lr_pow(hr, nn, share, pe) - 0.9, 1e-6, 1e8, xtol=1e-10)})
+# Schoenfeld's closed form for events: (z_a/2 + z_b)^2 / (p(1-p) ln(HR)^2)
+out["power"] = _pw
+out["ncf"] = [[f, d1, d2, lam, float(stats.ncf.cdf(f, d1, d2, lam))] for f, d1, d2, lam in [(3.0, 2, 21, 9.5), (1.2, 3, 40, 2.0), (5.0, 1, 10, 30.0), (2.5, 4, 100, 60.0), (0.5, 2, 12, 0.3)]]
+
 out["data"] = {"plant": PLANT, "sleep": SLEEP, "unequal": UNEQUAL}
 
 def fix(o):

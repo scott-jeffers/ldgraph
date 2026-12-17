@@ -13,7 +13,7 @@ import { useMenu } from '../menu/menu';
 import { canDeleteSheet, deleteSheet } from '../menu/sheets';
 import { install, isInstalled, updateNow } from '../pwa';
 import { t, useT } from '../i18n';
-import { IconHome, IconInstall, IconShare, IconMore, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
+import { IconPower, IconHome, IconInstall, IconShare, IconMore, IconRefresh, IconAnalyze, IconExport, IconGraph, IconNew, IconOpen, IconRedo, IconSave, IconTable, IconTrash, IconUndo } from './icons';
 
 interface Props {
   onNewTable: () => void;
@@ -179,6 +179,9 @@ export function Toolbar({ onNewTable, onAnalyze, onNewGraph, onExportGraph, canE
         <div className="tb-buttons">
           <button className="tb analyze" disabled={!tableId} onClick={onAnalyze} title={t('Analyze the data in this table')}>
             <IconAnalyze /> {t('Analyze')}
+          </button>
+          <button className="tb" onClick={() => useUI.getState().setPowerOpen(true)} title={t('Sample size and power for planning an experiment')} data-power="">
+            <IconPower /> {t('Sample size')}
           </button>
         </div>
         <span className="tb-label">{t('Analysis')}</span>

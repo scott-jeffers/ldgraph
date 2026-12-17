@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.100.0',
+    date: '2026-12-17',
+    notes: [
+      'Sample size and power: plan a study before you collect data. Pick the test (t test, paired t test, one-way ANOVA, two proportions, correlation or log-rank survival), then find the sample size you need, the power you have, or the smallest effect you can detect.',
+      'Each answer comes as a plain sentence with a power curve, and can be copied or turned into a power curve table and graph. Open it from Sample size on the toolbar.',
+      'Results match statsmodels (noncentral t and F) and the Schoenfeld formula for log-rank tests.',
+    ],
+  },
+  {
     version: '0.99.0',
     date: '2026-12-17',
     notes: [

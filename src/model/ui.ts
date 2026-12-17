@@ -27,6 +27,9 @@ interface UI {
   linkAsk: LinkAsk | null;
   setLinkAsk: (a: LinkAsk | null) => void;
   setShareOpen: (v: boolean) => void;
+  /** The sample size and power calculator is open. */
+  powerOpen: boolean;
+  setPowerOpen: (v: boolean) => void;
 }
 
 export interface GotoCell {
@@ -60,4 +63,6 @@ export const useUI = create<UI>((set) => ({
   linkAsk: null,
   setLinkAsk: (a) => set({ linkAsk: a }),
   setShareOpen: (v) => set({ shareOpen: v }),
+  powerOpen: false,
+  setPowerOpen: (v) => set({ powerOpen: v }),
 }));
