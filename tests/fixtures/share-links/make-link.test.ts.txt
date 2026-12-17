@@ -1,0 +1,19 @@
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { SAMPLES } from '../src/model/samples';
+import { useStore } from '../src/model/store';
+import { ANALYSES } from '../src/analysis/registry';
+import { emptyProject } from '../src/model/factory';
+import { encodeProject } from '../src/io/shareLink';
+it('gen', () => {
+  useStore.setState({ project: { ...emptyProject(), info: { title: 'Golden link', experimenter: 'Lab', notes: 'Every sample table, two analyses each, a layout and a folder.' } } } as never);
+  useStore.getState().importTables(SAMPLES.map((x) => x.build()));
+  const p = useStore.getState().project;
+  for (const t of p.tables) {
+    const defs = ANALYSES.filter((a) => a.tables.includes(t.kind) && !a.makesTable && t.datasets.length >= a.minSets).slice(0, 2);
+    for (const d of defs) useStore.getState().addAnalysis({ name: d.name, type: d.type, tableId: t.id, datasetIds: t.datasets.slice(0, d.maxSets ?? 99).map((x) => x.id), options: {} } as never);
+  }
+  useStore.getState().addLayout();
+  useStore.getState().addFolder('First folder', [p.tables[0].id]);
+  writeFileSync(process.env.GOLD_OUT!, encodeProject(useStore.getState().project));
+});

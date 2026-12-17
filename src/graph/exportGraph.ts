@@ -193,6 +193,72 @@ function pdfFamilies(root: Element): Set<ReturnType<typeof pdfFontFor>> {
   return used;
 }
 
+/** A length attribute in px, or undefined when it is missing or relative (%, mm, em…). */
+function pxLen(v: string | null): number | undefined {
+  if (v == null || v === '') return undefined;
+  const n = Number(v.replace(/px$/, ''));
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/**
+ * Replace every <svg> nested inside the root with a <g> that carries the same placement
+ * and viewBox scaling. The PDF step draws nested <svg> elements at their own size, ignoring
+ * the box they sit in, so a layout's panels came out tiny in the page corners.
+ */
+export function flattenNestedSvgs(root: Element): void {
+  const vbOf = (el: Element) => {
+    const v = el.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+    return v && v.length === 4 && v.every(Number.isFinite) && v[2] > 0 && v[3] > 0 ? v : null;
+  };
+  const walk = (parent: Element, vpW: number, vpH: number) => {
+    for (const el of Array.from(parent.childNodes).filter((n): n is Element => n.nodeType === 1)) {
+      if (el.tagName.toLowerCase() !== 'svg') {
+        walk(el, vpW, vpH);
+        continue;
+      }
+      const x = pxLen(el.getAttribute('x')) ?? 0;
+      const y = pxLen(el.getAttribute('y')) ?? 0;
+      const w = pxLen(el.getAttribute('width')) ?? vpW;
+      const h = pxLen(el.getAttribute('height')) ?? vpH;
+      const vb = vbOf(el);
+      let t = `translate(${x} ${y})`;
+      let innerW = w;
+      let innerH = h;
+      if (vb) {
+        const [vx, vy, vw, vh] = vb;
+        const par = (el.getAttribute('preserveAspectRatio') ?? 'xMidYMid meet').trim();
+        let sx = w / vw;
+        let sy = h / vh;
+        let dx = 0;
+        let dy = 0;
+        if (!par.startsWith('none')) {
+          const slice = /slice/.test(par);
+          const k = slice ? Math.max(sx, sy) : Math.min(sx, sy);
+          sx = sy = k;
+          const ax = /xMax/.test(par) ? 1 : /xMin/.test(par) ? 0 : 0.5;
+          const ay = /YMax/.test(par) ? 1 : /YMin/.test(par) ? 0 : 0.5;
+          dx = (w - vw * k) * ax;
+          dy = (h - vh * k) * ay;
+        }
+        t += ` translate(${dx} ${dy}) scale(${sx} ${sy}) translate(${-vx} ${-vy})`;
+        innerW = vw;
+        innerH = vh;
+      }
+      const g = el.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('transform', t);
+      // Keep inherited text and paint settings that were set on the nested picture.
+      for (const a of Array.from(el.attributes)) {
+        if (!['x', 'y', 'width', 'height', 'viewBox', 'preserveAspectRatio', 'xmlns', 'style', 'role', 'aria-label', 'overflow'].includes(a.name)) g.setAttribute(a.name, a.value);
+      }
+      while (el.firstChild) g.appendChild(el.firstChild);
+      el.parentNode!.replaceChild(g, el);
+      walk(g, innerW, innerH);
+    }
+  };
+  const vb = vbOf(root);
+  walk(root, vb ? vb[2] : pxLen(root.getAttribute('width')) ?? 0, vb ? vb[3] : pxLen(root.getAttribute('height')) ?? 0);
+}
+
 /** Several pictures as one PDF, one page each, every page the size of its picture. */
 export async function pdfPages(svgs: SVGSVGElement[], title: string): Promise<Blob> {
   const [{ jsPDF }, { svg2pdf }] = await Promise.all([import('jspdf'), import('svg2pdf.js')]);
@@ -205,6 +271,7 @@ export async function pdfPages(svgs: SVGSVGElement[], title: string): Promise<Bl
   const doc = new jsPDF({ unit: 'pt', format: [first.w, first.h], orientation: first.w > first.h ? 'landscape' : 'portrait', compress: true });
   // Parse a clean copy of each exported SVG so screen-only parts stay out, and point its text at the embedded fonts.
   const cleans = svgs.map((svg) => new DOMParser().parseFromString(svgString(svg), 'image/svg+xml').documentElement as unknown as SVGSVGElement);
+  cleans.forEach(flattenNestedSvgs);
   const used = new Set<ReturnType<typeof pdfFontFor>>(['arimo']);
   for (const c of cleans) for (const f of pdfFamilies(c)) used.add(f);
   // All four faces of each font used, so bold and italic words inside labels stay in the same typeface.

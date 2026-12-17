@@ -9,14 +9,15 @@
 
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { create } from 'zustand';
-import { FILE_EXTENSION } from '../brand';
+import { APP_NAME, FILE_EXTENSION } from '../brand';
+import { useUI } from '../model/ui';
 import { emptyProject } from '../model/factory';
 import { uid } from '../model/ids';
 import { fixSelection, useStore, type State } from '../model/store';
 import type { DataTable, Project, SheetRef, TableKind } from '../model/types';
 import { download, safeName } from '../graph/exportGraph';
 import { getItem, LEGACY_PROJECT_KEY, removeItem, setItem } from './storage';
-import { decodeProject, isShareHash } from './shareLink';
+import { decodeShare, isShareHash, newerVersion } from './shareLink';
 
 export interface ProjectFile {
   name: string;
@@ -292,7 +293,11 @@ export async function viewSharedProject(p: Project): Promise<void> {
 export async function openShareFromAddress(): Promise<string | null> {
   if (typeof location === 'undefined' || !isShareHash(location.hash)) return null;
   try {
-    await viewSharedProject(decodeProject(location.hash));
+    const { project, savedBy } = decodeShare(location.hash);
+    await viewSharedProject(project);
+    const newer = savedBy && newerVersion({ ...project, savedBy });
+    // Forward compatibility: an older copy opens a newer link, shows what it understands and says so.
+    if (newer) useUI.getState().toast(`This link was made with a newer ${APP_NAME} (${newer}). Reload the page to update and see everything in it.`);
     return null;
   } catch (e) {
     clearShareHash();

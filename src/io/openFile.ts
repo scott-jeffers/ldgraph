@@ -1,8 +1,8 @@
 import { useStore } from '../model/store';
 import { emptyProject } from '../model/factory';
 import { newGraph } from '../model/factory';
-import type { DataTable, Project } from '../model/types';
-import { importPzfx } from './pzfx';
+import type { DataTable, Graph, Project } from '../model/types';
+import { importPzfx, type PzfxImport } from './pzfx';
 import { importPrism } from './prismFile';
 import { tableFromDelimited } from './delimited';
 import { tablesFromXlsx } from './xlsx';
@@ -16,7 +16,7 @@ export const OPEN_ACCEPT = ['.ldgraph', '.json', '.zip', ...DATA_EXTENSIONS].joi
 const baseName = (n: string) => n.replace(/\.[^.]+$/, '');
 
 /** Read the data tables in a data file. */
-async function readTables(f: File): Promise<{ tables: DataTable[]; skipped: string[] }> {
+async function readTables(f: File): Promise<PzfxImport> {
   const lower = f.name.toLowerCase();
   if (lower.endsWith('.prism')) return importPrism(new Uint8Array(await f.arrayBuffer()));
   if (lower.endsWith('.pzfx')) return importPzfx(await f.text());
@@ -48,6 +48,27 @@ function report(f: File, r: { tables: DataTable[]; skipped: string[] }, verb: st
 }
 
 /**
+ * One graph per graph the file lists (named as in the file, showing the same data sets),
+ * plus one for each table no listed graph draws.
+ */
+export function graphsFor(r: PzfxImport): Graph[] {
+  const out: Graph[] = [];
+  for (const spec of r.graphs ?? []) {
+    const t = r.tables[spec.table];
+    if (!t) continue;
+    const g = newGraph(t);
+    g.name = spec.title;
+    g.options.title = spec.title;
+    if (spec.dataSets.length && spec.dataSets.length < t.datasets.length) {
+      g.options.series = Object.fromEntries(t.datasets.map((d, i) => [d.id, { hidden: !spec.dataSets.includes(i) }]));
+    }
+    out.push(g);
+  }
+  for (const t of r.tables) if (!out.some((g) => g.tableId === t.id)) out.push(newGraph(t));
+  return out;
+}
+
+/**
  * Open a file. A project file opens as its own project in the library; a data file
  * (CSV, TSV) becomes a new project holding its tables. Nothing open is replaced.
  * With a file handle (Chromium), Save later writes back to the same project file.
@@ -62,7 +83,7 @@ export async function openFile(f: File, handle?: FileSystemFileHandle): Promise<
   if (!isProjectFile(f)) {
     const r = await readTables(f);
     if (!r.tables.length) return report(f, r, 'Opened');
-    const p: Project = { ...emptyProject(), info: { title: baseName(f.name), experimenter: '', notes: '' }, tables: r.tables, graphs: r.tables.map((t) => newGraph(t)) };
+    const p: Project = { ...emptyProject(), info: { title: baseName(f.name), experimenter: '', notes: '' }, tables: r.tables, graphs: graphsFor(r) };
     await newProject(p);
     return report(f, r, 'Opened');
   }

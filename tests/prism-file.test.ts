@@ -110,3 +110,30 @@ describe('.prism import', () => {
     expect(() => importPrism(strToU8('PCFFGRA4 old binary'))).toThrow(/older format/);
   });
 });
+
+describe('.prism graphs', () => {
+  it('names graphs as the file does and shows only the data sets each graph drew', async () => {
+    const files: Record<string, Uint8Array> = {
+      'document.json': strToU8(JSON.stringify({ sheets: { data: ['S1'], graphs: ['G1', 'G2'] } })),
+      'data/sheets/S1/sheet.json': strToU8(JSON.stringify({ title: 'Release', table: { uid: 'T1', format: 'xy', dataFormat: 'y_single', dataSets: ['A', 'B'], xDataSet: 'X', xDataSetFormat: 'y_single' } })),
+      'data/tables/T1/data.csv': strToU8('1,10,20\n2,11,21\n'),
+      'data/sets/A.json': strToU8(JSON.stringify({ title: 'Aggregate' })),
+      'data/sets/B.json': strToU8(JSON.stringify({ title: 'Individual' })),
+      'data/sets/X.json': strToU8(JSON.stringify({ title: 'Time (hr)' })),
+      'graphs/G1/sheet.json': strToU8(JSON.stringify({ title: 'Aggregate release', inputDataSets: ['A'] })),
+      'graphs/G2/sheet.json': strToU8(JSON.stringify({ title: { string: 'Both' }, inputDataSets: ['A', 'B'] })),
+    };
+    const r = importPrism(zipSync(files));
+    expect(r.graphs).toEqual([
+      { title: 'Aggregate release', table: 0, dataSets: [0] },
+      { title: 'Both', table: 0, dataSets: [0, 1] },
+    ]);
+    const { graphsFor } = await import('../src/io/openFile');
+    const gs = graphsFor(r);
+    expect(gs.map((g) => g.name)).toEqual(['Aggregate release', 'Both']);
+    const t = r.tables[0];
+    expect(gs[0].options.series?.[t.datasets[1].id]?.hidden).toBe(true);
+    expect(gs[0].options.series?.[t.datasets[0].id]?.hidden).toBe(false);
+    expect(gs[1].options.series).toBeUndefined();
+  });
+});

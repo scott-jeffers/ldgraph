@@ -392,6 +392,11 @@ export interface Project {
   layouts?: Layout[];
   /** Folders for organizing data tables in the navigator. A table is in at most one. */
   folders?: Folder[];
+  /**
+   * The LDGraph version that wrote this share link (only links carry it). An older copy of the
+   * app compares it with its own to say "made with a newer LDGraph, reload to see everything".
+   */
+  savedBy?: string;
 }
 
 export interface Folder {
