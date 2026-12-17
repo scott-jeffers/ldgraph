@@ -5,6 +5,7 @@ import { assumptionChecks, type Check } from './checks';
 import { useStore } from '../model/store';
 import { analysisDef } from '../analysis/registry';
 import { useTour } from '../components/tourState';
+import { useLearn } from '../learn/learnState';
 import { localTopic, useHelpTexts } from './localized';
 import { msg, t as tr, useLang, useT } from '../i18n';
 import './HelpPanel.css';
@@ -182,6 +183,15 @@ function TopicPage({ topic, analysisId, onBack, onGo, loc }: { topic: HelpTopic;
             }}
           >
             {tr('Take the four-step tour')}
+          </button>{' '}
+          <button
+            className="linkish"
+            onClick={() => {
+              useHelp.getState().close();
+              useLearn.getState().show();
+            }}
+          >
+            {tr('Walkthroughs that wait for you')}
           </button>
         </p>
       )}

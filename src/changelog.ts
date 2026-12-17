@@ -1,6 +1,15 @@
 /** What's new, newest first. Shown after an update and from the version link. */
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.87.0',
+    date: '2026-12-17',
+    notes: [
+      'Learn by doing. A Learn panel holds walkthroughs that wait for you: Make your first graph, Fit a curve to your data, Exclude an outlier, Build a figure page and Share a link. Each step rings the control to use and moves on only when you have done it, in your own project. Setup steps have a button that does them for you, such as starting with sample data.',
+      'If you wander off, a banner says what happened and how to get back, with a button that does it, for example reopening the Analyze window you closed.',
+      'Walkthroughs with a matching short video have a Watch video button beside them. Open the panel from the start screen, from Help, or with Ctrl+K and "Walkthroughs". The first-run card now offers the walkthroughs, and the one-minute look around is still there.',
+    ],
+  },
+  {
     version: '0.86.0',
     date: '2026-12-17',
     notes: [

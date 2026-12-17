@@ -219,10 +219,10 @@ export function FamilyTabs({ onAnalyze, onNewGraph }: { onAnalyze: () => void; o
         </span>
       )}
       <span className="family-add">
-        <button className="family-tab add analyze" onClick={onAnalyze} title={t('Analyze this table')}>
+        <button className="family-tab add analyze" data-learn="analyze" onClick={onAnalyze} title={t('Analyze this table')}>
           <IconAnalyze /> {t('Analyze')}
         </button>
-        <button className="family-tab add" onClick={onNewGraph} title={t('Make another graph of this table')}>
+        <button className="family-tab add" data-learn="new-graph" onClick={onNewGraph} title={t('Make another graph of this table')}>
           <IconPlus /> {t('Graph')}
         </button>
       </span>

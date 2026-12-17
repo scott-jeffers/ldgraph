@@ -518,6 +518,7 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
           ) : (
           <button
             className={`btn primary${phone ? " analyze-run" : ""}`}
+            data-learn="run-analysis"
             disabled={tooFew || tooMany || badEq}
             onClick={run}
           >
@@ -572,6 +573,7 @@ export function AnalyzeDialog({ table, existing, start, onClose }: Props) {
                   <button
                     key={a.type + a.group}
                     className={`an-item${type === a.type ? " on" : ""}`}
+                    data-type={a.type}
                     onClick={() => pickType(a.type)}
                     aria-pressed={type === a.type}
                   >

@@ -24,6 +24,8 @@ export interface AppActions {
   analyze: (tableId: string, start?: AnalysisType) => void;
   changeParameters: (analysisId: string) => void;
   newTable: () => void;
+  /** Open New graph for the current table. */
+  newGraph: () => void;
   /** Export or copy a graph or layout; it is opened first if it isn't the current sheet. */
   picture: (ref: SheetRef, what: PictureFormat | 'copy' | 'copy-link') => void;
   /** Open the keyboard shortcuts sheet. */
@@ -38,6 +40,7 @@ export const app: AppActions = {
   analyze: () => {},
   changeParameters: () => {},
   newTable: () => {},
+  newGraph: () => {},
   picture: () => {},
   shortcuts: () => {},
   goTo: () => {},

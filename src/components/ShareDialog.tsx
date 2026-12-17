@@ -95,7 +95,7 @@ export function ShareDialog() {
             </button>
           )}
           {!tooLong && (
-            <button className="btn primary" disabled={!url} onClick={() => void copy()} data-autofocus>
+            <button className="btn primary" disabled={!url} onClick={() => void copy()} data-autofocus data-learn="copy-link" data-copied={copied || undefined}>
               {copied ? t('Copied') : t('Copy link')}
             </button>
           )}

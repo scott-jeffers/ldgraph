@@ -9,7 +9,7 @@ test('first-run tour is offered once, walks four steps and can be replayed from 
 
   const offer = page.getByRole('dialog', { name: 'Take the tour' });
   await expect(offer).toBeVisible();
-  await offer.getByRole('button', { name: 'Take the tour' }).click();
+  await offer.getByRole('button', { name: 'Look around' }).click();
   for (const title of ['Your data', 'Ask a question of the data', 'Graph it']) {
     await expect(page.getByRole('dialog', { name: new RegExp(title) })).toBeVisible();
     await page.locator('.tour').getByRole('button', { name: 'Next' }).click();

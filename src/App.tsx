@@ -113,6 +113,7 @@ export default function App() {
         setDialog({ kind: 'analyze', analysisId });
       },
       newTable: () => setDialog({ kind: 'newTable' }),
+      newGraph: () => setDialog({ kind: 'newGraph' }),
       picture(ref: SheetRef, what) {
         const st = useStore.getState();
         const name = sheetName(st.project, ref);

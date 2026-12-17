@@ -279,6 +279,23 @@ await clip('regression', async () => {
   await page.context().close();
 });
 
+// For the Learn panel's "Fit a curve to your data" walkthrough (not shown on the landing page).
+await clip('curvefit', async () => {
+  const page = await newPage(browser, DESKTOP);
+  await openExample(page, 'Exponential decay');
+  await record(
+    page,
+    'curvefit',
+    async () => {
+      await pause(page, 1200);
+      await analyze(page, 'Nonlinear regression (curve fit)', 3000);
+      await press(page, graphTab(page), 3000);
+    },
+    1280,
+  );
+  await page.context().close();
+});
+
 await clip('graphs', async () => {
   const page = await newPage(browser, DESKTOP);
   await openExample(page, 'Body temperature by sex');
